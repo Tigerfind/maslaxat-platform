@@ -227,14 +227,16 @@ router.get('/chat/history/:conversationId', authenticate, async (req, res, next)
 // POST /api/ai/chat/conversations/:conversationId/feedback — человек отмечает, помог ли ответ ИИ
 router.post('/chat/conversations/:conversationId/feedback', authenticate, async (req, res, next) => {
   try {
-    const { text, helpful } = req.body;
-    if (typeof helpful !== 'boolean' || typeof text !== 'string' || !text) return res.status(400).json({ error: 'Укажите ответ и оценку' });
+    const { text, helpful, pinned } = req.body;
+    // одна отметка за раз: оценка или «закрепить»
+    const mark = typeof pinned === 'boolean' ? { pinned } : { helpful };
+    if (typeof Object.values(mark)[0] !== 'boolean' || typeof text !== 'string' || !text) return res.status(400).json({ error: 'Укажите ответ и оценку' });
     const conversation = /^[0-9a-f-]{36}$/i.test(req.params.conversationId) && await AIConversation.findOne({ where: { id: req.params.conversationId, userId: req.userId } });
     const answer = conversation && await AIMessage.findOne({ where: { conversationId: conversation.id, isUser: false, text }, order: [['createdAt', 'DESC']] });
     if (!answer) return res.status(404).json({ error: 'Ответ не найден' });
-    await answer.update({ helpful });
-    if (!helpful) logger.warn('AI answer marked not helpful', { messageId: answer.id, category: answer.category });
-    res.json({ id: answer.id, helpful });
+    await answer.update(mark);
+    if (mark.helpful === false) logger.warn('AI answer marked not helpful', { messageId: answer.id, category: answer.category });
+    res.json({ id: answer.id, helpful: answer.helpful, pinned: answer.pinned });
   } catch (err) {
     next(err);
   }

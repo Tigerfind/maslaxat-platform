@@ -262,7 +262,11 @@ router.get('/admin/reports', authenticate, authorize('admin'), async (req, res, 
       earnings: Number(p.balance) || 0,
     }));
 
-    res.json({ totalRevenue, monthlyRevenue, consultationsByStatus, usersGrowth, topLawyers });
+    // Оценки ответов ИИ по темам: только числа, без текстов вопросов
+    const [aiFeedback] = await sequelize.query(`SELECT category, COUNT(*) FILTER (WHERE helpful)::int AS helped, COUNT(*) FILTER (WHERE NOT helpful)::int AS "notHelped"
+      FROM a_i_messages WHERE helpful IS NOT NULL GROUP BY category`);
+
+    res.json({ totalRevenue, monthlyRevenue, consultationsByStatus, usersGrowth, topLawyers, aiFeedback });
   } catch (err) {
     next(err);
   }

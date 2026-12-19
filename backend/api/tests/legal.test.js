@@ -130,6 +130,7 @@ describe('чат', () => {
     expect((await rate({ text: first.body.message, helpful: false })).status).toBe(200);
     const history = await api('get', `/api/ai/chat/history/${first.body.conversationId}`);
     expect(history.body.find((m) => m.text === first.body.message).helpful).toBe(false);
+    expect((await rate({ text: first.body.message, pinned: true })).body).toMatchObject({ helpful: false, pinned: true });
     expect(mockCreate.mock.calls[2][0].messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
   });
 });

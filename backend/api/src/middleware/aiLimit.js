@@ -18,7 +18,8 @@ const pgCounter = {
 };
 
 // ─── Лимит ИИ по плану подписки ─────────────────────────────
-const PLAN_LIMITS = { free: 3, basic: Infinity, pro: Infinity };
+// AI_FREE_LIMIT — бесплатных вопросов в день; переменной нет — три
+const PLAN_LIMITS = { free: Number(process.env.AI_FREE_LIMIT) || 3, basic: Infinity, pro: Infinity };
 
 const checkAIRateLimit = async (req, res, next) => {
   try {
