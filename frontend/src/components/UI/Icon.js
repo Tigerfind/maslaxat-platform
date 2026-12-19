@@ -70,6 +70,7 @@ export const ICONS = {
   keyboard: ['M3 6.5H21V17.5H3ZM6.5 10H7.5M10 10H11M13.5 10H14.5M17 10H18M8 14H16', null],
   moreVert: ['M12 5.2V6.8M12 11.2V12.8M12 17.2V18.8', null],
   play: ['M8 5L19 12L8 19Z', null],
+  pause: ['M8.5 5.5V18.5M15.5 5.5V18.5', null],
 };
 ICONS.micOff = [`${ICONS.mic[0]}M4 4L20 20`, null];
 ICONS.videoOff = [`${ICONS.video[0]}M4 4L20 20`, null];

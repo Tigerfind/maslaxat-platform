@@ -145,7 +145,6 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const [capabilities, setCapabilities] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [historyError, setHistoryError] = useState(null);
-  const [showMobileHistory, setShowMobileHistory] = useState(false);
   // «Развернуть чат»: на компьютере убирает меню и правую колонку, выбор помнится
   const wideKey = `ai-wide:${role}`;
   const [wideChat, setWideChat] = useState(() => localStorage.getItem(wideKey) === '1');
@@ -157,7 +156,6 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [toggleWide]);
-  const [showMobileLawyers, setShowMobileLawyers] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine !== false);
 
   useEffect(() => {
@@ -500,6 +498,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 
   // ── Panel placement (2-col grid on desktop, stacked on mobile) ──
   const wide = isDesktop && wideChat;
+  // На телефоне и в широком режиме беседы и юристы — выдвижные панели: чат занимает весь экран, «Новый чат» всегда под рукой
+  const compact = wide || !isDesktop;
   const containerStyle = isDesktop
     ? { display: 'grid', gridTemplateColumns: wide ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 300px', gridTemplateRows: 'auto 1fr', gap: 20, height: '100%', maxWidth: 1320, margin: '0 auto' }
     : { display: 'flex', flexDirection: 'column', gap: 16, height: '100%', maxWidth: 640, margin: '0 auto' };
@@ -507,19 +507,18 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const drawerStyle = { display: 'flex', flexDirection: 'column', width: 'min(340px, 100vw)', height: '100%', background: 'var(--surface)' };
   const convStyle = isDesktop
     ? (wide ? drawerStyle : { ...glassPanel, gridColumn: 2, gridRow: 1, maxHeight: 244 })
-    : { ...glassPanel, order: 2, maxHeight: showMobileHistory ? 280 : 52 };
+    : drawerStyle;
   const chatStyle = isDesktop
     ? { ...glassPanel, gridColumn: 1, gridRow: '1 / span 2', minHeight: 0 }
-    : { ...glassPanel, order: 1, flex: '0 0 auto', minHeight: isPhone ? 'calc(100dvh - 174px)' : 520, height: isPhone ? 'calc(100dvh - 174px)' : 'auto' };
+    : { ...glassPanel, minHeight: 0, height: '100%', flex: '1 1 auto' };
   const lawyersStyle = isDesktop
     ? (wide ? drawerStyle : { ...glassPanel, gridColumn: 2, gridRow: 2, minHeight: 0 })
-    : { ...glassPanel, order: 3, maxHeight: showMobileLawyers ? 420 : 52 };
+    : drawerStyle;
 
   // ── Conversations panel ──
   const conversationsPanel = (
     <div style={convStyle}>
-      {!isDesktop && <button type="button" aria-expanded={showMobileHistory} onClick={() => setShowMobileHistory((v) => !v)} style={{ minHeight: 52, padding: '0 16px', border: 0, background: 'transparent', color: 'var(--text)', textAlign: 'left', fontWeight: 600 }}>{t('ai.history')} ({conversations.length})</button>}
-      {(isDesktop || showMobileHistory) && <div style={{ padding: 18 }}>
+      {<div style={{ padding: 18 }}>
         <button
           onClick={startNewConversation}
           className="console-btn"
@@ -543,7 +542,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           />
         )}
       </div>}
-      {(isDesktop || showMobileHistory) && <div style={{ flex: 1, overflowY: 'auto', padding: '0 12px 12px' }}>
+      {<div style={{ flex: 1, overflowY: 'auto', padding: '0 12px 12px' }}>
         {loadError ? (
           <div role="alert" style={{ textAlign: 'center', padding: 12, color: 'var(--error)', fontSize: 12.5 }}>{t('ai.loadError')}<button type="button" onClick={() => loadConversations({ openFirst: false })} style={{ display: 'block', margin: '10px auto 0', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', borderRadius: 8, padding: '7px 12px' }}>{t('common.retry')}</button></div>
         ) : conversations.length === 0 ? (
@@ -595,8 +594,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   // ── Matched lawyers panel ──
   const lawyersPanel = (
     <div style={lawyersStyle}>
-      {!isDesktop && <button type="button" aria-expanded={showMobileLawyers} onClick={() => setShowMobileLawyers((v) => !v)} style={{ minHeight: 52, padding: '0 16px', border: 0, background: 'transparent', color: 'var(--text)', textAlign: 'left', fontWeight: 600 }}>{t('ai.matchedLawyers')} ({matchedLawyers.length})</button>}
-      {(isDesktop || showMobileLawyers) && <>
+      {<>
       <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border)' }}>
         <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: 'var(--text)' }}>
           {t('ai.matchedLawyers')}
@@ -661,12 +659,12 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   // ── Chat panel ──
   const chatPanel = (
     <div className={wide ? 'ai-chat ai-wide' : 'ai-chat'} style={chatStyle}>
-      {isDesktop && (
+      {(compact || isDesktop) && (
         <div className="ai-bar">
-          {wide && <button type="button" className="ai-act" aria-expanded={side === 'chats'} onClick={() => setSide('chats')}>{t('ai.history')} ({conversations.length})</button>}
-          {wide && !lawyerMode && matchedLawyers.length > 0 && <button type="button" className="ai-act" aria-expanded={side === 'lawyers'} onClick={() => setSide('lawyers')}>{t('ai.matchedLawyers')} ({matchedLawyers.length})</button>}
-          {wide && <button type="button" className="ai-act" onClick={startNewConversation}>+ {t('ai.newChat')}</button>}
-          <button type="button" className="ai-act" aria-pressed={wide} onClick={toggleWide} title="Ctrl/⌘ + .">{t(wide ? 'ai.narrow' : 'ai.widen')}</button>
+          {compact && <button type="button" className="ai-act" aria-expanded={side === 'chats'} onClick={() => setSide('chats')}>{t(isPhone ? 'ai.chatsShort' : 'ai.history')} ({conversations.length})</button>}
+          {compact && !lawyerMode && matchedLawyers.length > 0 && <button type="button" className="ai-act" aria-expanded={side === 'lawyers'} onClick={() => setSide('lawyers')}>{t(isPhone ? 'ai.lawyersShort' : 'ai.matchedLawyers')} ({matchedLawyers.length})</button>}
+          {compact && <button type="button" className="ai-act" onClick={startNewConversation}>+ {t('ai.newChat')}</button>}
+          {isDesktop && <button type="button" className="ai-act" aria-pressed={wide} onClick={toggleWide} title="Ctrl/⌘ + .">{t(wide ? 'ai.narrow' : 'ai.widen')}</button>}
         </div>
       )}
       {/* Messages */}
@@ -959,17 +957,17 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {/* Voice input panel */}
         {voiceOn && (
           <div style={{
-            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '22px 14px 20px', marginBottom: 12,
+            display: 'flex', flexDirection: isPhone ? 'row' : 'column', alignItems: 'center', gap: isPhone ? 10 : 16, padding: isPhone ? '8px 12px' : '22px 14px 20px', marginBottom: 12,
             background: 'var(--card-glass)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)',
             border: '1px solid var(--card-brd)', borderRadius: 'var(--radius)', animation: 'voiceIn 0.32s cubic-bezier(.34,1.56,.64,1) both',
           }}>
-            <div style={{ position: 'relative', width: 76, height: 76, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {!isPhone && <div style={{ position: 'relative', width: 76, height: 76, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'rgba(184,149,110,0.3)', animation: 'voiceRing 1.8s ease-out infinite' }} />
               <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'rgba(184,149,110,0.3)', animation: 'voiceRing 1.8s ease-out infinite 0.9s' }} />
               <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'linear-gradient(140deg, var(--accent), var(--accent-dark))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF', animation: 'voiceGlow 1.5s ease-in-out infinite' }}>
                 <MicNoneOutlined sx={{ fontSize: 26 }} />
               </div>
-            </div>
+            </div>}
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, height: 34 }}>
               {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((b) => (
                 <span key={b} className="vbar" style={{ height: 34, animationDelay: `${b * 0.09}s` }} />
@@ -1038,7 +1036,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           </button>
         </div>
         {/* Честно о хранении: что остаётся у нас и как это стереть */}
-        <p style={{ margin: '8px 4px 0', fontSize: 11.5, lineHeight: 1.45, color: 'var(--text3)' }}>{!isPhone && <>{t('ai.keysHint')} · </>}{t('ai.storeNote')}</p>
+        {isPhone
+          ? <details className="ai-store"><summary>{t('ai.storeNote').split('. ')[0]}.</summary>{t('ai.storeNote').split('. ').slice(1).join('. ')}</details>
+          : <p style={{ margin: '8px 4px 0', fontSize: 11.5, lineHeight: 1.45, color: 'var(--text3)' }}>{t('ai.keysHint')} · {t('ai.storeNote')}</p>}
       </div>
     </div>
   );
@@ -1046,9 +1046,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   return (
     <GlassShell active={lawyerMode ? '/lawyer/ai' : '/ai-chat'} focus={wide} title={t('ai.title')} subtitle={t(lawyerMode ? 'ai.subtitleLawyer' : 'ai.subtitle')} role={role}>
       <div className="ai-page" style={containerStyle}>
-        {wide ? <Drawer anchor="right" open={Boolean(side)} onClose={() => setSide(null)} onClick={(e) => { if (e.target.closest('.ai-conv button:not(.ai-conv-del), .console-btn')) setSide(null); }}>{side === 'lawyers' ? lawyersPanel : conversationsPanel}</Drawer> : conversationsPanel}
+        {compact ? <Drawer anchor="right" open={Boolean(side)} onClose={() => setSide(null)} onClick={(e) => { if (e.target.closest('.ai-conv button:not(.ai-conv-del), .console-btn')) setSide(null); }}>{side === 'lawyers' ? lawyersPanel : conversationsPanel}</Drawer> : conversationsPanel}
         {chatPanel}
-        {!wide && !lawyerMode && lawyersPanel}
+        {!compact && !lawyerMode && lawyersPanel}
       </div>
       <AILimitUpsell
         open={showLimitUpsell}
@@ -1155,6 +1155,10 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-steps .ai-pill{margin-top:4px}
 .ai-deadline{flex-wrap:wrap}
 .ai-bar{display:flex;justify-content:flex-end;gap:20px;padding:4px 20px 0}
+@media(max-width:600px){.ai-bar{justify-content:space-between;gap:8px;padding:2px 14px 0;border-bottom:1px solid var(--border)}.ai-bar .ai-act{white-space:nowrap}}
+/* на страницах ИИ нижней командной строки нет — место под неё отдаём чату */
+@media(max-width:1023px){.screen:has(.ai-page){padding:8px 8px calc(8px + env(safe-area-inset-bottom)) !important}}
+.ai-store{margin:6px 4px 0;font-size:11.5px;line-height:1.45;color:var(--text3)}.ai-store summary{cursor:pointer;list-style:none}.ai-store summary::after{content:' ›'}.ai-store[open] summary::after{content:''}
 .ai-wide .ai-pins{margin-inline:0;padding-inline:0}
 .ai-wide .ai-message-region,.ai-wide .ai-composer{padding-inline:max(28px,calc((100% - 980px)/2)) !important}
 .ai-alldone{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:14px;color:var(--text2);animation:aiIn .35s ease both}

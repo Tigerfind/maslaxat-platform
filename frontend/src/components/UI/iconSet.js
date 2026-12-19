@@ -73,6 +73,7 @@ export const MoreTimeOutlined = svgIcon('clockPlus');
 export const MoreVertOutlined = svgIcon('moreVert');
 export const NotificationsNoneOutlined = svgIcon('bell');
 export const Person = svgIcon('user');
+export const PauseRounded = svgIcon('pause');
 export const PersonOutlined = svgIcon('user');
 export const PhoneOutlined = svgIcon('phone');
 export const PhotoCameraOutlined = svgIcon('camera');

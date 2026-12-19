@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from 'react-query';
-import { PauseRounded } from '@mui/icons-material';
-import { StopRounded, PlayArrowRounded } from '../UI/iconSet';
+import { StopRounded, PlayArrowRounded, PauseRounded } from '../UI/iconSet';
 import { toast } from 'react-toastify';
 import matterService from '../../services/matterService';
 import { useElapsed } from '../Matters/MatterCard';

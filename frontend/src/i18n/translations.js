@@ -2623,7 +2623,7 @@ const translations = {
       recording: 'Запись...',
       thinking: 'AI думает...',
       newChat: 'Новый чат',
-      history: 'История чатов',
+      history: 'История чатов', chatsShort: 'Чаты', lawyersShort: 'Юристы',
       clearHistory: 'Очистить историю',
 
       // Подсказки
@@ -2677,7 +2677,7 @@ const translations = {
       recording: 'Ёзиб олинмоқда...',
       thinking: 'AI ўйламоқда...',
       newChat: 'Янги чат',
-      history: 'Чатлар тарихи',
+      history: 'Чатлар тарихи', chatsShort: 'Чатлар', lawyersShort: 'Юристлар',
       clearHistory: 'Тарихни тозалаш',
 
       // Подсказки
@@ -2731,7 +2731,7 @@ const translations = {
       recording: 'Recording...',
       thinking: 'AI is thinking...',
       newChat: 'New chat',
-      history: 'Chat history',
+      history: 'Chat history', chatsShort: 'Chats', lawyersShort: 'Lawyers',
       clearHistory: 'Clear history',
 
       // Подсказки

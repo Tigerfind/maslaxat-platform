@@ -436,7 +436,7 @@ const LawyersPageGlass = () => {
         })}
         {activeSpecs.length > 6 && (
           <button type="button" className="thread-action" aria-expanded={allSpecs} onClick={() => setAllSpecs((v) => !v)} style={{ alignSelf: 'flex-start', marginLeft: 12 }}>
-            {allSpecs ? t('lawyers.specsLess') : t('lawyers.specsMore', { n: activeSpecs.length - 6 })}
+            {allSpecs ? t('lawyers.specsLess') : t('lawyers.specsMore').replace('{n}', activeSpecs.length - 6)}
           </button>
         )}
       </div>
