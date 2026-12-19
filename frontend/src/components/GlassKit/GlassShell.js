@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import Icon from '../UI/Icon';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { Drawer, useMediaQuery } from '@mui/material';
@@ -14,10 +15,10 @@ import {
   SettingsOutlined,
   HelpOutlineOutlined,
   LogoutOutlined,
-  DarkModeOutlined,
-  LightModeOutlined,
-  MenuOutlined,
-  SearchOutlined,
+
+
+
+
   AccountBalanceWalletOutlined,
   EventNoteOutlined, CalculateOutlined, DifferenceOutlined, EditNoteOutlined,
   FolderSharedOutlined,
@@ -45,15 +46,12 @@ export const NAV = {
     { key: '/dashboard', tKey: 'nav.overview', icon: <GridViewOutlined sx={{ fontSize: 20 }} /> },
     { key: '/ai-chat', tKey: 'nav.aiChat', icon: <AutoAwesomeOutlined sx={{ fontSize: 20 }} /> },
     { key: '/lawyers', tKey: 'nav.findLawyer', icon: <GavelOutlined sx={{ fontSize: 20 }} /> },
+    { key: '/calc', tKey: 'nav.groupTools', icon: <CalculateOutlined sx={{ fontSize: 20 }} /> },
     { key: '/cases', after: 'case', group: 'nav.groupCase', tKey: 'nav.cases', icon: <FolderSharedOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/deadlines', after: 'case', tKey: 'nav.deadlines', icon: <EventNoteOutlined sx={{ fontSize: 20 }} /> },
     { key: '/documents', tKey: 'nav.documents', icon: <DescriptionOutlined sx={{ fontSize: 20 }} /> },
     { key: '/payments', after: 'lawyer', tKey: 'nav.payments', icon: <ReceiptLongOutlined sx={{ fontSize: 20 }} /> },
     { key: '/consultations', after: 'lawyer', group: 'nav.groupLawyer', tKey: 'nav.consultations', icon: <CalendarMonthOutlined sx={{ fontSize: 20 }} /> },
     { key: '/messages', after: 'lawyer', tKey: 'nav.messages', icon: <ForumOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/my-lawyers', after: 'lawyer', tKey: 'nav.myLawyers', icon: <GavelOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/calc', group: 'nav.groupTools', tKey: 'nav.calc', icon: <CalculateOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/compare', tKey: 'nav.compare', icon: <DifferenceOutlined sx={{ fontSize: 20 }} /> },
   ],
   lawyer: [
     { key: '/lawyer/dashboard', group: 'nav.groupWork', tKey: 'nav.dashboard', icon: <GridViewOutlined sx={{ fontSize: 20 }} /> },
@@ -128,6 +126,21 @@ const navHoverOut = (e, active) => {
 };
 
 // Что видно в меню: у клиента пункты с after скрыты, пока ступень не открыта; страница, на которой человек стоит, видна всегда
+// У клиента пункт меню — раздел, а соседние страницы стоят вкладками внутри него: [путь, подпись, ступень клиента].
+export const SUBTABS = {
+  '/cases': [['/cases', 'nav.cases'], ['/deadlines', 'nav.deadlines', 'case']],
+  '/lawyers': [['/lawyers', 'nav.findLawyer'], ['/my-lawyers', 'nav.myLawyers', 'lawyer']],
+  '/calc': [['/calc', 'nav.calc'], ['/compare', 'nav.compare']],
+};
+export const sectionOf = (role, key) => (role === 'client' && Object.keys(SUBTABS).find((p) => SUBTABS[p].some(([k]) => k === key))) || key;
+export const tabsFor = (role, stage = {}, pageKey) => {
+  const tabs = role === 'client' ? (SUBTABS[sectionOf(role, pageKey)] || []).filter(([k, , after]) => !after || stage[after] || k === pageKey) : [];
+  return tabs.length > 1 ? tabs : [];
+};
+
+// командная строка находит и страницы-вкладки, которых нет в меню
+const CLIENT_CMD = [...NAV.client, ...Object.values(SUBTABS).flatMap((tabs) => tabs.slice(1).map(([key, tKey]) => ({ key, tKey })))];
+
 export const menuFor = (role, stage = {}, activeKey) => {
   const items = NAV[role] || NAV.client;
   return role === 'client' ? items.filter((n) => !n.after || stage[n.after] || n.key === activeKey) : items;
@@ -165,7 +178,8 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
     return () => link.setAttribute('href', was);
   }, [role]);
   useEffect(() => { document.documentElement.setAttribute('data-role', role); }, [role]);
-  const activeKey = active || location.pathname;
+  const pageKey = active || location.pathname;
+  const activeKey = sectionOf(role, pageKey);
 
   // Клиент начинает с короткого меню: вопрос ИИ, документы, инструменты. Разделы дела и юриста появляются по мере надобности.
   const [stage, setStage] = useState(() => readStage(user?.id));
@@ -291,7 +305,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
           <div className="glass-shell-title" style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: 1 }}>
             {!wideNav && (
               <button onClick={() => setDrawerOpen(true)} aria-label={t('nav.menu')} aria-expanded={drawerOpen} aria-controls="glass-shell-navigation" style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 'var(--radius)', border: '1px solid var(--border)', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text2)', cursor: 'pointer' }}>
-                <MenuOutlined />
+                <Icon name="menu" size={22} />
               </button>
             )}
             <div style={{ minWidth: 0 }}>
@@ -301,9 +315,9 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
           </div>
           <div className="glass-shell-actions" style={{ display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
             <button className="glass-shell-theme" onClick={toggleDark} aria-label={t('nav.theme')} aria-pressed={dark} title={t('nav.theme')} style={{ width: 44, height: 44, borderRadius: 'var(--radius)', border: '1px solid var(--border)', background: 'var(--card-glass)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text2)', cursor: 'pointer' }}>
-              {dark ? <LightModeOutlined sx={{ fontSize: 19 }} /> : <DarkModeOutlined sx={{ fontSize: 19 }} />}
+              <Icon name={dark ? 'sun' : 'moon'} size={19} />
             </button>
-            {isDesktop && <button type="button" className="cmd-key" onClick={openCmd} aria-label={t('cmd.title')}><SearchOutlined sx={{ fontSize: 18 }} />{t('cmd.find')}<kbd>Ctrl K</kbd></button>}
+            {isDesktop && <button type="button" className="cmd-key" onClick={openCmd} aria-label={t('cmd.title')}><Icon name="search" size={18} />{t('cmd.find')}<kbd>Ctrl K</kbd></button>}
             {isDesktop && <LanguageSwitcher variant="dropdown" />}
             {role === 'lawyer' && !['/lawyer/matters', '/lawyer/dashboard'].includes(activeKey) && <RunningTimer />}
             <NotificationCenter />
@@ -317,13 +331,18 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
 
         {/* SCROLLABLE CONTENT */}
         <main className="screen" aria-label={title} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', padding: '28px 32px 48px' }}>
+          {tabsFor(role, stage, pageKey).length > 0 && (
+            <div className="console-tabs" role="tablist" style={{ maxWidth: 1180, margin: '0 auto 16px' }}>
+              {tabsFor(role, stage, pageKey).map(([key, tKey]) => <button key={key} type="button" role="tab" className="console-tab" aria-selected={key === pageKey} onClick={() => go(key)}>{t(tKey)}</button>)}
+            </div>
+          )}
           {children}
         </main>
       </div>
 
       {(isDesktop || role === 'admin') && <SupportFAB />}
       {role === 'admin' && <MobileBottomNav />}
-      <CommandBar role={role} navItems={navItems} activeKey={activeKey} open={cmdOpen} onOpen={openCmd} onClose={() => setCmdOpen(false)} bar={role !== 'admin' && !/\/ai/.test(activeKey || '')} />
+      <CommandBar role={role} navItems={role === 'client' ? CLIENT_CMD : navItems} activeKey={pageKey} open={cmdOpen} onOpen={openCmd} onClose={() => setCmdOpen(false)} bar={role !== 'admin' && !/\/ai/.test(pageKey || '')} />
 
       {/* На мобиле оставляем место под фиксированную нижнюю панель (MobileBottomNav ~64px),
           чтобы последний ряд контента не уходил под неё. */}

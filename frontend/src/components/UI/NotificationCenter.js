@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import Icon from './Icon';
 import {
   IconButton,
   Badge,
@@ -6,7 +7,6 @@ import {
   Popper,
   Fade,
 } from '@mui/material';
-import { Notifications, NotificationsNone } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import io from 'socket.io-client';
@@ -215,7 +215,7 @@ const NotificationCenter = ({ sx = {} }) => {
             },
           }}
         >
-          {unreadCount > 0 ? <Notifications sx={{ fontSize: 20 }} /> : <NotificationsNone sx={{ fontSize: 20 }} />}
+          <Icon name="bell" size={unreadCount > 0 ? 20 : 19} />
         </Badge>
       </IconButton>
 

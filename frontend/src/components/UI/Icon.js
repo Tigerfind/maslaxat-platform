@@ -1,0 +1,95 @@
+import React from 'react';
+import { SvgIcon } from '@mui/material';
+
+
+/**
+ * Свои значки (манера «Срез с ромбом», выбрана владельцем 19.12.2026): сетка 24, линия 1,5, углы срезаны под 45°,
+ * в значке одна деталь — бронзовый ромб из знака. Меньше 20 px ромб сливается в точку, поэтому там его нет.
+ * Новый значок рисовать по тем же правилам; там, где действие понятнее словом, значок не нужен.
+ */
+const oct = (cx, cy, r) => {
+  const k = r * 0.4142;
+  return `M${cx - k} ${cy - r}L${cx + k} ${cy - r}L${cx + r} ${cy - k}L${cx + r} ${cy + k}L${cx + k} ${cy + r}L${cx - k} ${cy + r}L${cx - r} ${cy + k}L${cx - r} ${cy - k}Z`;
+};
+
+// имя: [контур, ромб [x, y, полуразмер] или null, контур для размера без ромба (если отличается)]
+export const ICONS = {
+  search: [`${oct(10.5, 10.5, 6)}M15.2 15.2L20 20`, [10.5, 10.5, 1.6]],
+  menu: ['M4 7H20M4 12H20M4 17H12.5', [16.5, 17, 1.8], 'M4 7H20M4 12H20M4 17H14'],
+  close: ['M6 6L18 18M18 6L6 18', null],
+  bell: ['M4.5 17H19.5M7 17V10.5L10 6H14L17 10.5V17', [12, 20, 1.7], 'M4.5 17H19.5M7 17V10.5L10 6H14L17 10.5V17M10.5 20H13.5'],
+  document: ['M6 3.5H14L18 7.5V20.5H6ZM12.5 12H15M9 16H13', [9.6, 12, 1.5], 'M6 3.5H14L18 7.5V20.5H6ZM9 12H15M9 16H13'],
+  upload: ['M12 15V4.5M7.5 9L12 4.5L16.5 9M5 15.5V19.5H19V15.5', null],
+  download: ['M12 4V14M7.5 9.5L12 14L16.5 9.5M5 16V19.5H19V16', null],
+  heart: ['M12 20L4.5 12.5V8.5L7.5 5.5H9.5L12 8L14.5 5.5H16.5L19.5 8.5V12.5Z', null],
+  chat: ['M4.5 5.5H19.5V16.5H11L7 20V16.5H4.5Z', [12, 11, 1.8]],
+  video: ['M3.5 7H15V17H3.5ZM15 10.5L20.5 7.5V16.5L15 13.5', [9.2, 12, 1.7]],
+  calendar: ['M4.5 6H19.5V19.5H4.5ZM4.5 10H19.5M8.5 3.5V7M15.5 3.5V7', [12, 15, 1.8]],
+  clock: [`${oct(12, 12, 8)}M12 7.5V12`, [14.6, 13.8, 1.6], `${oct(12, 12, 8)}M12 7.5V12L15 14`],
+  moon: ['M19 14.5A7.5 7.5 0 1 1 9.5 5A6 6 0 0 0 19 14.5Z', null],
+  sun: [`${oct(12, 12, 3.6)}M12 3V5M12 19V21M3 12H5M19 12H21M5.6 5.6L7 7M17 17L18.4 18.4M5.6 18.4L7 17M17 7L18.4 5.6`, null],
+  globe: [`${oct(12, 12, 8)}M4 12H20M12 4L9 8V16L12 20M12 4L15 8V16L12 20`, null],
+  help: [`${oct(12, 12, 8)}M9.5 9.5L11 8H13L14.5 9.5V11L12 13V14`, [12, 16.8, 1.3], `${oct(12, 12, 8)}M9.5 9.5L11 8H13L14.5 9.5V11L12 13V14M12 16.3V17.3`],
+  more: ['M4.5 12H6.5M17.5 12H19.5', [12, 12, 1.6], 'M4.5 12H6.5M11 12H13M17.5 12H19.5'],
+  eye: ['M2.5 12L7 7H17L21.5 12L17 17H7Z', [12, 12, 2.2], 'M2.5 12L7 7H17L21.5 12L17 17H7ZM11 12H13'],
+  trash: ['M5 7H19M9.5 7V4.5H14.5V7M7 7V20H17V7M10.5 11V16M13.5 11V16', null],
+  folder: ['M3.5 6H9.5L11.5 8.5H20.5V18.5H3.5Z', null],
+  link: ['M10 14L14 10M8.5 11L6 13.5V16L8 18H10.5L13 15.5M15.5 13L18 10.5V8L16 6H13.5L11 8.5', null],
+  phone: ['M5 4.5H9L10.5 9L8.5 10.5L13.5 15.5L15 13.5L19.5 15V19L17.5 19.5L10 16.5L5.5 9Z', null],
+  check: ['M5 12.5L10 17.5L19 7', null],
+  plus: ['M12 5V19M5 12H19', null],
+  edit: ['M5 19V15.5L15.5 5L19 8.5L8.5 19ZM13 7.5L16.5 11', null],
+  chevron: ['M6 9.5L12 15.5L18 9.5', null],
+  clip: ['M16 8V16L13.5 18.5H10.5L8 16V7L10 5H12.5L14 6.5V15L12.5 16L11 15V8', null],
+  mic: ['M9.5 5L11 3.5H13L14.5 5V12L13 13.5H11L9.5 12ZM6.5 11V12.5L9.5 16H14.5L17.5 12.5V11M12 16V20', null],
+  send: ['M4 12L20 4.5L16 19.5L11.5 13.5ZM11.5 13.5L20 4.5', null],
+  star: ['M12 3.5L14.5 9L20.5 9.8L16 14L17.2 20L12 17L6.8 20L8 14L3.5 9.8L9.5 9Z', null],
+  settings: ['M4 8H7M11 8H20M4 16H13M17 16H20M7.5 8L9 6.5L10.5 8L9 9.5ZM13.5 16L15 14.5L16.5 16L15 17.5Z', null],
+  user: [`${oct(12, 8.5, 4)}M4.5 20V18L8 15H16L19.5 18V20`, null],
+  archive: ['M4 5H20V9H4ZM5.5 9V19.5H18.5V9M10 13H14', null],
+  refresh: ['M19 12L16.5 17L12 19L7.5 17L5 12L7.5 7L12 5L16 6.5M16.5 3V7H12.5', null],
+  back: ['M19 12H5M11 6L5 12L11 18', null],
+  up: ['M12 19V5M6 11L12 5L18 11', null],
+  down: ['M12 5V19M6 13L12 19L18 13', null],
+  stop: ['M7 7H17V17H7Z', null],
+  gavel: ['M12 3L15 6L9 12L6 9ZM12.5 8.5L20 16L18 18L10.5 10.5M4 20.5H13', null],
+  lock: ['M6 11H18V20H6ZM8.5 11V7.5L10.5 5H13.5L15.5 7.5V11', [12, 15.5, 1.5], 'M6 11H18V20H6ZM8.5 11V7.5L10.5 5H13.5L15.5 7.5V11M12 14.5V16.5'],
+  pin: ['M12 21L6 13V8.5L9 5H15L18 8.5V13Z', [12, 10, 1.8], 'M12 21L6 13V8.5L9 5H15L18 8.5V13ZM11 10H13'],
+  warning: ['M12 4L21 19.5H3ZM12 10V14.5M12 16.8V17.6', null],
+  mail: ['M3.5 6H20.5V18H3.5ZM3.5 6.5L12 13L20.5 6.5', null],
+  camera: ['M3.5 8H7.5L9.5 5.5H14.5L16.5 8H20.5V18.5H3.5Z', [12, 13, 2.4], `M3.5 8H7.5L9.5 5.5H14.5L16.5 8H20.5V18.5H3.5Z${oct(12, 13, 2.6)}`],
+  gift: ['M4 9H20V12.5H4ZM5.5 12.5V20H18.5V12.5M12 9V20M12 9L9 5.5H7.5L7 7L9 9M12 9L15 5.5H16.5L17 7L15 9', null],
+  copy: ['M8 8H19V20H8ZM5 16V4H16', null],
+};
+ICONS.heartFull = ICONS.heart;
+ICONS.starFull = ICONS.star;
+
+const paths = (name, withAcc) => {
+  const [withAccent, acc, plain] = ICONS[name] || ICONS.more;
+  const showAcc = acc && withAcc;
+  return (
+    <>
+      <path fill={name.endsWith('Full') ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="miter" d={showAcc ? withAccent : (plain || withAccent)} />
+      {showAcc && <path className="icon-acc" d={`M${acc[0]} ${acc[1] - acc[2]}L${acc[0] + acc[2]} ${acc[1]}L${acc[0]} ${acc[1] + acc[2]}L${acc[0] - acc[2]} ${acc[1]}Z`} />}
+    </>
+  );
+};
+
+const Icon = ({ name, size = 20, style, ...rest }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0, ...style }} {...rest}>
+    {paths(name, size >= 20)}
+  </svg>
+);
+
+// Замена значка Material на том же месте: те же sx, fontSize и color. Набор имён — в iconSet.js.
+export const svgIcon = (name) => {
+  const C = React.forwardRef(({ sx, fontSize, ...rest }, ref) => {
+    const px = typeof sx?.fontSize === 'number' ? sx.fontSize : fontSize === 'small' ? 18 : 24;
+    return <SvgIcon ref={ref} sx={sx} fontSize={fontSize} {...rest}>{paths(name, px >= 20)}</SvgIcon>;
+  });
+  C.displayName = `Icon(${name})`;
+  C.muiName = 'SvgIcon';
+  return C;
+};
+
+export default Icon;

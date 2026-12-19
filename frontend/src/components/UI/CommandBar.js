@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import Icon from './Icon';
 import { useNavigate } from 'react-router-dom';
 import { Dialog } from '@mui/material';
-import { SearchOutlined, ForumOutlined, TimerOutlined, AutoAwesomeOutlined, EventNoteOutlined, SettingsOutlined, HelpOutlineOutlined, PersonOutlined } from '@mui/icons-material';
 import { useTranslation } from '../../i18n';
 import { matchClients, parseCommand } from './commandParse';
 import matterService from '../../services/matterService';
 
 const QUICK = {
-  client: { path: '/messages', tKey: 'nav.messages', icon: <ForumOutlined sx={{ fontSize: 22 }} /> },
-  lawyer: { path: '/lawyer/matters', tKey: 'nav.matters', icon: <TimerOutlined sx={{ fontSize: 22 }} /> },
+  client: { path: '/messages', tKey: 'nav.messages', icon: <Icon name="chat" size={22} /> },
+  lawyer: { path: '/lawyer/matters', tKey: 'nav.matters', icon: <Icon name="clock" size={22} /> },
 };
 
 /**
@@ -35,18 +35,18 @@ const CommandBar = ({ role, navItems, activeKey, open, onOpen, onClose, bar }) =
     const text = query.trim();
     const places = [
       ...navItems.map((n) => ({ id: n.key, label: t(n.tKey), icon: n.icon, run: () => navigate(n.key), current: n.key === activeKey })),
-      { id: '/settings', label: t('nav.settings'), icon: <SettingsOutlined sx={{ fontSize: 20 }} />, run: () => navigate('/settings') },
-      ...(role === 'admin' ? [] : [{ id: '/help', label: t('nav.support'), icon: <HelpOutlineOutlined sx={{ fontSize: 20 }} />, run: () => navigate('/help') }]),
+      { id: '/settings', label: t('nav.settings'), icon: <Icon name="settings" />, run: () => navigate('/settings') },
+      ...(role === 'admin' ? [] : [{ id: '/help', label: t('nav.support'), icon: <Icon name="help" />, run: () => navigate('/help') }]),
     ].filter((p) => !text || p.label.toLowerCase().includes(text.toLowerCase()));
     const deadline = role === 'lawyer' && parseCommand(text);
     const { named, found } = role === 'lawyer' && !deadline ? matchClients(text, clients) : { found: [] };
-    const reports = found.map((c) => ({ id: `client-${c.id}`, label: t('cmd.report', { name: c.name }), icon: <PersonOutlined sx={{ fontSize: 20 }} />, run: () => navigate(`/lawyer/clients/${c.id}`) }));
+    const reports = found.map((c) => ({ id: `client-${c.id}`, label: t('cmd.report', { name: c.name }), icon: <Icon name="user" />, run: () => navigate(`/lawyer/clients/${c.id}`) }));
     return [
       ...(named ? reports : []),
-      ...(deadline ? [{ id: 'deadline', label: t('cmd.setDeadline', { title: deadline.title, day: deadline.day.split('-').reverse().join('.') }), icon: <EventNoteOutlined sx={{ fontSize: 20 }} />, run: () => navigate('/lawyer/deadlines', { state: { prefill: deadline } }) }] : []),
+      ...(deadline ? [{ id: 'deadline', label: t('cmd.setDeadline', { title: deadline.title, day: deadline.day.split('-').reverse().join('.') }), icon: <Icon name="calendar" />, run: () => navigate('/lawyer/deadlines', { state: { prefill: deadline } }) }] : []),
       ...places,
       ...(named ? [] : reports),
-      ...(role === 'client' && text ? [{ id: 'ask', label: t('cmd.ask', { text }), icon: <AutoAwesomeOutlined sx={{ fontSize: 20 }} />, run: () => navigate('/ai-chat', { state: { autoSend: text } }) }] : []),
+      ...(role === 'client' && text ? [{ id: 'ask', label: t('cmd.ask', { text }), icon: <Icon name="send" />, run: () => navigate('/ai-chat', { state: { autoSend: text } }) }] : []),
     ];
   }, [query, navItems, activeKey, role, t, navigate, clients]);
 
@@ -63,7 +63,7 @@ const CommandBar = ({ role, navItems, activeKey, open, onOpen, onClose, bar }) =
     {bar && quick && (
       <nav className="cmdbar" aria-label={t('nav.mobileNavigation')} data-testid="mobile-bottom-nav">
         <button type="button" className="cmdbar-pill" onClick={onOpen} aria-haspopup="dialog">
-          <SearchOutlined sx={{ fontSize: 20 }} /><span>{hint}</span>
+          <Icon name="search" /><span>{hint}</span>
         </button>
         <button type="button" className="cmdbar-quick" onClick={() => navigate(quick.path)} aria-label={t(quick.tKey)} aria-current={activeKey === quick.path ? 'page' : undefined}>
           {quick.icon}
@@ -74,7 +74,7 @@ const CommandBar = ({ role, navItems, activeKey, open, onOpen, onClose, bar }) =
       sx={{ '& .MuiDialog-container': { alignItems: 'flex-start' } }}
       PaperProps={{ className: 'cmd-paper' }}>
       <div className="cmd-input">
-        <SearchOutlined sx={{ fontSize: 20 }} />
+        <Icon name="search" />
         <input autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setPicked(0); }} onKeyDown={onKeyDown}
           placeholder={hint} aria-label={t('cmd.title')} role="combobox" aria-expanded="true" aria-controls="cmd-list"
           aria-activedescendant={rows[picked] ? `cmd-${rows[picked].id}` : undefined} />
