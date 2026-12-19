@@ -91,6 +91,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const [convSearch, setConvSearch] = useState('');
   const [currentConversationId, setCurrentConversationId] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [cited, setCited] = useState(null); // какая статья последнего ответа открыта справа по ярлыку
+  const [sideTab, setSideTab] = useState('lawyers'); // правая колонка после ответа: юристы или статьи закона
   const [stage, setStage] = useState(null); // этап работы ИИ, если сервер его сообщает
   const inputRef = useRef(null);
   const [find, setFind] = useState(''); // поиск по тексту открытой беседы
@@ -608,14 +610,33 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   );
 
   // Пока ответ пишется, на большом экране найденные статьи стоят справа: закон и черновик видны одновременно.
+  // После ответа они остаются там же вкладкой рядом с юристами — к тексту статьи можно вернуться, не листая ленту.
   const lawsLive = !compact && isLoading && stage?.sources?.length > 0;
-  const lawsPanel = lawsLive && (
+  const lastLaws = (!compact && [...messages].reverse().find((m) => !m.isUser && !m.isError)?.sources?.filter((x) => x.text && !x.missing)) || [];
+  // Ярлык «ст. N» в последнем ответе на большом экране открывает статью справа, рядом с текстом; иначе — в блоке законов под ответом.
+  const citeTo = (n, index) => {
+    const at = lastLaws.findIndex((x) => lawNumber(x.ref) === n);
+    if (at < 0 || messages.slice(index + 1).some((m) => !m.isUser && !m.isError)) return openLaw(n, index);
+    setSideTab('laws');
+    setCited({ at, of: messages.length, n: (cited?.n || 0) + 1 }); // of — к какому ответу относится, n — повторное нажатие снова открывает
+  };
+  const sideTabs = !lawyerMode && !lawsLive && lastLaws.length > 0 && (
+    <div className="console-tabs" style={{ margin: 0, padding: '6px 12px 0', borderBottom: '1px solid var(--border)' }}>
+      {[['lawyers', t('ai.matchedLawyers')], ['laws', t('ai.lawsCount', { n: lastLaws.length })]].map(([k, label]) => (
+        <button key={k} type="button" className="console-tab" aria-pressed={sideTab === k} onClick={() => setSideTab(k)}>{label}</button>
+      ))}
+    </div>
+  );
+  const lawsShown = lawsLive ? stage.sources : (lastLaws.length > 0 && (lawyerMode || sideTab === 'laws') ? lastLaws : null);
+  const lawsPanel = lawsShown && (
     <div className="ai-laws-live" style={{ ...glassPanel, gridColumn: 2, gridRow: 2, minHeight: 0 }}>
-      <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border)' }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{t('ai.lawsTitle')}</div>
-        <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3 }}>{t('ai.foundLaws', { n: stage.sources.length })}</div>
-      </div>
-      <div style={{ flex: 1, overflowY: 'auto', padding: '14px 20px' }}><Found sources={stage.sources} /></div>
+      {sideTabs || (
+        <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border)' }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{t('ai.lawsTitle')}</div>
+          <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3 }}>{lawsLive ? t('ai.foundLaws', { n: lawsShown.length }) : t('ai.lawsCount', { n: lawsShown.length })}</div>
+        </div>
+      )}
+      <div style={{ flex: 1, overflowY: 'auto', padding: '14px 20px' }}><Found key={lawsLive ? 'live' : `${messages.length}:${cited?.n}`} sources={lawsShown} openAt={!lawsLive && cited?.of === messages.length ? cited.at : null} /></div>
     </div>
   );
 
@@ -623,10 +644,11 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const lawyersPanel = (
     <div style={lawyersStyle}>
       {<>
+      {sideTabs}
       <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border)' }}>
-        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: 'var(--text)' }}>
+        {!sideTabs && <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: 'var(--text)' }}>
           {t('ai.matchedLawyers')}
-        </div>
+        </div>}
         <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3 }}>
           {currentCategory ? `${t('ai.topicPrefix')} «${specLabel(t, currentCategory)}»` : t('ai.askToMatch')}
         </div>
@@ -810,7 +832,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     {(m.trace || m.blocks?.trace) && <Trace trace={m.trace || m.blocks.trace} />}
                     {(() => {
                       const shaped = shapeAnswer(m.text, sources);
-                      const props = { text: radarWords(shaped, t('ai.radar')), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => openLaw(n, index) };
+                      const props = { text: radarWords(shaped, t('ai.radar')), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => citeTo(n, index) };
                       return m.live
                         ? <LiveText {...props} onDone={() => setMessages((list) => list.map((x) => (x === m ? { ...x, live: false } : x)))} />
                         : (() => {

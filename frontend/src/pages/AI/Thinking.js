@@ -26,9 +26,9 @@ export const lexUrl = (url) => (/^https:\/\/(www\.)?lex\.uz\//.test(url || '') ?
  * Найденные статьи. Со статьёй, у которой пришёл текст, строка — кнопка: раскрывает текст на месте, одна за раз, Esc закрывает.
  * Без текста (старый сервер) строка остаётся текстом. На телефоне четыре строки и «ещё N».
  */
-export function Found({ sources }) {
+export function Found({ sources, openAt = null }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(openAt); // openAt — статья, на которую сослались в ответе: открыта сразу
   const [all, setAll] = useState(false);
   return (
     <ul className={all ? 'ai-found all' : 'ai-found'} onKeyDown={(e) => { if (e.key === 'Escape' && open != null) { e.stopPropagation(); setOpen(null); } }}>
