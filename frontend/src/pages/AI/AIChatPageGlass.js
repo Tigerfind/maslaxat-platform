@@ -518,6 +518,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         >
           + {t('ai.newChat')}
         </button>
+        {messages.length > 0 && (
+          <button type="button" className="thread-action" style={{ display: 'block', margin: '10px auto 0' }} onClick={() => window.print()}>{t('ai.savePdf')}</button>
+        )}
         {conversations.length > 3 && (
           <input
             value={convSearch}
@@ -648,9 +651,11 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 
   // ── Chat panel ──
   const chatPanel = (
-    <div style={chatStyle}>
+    <div className="ai-chat" style={chatStyle}>
       {/* Messages */}
-      <div className="ai-message-region" style={{ flex: 1, overflowY: 'auto', padding: 28, display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div className="ai-message-region print-sheet" style={{ flex: 1, overflowY: 'auto', padding: 28, display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {/* шапка листа при сохранении беседы в PDF */}
+        <p className="print-only" style={{ margin: 0, fontSize: 12 }}>eMaslaXat · {t('ai.title')} · {new Date().toLocaleDateString(document.documentElement.lang || 'ru')} · {t('ai.cautionText')}</p>
         {capabilities?.ai === false && (
           <div role="status" style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(196,163,90,0.14)', color: 'var(--text2)', fontSize: 13 }}>
             {t('ai.serviceUnavailable')}
@@ -765,7 +770,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 {!m.live && m.savedFiles > 0 && <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--text2)' }}>{t('ai.filesSaved', { n: m.savedFiles })}</p>}
                 {!m.isError && !m.live && m.category && <p style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.5, color: 'var(--text3)' }}>{t('ai.cautionText')}</p>}
                 {!m.isError && !m.live && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14, paddingTop: 13, borderTop: '1px dashed var(--border)' }}>
+                  <div className="ai-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14, paddingTop: 13, borderTop: '1px dashed var(--border)' }}>
                     {m.category && !lawyerMode && (
                       <button
                         onClick={() => handleBookByTopic(m.category)}
@@ -977,7 +982,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 
   return (
     <GlassShell active={lawyerMode ? '/lawyer/ai' : '/ai-chat'} title={t('ai.title')} subtitle={t(lawyerMode ? 'ai.subtitleLawyer' : 'ai.subtitle')} role={role}>
-      <div style={containerStyle}>
+      <div className="ai-page" style={containerStyle}>
         {conversationsPanel}
         {chatPanel}
         {!lawyerMode && lawyersPanel}
@@ -1001,7 +1006,15 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       <style>{`
 :root:root .glass-shell-sheet textarea.ai-input{border-radius:0;padding:8px 2px !important;background:none !important;border:0 !important;box-shadow:none !important}
 .ai-pill{display:inline-flex;align-items:center;font:inherit;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:20px;padding:6px 13px;cursor:pointer}
-.ai-pins{position:sticky;top:0;z-index:2;display:grid;gap:2px;padding:6px 0 8px;background:var(--surface);border-bottom:1px solid var(--border)}
+@media print{
+.ai-page{display:block !important;height:auto !important}
+.ai-page>*:not(.ai-chat){display:none !important}
+.ai-chat{display:block !important;height:auto !important;overflow:visible !important;border:0 !important;background:none !important;box-shadow:none !important}
+.ai-message-region{display:block !important;overflow:visible !important;padding:0 !important}
+.ai-composer,.ai-pins,.ai-guide,.ai-actions,.ai-thinking,.ai-msg button:not(.law-cite){display:none !important}
+.ai-msg{max-width:100% !important;margin:0 0 14px;break-inside:avoid}
+}
+.ai-pins{position:sticky;top:-28px;margin:-28px -28px 0;z-index:2;display:grid;gap:2px;padding:8px 28px;background:var(--surface);border-bottom:1px solid var(--border)}
 .ai-pins button{font:inherit;font-size:12.5px;text-align:left;color:var(--text2);background:none;border:0;border-left:2px solid var(--accent);padding:3px 0 3px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ai-pins button:hover{color:var(--text)}
 .ai-rate{display:inline-flex;gap:14px;margin-left:auto}
@@ -1028,7 +1041,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-answer ol li{margin:4px 0;padding-left:2px}
 .ai-answer ol li::marker{color:var(--accent-dark);font-weight:600}
 textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:600px){.ai-thinking{max-width:100%}.ai-thinking ol{flex-direction:column}.ai-thinking li+li::before{content:none}}
+@media(max-width:600px){.ai-pins{top:-14px;margin:-14px -10px 0;padding:6px 10px}.ai-thinking{max-width:100%}.ai-thinking ol{flex-direction:column}.ai-thinking li+li::before{content:none}}
 @media(prefers-reduced-motion:reduce){.ai-knot,.ai-caret{animation:none}}
 .ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}}`}</style>
     </GlassShell>
