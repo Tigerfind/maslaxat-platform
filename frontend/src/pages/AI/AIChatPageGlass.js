@@ -1043,13 +1043,13 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-rate button:hover{color:var(--text)}
 .ai-rate button[aria-pressed="true"]{color:var(--accent-dark);font-weight:600;border-bottom-color:var(--accent)}
 .ai-field:focus-within{border-color:var(--accent) !important}
-.ai-thinking{align-self:flex-start;display:flex;gap:12px;width:min(580px,100%);padding:4px 0}
+.ai-thinking{align-self:flex-start;display:flex;gap:12px;width:min(660px,100%);padding:4px 0}
 .ai-thinking p{margin:0;font-size:14px;color:var(--text)}
 .ai-thinking p span{color:var(--text2)}
 .ai-thinking time{margin-left:10px;font-variant-numeric:tabular-nums;color:var(--text3);font-size:13px}
 .ai-thinking>div{flex:1;min-width:0}
 .ai-thinking p b{display:inline-block;animation:aiIn .35s ease both}
-.ai-thinking .thread-stages{margin:10px 0 8px;max-width:520px}
+.ai-thinking .thread-stages{margin:10px 0 8px}
 .ai-thinking .thread-stages>li{font-size:12.5px}
 .ai-thinking .thread-stages>.now:not(:last-child)::after{border-top-color:transparent}
 .ai-thinking .thread-stages>.now:not(:last-child){background:linear-gradient(var(--accent),var(--accent)) no-repeat 26px 12px/0 1.5px,repeating-linear-gradient(90deg,var(--border-strong) 0 4px,transparent 4px 8px) no-repeat 26px 12px/calc(100% - 26px) 1.5px;animation:aiPull 1.8s cubic-bezier(.6,0,.3,1) infinite}
