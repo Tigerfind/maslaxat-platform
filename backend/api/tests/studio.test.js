@@ -1,5 +1,7 @@
 // Наш ИИ на Mac Studio: модель подставная, проверяем то, что делает код вокруг неё.
 const mockStudio = { aiReady: () => true, lawsReady: () => false, chat: jest.fn(), json: jest.fn(), readScan: jest.fn() };
+const mockClaude = jest.fn();
+jest.mock('@anthropic-ai/sdk', () => jest.fn(() => ({ beta: { messages: { create: mockClaude } } })));
 jest.mock('../src/services/studio', () => ({ ...jest.requireActual('../src/services/studio'), ...mockStudio }));
 
 const request = require('supertest');
@@ -82,6 +84,20 @@ test('узбекский ответ: ссылки переживают пере�
   const stages = [];
   expect((await legalAi.ask({ question: "Meni ishdan haydashdi, nima qilaman?", onStage: (stage) => stages.push(stage) })).reply).toBe("Ishdan bo'shatish noqonuniy (ст. 161 ТК РУз).");
   expect(stages).toEqual(['search', 'search', 'write', 'check', 'translate']);
+});
+
+test('с ключом Claude перевод делает он; при его сбое — наша модель', async () => {
+  process.env.ANTHROPIC_API_KEY = 'test-key';
+  try {
+    mockStudio.chat.mockResolvedValueOnce('Увольнение незаконно (ст. 161 ТК РУз).');
+    mockClaude.mockResolvedValueOnce({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Ишдан бўшатиш ноқонуний ([[1]]).' }] });
+    expect((await legalAi.ask({ question: 'Мени ишдан ҳайдашди, нима қиламан?' })).reply).toBe('Ишдан бўшатиш ноқонуний (ст. 161 ТК РУз).');
+    expect(mockClaude.mock.calls[0][0].messages[0].content).not.toContain('ҳайдашди'); // вопрос человека наружу не уходит
+
+    mockStudio.chat.mockReset().mockResolvedValueOnce('Увольнение незаконно (ст. 161 ТК РУз).').mockResolvedValueOnce("Noqonuniy ([[1]]).");
+    mockClaude.mockRejectedValueOnce(new Error('нет сети'));
+    expect((await legalAi.ask({ question: "Meni ishdan haydashdi, nima qilaman?" })).reply).toBe('Noqonuniy (ст. 161 ТК РУз).');
+  } finally { process.env.ANTHROPIC_API_KEY = ''; }
 });
 
 test('черновик → правка человека → файл Word в документах; чужое дело — 404', async () => {

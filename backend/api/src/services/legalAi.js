@@ -226,14 +226,21 @@ const translate = async (text, lang) => {
   if (!LANGUAGES[lang]) return text;
   const kept = [];
   const marked = text.replace(/(?:ст\.|стать\p{L}+)\s*\d[\d\s,\-–и]*\s*(?:\p{Lu}[\p{L}]{1,5}(?!\p{L})|Закона\s+«[^»]+»)(?:\s+РУз)?|\d[\d\s]*БРВ/gu, (ref) => `[[${kept.push(ref)}]]`);
-  const done = await studio.chat({
+  const request = {
     system: `Переведи юридический ответ на ${LANGUAGES[lang]}, простым живым языком, как говорит узбекский юрист с клиентом. Сохрани разметку, числа и сроки. `
       + 'Метки вида [[1]] — это ссылки на статьи: оставь каждую на своём месте, без окончаний. Только перевод.'
       + (lang === 'en' ? '' : ' Словарь: трудовой договор — mehnat shartnomasi; приказ об увольнении — ishdan bo\'shatish haqidagi buyruq; восстановление на работе — ishga tiklash; '
         + 'заработная плата — ish haqi; истец — da\'vogar; ответчик — javobgar; иск — da\'vo arizasi; суд — sud; расписка — tilxat; долг — qarz; '
         + 'комиссия по трудовым спорам — mehnat nizolari komissiyasi; срок — muddat; доказательства — dalillar.'),
-    messages: [{ role: 'user', content: marked }], maxTokens: 1500,
-  });
+    messages: [{ role: 'user', content: marked }],
+  };
+  // Узбекский у нашей модели слабый (выдуманные слова), поэтому при ключе Claude переводит он; без ключа или при сбое — наша модель.
+  // Наружу уходит только готовый ответ со ссылками-метками, без вопроса человека и его файлов.
+  const key = process.env.ANTHROPIC_API_KEY;
+  const viaClaude = key && !/CHANGE_ME/.test(key)
+    ? await create({ ...request, max_tokens: 4000 }).then(textOf).catch((err) => { logger.warn('Claude translation failed, using Studio', { message: err.message }); return ''; })
+    : '';
+  const done = viaClaude || await studio.chat({ ...request, maxTokens: 1500 });
   if (kept.some((_, i) => !done.includes(`[[${i + 1}]]`))) logger.warn('Translation lost a reference', { lang });
   return done.replace(/\[\[(\d+)\]\]/g, (_, i) => kept[i - 1] || '');
 };
