@@ -769,7 +769,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                           if (!blocks.verdict) return <MarkdownMessage {...props} />;
                           if (blocks.why) blocks.why = radarWords(blocks.why, t('ai.radar'));
                           const last = index === messages.length - 1;
-                          return <AnswerSheet blocks={blocks} md={{ cites: props.cites, onCite: props.onCite }} lang={langOf(m.text)} onOption={last && !isLoading ? (o) => handleSendMessage(o) : undefined} onBook={lawyerMode ? undefined : (spec) => handleBookByTopic(spec || m.category)}
+                          return <AnswerSheet blocks={blocks} md={{ cites: props.cites, onCite: props.onCite }} lang={langOf(m.text)} onOption={last && !isLoading ? (o) => handleSendMessage(o) : undefined} onBook={lawyerMode ? undefined : (spec) => (spec || m.category ? handleBookByTopic(spec || m.category) : navigate('/lawyers'))}
                             key={currentConversationId || 'new'} doneKey={currentConversationId ? `ai-steps:${currentConversationId}:${index}` : undefined}
                             onDraft={lawyerMode ? undefined : (kind) => navigate(`/draft?kind=${kind}`)}
                             onRemind={dossierOf() ? (d) => remind(dossierOf(), d) : undefined}
