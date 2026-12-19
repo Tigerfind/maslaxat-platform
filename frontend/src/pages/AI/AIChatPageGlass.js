@@ -519,7 +519,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   // На телефоне и в широком режиме беседы и юристы — выдвижные панели: чат занимает весь экран, «Новый чат» всегда под рукой
   const compact = wide || !isDesktop;
   const containerStyle = isDesktop
-    ? { display: 'grid', gridTemplateColumns: wide ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 300px', gridTemplateRows: 'auto 1fr', gap: 20, height: '100%', maxWidth: 1320, margin: '0 auto' }
+    ? { display: 'grid', gridTemplateColumns: wide ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) clamp(232px, 20vw, 300px)', gridTemplateRows: 'auto 1fr', gap: 20, height: '100%', maxWidth: 1320, margin: '0 auto' }
     : { display: 'flex', flexDirection: 'column', gap: 16, height: '100%', maxWidth: 640, margin: '0 auto' };
 
   const drawerStyle = { display: 'flex', flexDirection: 'column', width: 'min(340px, 100vw)', height: '100%', background: 'var(--surface)' };
@@ -798,15 +798,16 @@ const AIChatPageGlass = ({ role = 'client' }) => {
               </div>
             </div>
           ) : (
-            <div key={index} data-msg={index} className="ai-msg" style={{ alignSelf: 'flex-start', maxWidth: '82%', display: 'flex', gap: 10, opacity: found(m) ? 1 : 0.3 }}>
+            <div key={index} data-msg={index} className="ai-msg" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 800, display: 'flex', gap: 10, opacity: found(m) ? 1 : 0.3 }}>
               <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /></span>
               <div
                 className="ai-reveal"
                 style={{
-                  flex: 1,
-                  background: m.isError ? 'rgba(176,112,112,0.08)' : 'var(--canvas)',
-                  border: m.isError ? '1px solid rgba(176,112,112,0.35)' : '1px solid var(--border)',
-                  borderRadius: '4px 14px 14px 14px', padding: '15px 17px',
+                  flex: 1, minWidth: 0,
+                  // ответ читается как страница: коробка остаётся только у ошибки
+                  ...(m.isError
+                    ? { background: 'rgba(176,112,112,0.08)', border: '1px solid rgba(176,112,112,0.35)', borderRadius: '4px 14px 14px 14px', padding: '15px 17px' }
+                    : { padding: '12px 0 0' }),
                 }}
               >
                 {m.category && (
@@ -827,7 +828,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     )}
                   </div>
                 ) : (
-                  <div className={m.fresh && !m.drafted ? 'ai-answer ai-fresh' : 'ai-answer'} style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
+                  <div className={m.fresh && !m.drafted ? 'ai-answer ai-fresh' : 'ai-answer'} style={{ fontSize: 16, lineHeight: 1.6, color: 'var(--text)', wordBreak: 'break-word' }}>
                     {/* у свежего ответа ход работы свой, у ответа из истории — сохранённый сервером */}
                     {(m.trace || m.blocks?.trace) && <Trace trace={m.trace || m.blocks.trace} />}
                     {(() => {
@@ -976,10 +977,10 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           const shaped = shapeAnswer(stage.draft.replace(/[\p{L}\p{N}]+$/u, ''), []);
           const blocks = blocksOf(shaped);
           return (
-            <div className="ai-msg ai-draft" aria-live="off" style={{ alignSelf: 'flex-start', maxWidth: '82%', display: 'flex', gap: 10 }}>
+            <div className="ai-msg ai-draft" aria-live="off" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 800, display: 'flex', gap: 10 }}>
               <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /></span>
-              <div style={{ flex: 1, minWidth: 0, background: 'var(--canvas)', border: '1px solid var(--border)', borderRadius: '4px 14px 14px 14px', padding: '15px 17px' }}>
-                <div className="ai-answer" style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
+              <div style={{ flex: 1, minWidth: 0, padding: '12px 0 0' }}>
+                <div className="ai-answer" style={{ fontSize: 16, lineHeight: 1.6, color: 'var(--text)', wordBreak: 'break-word' }}>
                   {blocks.verdict ? <AnswerSheet blocks={blocks} md={{ cites: [] }} lang={langOf(stage.draft)} /> : <MarkdownMessage text={shaped} cites={[]} />}
                   <p className="ai-draft-note">{t('ai.draftNote')}</p>
                 </div>
@@ -994,7 +995,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 
       {/* Composer */}
       <div
-        className={dropping ? 'ai-composer dropping' : 'ai-composer'} style={{ borderTop: '1px solid var(--border)', padding: '16px 20px', background: 'var(--surface)', zIndex: 2 }}
+        className={dropping ? 'ai-composer dropping' : 'ai-composer'} style={{ borderTop: '1px solid var(--border)', padding: '10px 20px 8px', background: 'var(--surface)', zIndex: 2 }}
         // файл можно перетащить на поле или вставить из буфера — как выбрать скрепкой
         onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); setDropping(true); } }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDropping(false); }}
@@ -1050,13 +1051,13 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         )}
 
         {/* Input row */}
-        <div className="ai-field" style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: 'var(--canvas)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: '8px 10px 8px 12px' }}>
+        <div className="ai-field" style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: 'var(--canvas)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: '5px 6px 5px 8px' }}>
           <button
             onClick={() => fileInputRef.current?.click()}
             aria-label={t('ai.attachFile')}
             disabled={capabilities?.ai === false}
             title={t('ai.attachFile')}
-            style={{ background: 'transparent', border: 'none', color: 'var(--text3)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 38, height: 38, borderRadius: 'var(--radius)' }}
+            style={{ background: 'transparent', border: 'none', color: 'var(--text3)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, borderRadius: 'var(--radius)' }}
           >
             <AttachFileOutlined sx={{ fontSize: 20 }} />
           </button>
@@ -1065,12 +1066,12 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             className="ai-input"
             value={inputMessage}
             // поле растёт вместе с текстом; пока ИИ отвечает, следующий вопрос уже можно набирать
-            onChange={(e) => { setInputMessage(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 168)}px`; }}
+            onChange={(e) => { setInputMessage(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 146)}px`; }}
             onKeyDown={handleKeyDown}
             placeholder={t(isLoading ? 'ai.placeholderBusy' : 'ai.placeholder')}
             rows={1}
             disabled={capabilities?.ai === false || !online}
-            style={{ flex: 1, border: 'none', outline: 'none', resize: 'none', fontFamily: 'inherit', fontSize: 15, color: 'var(--text)', padding: '8px 0', lineHeight: 1.45, maxHeight: 168 }}
+            style={{ flex: 1, border: 'none', outline: 'none', resize: 'none', fontFamily: 'inherit', fontSize: 15, color: 'var(--text)', padding: '7px 0', lineHeight: 1.45, maxHeight: 146 }}
           />
           <button
             onClick={toggleVoice}
@@ -1078,7 +1079,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             disabled={capabilities?.ai === false}
             title={t('ai.voiceInput')}
             style={{
-              background: voiceOn ? 'var(--accent)' : 'transparent', border: 'none', width: 38, height: 38, borderRadius: 'var(--radius)',
+              background: voiceOn ? 'var(--accent)' : 'transparent', border: 'none', width: 36, height: 36, borderRadius: 'var(--radius)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', color: voiceOn ? '#FFFFFF' : 'var(--text3)', cursor: 'pointer',
             }}
           >
@@ -1091,7 +1092,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             disabled={!isLoading && (!armed || capabilities?.ai === false || !online)}
             className={`send-btn${armed && !isLoading ? ' armed' : ''}`}
             style={{
-              background: 'var(--accent)', border: 'none', width: 38, height: 38, borderRadius: 'var(--radius)',
+              background: 'var(--accent)', border: 'none', width: 36, height: 36, borderRadius: 'var(--radius)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF',
               cursor: armed || isLoading ? 'pointer' : 'default', opacity: armed || isLoading ? 1 : 0.55,
             }}
@@ -1100,9 +1101,11 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           </button>
         </div>
         {/* Честно о хранении: что остаётся у нас и как это стереть */}
-        {isPhone
-          ? <details className="ai-store"><summary>{t('ai.storeNote').split('. ')[0]}.</summary>{t('ai.storeNote').split('. ').slice(1).join('. ')}</details>
-          : <p style={{ margin: '8px 4px 0', fontSize: 11.5, lineHeight: 1.45, color: 'var(--text3)' }}>{t('ai.keysHint')} · {t('ai.storeNote')}</p>}
+        {/* одна тихая строка; обещание о данных не убрано — раскрывается по нажатию */}
+        <div className="ai-hint">
+          {!isPhone && <span>{t('ai.keysHint')} ·</span>}
+          <details className="ai-store"><summary>{t('ai.storeHow')}</summary>{t('ai.storeNote')}</details>
+        </div>
       </div>
     </div>
   );
@@ -1131,7 +1134,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         })()}
       />
       <style>{`
-:root:root .glass-shell-sheet textarea.ai-input{border-radius:0;padding:8px 2px !important;background:none !important;border:0 !important;box-shadow:none !important}
+:root:root .glass-shell-sheet textarea.ai-input{border-radius:0;padding:7px 2px !important;background:none !important;border:0 !important;box-shadow:none !important}
 .ai-pill,.ai-act{font:inherit;font-size:13px;min-height:36px;padding:0;background:none;border:0;border-bottom:1px solid transparent;color:var(--text2);cursor:pointer}
 .ai-pill{color:var(--accent-dark);font-weight:600}
 .ai-pill:hover,.ai-act:hover{color:var(--text);border-bottom-color:var(--border-strong)}
@@ -1167,6 +1170,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-rate button:hover{color:var(--text)}
 .ai-rate button[aria-pressed="true"]{color:var(--accent-dark);font-weight:600;border-bottom-color:var(--accent)}
 .ai-field:focus-within{border-color:var(--accent) !important}
+@media(min-width:601px){:root:root .ai-field button{min-width:36px !important;min-height:36px !important}}
 .ai-thinking{align-self:flex-start;display:block;width:min(660px,100%);padding:4px 0}
 .ai-thinking p{margin:0;font-size:14px;color:var(--text)}
 .ai-thinking p span{color:var(--text2)}
@@ -1272,7 +1276,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 @media(max-width:600px){.ai-bar{justify-content:space-between;gap:8px;padding:2px 14px 0;border-bottom:1px solid var(--border)}.ai-bar .ai-act{white-space:nowrap}}
 /* на страницах ИИ нижней командной строки нет — место под неё отдаём чату */
 @media(max-width:1023px){.screen:has(.ai-page){padding:8px 8px calc(8px + env(safe-area-inset-bottom)) !important}}
-.ai-store{margin:6px 4px 0;font-size:11.5px;line-height:1.45;color:var(--text3)}.ai-store summary{cursor:pointer;list-style:none}.ai-store summary::after{content:'\\00a0›'}.ai-store[open] summary::after{content:''}
+.ai-hint{display:flex;flex-wrap:wrap;gap:0 5px;margin:6px 4px 0;font-size:11.5px;line-height:1.45;color:var(--text3)}.ai-store[open]{flex-basis:100%}.ai-store summary{display:inline;cursor:pointer;list-style:none;text-decoration:underline dotted;text-underline-offset:3px}.ai-store summary::-webkit-details-marker{display:none}.ai-store summary:hover{color:var(--text2)}.ai-store[open] summary{display:block;margin-bottom:2px}
 .ai-wide .ai-pins{margin-inline:0;padding-inline:0}
 .ai-wide .ai-message-region,.ai-wide .ai-composer{padding-inline:max(28px,calc((100% - 980px)/2)) !important}
 .ai-alldone{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:14px;color:var(--text2);animation:aiIn .35s ease both}
@@ -1308,7 +1312,7 @@ textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:
 /* пока написан один вывод — ромб в конце строки: текст ещё идёт */
 .ai-draft .ai-verdict:only-child::after{content:'';display:inline-block;width:7px;height:7px;margin-left:6px;background:var(--accent);transform:rotate(45deg);animation:pulse 1s infinite}@media(prefers-reduced-motion:reduce){.ai-draft .ai-verdict:only-child::after{animation:none}}
 .ai-draft-note{margin:14px 0 0;font-size:12.5px;color:var(--text3)}.ai-draft button{pointer-events:none}
-.ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}.ai-pill,.ai-act,.ai-rate button{min-height:44px}}`}</style>
+.ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:100% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}.ai-pill,.ai-act,.ai-rate button{min-height:44px}}`}</style>
     </GlassShell>
   );
 };
