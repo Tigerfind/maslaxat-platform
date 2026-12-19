@@ -247,6 +247,9 @@ const studioRules = () => `Ты юрист платформы eMaslaXat, пом�
 - Методика написана для юристов: её пометки, цвета и заголовки человеку не показывай.`;
 const STUDIO_ANSWER = 'Ответ до 180 слов: прямой вывод в 1–2 предложениях, почему так по закону со ссылками, что здесь часто упускают, затем шаги по порядку: что сделать, куда идти, до какого срока. Если не хватает важного факта, закончи 1–2 вопросами. Без вступлений и линий-разделителей.';
 
+// В беседе по делу ИИ сам называет бумагу, без которой вывод слаб: человек загружает её тут же, и она остаётся в досье
+const ASK_DOCS = 'Если для вывода по этому делу не хватает документа, которого нет среди файлов (договор, приказ, устав, расписка, квитанция, переписка), назови его последней строкой: «Загрузите: …». Не проси то, что уже приложено.';
+
 const blocksText = (content) => (typeof content === 'string' ? content : content.map((b) => b.text || '').join('\n\n'));
 
 /**
@@ -538,9 +541,9 @@ const ask = async ({ question, history = [], files = [], caseBlocks = [], onStag
     ? [{ role: 'user', content: caseBlocks }, { role: 'assistant', content: 'Материалы дела прочитал.' }] : [];
   const attached = await filesToBlocks(files);
   const { text, norms, thread, unproven, category: planned } = await converse({
-    forStudio: { brief: true, instructions: STUDIO_ANSWER },
+    forStudio: { brief: true, instructions: STUDIO_ANSWER + (caseBlocks.length ? ` ${ASK_DOCS}` : '') },
     onStage,
-    system: `${rules(await methodBase.core('golden-brain'))}\n\n${ANSWER_FORMAT}`,
+    system: `${rules(await methodBase.core('golden-brain'))}\n\n${ANSWER_FORMAT}${caseBlocks.length ? `\n${ASK_DOCS}` : ''}`,
     cache_control: { type: 'ephemeral' },
     output_config: { effort: 'medium' },
     messages: [...context, ...history, { role: 'user', content: [...attached, { type: 'text', text: question }] }],

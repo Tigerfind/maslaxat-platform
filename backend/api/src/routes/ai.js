@@ -49,6 +49,9 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     line({ done: true, status, body });
     return res.end();
   };
+  // Человек нажал «Стоп» или закрыл страницу до ответа: слот лимита возвращаем, обмен в беседу не пишем
+  let gone = false;
+  res.on('close', () => { if (!res.writableEnded) { gone = true; if (req.refundAI) req.refundAI(); } });
   try {
     const { message, conversationId } = req.body;
     if (!message || !message.trim()) {
@@ -78,6 +81,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     });
 
     // В базу пишем только состоявшийся обмен: при сбое ИИ не остаётся вопроса без ответа.
+    if (gone) return undefined;
     if (!conversation) {
       conversation = await AIConversation.create({
         userId: req.userId,
@@ -97,6 +101,22 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       sources: aiResponse.sources,
     });
 
+    // Беседа по делу: приложенные файлы остаются в досье, чтобы их видели ИИ в следующих ответах и юрист
+    let savedFiles = 0;
+    if (legalCase) {
+      const { storeDocx } = require('../services/docxTemplate');
+      for (const file of attachments) {
+        const ext = path.extname(file.name).slice(1).toLowerCase();
+        try {
+          const document = await storeDocx(req.userId, path.basename(file.name, path.extname(file.name)), await fs.promises.readFile(file.path), 'Другое', ext);
+          await document.update({ clientCaseId: legalCase.id });
+          savedFiles += 1;
+        } catch (e) {
+          logger.warn('Chat file not saved to case', { message: e.message }); // ответ важнее: человек получит его и без сохранения
+        }
+      }
+    }
+
     // Update conversation category
     if (aiResponse.category && !conversation.category) {
       conversation.category = aiResponse.category;
@@ -110,6 +130,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       category: aiResponse.category,
       conversationId: conversation.id,
       sources: aiResponse.sources,
+      savedFiles,
     });
   } catch (err) {
     if (!(err instanceof legalAi.AiUnavailableError)) {
@@ -198,6 +219,22 @@ router.get('/chat/history/:conversationId', authenticate, async (req, res, next)
       order: [['createdAt', 'ASC']],
     });
     res.json(messages);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/ai/chat/conversations/:conversationId/feedback — человек отмечает, помог ли ответ ИИ
+router.post('/chat/conversations/:conversationId/feedback', authenticate, async (req, res, next) => {
+  try {
+    const { text, helpful } = req.body;
+    if (typeof helpful !== 'boolean' || typeof text !== 'string' || !text) return res.status(400).json({ error: 'Укажите ответ и оценку' });
+    const conversation = /^[0-9a-f-]{36}$/i.test(req.params.conversationId) && await AIConversation.findOne({ where: { id: req.params.conversationId, userId: req.userId } });
+    const answer = conversation && await AIMessage.findOne({ where: { conversationId: conversation.id, isUser: false, text }, order: [['createdAt', 'DESC']] });
+    if (!answer) return res.status(404).json({ error: 'Ответ не найден' });
+    await answer.update({ helpful });
+    if (!helpful) logger.warn('AI answer marked not helpful', { messageId: answer.id, category: answer.category });
+    res.json({ id: answer.id, helpful });
   } catch (err) {
     next(err);
   }

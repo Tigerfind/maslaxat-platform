@@ -2614,7 +2614,7 @@ const translations = {
   ai: {
     ru: {
       deleteChat: 'Удалить беседу', deleteConfirm: 'Удалить беседу «{{title}}»? Вернуть её будет нельзя.', deleted: 'Беседа удалена',
-      subtitleLawyer: 'Законы Узбекистана со ссылками на статьи', storeNote: 'Беседы хранятся в вашем аккаунте, пока вы их не удалите. Имя, телефон и почта из профиля ИИ не передаются; то, что вы написали сами, он читает как есть.',
+      subtitleLawyer: 'Законы Узбекистана со ссылками на статьи', storeNote: 'Беседы хранятся в вашем аккаунте, пока вы их не удалите. Имя, телефон и почта из профиля ИИ не передаются; то, что вы написали сами, он читает как есть. Файлы, приложенные в беседе по делу, остаются в досье этого дела.',
       title: 'AI Помощник',
       subtitle: 'Бесплатная юридическая консультация',
       placeholder: 'Задайте ваш юридический вопрос...',
@@ -2644,7 +2644,7 @@ const translations = {
       recommended: 'Рекомендован',
       years: 'лет',
       book: 'Записаться',
-      askAgain: 'Спросить иначе', answerAsks: 'Ответить на уточнения', steps: ['Читаю вопрос', 'Ищу статьи закона', 'Пишу ответ', 'Сверяю с текстом закона'], working: 'Готовлю ответ', foundLaws: 'нашёл статей: {{n}}', usual: 'Обычно до минуты: ответ сверяется с текстом закона.', usualFiles: 'С файлами дольше: их нужно прочитать целиком.', longer: 'Дольше обычного — так бывает со сложным вопросом или большим файлом.', placeholderBusy: 'Можно писать следующий вопрос…', keysHint: 'Enter — отправить, Shift+Enter — новая строка', assistantTitle: 'Юридический AI-помощник', serviceUnavailable: 'AI сейчас не подключён. Вы можете просмотреть официальные источники или выбрать юриста.',
+      askAgain: 'Спросить иначе', helped: 'Помогло', notHelped: 'Не помогло', answerAsks: 'Ответить на уточнения', steps: ['Читаю вопрос', 'Ищу статьи закона', 'Пишу ответ', 'Сверяю с текстом закона'], working: 'Готовлю ответ', foundLaws: 'нашёл статей: {{n}}', usual: 'Обычно до минуты: ответ сверяется с текстом закона.', usualFiles: 'С файлами дольше: их нужно прочитать целиком.', longer: 'Дольше обычного — так бывает со сложным вопросом или большим файлом.', placeholderBusy: 'Можно писать следующий вопрос…', keysHint: 'Enter — отправить, Shift+Enter — новая строка', assistantTitle: 'Юридический AI-помощник', serviceUnavailable: 'AI сейчас не подключён. Вы можете просмотреть официальные источники или выбрать юриста.',
       welcomeSub: 'Опишите ситуацию — отвечу по законам Узбекистана со ссылками на статьи и планом действий.',
       catCivil: 'Гражданское',
       catFamily: 'Семейное',
@@ -2668,7 +2668,7 @@ const translations = {
     },
     uz: {
       deleteChat: 'Суҳбатни ўчириш', deleteConfirm: '«{{title}}» суҳбати ўчирилсинми? Уни қайтариб бўлмайди.', deleted: 'Суҳбат ўчирилди',
-      subtitleLawyer: 'Ўзбекистон қонунлари, моддаларга ҳаволалар билан', storeNote: 'Суҳбатлар сиз ўчирмагунингизча аккаунтингизда сақланади. Профилдаги исм, телефон ва почта AI’га берилмайди; ўзингиз ёзганингизни у борича ўқийди.',
+      subtitleLawyer: 'Ўзбекистон қонунлари, моддаларга ҳаволалар билан', storeNote: 'Суҳбатлар сиз ўчирмагунингизча аккаунтингизда сақланади. Профилдаги исм, телефон ва почта AI’га берилмайди; ўзингиз ёзганингизни у борича ўқийди. Иш бўйича суҳбатга илова қилинган файллар шу иш досьесида қолади.',
       title: 'AI Ёрдамчи',
       subtitle: 'Бепул юридик консультация',
       placeholder: 'Юридик саволингизни ёзинг...',
@@ -2698,7 +2698,7 @@ const translations = {
       recommended: 'Тавсия этилган',
       years: 'йил',
       book: 'Ёзилиш',
-      askAgain: 'Бошқача сўраш', answerAsks: 'Аниқлаштиришларга жавоб бериш', steps: ['Саволни ўқияпман', 'Қонун моддаларини қидиряпман', 'Жавоб ёзяпман', 'Қонун матни билан солиштиряпман'], working: 'Жавоб тайёрлаяпман', foundLaws: 'топилган моддалар: {{n}}', usual: 'Одатда бир дақиқагача: жавоб қонун матни билан солиштирилади.', usualFiles: 'Файллар билан узоқроқ: уларни тўлиқ ўқиш керак.', longer: 'Одатдагидан узоқроқ — мураккаб савол ёки катта файлда шундай бўлади.', placeholderBusy: 'Кейинги саволни ёзиш мумкин…', keysHint: 'Enter — юбориш, Shift+Enter — янги қатор', assistantTitle: 'Юридик AI-ёрдамчи', serviceUnavailable: 'AI ҳозир уланмаган. Расмий манбаларни кўринг ёки юристни танланг.',
+      askAgain: 'Бошқача сўраш', helped: 'Ёрдам берди', notHelped: 'Ёрдам бермади', answerAsks: 'Аниқлаштиришларга жавоб бериш', steps: ['Саволни ўқияпман', 'Қонун моддаларини қидиряпман', 'Жавоб ёзяпман', 'Қонун матни билан солиштиряпман'], working: 'Жавоб тайёрлаяпман', foundLaws: 'топилган моддалар: {{n}}', usual: 'Одатда бир дақиқагача: жавоб қонун матни билан солиштирилади.', usualFiles: 'Файллар билан узоқроқ: уларни тўлиқ ўқиш керак.', longer: 'Одатдагидан узоқроқ — мураккаб савол ёки катта файлда шундай бўлади.', placeholderBusy: 'Кейинги саволни ёзиш мумкин…', keysHint: 'Enter — юбориш, Shift+Enter — янги қатор', assistantTitle: 'Юридик AI-ёрдамчи', serviceUnavailable: 'AI ҳозир уланмаган. Расмий манбаларни кўринг ёки юристни танланг.',
       welcomeSub: 'Вазиятни ёзинг — Ўзбекистон қонунлари бўйича моддаларга ҳавола ва ҳаракат режаси билан жавоб бераман.',
       catCivil: 'Фуқаролик',
       catFamily: 'Оила',
@@ -2722,7 +2722,7 @@ const translations = {
     },
     en: {
       deleteChat: 'Delete conversation', deleteConfirm: 'Delete “{{title}}”? This cannot be undone.', deleted: 'Conversation deleted',
-      subtitleLawyer: 'Uzbek law with references to the articles', storeNote: 'Conversations stay in your account until you delete them. Your profile name, phone and email are not sent to the AI; whatever you type yourself it reads as is.',
+      subtitleLawyer: 'Uzbek law with references to the articles', storeNote: 'Conversations stay in your account until you delete them. Your profile name, phone and email are not sent to the AI; whatever you type yourself it reads as is. Files attached in a conversation about a case stay in that case file.',
       title: 'AI Assistant',
       subtitle: 'Free legal consultation',
       placeholder: 'Ask your legal question...',
@@ -2752,7 +2752,7 @@ const translations = {
       recommended: 'Recommended',
       years: 'years',
       book: 'Book',
-      askAgain: 'Rephrase', answerAsks: 'Answer the questions', steps: ['Reading the question', 'Searching law articles', 'Writing the answer', 'Checking against the law text'], working: 'Preparing the answer', foundLaws: 'articles found: {{n}}', usual: 'Usually under a minute: the answer is checked against the law text.', usualFiles: 'Files take longer: they have to be read in full.', longer: 'Longer than usual — this happens with a complex question or a large file.', placeholderBusy: 'You can type the next question…', keysHint: 'Enter to send, Shift+Enter for a new line', assistantTitle: 'Legal AI assistant', serviceUnavailable: 'AI is not currently connected. Review official sources or choose a lawyer.',
+      askAgain: 'Rephrase', helped: 'Helpful', notHelped: 'Not helpful', answerAsks: 'Answer the questions', steps: ['Reading the question', 'Searching law articles', 'Writing the answer', 'Checking against the law text'], working: 'Preparing the answer', foundLaws: 'articles found: {{n}}', usual: 'Usually under a minute: the answer is checked against the law text.', usualFiles: 'Files take longer: they have to be read in full.', longer: 'Longer than usual — this happens with a complex question or a large file.', placeholderBusy: 'You can type the next question…', keysHint: 'Enter to send, Shift+Enter for a new line', assistantTitle: 'Legal AI assistant', serviceUnavailable: 'AI is not currently connected. Review official sources or choose a lawyer.',
       welcomeSub: 'Describe your situation — I will answer based on Uzbek law with article references and an action plan.',
       catCivil: 'Civil',
       catFamily: 'Family',

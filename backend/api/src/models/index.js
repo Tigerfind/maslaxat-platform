@@ -550,6 +550,7 @@ const AIMessage = sequelize.define('AIMessage', {
     allowNull: false,
     defaultValue: false,
   },
+  helpful: { type: DataTypes.BOOLEAN }, // оценка ответа человеком: помог или нет; пусто — не оценивал
 });
 
 // ─── DOCUMENT MODEL ─────────────────────────────────────────

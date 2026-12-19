@@ -435,6 +435,13 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   };
 
   // --- Voice input (Web Speech API when available; graceful fallback) ---
+  // «Помогло / Не помогло»: отметка видна сразу; не сохранилась — тихо снимается
+  const rate = async (m, helpful) => {
+    const mark = (value) => setMessages((list) => list.map((x) => (x.text === m.text && !x.isUser ? { ...x, helpful: value } : x)));
+    mark(helpful);
+    try { await clientService.aiChat.rate(currentConversationId, m.text, helpful); } catch (e) { mark(m.helpful); }
+  };
+
   const VOICE_LOCALE = { ru: 'ru-RU', uz: 'uz-UZ', en: 'en-US' };
 
   const stopVoice = () => {
@@ -783,6 +790,17 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       {copiedMessageIndex === index ? <CheckOutlined sx={{ fontSize: 15 }} /> : <ContentCopyOutlined sx={{ fontSize: 15 }} />}
                       {copiedMessageIndex === index ? t('ai.copied') : t('ai.copy')}
                     </button>
+                    {currentConversationId && (
+                      <span className="ai-rate">
+                        <button type="button" aria-pressed={m.helpful === true} onClick={() => rate(m, true)}>{t('ai.helped')}</button>
+                        <button
+                          type="button"
+                          aria-pressed={m.helpful === false}
+                          // не помогло — сразу возвращаем вопрос в поле, чтобы спросить иначе
+                          onClick={() => { rate(m, false); if (index === messages.length - 1 && messages[index - 1]?.isUser) draft(messages[index - 1].text.split('\n\n📎')[0]); }}
+                        >{t('ai.notHelped')}</button>
+                      </span>
+                    )}
                   </div>
                 )}
                 {!m.isError && !m.live && !lawyerMode && index === messages.length - 1 && currentConversationId && (() => {
@@ -956,10 +974,16 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         open={Boolean(bookingLawyer)}
         onClose={() => setBookingLawyer(null)}
         lawyer={bookingLawyer || {}}
+        // юрист получает вопрос словами человека — пересказывать его в записи не нужно
+        problemText={([...messages].reverse().find((x) => x.isUser)?.text || '').split('\n\n📎')[0].slice(0, 500)}
       />
       <style>{`
 :root:root .glass-shell-sheet textarea.ai-input{border-radius:0;padding:8px 2px !important;background:none !important;border:0 !important;box-shadow:none !important}
 .ai-pill{display:inline-flex;align-items:center;font:inherit;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:20px;padding:6px 13px;cursor:pointer}
+.ai-rate{display:inline-flex;gap:14px;margin-left:auto}
+.ai-rate button{font:inherit;font-size:12px;color:var(--text3);background:none;border:0;padding:6px 0;cursor:pointer;border-bottom:1px solid transparent}
+.ai-rate button:hover{color:var(--text)}
+.ai-rate button[aria-pressed="true"]{color:var(--accent-dark);font-weight:600;border-bottom-color:var(--accent)}
 .ai-field:focus-within{border-color:var(--accent) !important}
 .ai-thinking{align-self:flex-start;display:flex;gap:12px;max-width:82%;padding:4px 0}
 .ai-thinking p{margin:0;font-size:14px;color:var(--text)}

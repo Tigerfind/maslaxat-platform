@@ -124,6 +124,12 @@ describe('чат', () => {
     expect(JSON.stringify(mockCreate.mock.calls[1][0].messages)).toContain('ст. 327 ГК РУз');
 
     await api('post', '/api/ai/chat/message').send({ message: 'Точно?', conversationId: first.body.conversationId });
+    // Оценка ответа: только свой ответ, отметка видна в истории
+    const rate = (body, id = first.body.conversationId) => api('post', `/api/ai/chat/conversations/${id}/feedback`).send(body);
+    expect((await rate({ text: 'чужой текст', helpful: false })).status).toBe(404);
+    expect((await rate({ text: first.body.message, helpful: false })).status).toBe(200);
+    const history = await api('get', `/api/ai/chat/history/${first.body.conversationId}`);
+    expect(history.body.find((m) => m.text === first.body.message).helpful).toBe(false);
     expect(mockCreate.mock.calls[2][0].messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
   });
 });
@@ -165,6 +171,14 @@ describe('дела', () => {
     mockCreate.mockReset().mockResolvedValueOnce(says('Ответ по делу'));
     await api('post', '/api/ai/chat/message').send({ message: 'Что дальше?', conversationId });
     expect(JSON.stringify(mockCreate.mock.calls[0][0].messages[0])).toContain('Трудовой договор');
+    expect(mockCreate.mock.calls[0][0].system).toContain('Загрузите:'); // в беседе по делу ИИ просит недостающую бумагу
+
+    // Файл, приложенный в беседе по делу, остаётся в досье
+    mockCreate.mockResolvedValueOnce(says('Приказ прочитал'));
+    const withFile = await api('post', '/api/ai/chat/message').field('message', 'Вот приказ').field('conversationId', conversationId)
+      .attach('files', Buffer.from('Приказ об увольнении от 3 ноября'), 'приказ.txt');
+    expect(withFile.body.savedFiles).toBe(1);
+    expect((await api('get', `/api/client/cases/${id}`)).body.documents.map((d) => d.name)).toContain('приказ.txt');
   });
 
   test('своё название дела разбор не меняет, дополнение попадает к ИИ', async () => {
