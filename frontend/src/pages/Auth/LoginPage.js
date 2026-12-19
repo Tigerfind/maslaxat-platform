@@ -130,8 +130,8 @@ const LoginPage = () => {
 
   const cancel2FA = () => setTwoFA({ required: false, tempToken: null, code: '', error: '', loading: false, email: '' });
 
-  const handleDemoLogin = () => {
-    const demo = DEMO[currentUserType.role];
+  const handleDemoLogin = (role) => {
+    const demo = DEMO[role];
     if (demo) performLogin(demo.email, demo.password);
   };
 
@@ -230,8 +230,13 @@ const LoginPage = () => {
         )}
 
         {/* Демо-вход: в dev или в сборке с VITE_DEMO_LOGIN=1 */}
-        {demoOn && DEMO[currentUserType.role] && !twoFA.required && !phoneMode && (
-          <button type="button" className="login-link" onClick={handleDemoLogin} disabled={loading}>{t('login.demoQuickLogin')}: {t('login.loginAs')} {currentUserType.label}</button>
+        {demoOn && !twoFA.required && !phoneMode && (
+          <p className="login-demo">
+            {t('login.demoQuickLogin')}:
+            {userTypes.filter((u) => DEMO[u.role]).map((u) => (
+              <button key={u.role} type="button" className="login-link" onClick={() => handleDemoLogin(u.role)} disabled={loading}>{u.label}</button>
+            ))}
+          </p>
         )}
 
         <p className="login-foot">

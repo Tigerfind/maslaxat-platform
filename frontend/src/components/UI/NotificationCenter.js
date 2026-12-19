@@ -14,6 +14,7 @@ import { toast } from 'react-toastify';
 import api from '../../services/api';
 import matterService from '../../services/matterService';
 import { useTranslation } from '../../i18n';
+import { serverText } from '../../utils/uzLatin';
 
 // socket.io на корне хоста; VITE_API_URL в проде содержит /api — срезаем.
 const API_URL = (import.meta.env.VITE_API_URL || `${window.location.origin}/api`).replace(/\/api\/?$/, '');
@@ -254,8 +255,8 @@ const NotificationCenter = ({ sx = {} }) => {
                         {notifications.map((notif) => (
                           <React.Fragment key={notif.id}>
                             <button type="button" className={`notif-item${notif.isRead ? '' : ' unread'}`} onClick={() => openNotification(notif)}>
-                              <span className="notif-title">{notif.title}</span>
-                              {notif.message && <span className="notif-text">{notif.message}</span>}
+                              <span className="notif-title">{serverText(notif.title)}</span>
+                              {notif.message && <span className="notif-text">{serverText(notif.message)}</span>}
                               <span className="notif-when">{formatTimeAgo(notif.createdAt)}</span>
                             </button>
                             {role === 'client' && notif.type === 'invoice' && notif.metadata?.pay > 0 && (

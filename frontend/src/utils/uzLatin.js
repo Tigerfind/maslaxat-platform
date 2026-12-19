@@ -29,6 +29,9 @@ export const toLatin = (text) => {
   return out;
 };
 
+// Текст с сервера (ответ ИИ, уведомление) приходит кириллицей; переводим, только если выбрана латиница и текст узбекский
+export const serverText = (text) => (typeof text === 'string' && document.documentElement.lang === 'uz-Latn' && /[ўқғҳ]/i.test(text) ? toLatin(text) : text);
+
 // Переводы бывают строкой, списком и объектом; ответ запоминается, чтобы списки не менялись от рендера к рендеру
 const strings = new Map();
 const objects = new WeakMap();

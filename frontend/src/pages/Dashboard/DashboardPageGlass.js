@@ -11,6 +11,7 @@ import { formatDateTime, OfflineAlert, PageState, PrimaryButton } from '../../co
 import clientService from '../../services/clientService';
 import { launchConsultation } from '../../services/meetingLauncher';
 import { useTranslation } from '../../i18n';
+import ScriptHint from '../../components/ScriptHint';
 import useOnlineStatus from '../../hooks/useOnlineStatus';
 
 const DAY = 86400000;
@@ -106,6 +107,7 @@ const DashboardPageGlass = () => {
     <form onSubmit={ask}>
       <textarea id="dash-ask" rows={3} maxLength={5000} aria-label={t('cases.askLabel')} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t('cases.textPlaceholder')}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) ask(e); }} />
+      <ScriptHint text={question} />
       <div>
         <span>{(Array.isArray(examples) ? examples : []).map((x) => <button key={x} type="button" onClick={() => { setQuestion(x); document.getElementById('dash-ask')?.focus(); }}>{x}</button>)}</span>
         <PrimaryButton type="submit" disabled={!question.trim()} sx={{ minHeight: 44, px: 3, flexShrink: 0 }}>{t('cabinet.askSubmit')}</PrimaryButton>

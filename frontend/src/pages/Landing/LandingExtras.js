@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../i18n';
 import PathLine from '../../components/Thread/PathLine';
 import { meetLogo } from '../../components/Brand/Logo';
+import { latinize } from '../../utils/uzLatin';
 import './landingExtras.css';
 
 // Дополнения к публичной главной: «было → стало», путь одной консультации, два вопроса FAQ,
@@ -48,46 +49,47 @@ const TEXT = {
     pause: 'Остановить пример',
     play: 'Показать пример',
   },
+  // Узбекский — кириллицей, как весь translations.js; латиницу (выбор «Oʻzbekcha») даёт latinize в useText
   uz: {
-    whyTitle: 'Kimga qanday foyda',
-    client: 'Mijozga',
-    lawyer: 'Yuristga',
+    whyTitle: 'Кимга қандай фойда',
+    client: 'Мижозга',
+    lawyer: 'Юристга',
     clientRows: [
-      ['Yuristni tanishlar orqali izlash', 'Tekshirilgan yuristlar katalogi', 'Ixtisoslik, reyting va sharhlar yozilishdan oldin ko‘rinadi.'],
-      ['Shaharning narigi chetiga borish', 'Uydan videoqo‘ng‘iroq', 'Qo‘ng‘iroq va yozishma brauzerda ochiladi.'],
-      ['Nima uchun to‘layotganini bilmay to‘lash', 'Shartlar oldindan ko‘rinadi', 'Pul platformada saqlanadi va maslahatdan keyin yuristga o‘tadi.'],
-      ['Qonunni yolg‘iz o‘zi tushunishga urinish', 'AI sodda tilda tushuntiradi', 'Javob tekshirish mumkin bo‘lgan moddalarga havolalar bilan beriladi.'],
+      ['Юристни танишлар орқали излаш', 'Текширилган юристлар каталоги', 'Ихтисослик, рейтинг ва шарҳлар ёзилишдан олдин кўринади.'],
+      ['Шаҳарнинг нариги четига бориш', 'Уйдан видеоқўнғироқ', 'Қўнғироқ ва ёзишма браузерда очилади.'],
+      ['Нима учун тўлаётганини билмай тўлаш', 'Шартлар олдиндан кўринади', 'Пул платформада сақланади ва маслаҳатдан кейин юристга ўтади.'],
+      ['Қонунни ёлғиз ўзи тушунишга уриниш', 'AI содда тилда тушунтиради', 'Жавоб текшириш мумкин бўлган моддаларга ҳаволалар билан берилади.'],
     ],
     lawyerRows: [
-      ['Mijozlarni o‘zi izlash', 'Arizalar kabinetga keladi', 'Qabul qilish yoki rad etish — bitta tugma.'],
-      ['Qo‘ng‘iroq qilib eslatib yurish', 'Jadvalni platforma yuritadi', 'Mijoz bo‘sh vaqtni tanlaydi, eslatma ikkalangizga keladi.'],
-      ['To‘lovni undirib yurish', 'Mijoz uchrashuvdan oldin to‘laydi', 'Maslahatdan keyin summa balansingizga tushadi.'],
-      ['Daromadni daftarda hisoblash', 'Hisobotlar kabinetda', 'Oylar bo‘yicha daromad va arizadan yakungacha bo‘lgan yo‘l.'],
+      ['Мижозларни ўзи излаш', 'Аризалар кабинетга келади', 'Қабул қилиш ёки рад этиш — битта тугма.'],
+      ['Қўнғироқ қилиб эслатиб юриш', 'Жадвални платформа юритади', 'Мижоз бўш вақтни танлайди, эслатма иккалангизга келади.'],
+      ['Тўловни ундириб юриш', 'Мижоз учрашувдан олдин тўлайди', 'Маслаҳатдан кейин сумма балансингизга тушади.'],
+      ['Даромадни дафтарда ҳисоблаш', 'Ҳисоботлар кабинетда', 'Ойлар бўйича даромад ва аризадан якунгача бўлган йўл.'],
     ],
-    routeTitle: 'Bitta maslahatning yo‘li',
-    routeNote: 'To‘ldirilgan qadamlarni siz bajarasiz, qolganini — platforma.',
+    routeTitle: 'Битта маслаҳатнинг йўли',
+    routeNote: 'Тўлдирилган қадамларни сиз бажарасиз, қолганини — платформа.',
     route: [
-      ['Mijoz vaqtni tanladi va to‘ladi', 'pul ushlab turiladi'],
-      ['Siz arizani qabul qildingiz', 'bitta tugma', true],
-      ['Sizga va mijozga eslatma', 'uchrashuvdan bir soat oldin'],
-      ['Videomaslahat', 'brauzerda', true],
-      ['Mijoz baho qoldirdi', 'reyting yangilandi'],
-      ['Summa balansingizda', 'yechib olish mumkin'],
+      ['Мижоз вақтни танлади ва тўлади', 'пул ушлаб турилади'],
+      ['Сиз аризани қабул қилдингиз', 'битта тугма', true],
+      ['Сизга ва мижозга эслатма', 'учрашувдан бир соат олдин'],
+      ['Видеомаслаҳат', 'браузерда', true],
+      ['Мижоз баҳо қолдирди', 'рейтинг янгиланди'],
+      ['Сумма балансингизда', 'ечиб олиш мумкин'],
     ],
     faq: [
-      { q: 'AI yurist o‘rnini bosa oladimi?', a: 'Yo‘q. AI vaziyatni va birinchi qadamlarni tushunishga yordam beradi hamda qonun moddalarini ko‘rsatadi. Sud, shartnomalar va bahsli holatlar uchun yurist kerak — AI mavzuingiz bo‘yicha yozilishni o‘zi taklif qiladi.' },
-      { q: 'Maslahat uchun to‘lov qanday o‘tadi?', a: 'Yozilish paytida to‘laysiz. Pul platformada saqlanadi va maslahat bo‘lib o‘tgandan keyin yuristga o‘tadi.' },
+      { q: 'AI юрист ўрнини боса оладими?', a: 'Йўқ. AI вазиятни ва биринчи қадамларни тушунишга ёрдам беради ҳамда қонун моддаларини кўрсатади. Суд, шартномалар ва баҳсли ҳолатлар учун юрист керак — AI мавзуингиз бўйича ёзилишни ўзи таклиф қилади.' },
+      { q: 'Маслаҳат учун тўлов қандай ўтади?', a: 'Ёзилиш пайтида тўлайсиз. Пул платформада сақланади ва маслаҳат бўлиб ўтгандан кейин юристга ўтади.' },
     ],
-    theme: 'Yorug‘ yoki qorong‘i mavzu',
-    storyLabel: 'Bitta ish misoli',
+    theme: 'Ёруғ ёки қоронғи мавзу',
+    storyLabel: 'Битта иш мисоли',
     story: [
-      'Siz yozasiz: «Ikki oydan beri maosh to‘lanmayapti». AI javob beradi va qonun moddalarini ko‘rsatadi.',
-      'Nizo haqiqiy — hikoyangiz, hujjatlar va muddatlar bitta ish papkasiga yig‘iladi.',
-      'Yurist bilan bir soat videoda: u papkangizni allaqachon o‘qigan.',
-      'Yurist ishni yuritadi: bosqichni, yozilgan ishni va har oylik hisobotni ko‘rasiz.',
+      'Сиз ёзасиз: «Икки ойдан бери маош тўланмаяпти». AI жавоб беради ва қонун моддаларини кўрсатади.',
+      'Низо ҳақиқий — ҳикоянгиз, ҳужжатлар ва муддатлар битта иш папкасига йиғилади.',
+      'Юрист билан бир соат видеода: у папкангизни аллақачон ўқиган.',
+      'Юрист ишни юритади: босқични, ёзилган ишни ва ҳар ойлик ҳисоботни кўрасиз.',
     ],
-    pause: 'Misolni to‘xtatish',
-    play: 'Misolni ko‘rsatish',
+    pause: 'Мисолни тўхтатиш',
+    play: 'Мисолни кўрсатиш',
   },
   en: {
     whyTitle: 'Who gets what',
@@ -133,8 +135,9 @@ const TEXT = {
 };
 
 const useText = () => {
-  const { language } = useTranslation();
-  return TEXT[language] || TEXT.ru;
+  const { language, getCurrentLanguage } = useTranslation();
+  const x = TEXT[language] || TEXT.ru;
+  return getCurrentLanguage().code === 'uzl' ? latinize(x) : x;
 };
 
 /** Два дополнительных вопроса для FAQ главной (в том же виде, что landing.faq). */
