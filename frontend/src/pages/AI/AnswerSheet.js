@@ -1,0 +1,105 @@
+import React from 'react';
+import MarkdownMessage from '../../components/MarkdownMessage';
+import { useTranslation } from '../../i18n';
+import { uzLocale } from '../../utils/uzLatin';
+
+const LEVELS = ['high', 'medium', 'low'];
+const FIELDS = ['where', 'docs', 'term', 'payment', 'basis'];
+const wide = () => Boolean(window.matchMedia?.('(min-width: 601px)').matches);
+// дату только показываем на языке ответа; если пришла не дата — оставляем как прислано
+const day = (iso, lang) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString(lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-GB' : uzLocale(), { day: 'numeric', month: 'long' });
+};
+
+/**
+ * Ответ ИИ одним листом: вывод крупно, почему, затем ячейки — у каждой своё место (pages/AI/answerBlocks.js).
+ * Ячейка без данных не рисуется. Подписи — на языке ответа (lang), тексты движка выводятся как данные.
+ */
+export default function AnswerSheet({ blocks: b, md, lang, onOption, onBook }) {
+  const { t: tr } = useTranslation();
+  const t = (key, params) => tr(key, params, lang);
+  const text = (value) => <MarkdownMessage {...md} text={String(value)} />;
+  const levels = t('ai.levels');
+  const fields = t('ai.fields');
+  return (
+    <div className="ai-sheet">
+      <div className="ai-verdict">{text(b.verdict)}</div>
+      {b.clarify && (
+        <section className="ai-cell">
+          <p className="ai-ask">{b.clarify.question}</p>
+          <div className="ai-options">
+            {b.clarify.options.map((o) => <button key={o} type="button" disabled={!onOption} onClick={() => onOption(o)}>{o}</button>)}
+          </div>
+          {onOption && <small>{t('ai.clarifyOwn')}</small>}
+        </section>
+      )}
+      {b.why && <div className="ai-why">{text(b.why)}</div>}
+      {b.example && (
+        <details className="ai-fold" open={wide()}>
+          <summary>{t('ai.cellExample')}</summary>
+          <div>{text(b.example)}</div>
+        </details>
+      )}
+      {b.risks && (
+        <section className="ai-cell">
+          <h3>{t('ai.cellRisks')}</h3>
+          {b.risks.map((r, i) => (
+            <div key={i} className="ai-risk" data-level={LEVELS.includes(r.level) ? r.level : 'medium'}>
+              <div>
+                <b>{levels[LEVELS.indexOf(r.level)] ?? levels[1]}</b>
+                <b>{r.what}</b>
+                {r.threat && <span>{t('ai.threat')}: {r.threat}</span>}
+                {r.fix && <div>{t('ai.fix')}: {r.fix}</div>}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+      {b.steps && (
+        <section className="ai-cell">
+          <h3>{t('ai.cellSteps')}</h3>
+          <ol className="ai-steps">
+            {b.steps.map((s, i) => {
+              const rows = FIELDS.map((k, n) => [fields[n], s[k]]).filter(([, v]) => v);
+              return (
+                <li key={i}>
+                  <span className="ai-num" aria-hidden="true">{i + 1}</span>
+                  <div style={rows.length ? { fontWeight: 600 } : undefined}>{text(s.title)}</div>
+                  {rows.length > 0 && <dl>{rows.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{text(v)}</dd></React.Fragment>)}</dl>}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+      {b.deadlines && (
+        <section className="ai-cell">
+          <h3>{t('ai.cellDeadlines')}</h3>
+          {b.deadlines.map((d, i) => (
+            <div key={i} className="ai-deadline">
+              <i aria-hidden="true" />
+              <div>
+                <b>{day(d.date, lang)}</b>
+                {d.what && <div>{d.what}</div>}
+                {d.ifMissed && <span>{t('ai.ifMissed')}: {d.ifMissed}</span>}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+      {b.unverified && (
+        <details className="ai-fold">
+          <summary>{t('ai.cellCheck', { n: b.unverified.length })}</summary>
+          <ul>{b.unverified.map((x) => <li key={x}>{x}</li>)}</ul>
+        </details>
+      )}
+      {b.lawyer && onBook && (
+        <section className="ai-cell">
+          <p style={{ marginBottom: 12 }}>{b.lawyer.reason}</p>
+          <button type="button" className="console-btn primary" onClick={() => onBook(b.lawyer.specialization)}>{t('ai.bookByTopic')}</button>
+        </section>
+      )}
+    </div>
+  );
+}

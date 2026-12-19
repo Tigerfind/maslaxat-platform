@@ -30,7 +30,8 @@ export default function Thinking({ stage, found, files }) {
           {STAGES.map((k, i) => (
             <li key={k} className={at < 0 ? undefined : i < at ? 'done' : i === at ? 'now' : undefined}>
               {i === at && <i aria-hidden="true" />}
-              <span>{labels[i]}</span>
+              {/* под ромбом одно слово: полная фраза стоит выше, а длинные узбекские подписи ломали строку */}
+              <span>{t('ai.stepsShort')[i]}</span>
             </li>
           ))}
         </ol>

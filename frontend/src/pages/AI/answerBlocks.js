@@ -1,0 +1,99 @@
+/**
+ * Ячейки ответа ИИ: вывод, пример, риски, шаги, «что проверить». Движок пока отдаёт текст с разметкой,
+ * поэтому ячейки достаём из него; когда сервер пришлёт готовые blocks, они важнее разобранных.
+ * Ничего не выдумываем: чего в тексте нет — того нет и в ячейках; нераспознанное остаётся в why.
+ */
+const AP = "[ʻ'‘’`ʼ]";
+const LEVELS = [
+  ['high', new RegExp(`^(?:🔴|\\*\\*(?:Опасно|Хавфли|Xavfli|Dangerous)\\.?\\*\\*\\.?)\\s*`, 'iu')],
+  ['medium', new RegExp(`^(?:🟡|\\*\\*(?:Исправимо|Тузатса бўлади|Tuzatsa bo${AP}ladi|Fixable)\\.?\\*\\*\\.?)\\s*`, 'iu')],
+  ['low', new RegExp(`^(?:🟢|\\*\\*(?:В порядке|Жойида|Joyida|Fine)\\.?\\*\\*\\.?)\\s*`, 'iu')],
+];
+const FIELDS = [
+  ['where', /^(?:Где|Qayerda|Қаерда|Where)\s*:\s*/i],
+  ['docs', /^(?:Документы|Hujjatlar|Ҳужжатлар|Documents)\s*:\s*/i],
+  ['term', /^(?:Срок|Muddat|Муддат|Deadline)\s*:\s*/i],
+  ['payment', new RegExp(`^(?:Плат[её]ж|To${AP}lov|Тўлов|Payment)\\s*:\\s*`, 'i')],
+  ['basis', /^(?:Основание|Asos|Асос|Basis)\s*:\s*/i],
+];
+const HEAD = /^\*\*[^*\n]{2,40}(?::\*\*|\*\*:)$/; // «**Радар:**», «**Схема действий:**», «**Harakatlar sxemasi:**»
+const BULLET = /^\s*[-*•]\s+/;
+const NUMBER = /^\s*\d+[.)]\s+/;
+const EXAMPLE = /^(?:Например|Masalan|Масалан|For example)(?=[\s,:])/i;
+const UNVERIFIED = /по общей практике,?\s*проверьте:\s*([^\n]+)/i;
+
+const riskOf = (line) => {
+  const body = line.replace(BULLET, '');
+  const level = LEVELS.find(([, mark]) => mark.test(body));
+  if (!level) return null;
+  const [what, threat, fix] = body.replace(level[1], '').split(/\s*(?:→|->)\s*/).map((x) => x.trim());
+  return what ? { level: level[0], what, ...(threat ? { threat } : {}), ...(fix ? { fix } : {}) } : null;
+};
+
+const stepOf = (line) => {
+  const [title, ...parts] = line.replace(NUMBER, '').split(/\s*\|\s*/).map((x) => x.trim());
+  const step = { title };
+  parts.forEach((part) => {
+    const field = FIELDS.find(([, label]) => label.test(part));
+    if (field) step[field[0]] = part.replace(field[1], '');
+    else step.title += ` | ${part}`; // незнакомое поле не теряем
+  });
+  return step;
+};
+
+export const parseElexText = (raw) => {
+  const lines = String(raw || '').replace(/\r/g, '').trim().split('\n');
+  const risks = [];
+  let steps = [];
+  const rest = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const end = (test) => { let j = i; while (j < lines.length && test.test(lines[j])) j += 1; return j; };
+    const head = () => { // заголовок над разобранным списком — уже не нужен
+      let k = rest.length - 1;
+      while (k >= 0 && !rest[k].trim()) k -= 1;
+      if (k >= 0 && HEAD.test(rest[k].trim())) rest.length = k;
+    };
+    if (BULLET.test(lines[i]) && riskOf(lines[i])) {
+      const j = end(BULLET);
+      const found = lines.slice(i, j).map(riskOf);
+      if (found.every(Boolean)) { head(); risks.push(...found); i = j - 1; continue; }
+    }
+    if (!steps.length && NUMBER.test(lines[i]) && end(NUMBER) - i >= 2) {
+      const j = end(NUMBER);
+      head(); steps = lines.slice(i, j).map(stepOf); i = j - 1; continue;
+    }
+    rest.push(lines[i]);
+  }
+
+  const blocks = {};
+  let paragraphs = rest.join('\n').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const unverified = paragraphs.join('\n\n').match(UNVERIFIED);
+  if (unverified) {
+    blocks.unverified = unverified[1].replace(/[.\s]+$/, '').split(/\s*;\s*/).filter(Boolean);
+    paragraphs = paragraphs.map((p) => p.replace(UNVERIFIED, '').trim()).filter(Boolean);
+  }
+  const first = paragraphs[0] || '';
+  if (first && first.length <= 280 && !/^(?:[-*•>#]|\d+[.)])\s/.test(first) && !HEAD.test(first)) {
+    blocks.verdict = first.replace(/^\*\*([^*]+)\*\*$/, '$1');
+    paragraphs = paragraphs.slice(1);
+  }
+  const example = paragraphs.findIndex((p) => EXAMPLE.test(p));
+  if (example >= 0) { blocks.example = paragraphs[example]; paragraphs.splice(example, 1); }
+  if (risks.length) blocks.risks = risks;
+  if (steps.length) blocks.steps = steps;
+  if (paragraphs.length) blocks.why = paragraphs.join('\n\n');
+  return blocks;
+};
+
+const list = (x) => (Array.isArray(x) ? x.filter((v) => v && (typeof v === 'string' || typeof v === 'object')) : undefined);
+
+/** Ячейки сообщения: разобранные из текста, поверх них — присланные сервером (битое поле просто пропускаем). */
+export const blocksOf = (text, sent) => {
+  const blocks = parseElexText(text);
+  const s = sent && typeof sent === 'object' ? sent : {};
+  ['verdict', 'why', 'example'].forEach((k) => { if (typeof s[k] === 'string' && s[k].trim()) blocks[k] = s[k]; });
+  ['risks', 'steps', 'deadlines', 'unverified'].forEach((k) => { if (list(s[k])?.length) blocks[k] = list(s[k]); });
+  if (typeof s.clarify?.question === 'string' && list(s.clarify.options)?.length) blocks.clarify = { question: s.clarify.question, options: list(s.clarify.options).filter((o) => typeof o === 'string').slice(0, 5) };
+  if (typeof s.lawyer?.reason === 'string') blocks.lawyer = s.lawyer;
+  return blocks;
+};

@@ -22,6 +22,8 @@ import AILimitUpsell from '../../components/AILimitUpsell';
 import BookingModal from '../../components/BookingModal';
 import LawSources from '../../components/LawSources';
 import { calcLink, decisionHint } from '../Tools/calcMath';
+import AnswerSheet from './AnswerSheet';
+import { blocksOf } from './answerBlocks';
 import { askPoints, langOf, radarWords, sentencesOf, wantsFiles, caseTitleFrom, looksLikeDispute, shapeAnswer, stripMarkdown } from './aiFormat';
 import { specLabel } from '../../utils/specLabel';
 import { openStage } from '../../utils/clientStage';
@@ -83,6 +85,7 @@ const initialsOf = (name = '') =>
 const openLaw = (n, index) => {
   const el = document.querySelector(`[data-msg="${index}"] [data-law="${n}"]`);
   if (!el) return;
+  el.closest('.ai-fold')?.setAttribute('open', ''); // статьи свёрнуты в строку «Законы: N»
   el.open = true;
   el.classList.remove('law-cited');
   void el.offsetWidth; // перезапуск подсветки при повторном нажатии
@@ -374,6 +377,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         category: response.category,
         sources: Array.isArray(response.sources) ? response.sources : [],
         savedFiles: response.savedFiles,
+        blocks: response.blocks,
         live: true, // только что пришёл: текст появляется словами, остальное — следом
       };
 
@@ -767,21 +771,36 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 ) : (
                   <div className="ai-answer" style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
                     {(() => {
-                      const props = { text: radarWords(shapeAnswer(m.text, sources), t('ai.radar')), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => openLaw(n, index) };
+                      const shaped = shapeAnswer(m.text, sources);
+                      const props = { text: radarWords(shaped, t('ai.radar')), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => openLaw(n, index) };
                       return m.live
                         ? <LiveText {...props} onDone={() => setMessages((list) => list.map((x) => (x === m ? { ...x, live: false } : x)))} />
-                        : <MarkdownMessage {...props} />;
+                        : (() => {
+                          // лист с ячейками — когда у ответа есть вывод; иначе (старые и нестандартные ответы) обычный текст
+                          const blocks = blocksOf(shaped, m.blocks);
+                          if (!blocks.verdict) return <MarkdownMessage {...props} />;
+                          if (blocks.why) blocks.why = radarWords(blocks.why, t('ai.radar'));
+                          const last = index === messages.length - 1;
+                          return <AnswerSheet blocks={blocks} md={{ cites: props.cites, onCite: props.onCite }} lang={langOf(m.text)} onOption={last && !isLoading ? (o) => handleSendMessage(o) : undefined} onBook={lawyerMode ? undefined : (spec) => handleBookByTopic(spec || m.category)} />;
+                        })();
                     })()}
                   </div>
                 )}
 
                 {!m.live && sources.length > 0 && (
-                  <div style={{ marginTop: 14 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 9, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
-                      <GavelOutlined sx={{ fontSize: 16, color: 'var(--accent-dark)' }} /> {t(m.isError ? 'cases.lawsNear' : 'ai.lawsTitle', {}, m.isError ? undefined : langOf(m.text))}
+                  m.isError ? (
+                    <div style={{ marginTop: 14 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 9, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
+                        <GavelOutlined sx={{ fontSize: 16, color: 'var(--accent-dark)' }} /> {t('cases.lawsNear')}
+                      </div>
+                      <LawSources sources={sources} />
                     </div>
-                    <LawSources sources={sources} lang={m.isError ? undefined : langOf(m.text)} />
-                  </div>
+                  ) : (
+                    <details className="ai-fold" style={{ marginTop: 14 }}>
+                      <summary>{t('ai.lawsCount', { n: sources.length }, langOf(m.text))}</summary>
+                      <LawSources sources={sources} lang={langOf(m.text)} />
+                    </details>
+                  )
                 )}
 
                 {/* Карточка «Важно» — предупреждение, что AI-ответ не заменяет юриста. */}
@@ -789,7 +808,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 {!m.isError && !m.live && m.category && <p style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.5, color: 'var(--text3)' }}>{t('ai.cautionText', {}, langOf(m.text))}</p>}
                 {!m.isError && !m.live && (
                   <div className="ai-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14, paddingTop: 13, borderTop: '1px dashed var(--border)' }}>
-                    {m.category && !lawyerMode && (
+                    {m.category && !lawyerMode && !m.blocks?.lawyer && ( // причину и кнопку уже показал лист ответа
                       <button
                         onClick={() => handleBookByTopic(m.category)}
                         disabled={bookingLoadingCat !== null}
@@ -1055,7 +1074,49 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-thinking .thread-stages>.now:not(:last-child){background:linear-gradient(var(--accent),var(--accent)) no-repeat 26px 12px/0 1.5px,repeating-linear-gradient(90deg,var(--border-strong) 0 4px,transparent 4px 8px) no-repeat 26px 12px/calc(100% - 26px) 1.5px;animation:aiPull 1.8s cubic-bezier(.6,0,.3,1) infinite}
 @keyframes aiPull{0%{background-size:0 1.5px,calc(100% - 26px) 1.5px}75%,100%{background-size:calc(100% - 26px) 1.5px,calc(100% - 26px) 1.5px}}
 @keyframes aiIn{from{opacity:0;transform:translateY(5px)}}
-.ai-actions,.ai-guide,.ai-msg .law-src{animation:aiIn .4s ease both}
+.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*{animation:aiIn .4s ease both}
+.ai-sheet>:nth-child(2){animation-delay:.06s}.ai-sheet>:nth-child(3){animation-delay:.12s}.ai-sheet>:nth-child(n+4){animation-delay:.18s}
+.ai-sheet{font-size:14.5px;line-height:1.55}
+.ai-answer .ai-sheet p{margin:0}
+.ai-verdict{font-size:20px;line-height:1.3;font-weight:600;margin-bottom:12px}
+.ai-verdict strong{font-weight:inherit}
+.ai-why{margin-bottom:16px}.ai-answer .ai-why p+p,.ai-answer .ai-why p+ul,.ai-answer .ai-why p+ol,.ai-answer .ai-why ul+p,.ai-answer .ai-why blockquote+p{margin-top:10px}
+.ai-cell{border-top:1px solid var(--border);padding:16px 0}
+.ai-cell h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--text2)}
+.ai-cell small{display:block;margin-top:10px;font-size:12.5px;color:var(--text3)}
+.ai-fold{border-top:1px solid var(--border)}
+.ai-fold>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:600;color:var(--text)}
+.ai-fold>summary::-webkit-details-marker{display:none}
+.ai-fold>summary::after{content:"";flex:none;width:8px;height:8px;border-right:1.5px solid var(--text2);border-bottom:1.5px solid var(--text2);transform:rotate(45deg);margin:0 6px 4px 0}
+.ai-fold[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+.ai-fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ai-fold>:not(summary){margin-bottom:14px}
+.ai-sheet .ai-fold>:not(summary){color:var(--text2)}
+.ai-sheet .ai-fold ul{margin-top:0;padding-left:18px}
+.ai-risk{display:flex;gap:14px;--lv:var(--error)}.ai-risk+.ai-risk{margin-top:14px}
+.ai-risk[data-level=medium]{--lv:var(--warning)}.ai-risk[data-level=low]{--lv:var(--success)}
+.ai-risk::before{content:"";flex:none;width:3px;background:var(--lv)}
+.ai-risk b{display:block;font-weight:600}
+.ai-risk b:first-child{font-size:13px;color:color-mix(in srgb,var(--lv) 70%,var(--text))}
+.ai-risk span,.ai-deadline span{display:block;color:var(--text2)}
+.ai-answer ol.ai-steps{list-style:none;margin:0;padding:0}
+.ai-answer ol.ai-steps>li{position:relative;isolation:isolate;margin:0;padding:0 0 18px 40px}
+.ai-answer ol.ai-steps>li:last-child{padding-bottom:0}
+.ai-steps>li:not(:last-child)::before{content:"";position:absolute;left:11px;top:26px;bottom:0;border-left:1.5px solid var(--accent)}
+.ai-num{position:absolute;left:0;top:0;width:24px;height:24px;display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--on-accent)}
+.ai-num::before{content:"";position:absolute;inset:3px;background:var(--accent);transform:rotate(45deg);z-index:-1}
+.ai-steps dl{margin:6px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;font-size:13.5px}
+.ai-steps dt{color:var(--text3)}.ai-steps dd{margin:0}
+.ai-deadline{display:flex;gap:14px}.ai-deadline+.ai-deadline{margin-top:12px}
+.ai-deadline>i{flex:none;width:26px;height:26px;margin-top:1px;border:1.5px solid var(--accent);border-radius:50%;display:grid;place-items:center}
+.ai-deadline>i::before{content:"";width:9px;height:9px;background:var(--accent);transform:rotate(45deg)}
+.ai-deadline b{display:block;font-size:18px;line-height:1.3;font-weight:600}
+.ai-sheet .ai-ask{font-size:16px;font-weight:600;margin-bottom:12px}
+.ai-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ai-options button{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;text-align:left;color:var(--accent-dark);background:none;border:1px solid var(--accent);cursor:pointer;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
+.ai-options button:hover:not(:disabled),.ai-options button:focus-visible{background:var(--nav-active);outline:none;text-decoration:underline}
+.ai-options button:disabled{cursor:default;opacity:.6}
+@media(max-width:600px){.ai-options{grid-template-columns:1fr}.ai-verdict{font-size:18px}}
 .ai-thinking small{font-size:12px;color:var(--text3)}
 .ai-knot{display:block;flex:none;align-self:flex-start;width:24px;height:24px;margin-top:-2px}
 .ai-knot svg{overflow:visible}
@@ -1070,7 +1131,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-answer ol li::marker{color:var(--accent-dark);font-weight:600}
 textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.ai-pins{top:-14px;margin:-14px -10px 0;padding:6px 10px}.ai-thinking{max-width:100%}}
-@media(prefers-reduced-motion:reduce){.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src{animation:none}}
+@media(prefers-reduced-motion:reduce){.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*{animation:none}}
 .ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}}`}</style>
     </GlassShell>
   );

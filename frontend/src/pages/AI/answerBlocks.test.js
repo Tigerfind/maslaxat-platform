@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { blocksOf, parseElexText } from './answerBlocks';
+
+describe('parseElexText', () => {
+  it('русский ответ Elex: вывод, пример, радар со стрелками 2 / 1 / 0, схема действий, «проверьте»', () => {
+    const b = parseElexText([
+      'Да, увольнение незаконно.',
+      'Работодатель обязан рассчитаться в день увольнения (ст. 161 ТК).',
+      'Например, продавца уволили устно, и он вернул долг через инспекцию.',
+      '**Радар:**\n- 🔴 пропуск срока → суд откажет → подать до 30 декабря\n- 🟡 нет приказа → скажут, что ушли сами\n- 🟢 есть переписка',
+      '**Схема действий:**\n1. Потребуйте расчёт | Где: у работодателя | Документы: заявление | Срок: сегодня | Платёж: бесплатно | Основание: ст. 161 ТК РУз\n2. Подайте жалобу | Где: инспекция',
+      'По общей практике, проверьте: размер пени; подсудность.',
+    ].join('\n\n'));
+    expect(b.verdict).toBe('Да, увольнение незаконно.');
+    expect(b.example).toMatch(/^Например/);
+    expect(b.risks).toEqual([
+      { level: 'high', what: 'пропуск срока', threat: 'суд откажет', fix: 'подать до 30 декабря' },
+      { level: 'medium', what: 'нет приказа', threat: 'скажут, что ушли сами' },
+      { level: 'low', what: 'есть переписка' },
+    ]);
+    expect(b.steps[0]).toEqual({ title: 'Потребуйте расчёт', where: 'у работодателя', docs: 'заявление', term: 'сегодня', payment: 'бесплатно', basis: 'ст. 161 ТК РУз' });
+    expect(b.steps[1]).toEqual({ title: 'Подайте жалобу', where: 'инспекция' });
+    expect(b.unverified).toEqual(['размер пени', 'подсудность']);
+    expect(b.why).toBe('Работодатель обязан рассчитаться в день увольнения (ст. 161 ТК).'); // заголовки списков ушли вместе со списками
+  });
+
+  it('нынешний ответ сервера: радар словами и шаги без заголовка', () => {
+    const b = parseElexText('**Нет, так нельзя.**\n\nПочему.\n\n**Радар:**\n- **Опасно.** долг растёт → пеня\n- **В порядке.** договор подписан\n\n1. Напишите претензию.\n2. Подайте иск.\n\nЗагрузите: договор.');
+    expect(b.verdict).toBe('Нет, так нельзя.');
+    expect(b.risks.map((r) => r.level)).toEqual(['high', 'low']);
+    expect(b.steps.map((s) => s.title)).toEqual(['Напишите претензию.', 'Подайте иск.']);
+    expect(b.why).toBe('Почему.\n\nЗагрузите: договор.');
+  });
+
+  it('узбекский: латиница и кириллица', () => {
+    const lat = parseElexText("Ha, mumkin.\n\n**Harakatlar sxemasi:**\n1. Ariza yozing | Qayerda: ish beruvchi | Hujjatlar: ariza | Muddat: bugun | To'lov: bepul | Asos: MK 161-modda\n2. Sudga murojaat qiling | Toʻlov: yoʻq");
+    expect(lat.steps[0]).toEqual({ title: 'Ariza yozing', where: 'ish beruvchi', docs: 'ariza', term: 'bugun', payment: 'bepul', basis: 'MK 161-modda' });
+    expect(lat.steps[1].payment).toBe('yoʻq');
+    const cyr = parseElexText('Ҳа, мумкин.\n\n- **Хавфли.** муддат ўтади → суд рад этади\n\n1. Ариза ёзинг | Қаерда: иш берувчи | Ҳужжатлар: ариза | Муддат: бугун | Тўлов: бепул | Асос: 161-модда\n2. Судга боринг');
+    expect(cyr.risks).toEqual([{ level: 'high', what: 'муддат ўтади', threat: 'суд рад этади' }]);
+    expect(cyr.steps[0]).toMatchObject({ where: 'иш берувчи', docs: 'ариза', term: 'бугун', payment: 'бепул', basis: '161-модда' });
+  });
+
+  it('нераспознанный и битый текст не теряется', () => {
+    const odd = '- просто список\n- без меток\n\n1. Один пункт | Кому: соседу';
+    const b = parseElexText(odd);
+    expect(b.verdict).toBeUndefined();
+    expect(b.risks).toBeUndefined();
+    expect(b.steps).toBeUndefined();
+    expect(b.why).toBe(odd);
+    expect(parseElexText('')).toEqual({});
+    expect(parseElexText('1. Шаг | Кому: суду\n2. Второй').steps[0].title).toBe('Шаг | Кому: суду');
+  });
+});
+
+describe('blocksOf', () => {
+  it('блоки сервера важнее разобранных, битые поля пропускаются', () => {
+    const b = blocksOf('Да.\n\nПочему.', { verdict: 'Нет.', risks: 'сломано', steps: [null], clarify: { question: 'Был приказ?', options: ['Да', 'Нет', 5] }, lawyer: { reason: 'Срок короткий' }, deadlines: [{ date: '2026-12-30', what: 'иск' }] });
+    expect(b.verdict).toBe('Нет.');
+    expect(b.risks).toBeUndefined();
+    expect(b.steps).toBeUndefined();
+    expect(b.clarify).toEqual({ question: 'Был приказ?', options: ['Да', 'Нет'] });
+    expect(b.lawyer.reason).toBe('Срок короткий');
+    expect(b.deadlines).toHaveLength(1);
+    expect(b.why).toBe('Почему.');
+  });
+});
