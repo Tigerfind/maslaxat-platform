@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import MarkdownMessage from '../../components/MarkdownMessage';
 import { useTranslation } from '../../i18n';
 import { uzLocale } from '../../utils/uzLatin';
-import { draftKind } from './answerBlocks';
+import { draftKind, onlyAsks } from './answerBlocks';
 
 const LEVELS = ['high', 'medium', 'low'];
 const FIELDS = ['where', 'docs', 'term', 'payment', 'basis'];
@@ -40,7 +40,7 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
   const answer = (v) => onOption(`${b.clarify.question} — ${v}`);
   return (
     <div className="ai-sheet">
-      <div className="ai-verdict">{text(b.verdict)}</div>
+      {!onlyAsks(b) && <div className="ai-verdict">{text(b.verdict)}</div>}
       {b.clarify && (
         <section className="ai-cell">
           <h3>{t('ai.clarifyTitle')}</h3>

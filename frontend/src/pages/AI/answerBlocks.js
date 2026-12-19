@@ -105,6 +105,10 @@ export const parseElexText = (raw) => {
 
 const list = (x) => (Array.isArray(x) ? x.filter((v) => v && (typeof v === 'string' || typeof v === 'object')) : undefined);
 
+const plain = (x) => String(x || '').trim().toLowerCase().replace(/[\s.?!…:]+$/u, '').replace(/\s+/g, ' ');
+/** Ответ целиком — тот же вопрос, что в ячейке уточнения: показываем его один раз, в ячейке. */
+export const onlyAsks = (b) => Boolean(b?.clarify) && plain(b.verdict) === plain(b.clarify.question);
+
 /** Ячейки сообщения: разобранные из текста, поверх них — присланные сервером (битое поле просто пропускаем). */
 export const blocksOf = (text, sent) => {
   const blocks = parseElexText(text);
@@ -113,6 +117,8 @@ export const blocksOf = (text, sent) => {
   ['risks', 'steps', 'deadlines', 'unverified'].forEach((k) => { if (list(s[k])?.length) blocks[k] = list(s[k]); });
   if (typeof s.clarify?.question === 'string' && list(s.clarify.options)?.length) blocks.clarify = { question: s.clarify.question, options: list(s.clarify.options).filter((o) => typeof o === 'string').slice(0, 5) };
   if (typeof s.lawyer?.reason === 'string') blocks.lawyer = s.lawyer;
+  // длинный вопрос разбор режет на вывод и «почему» — собираем обратно, чтобы он не встал второй раз над ячейкой
+  if (blocks.clarify && plain(text) === plain(blocks.clarify.question)) { blocks.verdict = blocks.clarify.question; delete blocks.why; }
   return blocks;
 };
 

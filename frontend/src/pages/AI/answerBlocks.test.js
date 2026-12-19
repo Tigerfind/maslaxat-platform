@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocksOf, draftKind, parseElexText } from './answerBlocks';
+import { blocksOf, draftKind, onlyAsks, parseElexText } from './answerBlocks';
 
 describe('parseElexText', () => {
   it('русский ответ Elex: вывод, пример, радар со стрелками 2 / 1 / 0, схема действий, «проверьте»', () => {
@@ -64,6 +64,17 @@ describe('длинный первый абзац', () => {
 });
 
 describe('blocksOf', () => {
+  it('ответ, равный вопросу уточнения, не показывается второй раз', () => {
+    const clarify = { question: 'Был ли приказ об увольнении?', options: ['Да', 'Нет'] };
+    expect(onlyAsks(blocksOf('  был ли приказ об увольнении ', { clarify }))).toBe(true);
+    expect(onlyAsks(blocksOf('Уволить за неделю нельзя.', { clarify }))).toBe(false);
+    expect(onlyAsks(blocksOf('Был ли приказ об увольнении?', {}))).toBe(false);
+    const long = `${'Уточните, пожалуйста, обстоятельства. '.repeat(9)}Был ли приказ?`;
+    const b = blocksOf(long, { clarify: { question: long, options: ['Да', 'Нет'] } });
+    expect(onlyAsks(b)).toBe(true);
+    expect(b.why).toBeUndefined();
+  });
+
   it('блоки сервера важнее разобранных, битые поля пропускаются', () => {
     const b = blocksOf('Да.\n\nПочему.', { verdict: 'Нет.', risks: 'сломано', steps: [null], clarify: { question: 'Был приказ?', options: ['Да', 'Нет', 5] }, lawyer: { reason: 'Срок короткий' }, deadlines: [{ date: '2026-12-30', what: 'иск' }] });
     expect(b.verdict).toBe('Нет.');
