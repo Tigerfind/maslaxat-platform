@@ -129,16 +129,17 @@ const DashboardPageGlass = () => {
       <OfflineAlert online={online} text={t('cabinet.offline')} />
       {state.refreshing && <LinearProgress aria-label={t('common.loading')} sx={{ mb: 1 }} />}
       <PageState loading={state.loading} error={state.error} onRetry={() => load()}>
-        {firstRun ? firstView : <CaseThread knot={knot} nodes={nodes} aside={aside} onPull={events.length ? () => navigate(`/cases/${events[0].clientCaseId}`) : undefined} pullLabel={t('cabinet.threadPullCase')} defaultOpen={next?.access?.canJoin ? 'next' : undefined}>
-          {/* Одна строка вопроса под нитью: с неё начинается следующий шаг */}
-          <form className="thread-ask" onSubmit={ask}>
+        {firstRun ? firstView : <>
+          {/* Строка вопроса — первой: с вопроса к ИИ человек начинает чаще всего, нить ниже отвечает «что с моим делом» */}
+          <form className="thread-ask" style={{ margin: '0 0 28px' }} onSubmit={ask}>
             <input id="dash-ask" aria-label={t('cases.askLabel')} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t('cabinet.askLine')} />
             <PrimaryButton type="submit" disabled={!question.trim()} sx={{ borderRadius: '22px', px: 3, minHeight: 40 }}>{t('cabinet.askSubmit')}</PrimaryButton>
           </form>
+        <CaseThread knot={knot} nodes={nodes} aside={aside} onPull={events.length ? () => navigate(`/cases/${events[0].clientCaseId}`) : undefined} pullLabel={t('cabinet.threadPullCase')} defaultOpen={next?.access?.canJoin ? 'next' : undefined}>
           <Box sx={{ display: 'flex', gap: { xs: 1, sm: 3 }, flexWrap: 'wrap', mt: 1, pl: '20px' }}>
             {links.map(([label, go]) => <button key={label} type="button" className="thread-action" style={{ marginRight: 0 }} onClick={go}>{label}</button>)}
           </Box>
-        </CaseThread>}
+        </CaseThread></>}
       </PageState>
     </Box>
   </GlassShell>;
