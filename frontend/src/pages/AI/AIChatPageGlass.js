@@ -375,6 +375,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     const onStage = (at) => {
       if (at.stage && run.log[run.log.length - 1]?.stage !== at.stage) run.log.push({ stage: at.stage, t: Date.now() });
       if (at.found) run.found = at.found;
+      run.drafted = run.drafted || Boolean(at.draft); // черновик уже читали — итог встаёт на его место без повторного появления
       setStage((was) => ({ ...was, ...at, log: [...run.log] }));
     };
     try {
@@ -391,7 +392,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         fresh: true, // только что пришёл: ячейки листа появляются по очереди
         trace: run.log.length ? { ...run, end: Date.now() } : undefined,
         // простой ответ печатается словами; ответ с ячейками сразу собирается листом — без подмены текста на лист
-        live: (() => { const b = blocksOf(shapeAnswer(response.message, Array.isArray(response.sources) ? response.sources : []), response.blocks); return !(b.verdict && (b.risks || b.steps || b.clarify || b.deadlines)); })(),
+        drafted: run.drafted,
+        live: !run.drafted && (() => { const b = blocksOf(shapeAnswer(response.message, Array.isArray(response.sources) ? response.sources : []), response.blocks); return !(b.verdict && (b.risks || b.steps || b.clarify || b.deadlines)); })(),
       };
 
       setMessages((prev) => [...prev, aiMessage]);
@@ -791,7 +793,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     )}
                   </div>
                 ) : (
-                  <div className={m.fresh ? 'ai-answer ai-fresh' : 'ai-answer'} style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
+                  <div className={m.fresh && !m.drafted ? 'ai-answer ai-fresh' : 'ai-answer'} style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
                     {/* у свежего ответа ход работы свой, у ответа из истории — сохранённый сервером */}
                     {(m.trace || m.blocks?.trace) && <Trace trace={m.trace || m.blocks.trace} />}
                     {(() => {
@@ -930,6 +932,23 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           )
           );
         })}
+
+        {/* короткий режим: черновик растёт тем же листом — вывод первым, риски и шаги следом; до сверки он помечен */}
+        {isLoading && stage?.draft && (() => {
+          const shaped = shapeAnswer(stage.draft, []);
+          const blocks = blocksOf(shaped);
+          return (
+            <div className="ai-msg ai-draft" aria-live="off" style={{ alignSelf: 'flex-start', maxWidth: '82%', display: 'flex', gap: 10 }}>
+              <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /></span>
+              <div style={{ flex: 1, minWidth: 0, background: 'var(--canvas)', border: '1px solid var(--border)', borderRadius: '4px 14px 14px 14px', padding: '15px 17px' }}>
+                <div className="ai-answer" style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
+                  {blocks.verdict ? <AnswerSheet blocks={blocks} md={{ cites: [] }} lang={langOf(stage.draft)} /> : <MarkdownMessage text={shaped} cites={[]} />}
+                  <p className="ai-draft-note">{t('ai.draftNote')}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {isLoading && <Thinking stage={stage?.stage} found={stage?.found} log={stage?.log} files={messages[messages.length - 1]?.files?.length > 0} />}
 
@@ -1230,6 +1249,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.ai-pins{top:-14px;margin:-14px -10px 0;padding:6px 10px}.ai-thinking{max-width:100%}}
 @media(prefers-reduced-motion:reduce){.ai-clarify,.ai-trace-steps>li,.ai-trace-steps>li.now::before,.ai-files li,.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-alldone,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
+.ai-draft-note{margin:14px 0 0;font-size:12.5px;color:var(--text3)}.ai-draft button{pointer-events:none}
 .ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}.ai-pill,.ai-act,.ai-rate button{min-height:44px}}`}</style>
     </GlassShell>
   );

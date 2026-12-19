@@ -1,5 +1,5 @@
 import api from './api';
-import { lastStage, resultOf } from '../utils/aiStream';
+import { draftOf, lastStage, resultOf } from '../utils/aiStream';
 
 export const LAWYER_MAX_PRICE = 10000000;
 
@@ -397,7 +397,7 @@ export const clientAIChatService = {
         timeout: 300000, // ИИ ищет статьи и сверяет ответ
         signal,
         headers: { 'Content-Type': 'multipart/form-data', Accept: 'application/x-ndjson, application/json' },
-        onDownloadProgress: (e) => { const at = lastStage(e.event?.target?.responseText); if (at) onStage?.(at); },
+        onDownloadProgress: (e) => { const text = e.event?.target?.responseText; const at = lastStage(text); if (at) onStage?.({ ...at, draft: draftOf(text) }); },
       });
       return resultOf(response.data);
     } catch (error) {

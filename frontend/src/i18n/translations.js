@@ -2623,7 +2623,7 @@ const translations = {
       recording: 'Запись...',
       thinking: 'AI думает...',
       newChat: 'Новый чат',
-      history: 'История чатов', traceDone: 'Ход работы · {{time}}', clarifyTitle: 'Чтобы ответить точнее, уточните', clarifyCount: 'заполнено {{n}} из {{of}}', clarifyWrite: 'Ваш ответ', clarifyOther: 'или напишите своё', clarifySend: 'Отправить уточнения', clarifyPartial: 'Можно ответить не на всё.', clarifyOwnField: 'Свой вариант', listeningStop: 'Готово', fileTypes: 'подходят JPG, PNG, PDF, DOCX и TXT', removeFile: 'Убрать файл', dropHere: 'Отпустите файл — приложу к вопросу', chatsShort: 'Чаты', lawyersShort: 'Юристы',
+      history: 'История чатов', traceDone: 'Ход работы · {{time}}', draftNote: 'Черновик. Проверяю по тексту закона — после сверки текст может измениться.', clarifyTitle: 'Чтобы ответить точнее, уточните', clarifyCount: 'заполнено {{n}} из {{of}}', clarifyWrite: 'Ваш ответ', clarifyOther: 'или напишите своё', clarifySend: 'Отправить уточнения', clarifyPartial: 'Можно ответить не на всё.', clarifyOwnField: 'Свой вариант', listeningStop: 'Готово', fileTypes: 'подходят JPG, PNG, PDF, DOCX и TXT', removeFile: 'Убрать файл', dropHere: 'Отпустите файл — приложу к вопросу', chatsShort: 'Чаты', lawyersShort: 'Юристы',
       clearHistory: 'Очистить историю',
 
       // Подсказки
@@ -2677,7 +2677,7 @@ const translations = {
       recording: 'Ёзиб олинмоқда...',
       thinking: 'AI ўйламоқда...',
       newChat: 'Янги чат',
-      history: 'Чатлар тарихи', traceDone: 'Иш жараёни · {{time}}', clarifyTitle: 'Аниқроқ жавоб бериш учун аниқлаштиринг', clarifyCount: '{{of}} тадан {{n}} таси тўлдирилди', clarifyWrite: 'Жавобингиз', clarifyOther: 'ёки ўзингизникини ёзинг', clarifySend: 'Аниқликларни юбориш', clarifyPartial: 'Ҳаммасига жавоб бериш шарт эмас.', clarifyOwnField: 'Ўз вариантингиз', listeningStop: 'Тайёр', fileTypes: 'JPG, PNG, PDF, DOCX ва TXT мос келади', removeFile: 'Файлни олиб ташлаш', dropHere: 'Файлни қўйиб юборинг — саволга бириктираман', chatsShort: 'Чатлар', lawyersShort: 'Юристлар',
+      history: 'Чатлар тарихи', traceDone: 'Иш жараёни · {{time}}', draftNote: 'Қоралама. Қонун матни билан солиштиряпман — текширувдан сўнг матн ўзгариши мумкин.', clarifyTitle: 'Аниқроқ жавоб бериш учун аниқлаштиринг', clarifyCount: '{{of}} тадан {{n}} таси тўлдирилди', clarifyWrite: 'Жавобингиз', clarifyOther: 'ёки ўзингизникини ёзинг', clarifySend: 'Аниқликларни юбориш', clarifyPartial: 'Ҳаммасига жавоб бериш шарт эмас.', clarifyOwnField: 'Ўз вариантингиз', listeningStop: 'Тайёр', fileTypes: 'JPG, PNG, PDF, DOCX ва TXT мос келади', removeFile: 'Файлни олиб ташлаш', dropHere: 'Файлни қўйиб юборинг — саволга бириктираман', chatsShort: 'Чатлар', lawyersShort: 'Юристлар',
       clearHistory: 'Тарихни тозалаш',
 
       // Подсказки
@@ -2731,7 +2731,7 @@ const translations = {
       recording: 'Recording...',
       thinking: 'AI is thinking...',
       newChat: 'New chat',
-      history: 'Chat history', traceDone: 'How I worked · {{time}}', clarifyTitle: 'To answer more precisely, please clarify', clarifyCount: '{{n}} of {{of}} filled', clarifyWrite: 'Your answer', clarifyOther: 'or write your own', clarifySend: 'Send the details', clarifyPartial: 'You can skip some.', clarifyOwnField: 'Your own option', listeningStop: 'Done', fileTypes: 'use JPG, PNG, PDF, DOCX or TXT', removeFile: 'Remove the file', dropHere: 'Drop the file to attach it', chatsShort: 'Chats', lawyersShort: 'Lawyers',
+      history: 'Chat history', traceDone: 'How I worked · {{time}}', draftNote: 'Draft. Checking it against the law text — the wording may change.', clarifyTitle: 'To answer more precisely, please clarify', clarifyCount: '{{n}} of {{of}} filled', clarifyWrite: 'Your answer', clarifyOther: 'or write your own', clarifySend: 'Send the details', clarifyPartial: 'You can skip some.', clarifyOwnField: 'Your own option', listeningStop: 'Done', fileTypes: 'use JPG, PNG, PDF, DOCX or TXT', removeFile: 'Remove the file', dropHere: 'Drop the file to attach it', chatsShort: 'Chats', lawyersShort: 'Lawyers',
       clearHistory: 'Clear history',
 
       // Подсказки

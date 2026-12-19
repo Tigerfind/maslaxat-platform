@@ -11,6 +11,9 @@ export const lastStage = (text) => {
   return found == null ? stages[stages.length - 1] : { ...stages[stages.length - 1], found };
 };
 
+// Черновик ответа: порции {delta} подряд; {reset} — модель начала ответ заново, накопленное стираем.
+export const draftOf = (text) => linesOf(text).reduce((draft, x) => (x.reset ? '' : x.delta ? draft + x.delta : draft), '');
+
 export const resultOf = (data) => {
   if (typeof data !== 'string') return data;
   const end = linesOf(data).find((x) => x.done);

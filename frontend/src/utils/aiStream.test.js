@@ -1,4 +1,4 @@
-import { lastStage, resultOf } from './aiStream';
+import { draftOf, lastStage, resultOf } from './aiStream';
 
 test('обычный ответ сервера проходит как есть, этапов нет', () => {
   const body = { message: 'Ответ', conversationId: 'c1' };
@@ -22,4 +22,11 @@ test('ошибка в потоке похожа на отказ сервера, 
 test('число найденных статей не теряется, когда следом в той же порции пришёл следующий этап', () => {
   const stream = [{ stage: 'read' }, { stage: 'search' }, { stage: 'search', found: 5 }, { stage: 'write' }].map((x) => JSON.stringify(x)).join('\n');
   expect(lastStage(stream)).toEqual({ stage: 'write', found: 5 });
+});
+
+it('копит черновик из порций и стирает его, когда модель начинает заново', () => {
+  const s = '{"stage":"search","found":3}\n{"stage":"write","delta":"Нет. "}\n{"stage":"write","reset":true}\n{"stage":"write","delta":"Да, "}\n{"stage":"write","delta":"законно."}\n{"stage":"check"}\n';
+  expect(draftOf(s)).toBe('Да, законно.');
+  expect(draftOf('{"stage":"write"}\n')).toBe('');
+  expect(lastStage(s).stage).toBe('check');
 });
