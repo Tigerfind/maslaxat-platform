@@ -85,7 +85,10 @@ router.get('/dashboard', async (req, res, next) => {
       order: [[sequelize.literal(`CASE WHEN "Consultation"."status" = 'in_progress' THEN 0 ELSE 1 END`), 'ASC'], ['scheduledStartAt', 'ASC']],
     });
     const [pendingPaymentsCount, activeCasesCount, unreadMessagesCount, upcomingDeadlines, recentDocuments, recentPayments, documentsAttentionCount, consultationsCount, recentEvents] = await Promise.all([
-      Payment.count({ where: { userId: req.userId, status: 'pending' } }),
+      // Ждут оплаты: начатые платежи за консультации и выставленные юристом счета по делам
+      sequelize.query(`SELECT (SELECT count(*) FROM payments WHERE user_id = :id AND status = 'pending' AND invoice_id IS NULL)
+        + (SELECT count(*) FROM invoices i JOIN matters m ON m.id = i.matter_id WHERE m.client_id = :id AND i.status = 'sent') AS n`,
+      { replacements: { id: req.userId }, type: QueryTypes.SELECT }).then(([row]) => Number(row.n)),
       ClientCase.count({ where: { clientId: req.userId, status: { [Op.in]: CASE_ACTIVE_STATUSES } } }),
       Message.count({ include: [{ model: Consultation, required: true, attributes: [], where: { clientId: req.userId } }], where: { senderId: { [Op.ne]: req.userId }, isRead: false } }),
       CaseDeadline.findAll({ include: [{ model: ClientCase, as: 'clientCase', required: true, attributes: ['id', 'title'], where: { clientId: req.userId } }, { model: DeadlineReminder, as: 'reminders', attributes: ['remindAt', 'state'] }], where: { status: 'pending', dueAt: { [Op.gte]: now } }, order: [['dueAt', 'ASC']], limit: 5 }),

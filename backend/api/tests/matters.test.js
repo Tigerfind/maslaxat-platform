@@ -51,6 +51,8 @@ test('часы идут только после согласия клиента,
 
   const invoice = (await as(lawyer).post(`/${id}/invoices`)).body.id;
   expect((await one(client)).invoices[0]).toMatchObject({ minutes: 90, amount: 300000, status: 'sent' });
+  const overview = await request(app).get('/api/client/dashboard').set('Authorization', `Bearer ${tokenFor(client)}`);
+  expect(overview.body.pendingPaymentsCount).toBe(1); // счёт по делу виден на обзоре как долг
   expect((await as(stranger).get(`/invoices/${invoice}`)).status).toBe(404);
   expect((await as(stranger).post(`/invoices/${invoice}/pay`)).status).toBe(404);
   const inInvoice = (await one(lawyer)).entries[0].id;
