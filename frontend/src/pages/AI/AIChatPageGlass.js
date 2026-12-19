@@ -20,6 +20,7 @@ import { useTranslation } from '../../i18n';
 import api from '../../services/api';
 import Logo, { meetLogo } from '../../components/Brand/Logo';
 import Thinking, { Trace } from './Thinking';
+import ClarifyForm from './ClarifyForm';
 import LiveText from './LiveText';
 
 /*
@@ -757,7 +758,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 </div>
               ))}
               <div style={{ background: 'var(--accent)', color: '#FFFFFF', padding: '13px 17px', borderRadius: '12px 12px 4px 12px', fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                {m.text.replace('\n\n📎 ', '\n\n')}
+                {m.files?.length ? m.text.split('\n\n📎 ')[0] : m.text.replace('\n\n📎 ', '\n\n')}
               </div>
             </div>
           ) : (
@@ -839,6 +840,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 {/* Карточка «Важно» — предупреждение, что AI-ответ не заменяет юриста. */}
                 {!m.live && m.savedFiles > 0 && <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--text2)' }}>{t('ai.filesSaved', { n: m.savedFiles }, langOf(m.text))}</p>}
                 {!m.isError && !m.live && m.category && <p style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.5, color: 'var(--text3)' }}>{t('ai.cautionText', {}, langOf(m.text))}</p>}
+                {/* ИИ просит уточнить — поля для ответа стоят прямо под его вопросом */}
+                {index === messages.length - 1 && !isLoading && !m.live && askPoints(m.text).length > 0 && <ClarifyForm key={index} points={askPoints(m.text)} onSend={(text) => handleSendMessage(text)} />}
                 {!m.isError && !m.live && (
                   <div className="ai-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 20px', marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
                     {m.category && !lawyerMode && !m.blocks?.lawyer && ( // причину и кнопку уже показал лист ответа
@@ -860,9 +863,6 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     )}
                     {index === messages.length - 1 && wantsFiles(m.text) && (
                       <button className="ai-pill" onClick={() => fileInputRef.current?.click()}>{t('ai.attachAsked')}</button>
-                    )}
-                    {index === messages.length - 1 && askPoints(m.text).length > 0 && (
-                      <button className="ai-pill" onClick={() => draft(askPoints(m.text).map((x) => `${x}: `).join('\n'))}>{t('ai.answerAsks')}</button>
                     )}
                     {index === messages.length - 1 && messages[index - 1]?.isUser && (
                       <button className="ai-pill" onClick={() => draft(messages[index - 1].text.split('\n\n📎')[0])}>{t('ai.askAgain')}</button>
@@ -971,17 +971,10 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {/* Voice input panel */}
         {voiceOn && (
           <div style={{
-            display: 'flex', flexDirection: isPhone ? 'row' : 'column', alignItems: 'center', gap: isPhone ? 10 : 16, padding: isPhone ? '8px 12px' : '22px 14px 20px', marginBottom: 12,
+            display: 'flex', alignItems: 'center', gap: 12, padding: '8px 12px', marginBottom: 12,
             background: 'var(--card-glass)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)',
             border: '1px solid var(--card-brd)', borderRadius: 'var(--radius)', animation: 'voiceIn 0.32s cubic-bezier(.34,1.56,.64,1) both',
           }}>
-            {!isPhone && <div style={{ position: 'relative', width: 76, height: 76, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'rgba(184,149,110,0.3)', animation: 'voiceRing 1.8s ease-out infinite' }} />
-              <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'rgba(184,149,110,0.3)', animation: 'voiceRing 1.8s ease-out infinite 0.9s' }} />
-              <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'linear-gradient(140deg, var(--accent), var(--accent-dark))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF', animation: 'voiceGlow 1.5s ease-in-out infinite' }}>
-                <MicNoneOutlined sx={{ fontSize: 26 }} />
-              </div>
-            </div>}
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, height: 34 }}>
               {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((b) => (
                 <span key={b} className="vbar" style={{ height: 34, animationDelay: `${b * 0.09}s` }} />
@@ -1146,6 +1139,18 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-files button:hover{color:var(--error)}
 .ai-composer.dropping{outline:2px dashed var(--accent);outline-offset:-6px}
 .ai-drop{margin:0 0 10px;font-size:13px;color:var(--accent-dark)}
+.ai-clarify{margin-top:14px;padding-bottom:4px;animation:aiIn .4s ease both}
+.ai-clarify .ai-num{cursor:default}
+.ai-clarify label{display:grid;gap:8px}
+.ai-clarify label>b{font-weight:600}
+.ai-clarify .ai-options button{font-weight:500;color:var(--text)}
+.ai-clarify .ai-options button[aria-pressed="true"]{background:var(--nav-active);color:var(--accent-dark);font-weight:600;text-decoration:none !important}
+/* поле — строка для вписывания, как пропуск на бумажном листе */
+.ai-clarify input,.ai-own input{width:100%;min-height:40px;padding:0;border:0;border-bottom:1px solid var(--border-strong);border-radius:0 !important;background:none;color:var(--text);font:inherit;font-size:16px;outline:0;transition:border-color .2s}
+.ai-clarify input:focus,.ai-own input:focus{border-bottom-color:var(--accent);box-shadow:0 1px 0 var(--accent)}
+.ai-clarify>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:16px}
+.ai-clarify>div small{margin:0}
+.ai-own{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px}.ai-own input{flex:1 1 200px;width:auto}
 @keyframes aiPull{0%{background-size:0 1.5px,calc(100% - 26px) 1.5px}75%,100%{background-size:calc(100% - 26px) 1.5px,calc(100% - 26px) 1.5px}}
 @keyframes aiIn{from{opacity:0;transform:translateY(5px)}}
 .ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*{animation:aiIn .4s ease both}
@@ -1223,7 +1228,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-answer ol li::marker{color:var(--accent-dark);font-weight:600}
 textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.ai-pins{top:-14px;margin:-14px -10px 0;padding:6px 10px}.ai-thinking{max-width:100%}}
-@media(prefers-reduced-motion:reduce){.ai-trace-steps>li,.ai-trace-steps>li.now::before,.ai-files li,.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-alldone,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
+@media(prefers-reduced-motion:reduce){.ai-clarify,.ai-trace-steps>li,.ai-trace-steps>li.now::before,.ai-files li,.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-alldone,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
 .ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}.ai-pill,.ai-act,.ai-rate button{min-height:44px}}`}</style>
     </GlassShell>
   );

@@ -45,7 +45,13 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
           <div className="ai-options">
             {b.clarify.options.map((o) => <button key={o} type="button" disabled={!onOption} onClick={() => onOption(o)}>{o}</button>)}
           </div>
-          {onOption && <small>{t('ai.clarifyOwn')}</small>}
+          {/* свой вариант — тут же, не уходя в нижнее поле */}
+          {onOption && (
+            <form className="ai-own" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get('own').trim(); if (v) onOption(v); }}>
+              <input name="own" placeholder={t('ai.clarifyOwnField')} aria-label={t('ai.clarifyOwnField')} enterKeyHint="send" />
+              <button type="submit" className="thread-action">{t('ai.clarifySend')}</button>
+            </form>
+          )}
         </section>
       )}
       {b.why && <div className="ai-why">{text(b.why)}</div>}
