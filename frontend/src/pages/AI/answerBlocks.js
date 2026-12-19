@@ -72,6 +72,10 @@ export const parseElexText = (raw) => {
     blocks.unverified = unverified[1].replace(/[.\s]+$/, '').split(/\s*;\s*/).filter(Boolean);
     paragraphs = paragraphs.map((p) => p.replace(UNVERIFIED, '').trim()).filter(Boolean);
   }
+  // Модель часто пишет вывод и объяснение одним абзацем: выводом берём первое предложение, остальное уходит в «почему».
+  // Точка после «ст.», «п.», «ч.», «г.» предложение не заканчивает.
+  const cut = (paragraphs[0] || '').length > 280 && paragraphs[0].match(/^(.{20,280}?[.!?])(?<!(?:^|[^\p{L}])(?:ст|пп|п|ч|г)\.)\s+(?=\p{Lu})/su);
+  if (cut) paragraphs.splice(0, 1, cut[1], paragraphs[0].slice(cut[0].length));
   const first = paragraphs[0] || '';
   if (first && first.length <= 280 && !/^(?:[-*•>#]|\d+[.)])\s/.test(first) && !HEAD.test(first)) {
     blocks.verdict = first.replace(/^\*\*([^*]+)\*\*$/, '$1');
