@@ -212,8 +212,10 @@ const PLAN_SCHEMA = {
 };
 
 const LANGUAGES = { uz: 'узбекский язык, латиница', uzc: 'узбекский язык, кириллица', en: 'английский язык' };
+// Узбекский часто пишут русскими буквами без ў қ ғ ҳ («болсам», «керак»): узнаём по частым словам, двух достаточно
+const UZ_IN_CYRILLIC = /(?<![а-яё])(керак|кере\p{L}*|учун|билан|эмас|нима|нма|кандай|канадй|канча|качон|менга|мени|б[оу]лса\p{L}*|б[оу]лади|килиш|кила[йм]|клай|\p{L}+мокчи|\p{L}+япман|йук|бор ми|борми)(?![а-яё])/giu;
 const langOf = (text) => {
-  if (/[ўқғҳ]/i.test(text)) return 'uzc';
+  if (/[ўқғҳ]/i.test(text) || (text.match(UZ_IN_CYRILLIC) || []).length >= 2) return 'uzc';
   const latin = (text.match(/[a-z]/gi) || []).length;
   if (latin <= (text.match(/[а-яё]/gi) || []).length) return 'ru';
   return /[og]['‘’ʻ`]|\b(va|bilan|uchun|qanday|nima|men|meni|mening|kerak|emas|bor)\b/i.test(text) ? 'uz' : 'en';
@@ -223,7 +225,7 @@ const langOf = (text) => {
 const translate = async (text, lang) => {
   if (!LANGUAGES[lang]) return text;
   const kept = [];
-  const marked = text.replace(/(?:ст\.|стать\p{L}+)\s*\d[\d\s,\-–и]*\s*(?:\p{Lu}[\p{L}]{1,5}|Закона\s+«[^»]+»)(?:\s+РУз)?|\d[\d\s]*БРВ/gu, (ref) => `[[${kept.push(ref)}]]`);
+  const marked = text.replace(/(?:ст\.|стать\p{L}+)\s*\d[\d\s,\-–и]*\s*(?:\p{Lu}[\p{L}]{1,5}(?!\p{L})|Закона\s+«[^»]+»)(?:\s+РУз)?|\d[\d\s]*БРВ/gu, (ref) => `[[${kept.push(ref)}]]`);
   const done = await studio.chat({
     system: `Переведи юридический ответ на ${LANGUAGES[lang]}, простым живым языком, как говорит узбекский юрист с клиентом. Сохрани разметку, числа и сроки. `
       + 'Метки вида [[1]] — это ссылки на статьи: оставь каждую на своём месте, без окончаний. Только перевод.'

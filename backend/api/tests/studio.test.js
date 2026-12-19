@@ -70,6 +70,13 @@ test('новая манера ответа включается переменн
   expect(on.maxTokens).toBe(1300);
 });
 
+test('язык вопроса: узбекский русскими буквами узнаётся, русский — нет', () => {
+  expect(legalAi.langOf('таможня га махсулот олиб кирмокчи болсам нма клшм керак')).toBe('uzc');
+  expect(legalAi.langOf('Мени ишдан бўшатишди')).toBe('uzc');
+  expect(legalAi.langOf('Меня уволили, что делать и куда идти? Нужен совет')).toBe('ru');
+  expect(legalAi.langOf('what shall i do first when i hit another car')).toBe('en');
+});
+
 test('узбекский ответ: ссылки переживают перевод', async () => {
   mockStudio.chat.mockResolvedValueOnce('Увольнение незаконно (ст. 161 ТК РУз).').mockResolvedValueOnce("Ishdan bo'shatish noqonuniy ([[1]]).");
   const stages = [];
