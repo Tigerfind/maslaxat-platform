@@ -399,7 +399,7 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
 .console-btn:disabled { opacity: .45; cursor: default; }
 .console-tabs { display: flex; gap: 4px; margin-bottom: 4px; overflow-x: auto; }
 .console-tab { flex: 0 0 auto; min-height: 44px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-size: 14px; color: var(--text2); cursor: pointer; white-space: nowrap; }
-.console-tab[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 500; }
+.console-tab[aria-selected="true"], .console-tab[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 500; }
 .console-day { min-width: 44px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: var(--radius); background: none; font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--text2); cursor: pointer; }
 .console-day:hover { background: var(--nav-hover); }
 .console-day.today { color: var(--accent-dark); font-weight: 600; }

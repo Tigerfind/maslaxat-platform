@@ -385,59 +385,56 @@ const LawyersPageGlass = () => {
 
   const activeSpecs = specializations.filter((s) => s.active);
 
-  // ---- Filters panel (shared between desktop sidebar + mobile drawer) ----
+  // Специализации — ряд над списком (макет «Готовые подборы»): главный выбор виден сразу, без панели
+  const specRow = (
+      <div role="group" aria-label={t('lawyers.specialization')} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 18 }}>
+      {[{ id: '', name: t('lawyers.all') }, ...activeSpecs].filter((sp, i) => allSpecs || i <= 6 || (filters.specializations || []).includes(sp.name)).map((sp) => {
+        // Мультивыбор: храним ИМЕНА (так хранит/фильтрует бэкенд). «Все» = пустой список.
+        const selected = filters.specializations || [];
+        const checked = sp.id ? selected.includes(sp.name) : selected.length === 0;
+        const toggle = () => {
+          if (!sp.id) { handleFilterChange('specializations', []); return; }
+          handleFilterChange('specializations', selected.includes(sp.name)
+            ? selected.filter((n) => n !== sp.name)
+            : [...selected, sp.name]);
+        };
+        return (
+          <button
+            key={sp.id || 'all'}
+            type="button"
+            onClick={toggle}
+            style={{
+              display: 'flex', alignItems: 'center', padding: '0 16px', borderRadius: 'var(--radius)', cursor: 'pointer',
+              fontSize: 14, color: checked ? 'var(--text)' : 'var(--text2)', fontWeight: checked ? 500 : 400,
+              background: checked ? 'color-mix(in srgb, var(--accent) 13%, transparent)' : 'color-mix(in srgb, var(--surface) 70%, transparent)',
+              border: `1px solid ${checked ? 'var(--accent)' : 'var(--sheet-brd, var(--border))'}`, boxShadow: 'inset 0 1px 2px rgba(0,0,0,.06)',
+              transition: 'background 0.15s ease, color 0.15s ease',
+              fontFamily: 'inherit', textAlign: 'left', minHeight: 44,
+            }}
+            aria-pressed={checked}
+          >
+            {specLabel(t, sp.name)}
+          </button>
+        );
+      })}
+      {activeSpecs.length > 6 && (
+        <button type="button" className="thread-action" aria-expanded={allSpecs} onClick={() => setAllSpecs((v) => !v)} style={{ margin: 0 }}>
+          {allSpecs ? t('lawyers.specsLess') : t('lawyers.specsMore').replace('{n}', activeSpecs.length - 6)}
+        </button>
+      )}
+    </div>
+  );
+
+  // ---- Filters panel: выезжает по кнопке «Все фильтры» (сбоку на большом экране, снизу на телефоне) ----
   const filtersPanel = (
     <div className="lawyer-filter-panel">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: 'var(--text)' }}>
           {t('lawyers.filters')}
         </div>
-        {isMobile && (
-          <IconButton aria-label={t('lawyers.closeFilters')} onClick={() => setFilterDrawerOpen(false)}>
-            <Close fontSize="small" sx={{ color: 'var(--text2)' }} />
-          </IconButton>
-        )}
-      </div>
-
-      {/* Specialization — icons + highlight */}
-      <div style={labelStyle}>{t('lawyers.specialization')}</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 24 }}>
-        {[{ id: '', name: t('lawyers.all') }, ...activeSpecs].filter((sp, i) => allSpecs || i <= 6 || (filters.specializations || []).includes(sp.name)).map((sp) => {
-          // Мультивыбор: храним ИМЕНА (так хранит/фильтрует бэкенд). «Все» = пустой список.
-          const selected = filters.specializations || [];
-          const checked = sp.id ? selected.includes(sp.name) : selected.length === 0;
-          const toggle = () => {
-            if (!sp.id) { handleFilterChange('specializations', []); return; }
-            handleFilterChange('specializations', selected.includes(sp.name)
-              ? selected.filter((n) => n !== sp.name)
-              : [...selected, sp.name]);
-          };
-          return (
-            <button
-              key={sp.id || 'all'}
-              type="button"
-              onClick={toggle}
-              onMouseEnter={(e) => { if (!checked) e.currentTarget.style.background = 'color-mix(in srgb, var(--accent) 7%, transparent)'; }}
-              onMouseLeave={(e) => { if (!checked) e.currentTarget.style.background = 'transparent'; }}
-              style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '9px 12px', borderRadius: 12, cursor: 'pointer',
-                fontSize: 14, color: checked ? 'var(--text)' : 'var(--text2)', fontWeight: checked ? 500 : 400,
-                background: checked ? 'color-mix(in srgb, var(--accent) 13%, transparent)' : 'transparent',
-                border: `1px solid ${checked ? 'color-mix(in srgb, var(--accent) 35%, transparent)' : 'transparent'}`,
-                transition: 'background 0.15s ease, color 0.15s ease',
-                fontFamily: 'inherit', textAlign: 'left', minHeight: 44,
-              }}
-              aria-pressed={checked}
-            >
-              {specLabel(t, sp.name)}
-            </button>
-          );
-        })}
-        {activeSpecs.length > 6 && (
-          <button type="button" className="thread-action" aria-expanded={allSpecs} onClick={() => setAllSpecs((v) => !v)} style={{ alignSelf: 'flex-start', marginLeft: 12 }}>
-            {allSpecs ? t('lawyers.specsLess') : t('lawyers.specsMore').replace('{n}', activeSpecs.length - 6)}
-          </button>
-        )}
+        <IconButton aria-label={t('lawyers.closeFilters')} onClick={() => setFilterDrawerOpen(false)}>
+          <Close fontSize="small" sx={{ color: 'var(--text2)' }} />
+        </IconButton>
       </div>
 
       {/* Min rating */}
@@ -467,7 +464,7 @@ const LawyersPageGlass = () => {
           value={draftPriceRange}
           onChange={(e, value) => setDraftPriceRange(value)}
           onChangeCommitted={(e, value) => handleFilterChange('priceRange', value)}
-          valueLabelDisplay={isMobile ? 'auto' : 'on'}
+          valueLabelDisplay="auto"
           valueLabelFormat={(v) => `${v.toLocaleString()} ${t('lawyers.sum')}`}
           min={0}
           max={MAX_PRICE}
@@ -735,7 +732,7 @@ const LawyersPageGlass = () => {
         </button>
 
         {/* body */}
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="lawyer-row-body" style={{ flex: 1, minWidth: 0 }}>
           {/* name + online */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 5, paddingRight: 52 }}>
             <button
@@ -959,14 +956,14 @@ const LawyersPageGlass = () => {
     <GlassShell active="/lawyers" title={t('lawyers.title')} subtitle={t('lawyers.subtitle')}>
       {/* Mobile filter drawer */}
       <Drawer
-        anchor="bottom"
-        open={isMobile && filterDrawerOpen}
+        anchor={isMobile ? 'bottom' : 'right'}
+        open={filterDrawerOpen}
         onClose={() => setFilterDrawerOpen(false)}
         PaperProps={{
           sx: {
-            borderRadius: '16px 16px 0 0',
-            maxHeight: 'min(88dvh, 760px)',
-            width: '100%',
+            borderRadius: isMobile ? '16px 16px 0 0' : '24px 0 0 24px',
+            maxHeight: isMobile ? 'min(88dvh, 760px)' : 'none',
+            width: isMobile ? '100%' : 400,
             boxSizing: 'border-box',
             overflow: 'hidden',
             background: 'var(--surface)',
@@ -1019,19 +1016,12 @@ const LawyersPageGlass = () => {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: isMobile ? '1fr' : '270px 1fr',
+          gridTemplateColumns: 'minmax(0, 1fr)', // 0 — иначе лента вкладок распирает страницу на телефоне
           gap: 24,
           maxWidth: 1280,
           margin: '0 auto',
         }}
       >
-        {/* Sidebar filters (desktop) */}
-        {!isMobile && (
-          <div style={{ ...glassCard, padding: 22, alignSelf: 'start', position: 'sticky', top: 0, background: 'var(--canvas)' }}>
-            {filtersPanel}
-          </div>
-        )}
-
         {/* Content column */}
         <div>
           {/* search + sort row */}
@@ -1074,19 +1064,6 @@ const LawyersPageGlass = () => {
               }}
             />
 
-            {isMobile && (
-              <button
-                type="button"
-                aria-label={t('lawyers.openFilters')}
-                onClick={() => setFilterDrawerOpen(true)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 8, ...glassCard, padding: '10px 16px',
-                  minHeight: 44, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, color: 'var(--text2)',
-                }}
-              >
-                <TuneOutlined sx={{ fontSize: 18 }} /> {t('lawyers.filters')}
-              </button>
-            )}
 
             <FormControl size="small" sx={{ minWidth: 200 }}>
               <Select
@@ -1200,43 +1177,32 @@ const LawyersPageGlass = () => {
                 apply: () => handleFilterChange('experience', filters.experience === EXPERIENCED_PRESET ? '' : EXPERIENCED_PRESET),
               },
             ];
+            // «Рекомендуем» — каталог без подборов: одно нажатие возвращает полный список
+            const none = !presets.some((p) => p.active);
             return (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-                {presets.map((p) => {
-                  // Чип без единого подходящего юриста бесполезен: гасим, чтобы
-                  // клиент не тыкал в него и не получал пустой экран.
-                  const empty = p.disabled || p.count === 0;
-                  return (
-                    <button
-                      key={p.k}
-                      onClick={empty ? undefined : p.apply}
-                      disabled={empty}
-                      title={empty ? (p.emptyHint || t('lawyers.presetNone')) : p.hint}
-                      aria-pressed={p.active}
-                      style={{
-                        minHeight: 44, cursor: empty ? 'not-allowed' : 'pointer', padding: '8px 15px', borderRadius: 999,
-                        fontSize: 13, fontFamily: 'inherit', fontWeight: p.active ? 600 : 400,
-                        border: `1px solid ${p.active ? 'var(--accent)' : 'var(--border-strong)'}`,
-                        background: p.active ? 'linear-gradient(135deg,var(--accent),var(--accent-dark))' : 'var(--surface)',
-                        color: p.active ? '#fff' : 'var(--text2)', transition: 'all .15s',
-                        opacity: empty ? 0.45 : 1,
-                        display: 'inline-flex', alignItems: 'center', gap: 7,
-                      }}
-                    >
-                      {t('lawyers.' + p.k)}
-                      {p.count != null && (
-                        <span style={{
-                          fontSize: 11, fontWeight: 600, lineHeight: 1, padding: '3px 6px', borderRadius: 999,
-                          background: p.active ? 'rgba(255,255,255,0.22)' : 'var(--border)',
-                          color: p.active ? '#fff' : 'var(--text3)',
-                        }}>{p.count}</span>
-                      )}
-                    </button>
-                  );
-                })}
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginBottom: 16, borderBottom: '1px solid var(--border)' }}>
+                <div className="console-tabs" style={{ flex: 1, minWidth: 0, margin: 0 }}>
+                  <button type="button" className="console-tab" aria-pressed={none} onClick={() => presets.filter((p) => p.active).forEach((p) => p.apply())}>{t('lawyers.sortRecommended')}</button>
+                  {presets.map((p) => {
+                    // Подбор без единого подходящего юриста бесполезен: гасим, чтобы клиент не получал пустой экран.
+                    const empty = p.disabled || p.count === 0;
+                    return (
+                      <button key={p.k} type="button" className="console-tab" onClick={empty ? undefined : p.apply} disabled={empty}
+                        title={empty ? (p.emptyHint || t('lawyers.presetNone')) : p.hint} aria-pressed={p.active}
+                        style={{ opacity: empty ? 0.45 : 1, cursor: empty ? 'not-allowed' : 'pointer' }}>
+                        {t('lawyers.' + p.k)}{p.count != null && <i>{p.count}</i>}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button type="button" className="console-btn" aria-label={t('lawyers.openFilters')} onClick={() => setFilterDrawerOpen(true)} style={{ flexShrink: 0, marginBottom: 6 }}>
+                  <TuneOutlined sx={{ fontSize: 18 }} />{!isMobile && ` ${t('lawyers.allFilters')}`}{activeChips.length > 0 && ` · ${activeChips.length}`}
+                </button>
               </div>
             );
           })()}
+
+          {specRow}
 
           {/* ПОДБОР ПОД СЕБЯ.
               Сортировка отвечает только на «в каком порядке показать» — список
@@ -1394,7 +1360,7 @@ const LawyersPageGlass = () => {
             </div>
           ) : visibleLawyers.length > 0 ? (
             <>
-              <div aria-busy={refreshing} className="lawyers-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 20, opacity: refreshing ? 0.72 : 1, transition: 'opacity .15s' }}>
+              <div aria-busy={refreshing} className="lawyers-grid lawyers-rows" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 0, opacity: refreshing ? 0.72 : 1, transition: 'opacity .15s' }}>
                 {visibleLawyers.map((lawyer, index) => renderCard(lawyer, index))}
               </div>
 
@@ -1472,6 +1438,13 @@ const LawyersPageGlass = () => {
       <BookingModal open={bookingModalOpen} onClose={handleCloseBookingModal} lawyer={selectedLawyer} />
 
       <style>{`
+        /* макет «Готовые подборы»: юристы строками — цену и рейтинг сравнивают глазами сверху вниз */
+        .lawyers-rows .lawyer-card { background: none !important; border: 0 !important; border-top: 1px solid var(--border) !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important; backdrop-filter: none !important; padding: 20px 4px !important; }
+        @media (min-width: 901px){
+          .lawyers-rows .lawyer-row-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 28px; }
+          .lawyers-rows .lawyer-row-body > * { grid-column: 1; }
+          .lawyers-rows .lawyer-card-footer { grid-column: 2; grid-row: 1 / span 12; align-self: center; flex-direction: column; align-items: flex-end !important; border-top: 0 !important; padding: 0 56px 0 0 !important; text-align: right; }
+        }
         @media (max-width: 640px){
           .lawyers-grid { grid-template-columns: 1fr !important; }
           .lawyer-card { padding: 16px !important; gap: 12px !important; }
