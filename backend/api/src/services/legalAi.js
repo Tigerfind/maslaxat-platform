@@ -284,7 +284,8 @@ const converseStudio = async ({ brief, instructions, messages, schema, steps, ab
   const question = blocksText(messages[messages.length - 1].content.slice(-1)); // рассказ человека идёт после файлов
   const gist = last.content.length > 4000 ? `${last.content.slice(0, 2500)}\n…\n${question.slice(0, 1500)}` : last.content;
   const before = talk.slice(-4).map((m) => m.content.slice(-600)).join('\n');
-  const cite = (list) => list.map((n) => ({ ref: n.ref, title: n.title }));
+  // те же поля, что у источников готового ответа: статью на экране можно раскрыть и прочитать, пока ответ пишется
+  const cite = (list) => list.map(({ ref, title, text, url, active, edition }) => ({ ref, title, text, url, active, edition }));
   // По словам человека ищем сразу, не дожидаясь плана: статьи видны на экране, пока модель думает.
   // Нерусский рассказ ищем после плана, по его запросам на русском.
   const early = langOf(gist) === 'ru' ? lawBase.searchStory(gist, 4).then((story) => {

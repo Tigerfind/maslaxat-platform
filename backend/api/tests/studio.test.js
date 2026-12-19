@@ -64,7 +64,7 @@ test('найденные статьи уходят на экран раньше,
   mockStudio.chat.mockResolvedValue('Увольнение без приказа незаконно (ст. 161 ТК РУз).');
   await legalAi.ask({ question: 'Меня уволили без приказа, что делать?', onStage: (stage, data) => data?.sources && seen.push(data.sources) });
   expect(seen[0]).not.toBe('plan');
-  expect(seen[0][0]).toEqual({ ref: expect.stringMatching(/^ст\. /), title: expect.any(String) });
+  expect(seen[0][0]).toMatchObject({ ref: expect.stringMatching(/^ст\. /), title: expect.any(String), text: expect.any(String) });
   expect(seen[seen.length - 1]).not.toBe('plan'); // после плана приходит итоговый список
 });
 
