@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { serverText } from '../utils/uzLatin';
 
 /**
  * Безопасный рендер markdown из ответа AI (жирный, курсив, заголовки, вложенные
@@ -61,7 +60,7 @@ export default function MarkdownMessage({ text, cites = [], onCite }) {
   if (!text) return null;
   return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={onCite ? withCites : components} skipHtml>
-      {serverText(onCite ? markCites(text, cites) : String(text))}
+      {onCite ? markCites(text, cites) : String(text)}
     </ReactMarkdown>
   );
 }

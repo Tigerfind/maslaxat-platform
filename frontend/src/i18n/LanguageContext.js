@@ -10,19 +10,19 @@ export const LANGUAGES = {
     nativeName: 'Русский',
     flag: '🇷🇺',
   },
-  uz: {
-    code: 'uz',
-    name: 'Uzbek',
-    nativeName: 'Ўзбекча',
-    short: 'ўз',
-    flag: '🇺🇿',
-  },
-  // Та же узбекская речь латиницей: тексты берутся из uz и переводятся в латиницу на лету
+  // Узбекский по умолчанию — на новом алфавите (латиница): тексты берутся из uz и переводятся в латиницу на лету
   uzl: {
     code: 'uzl',
-    name: 'Uzbek (Latin)',
+    name: 'Uzbek',
     nativeName: 'Oʻzbekcha',
     short: 'uz',
+    flag: '🇺🇿',
+  },
+  uz: {
+    code: 'uz',
+    name: 'Uzbek (Cyrillic)',
+    nativeName: 'Ўзбекча (кирилл)',
+    short: 'ўз',
     flag: '🇺🇿',
   },
   en: {
@@ -46,6 +46,12 @@ export const LanguageProvider = ({ children }) => {
   // Инициализируем язык из localStorage или по умолчанию
   const [choice, setLanguageState] = useState(() => {
     const saved = localStorage.getItem('language');
+    // До появления латиницы «uz» значило просто «узбекский»: один раз переводим таких людей на новый алфавит.
+    // Кто после этого сам выберет кириллицу — останется на ней.
+    if (saved === 'uz' && !localStorage.getItem('language-script')) {
+      localStorage.setItem('language-script', '1');
+      return 'uzl';
+    }
     return saved && LANGUAGES[saved] ? saved : DEFAULT_LANGUAGE;
   });
 
@@ -56,6 +62,7 @@ export const LanguageProvider = ({ children }) => {
   // Сохраняем язык в localStorage при изменении
   useEffect(() => {
     localStorage.setItem('language', choice);
+    if (choice === 'uz' || choice === 'uzl') localStorage.setItem('language-script', '1');
     // Устанавливаем атрибут lang для HTML
     document.documentElement.lang = latin ? 'uz-Latn' : language;
   }, [choice, latin, language]);
@@ -139,6 +146,7 @@ export const LanguageProvider = ({ children }) => {
 
   const value = {
     language,
+    latin, // узбекский на латинице: для текстов, которые идут мимо t()
     setLanguage,
     t,
     getCurrentLanguage,

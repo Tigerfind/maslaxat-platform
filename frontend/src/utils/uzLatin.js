@@ -4,6 +4,7 @@ const MAP = {
   а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p',
   р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'x', ч: 'ch', ш: 'sh', щ: 'sh', ъ: 'ʼ', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya',
   ў: 'oʻ', қ: 'q', ғ: 'gʻ', ҳ: 'h',
+  '’': 'ʼ', // один вид апострофа во всём латинском тексте (AI’га → AIʼga)
 };
 const VOWELS = 'аеёиоуэюяўыъь';
 const isLetter = (ch) => Boolean(ch) && /[а-яёўқғҳ]/i.test(ch);
@@ -46,3 +47,6 @@ export const latinize = (value) => {
   }
   return objects.get(value);
 };
+
+// Локаль дат и чисел для узбекского: письменность та же, что у интерфейса
+export const uzLocale = () => (document.documentElement.lang === 'uz-Latn' ? 'uz-Latn' : 'uz-Cyrl');

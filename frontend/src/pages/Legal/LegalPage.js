@@ -5,6 +5,7 @@ import LanguageSwitcher from '../../components/LanguageSwitcher';
 import { tokenColors as C } from '../../theme/tokenColors';
 import useCabinetLook from '../../hooks/useCabinetLook';
 import Logo from '../../components/Brand/Logo';
+import { latinize } from '../../utils/uzLatin';
 import { useTranslation } from '../../i18n';
 
 const DOCUMENTS = {
@@ -66,9 +67,9 @@ const DOCUMENTS = {
 
 const LegalPage = ({ documentType }) => {
   const navigate = useNavigate();
-  const { language } = useTranslation();
+  const { language, latin } = useTranslation();
   useCabinetLook();
-  const locale = DOCUMENTS[language] || DOCUMENTS.ru;
+  const locale = latin ? latinize(DOCUMENTS.uz) : (DOCUMENTS[language] || DOCUMENTS.ru);
   const document = locale[documentType] || locale.terms;
 
   return (

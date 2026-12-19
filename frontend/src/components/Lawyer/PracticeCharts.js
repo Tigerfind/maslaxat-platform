@@ -4,9 +4,10 @@ import { Link } from 'react-router-dom';
 import matterService from '../../services/matterService';
 import { niceMax } from '../UI/MonthBars';
 import { matterFormat } from '../Matters/matterUi';
+import { uzLocale } from '../../utils/uzLatin';
 import { useTranslation } from '../../i18n';
 
-const LOCALE = { ru: 'ru', uz: 'uz-Cyrl', en: 'en' };
+const LOCALE = { ru: 'ru', get uz() { return uzLocale(); }, en: 'en' };
 const dayOf = (key, language, opts) => new Date(`${key}T12:00:00`).toLocaleDateString(LOCALE[language] || 'ru', opts);
 
 /**

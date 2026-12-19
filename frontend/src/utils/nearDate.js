@@ -1,5 +1,6 @@
+import { uzLocale } from './uzLatin';
 // «Завтра, 15:00» вместо полной даты: рядом с сегодняшним днём слово понятнее числа
-const LOCALE = { ru: 'ru', uz: 'uz-Cyrl', en: 'en' };
+const LOCALE = { ru: 'ru', get uz() { return uzLocale(); }, en: 'en' };
 const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
 export const nearDate = (value, language = 'ru', now = new Date()) => {

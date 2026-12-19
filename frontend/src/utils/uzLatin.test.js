@@ -5,7 +5,7 @@ test('кириллица переходит в латиницу по прави�
   expect(toLatin('Шартнома, ҳужжат, ғолиб')).toBe('Shartnoma, hujjat, gʻolib');
   expect(toLatin('Ер ва поезд')).toBe('Yer va poyezd');
   expect(toLatin('ЮРИСТ Чора')).toBe('YURIST Chora');
-  expect(toLatin('Zoom’ни улаш {{name}} 3 кун')).toBe('Zoom’ni ulash {{name}} 3 kun');
+  expect(toLatin('Zoom’ни улаш {{name}} 3 кун')).toBe('Zoomʼni ulash {{name}} 3 kun');
 });
 
 test('списки и объекты переводятся целиком и не пересоздаются', () => {
