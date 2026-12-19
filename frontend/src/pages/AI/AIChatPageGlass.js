@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useMediaQuery } from '@mui/material';
+import { Drawer, useMediaQuery } from '@mui/material';
 import { toast } from 'react-toastify';
 import {
   SendOutlined,
@@ -158,6 +158,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   // «Развернуть чат»: на компьютере убирает меню и правую колонку, выбор помнится
   const [wideChat, setWideChat] = useState(() => localStorage.getItem('ai-wide') === '1');
   const toggleWide = () => setWideChat((was) => { localStorage.setItem('ai-wide', was ? '0' : '1'); return !was; });
+  // в широком режиме список бесед выезжает справа и закрывается, как только беседа выбрана
+  const [showChats, setShowChats] = useState(false);
   useEffect(() => {
     const onKey = (e) => { if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); toggleWide(); } };
     window.addEventListener('keydown', onKey);
@@ -511,7 +513,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     : { display: 'flex', flexDirection: 'column', gap: 16, height: '100%', maxWidth: 640, margin: '0 auto' };
 
   const convStyle = isDesktop
-    ? { ...glassPanel, gridColumn: 2, gridRow: 1, maxHeight: 244 }
+    ? (wide ? { display: 'flex', flexDirection: 'column', width: 'min(340px, 100vw)', height: '100%', background: 'var(--surface)' } : { ...glassPanel, gridColumn: 2, gridRow: 1, maxHeight: 244 })
     : { ...glassPanel, order: 2, maxHeight: showMobileHistory ? 280 : 52 };
   const chatStyle = isDesktop
     ? { ...glassPanel, gridColumn: 1, gridRow: '1 / span 2', minHeight: 0 }
@@ -668,6 +670,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     <div className={wide ? 'ai-chat ai-wide' : 'ai-chat'} style={chatStyle}>
       {isDesktop && (
         <div className="ai-bar">
+          {wide && <button type="button" className="ai-act" aria-expanded={showChats} onClick={() => setShowChats(true)}>{t('ai.history')} ({conversations.length})</button>}
           {wide && <button type="button" className="ai-act" onClick={startNewConversation}>+ {t('ai.newChat')}</button>}
           <button type="button" className="ai-act" aria-pressed={wide} onClick={toggleWide} title="Ctrl/⌘ + .">{t(wide ? 'ai.narrow' : 'ai.widen')}</button>
         </div>
@@ -1047,7 +1050,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   return (
     <GlassShell active={lawyerMode ? '/lawyer/ai' : '/ai-chat'} focus={wide} title={t('ai.title')} subtitle={t(lawyerMode ? 'ai.subtitleLawyer' : 'ai.subtitle')} role={role}>
       <div className="ai-page" style={containerStyle}>
-        {!wide && conversationsPanel}
+        {wide ? <Drawer anchor="right" open={showChats} onClose={() => setShowChats(false)} onClick={(e) => { if (e.target.closest('.ai-conv button:not(.ai-conv-del), .console-btn')) setShowChats(false); }}>{conversationsPanel}</Drawer> : conversationsPanel}
         {chatPanel}
         {!wide && !lawyerMode && lawyersPanel}
       </div>
