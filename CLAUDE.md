@@ -774,6 +774,9 @@ MuiIconButton: { styleOverrides: { root: { minWidth: 44, minHeight: 44 } } }
   Пауза таймера и итоги (19.12.2026): `TimeEntry.pausedAt`/`pausedSeconds` (миграция `20261219000002-add-time-entry-pause`), `POST /matters/:id/pause|resume`;
   в записанные минуты паузы не входят (`elapsed` в `matterService`, `useElapsed(running)` на фронте), клиент на паузе не видит «юрист сейчас работает».
   На пульте юриста рядом со «стоп» кнопка паузы и строка «Сегодня … · за неделю …» (`workedOf` в `DayConsole`, считает фронт по записям дел, неделя с понедельника).
+  ВРЕМЕННО с 19.12.2026: на Railway стоит `AI_FREE_LIMIT=1000` (владелец снял плашку «оплатите» на время своей проверки). Вернуть три вопроса в день =
+  удалить переменную у сервиса backend. Манера ответа FarmonX («Радар», шаги, что изменит вывод) лежит за `AI_ANSWER_VOICE=1` и ВЫКЛЮЧЕНА: на нашей
+  модели не доказана (сравнение — `VOICE` в `legalAi.js`). Беседа с досье у демо-клиента: «Работодатель второй месяц…» привязана к демо-делу.
   Локальное демо: API `PORT=3101 DB_NAME=emaslaxat_demo CORS_ORIGINS=http://localhost:3100`, фронт `VITE_API_URL=http://localhost:3101/api npx vite --port 3100`;
   вход `cdemo@t.uz` и `ldemo@t.uz`, пароль `Passw0rd1`. Ключей ИИ там нет.
 - Layout: страницы кабинета монтировались дважды при переходе и теряли введённый текст (useOutlet, Layout.test.js).
