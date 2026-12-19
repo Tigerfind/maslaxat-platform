@@ -105,6 +105,13 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const found = (m) => messages.length <= 6 || !find.trim() || (m.text || '').toLowerCase().includes(find.trim().toLowerCase());
   const stopRef = useRef(null); // обрыв текущего запроса кнопкой «Стоп»
   // текст в поле ввода + фокус и высота под него: «спросить иначе», заготовка ответа на уточнения
+  // срок из ответа — в напоминания дела, к которому привязана беседа (за день до даты, в приложении)
+  const dossierOf = () => (lawyerMode ? null : conversations.find((c) => c.id === currentConversationId)?.clientCase);
+  const remind = (dossier, d) => clientService.cabinet.createDeadline(dossier.id, {
+    title: String(d.what || t('ai.cellDeadlines')).slice(0, 200), source: 'ai', dueAt: new Date(`${d.date}T09:00`).toISOString(),
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, reminders: [{ intervalMinutes: 1440, channel: 'in_app' }],
+  }).then(() => { toast.success(t('ai.remindSet', { title: dossier.title })); }, (e) => { toast.error(e?.response?.data?.error || t('ai.errorMsg')); throw e; });
+
   const draft = (text) => {
     setInputMessage(text);
     requestAnimationFrame(() => { const el = inputRef.current; if (!el) return; el.focus(); el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 168)}px`; el.setSelectionRange(text.length, text.length); });
@@ -359,7 +366,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         sources: Array.isArray(response.sources) ? response.sources : [],
         savedFiles: response.savedFiles,
         blocks: response.blocks,
-        live: true, // только что пришёл: текст появляется словами, остальное — следом
+        // простой ответ печатается словами; ответ с ячейками сразу собирается листом — без подмены текста на лист
+        live: (() => { const b = blocksOf(shapeAnswer(response.message, Array.isArray(response.sources) ? response.sources : []), response.blocks); return !(b.verdict && (b.risks || b.steps || b.clarify || b.deadlines)); })(),
       };
 
       setMessages((prev) => [...prev, aiMessage]);
@@ -761,7 +769,11 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                           if (!blocks.verdict) return <MarkdownMessage {...props} />;
                           if (blocks.why) blocks.why = radarWords(blocks.why, t('ai.radar'));
                           const last = index === messages.length - 1;
-                          return <AnswerSheet blocks={blocks} md={{ cites: props.cites, onCite: props.onCite }} lang={langOf(m.text)} onOption={last && !isLoading ? (o) => handleSendMessage(o) : undefined} onBook={lawyerMode ? undefined : (spec) => handleBookByTopic(spec || m.category)} />;
+                          return <AnswerSheet blocks={blocks} md={{ cites: props.cites, onCite: props.onCite }} lang={langOf(m.text)} onOption={last && !isLoading ? (o) => handleSendMessage(o) : undefined} onBook={lawyerMode ? undefined : (spec) => handleBookByTopic(spec || m.category)}
+                            key={currentConversationId || 'new'} doneKey={currentConversationId ? `ai-steps:${currentConversationId}:${index}` : undefined}
+                            onDraft={lawyerMode ? undefined : (kind) => navigate(`/draft?kind=${kind}`)}
+                            onRemind={dossierOf() ? (d) => remind(dossierOf(), d) : undefined}
+                          />;
                         })();
                     })()}
                   </div>
@@ -1095,7 +1107,15 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-answer ol.ai-steps>li:last-child{padding-bottom:0}
 .ai-steps>li:not(:last-child)::before{content:"";position:absolute;left:11px;top:26px;bottom:0;border-left:1.5px solid var(--accent);transform-origin:top;animation:aiDraw .5s ease both;animation-delay:calc(.4s + var(--i,0)*.14s)}
 @keyframes aiDraw{from{transform:scaleY(0)}}
-.ai-num{position:absolute;left:0;top:0;width:24px;height:24px;display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--on-accent)}
+.ai-num{position:absolute;left:0;top:0;width:24px;height:24px;min-width:0;min-height:0;display:grid;place-items:center;padding:0;border:0;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--on-accent);cursor:pointer}
+.ai-num::after{content:"";position:absolute;inset:-10px}
+.ai-num:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.ai-num:hover::before{background:var(--accent-dark)}
+.ai-steps>li.done>.ai-num{color:var(--accent-dark)}
+.ai-steps>li.done>.ai-num::before{background:var(--nav-active);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.ai-steps>li.done>div,.ai-steps>li.done>dl{opacity:.55;transition:opacity .25s}
+.ai-steps .ai-pill{margin-top:4px}
+.ai-deadline{flex-wrap:wrap}
 .ai-num::before{content:"";position:absolute;inset:3px;background:var(--accent);transform:rotate(45deg);z-index:-1}
 .ai-steps dl{margin:6px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;font-size:13.5px}
 .ai-steps dt{color:var(--text3)}.ai-steps dd{margin:0}

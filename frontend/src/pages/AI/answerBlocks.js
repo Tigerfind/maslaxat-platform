@@ -97,3 +97,13 @@ export const blocksOf = (text, sent) => {
   if (typeof s.lawyer?.reason === 'string') blocks.lawyer = s.lawyer;
   return blocks;
 };
+
+/**
+ * Какой документ из «Составить документ» (/draft) подходит шагу. Только по русским словам:
+ * сами документы там пока составляются по-русски. Нет подходящего — null, кнопки не будет.
+ */
+const DRAFTS = [['lawsuit', /исков|(?:^|[\s,(])иск(?=[\s,.)а-я]|$)/], ['claim', /претензи/], ['complaint', /жалоб/], ['receipt', /расписк/], ['lease', /аренд/], ['other', /заявлени/]];
+export const draftKind = (step) => {
+  const text = `${step?.title || ''} ${step?.docs || ''}`.toLowerCase();
+  return (DRAFTS.find(([, word]) => word.test(text)) || [null])[0];
+};

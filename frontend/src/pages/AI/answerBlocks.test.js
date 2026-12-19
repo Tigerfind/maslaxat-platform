@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocksOf, parseElexText } from './answerBlocks';
+import { blocksOf, draftKind, parseElexText } from './answerBlocks';
 
 describe('parseElexText', () => {
   it('русский ответ Elex: вывод, пример, радар со стрелками 2 / 1 / 0, схема действий, «проверьте»', () => {
@@ -63,5 +63,16 @@ describe('blocksOf', () => {
     expect(b.lawyer.reason).toBe('Срок короткий');
     expect(b.deadlines).toHaveLength(1);
     expect(b.why).toBe('Почему.');
+  });
+});
+
+describe('draftKind', () => {
+  it('подбирает вид документа по словам шага, без подходящих слов — null', () => {
+    expect(draftKind({ title: 'Обратитесь в суд', docs: 'иск, приказ' })).toBe('lawsuit');
+    expect(draftKind({ title: 'Подайте жалобу в инспекцию' })).toBe('complaint');
+    expect(draftKind({ title: 'Направьте претензию продавцу' })).toBe('claim');
+    expect(draftKind({ title: 'Потребуйте расчёт', docs: 'заявление в двух экземплярах' })).toBe('other');
+    expect(draftKind({ title: 'Соберите выписки по карте' })).toBeNull();
+    expect(draftKind({ title: 'Поищите переписку' })).toBeNull(); // «поИСКать» — не иск
   });
 });

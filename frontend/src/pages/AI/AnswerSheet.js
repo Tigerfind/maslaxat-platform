@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import MarkdownMessage from '../../components/MarkdownMessage';
 import { useTranslation } from '../../i18n';
 import { uzLocale } from '../../utils/uzLatin';
+import { draftKind } from './answerBlocks';
 
 const LEVELS = ['high', 'medium', 'low'];
 const FIELDS = ['where', 'docs', 'term', 'payment', 'basis'];
@@ -16,12 +17,25 @@ const day = (iso, lang) => {
  * Ответ ИИ одним листом: вывод крупно, почему, затем ячейки — у каждой своё место (pages/AI/answerBlocks.js).
  * Ячейка без данных не рисуется. Подписи — на языке ответа (lang), тексты движка выводятся как данные.
  */
-export default function AnswerSheet({ blocks: b, md, lang, onOption, onBook }) {
+// Отметки «сделано» у шагов: к ответу возвращаются как к списку дел.
+// shortcut: хранится в браузере этого устройства (localStorage), на другом устройстве отметок нет — перенести на сервер, если попросят.
+const useDone = (key) => {
+  const [done, setDone] = useState(() => { try { return JSON.parse((key && localStorage.getItem(key)) || '[]'); } catch { return []; } });
+  return [done, (i) => setDone((was) => {
+    const next = was.includes(i) ? was.filter((x) => x !== i) : [...was, i];
+    if (key) localStorage.setItem(key, JSON.stringify(next));
+    return next;
+  })];
+};
+
+export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, onBook, onDraft, onRemind }) {
   const { t: tr } = useTranslation();
   const t = (key, params) => tr(key, params, lang);
   const text = (value) => <MarkdownMessage {...md} text={String(value)} />;
   const levels = t('ai.levels');
   const fields = t('ai.fields');
+  const [done, toggle] = useDone(doneKey);
+  const [reminded, setReminded] = useState([]);
   return (
     <div className="ai-sheet">
       <div className="ai-verdict">{text(b.verdict)}</div>
@@ -58,15 +72,16 @@ export default function AnswerSheet({ blocks: b, md, lang, onOption, onBook }) {
       )}
       {b.steps && (
         <section className="ai-cell">
-          <h3>{t('ai.cellSteps')}</h3>
+          <h3>{t('ai.cellSteps')}{done.length > 0 && ` · ${t('ai.stepsDone', { n: done.length, of: b.steps.length })}`}</h3>
           <ol className="ai-steps">
             {b.steps.map((s, i) => {
               const rows = FIELDS.map((k, n) => [fields[n], s[k]]).filter(([, v]) => v);
               return (
-                <li key={i} style={{ '--i': i }}>
-                  <span className="ai-num" aria-hidden="true">{i + 1}</span>
+                <li key={i} style={{ '--i': i }} className={done.includes(i) ? 'done' : undefined}>
+                  <button type="button" className="ai-num" aria-pressed={done.includes(i)} aria-label={t('ai.stepMark', { n: i + 1 })} title={t('ai.stepMark', { n: i + 1 })} onClick={() => toggle(i)}>{done.includes(i) ? '✓' : i + 1}</button>
                   <div style={rows.length ? { fontWeight: 600 } : undefined}>{text(s.title)}</div>
                   {rows.length > 0 && <dl>{rows.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{text(v)}</dd></React.Fragment>)}</dl>}
+                  {onDraft && draftKind(s) && !done.includes(i) && <button type="button" className="ai-pill" onClick={() => onDraft(draftKind(s))}>{t('ai.draftDoc')}</button>}
                 </li>
               );
             })}
@@ -84,6 +99,12 @@ export default function AnswerSheet({ blocks: b, md, lang, onOption, onBook }) {
                 {d.what && <div>{d.what}</div>}
                 {d.ifMissed && <span>{t('ai.ifMissed')}: {d.ifMissed}</span>}
               </div>
+              {onRemind && (
+                <button
+                  type="button" className="console-btn" disabled={reminded.includes(i)} style={{ marginLeft: 'auto', alignSelf: 'center' }}
+                  onClick={() => onRemind(d).then(() => setReminded((was) => [...was, i])).catch(() => {})}
+                >{t(reminded.includes(i) ? 'ai.reminded' : 'ai.remind')}</button>
+              )}
             </div>
           ))}
         </section>
