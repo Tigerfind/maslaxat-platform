@@ -19,7 +19,7 @@ import MarkdownMessage, { lawNumber } from '../../components/MarkdownMessage';
 import { useTranslation } from '../../i18n';
 import api from '../../services/api';
 import Logo, { meetLogo } from '../../components/Brand/Logo';
-import Thinking from './Thinking';
+import Thinking, { Trace } from './Thinking';
 import LiveText from './LiveText';
 
 /*
@@ -184,8 +184,11 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   };
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+    const last = messages[messages.length - 1];
+    // свежий ответ читают с начала: ставим его верх в окно, а не конец длинного листа
+    if (last?.fresh) document.querySelector(`[data-msg="${messages.length - 1}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    else scrollToBottom();
+  }, [messages.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let alive = true;
@@ -322,9 +325,10 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     setMatchedLawyers([]);
   };
 
-  const handleFileSelect = (event) => {
-    const files = Array.from(event.target.files);
+  const addFiles = (list) => {
+    const files = Array.from(list || []);
     const validFiles = files.filter((f) => {
+      if (!/\.(jpe?g|png|pdf|docx|txt)$/i.test(f.name)) { toast.error(`${f.name}: ${t('ai.fileTypes')}`); return false; }
       if (f.size > 10 * 1024 * 1024) {
         toast.error(`${f.name} ${t('ai.exceeds')} 10MB`);
         return false;
@@ -332,8 +336,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       return true;
     });
     setAttachedFiles((prev) => [...prev, ...validFiles]);
-    event.target.value = '';
   };
+  const handleFileSelect = (event) => { addFiles(event.target.files); event.target.value = ''; };
+  const [dropping, setDropping] = useState(false);
 
   const removeFile = (index) => {
     setAttachedFiles((prev) => prev.filter((_, i) => i !== index));
@@ -365,8 +370,14 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     if (inputRef.current) inputRef.current.style.height = 'auto';
 
     stopRef.current = new AbortController();
+    const run = { t0: Date.now(), log: [] }; // ход работы: когда сервер сообщил о каждом этапе
+    const onStage = (at) => {
+      if (at.stage && run.log[run.log.length - 1]?.stage !== at.stage) run.log.push({ stage: at.stage, t: Date.now() });
+      if (at.found) run.found = at.found;
+      setStage((was) => ({ ...was, ...at, log: [...run.log] }));
+    };
     try {
-      const response = await clientService.aiChat.sendMessage(sentMessage, currentConversationId, filesToSend, (at) => setStage((was) => ({ ...was, ...at })), stopRef.current.signal);
+      const response = await clientService.aiChat.sendMessage(sentMessage, currentConversationId, filesToSend, onStage, stopRef.current.signal);
 
       const aiMessage = {
         text: response.message || response.reply,
@@ -376,6 +387,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         sources: Array.isArray(response.sources) ? response.sources : [],
         savedFiles: response.savedFiles,
         blocks: response.blocks,
+        fresh: true, // только что пришёл: ячейки листа появляются по очереди
+        trace: run.log.length ? { ...run, end: Date.now() } : undefined,
         // простой ответ печатается словами; ответ с ячейками сразу собирается листом — без подмены текста на лист
         live: (() => { const b = blocksOf(shapeAnswer(response.message, Array.isArray(response.sources) ? response.sources : []), response.blocks); return !(b.verdict && (b.risks || b.steps || b.clarify || b.deadlines)); })(),
       };
@@ -777,7 +790,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     )}
                   </div>
                 ) : (
-                  <div className="ai-answer" style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
+                  <div className={m.fresh ? 'ai-answer ai-fresh' : 'ai-answer'} style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
+                    {m.trace && <Trace trace={m.trace} />}
                     {(() => {
                       const shaped = shapeAnswer(m.text, sources);
                       const props = { text: radarWords(shaped, t('ai.radar')), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => openLaw(n, index) };
@@ -916,13 +930,20 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           );
         })}
 
-        {isLoading && <Thinking stage={stage?.stage} found={stage?.found} files={messages[messages.length - 1]?.files?.length > 0} />}
+        {isLoading && <Thinking stage={stage?.stage} found={stage?.found} log={stage?.log} files={messages[messages.length - 1]?.files?.length > 0} />}
 
         <div ref={messagesEndRef} />
       </div>
 
       {/* Composer */}
-      <div className="ai-composer" style={{ borderTop: '1px solid var(--border)', padding: '16px 20px', background: 'var(--surface)', zIndex: 2 }}>
+      <div
+        className={dropping ? 'ai-composer dropping' : 'ai-composer'} style={{ borderTop: '1px solid var(--border)', padding: '16px 20px', background: 'var(--surface)', zIndex: 2 }}
+        // файл можно перетащить на поле или вставить из буфера — как выбрать скрепкой
+        onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); setDropping(true); } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDropping(false); }}
+        onDrop={(e) => { e.preventDefault(); setDropping(false); addFiles(e.dataTransfer.files); }}
+        onPaste={(e) => { if (e.clipboardData?.files?.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }}
+      >
         <input
           ref={fileInputRef}
           type="file"
@@ -932,27 +953,20 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           onChange={handleFileSelect}
         />
 
-        {/* Attachment previews */}
-        {attachedFiles.map((file, i) => (
-          <div key={i} style={{
-            display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(184,149,110,0.09)',
-            border: '1px solid rgba(184,149,110,0.28)', borderRadius: 'var(--radius)', padding: '8px 10px 8px 12px', marginBottom: 10,
-          }}>
-            <span style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 6, background: 'var(--accent)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <DescriptionOutlined sx={{ fontSize: 17 }} />
-            </span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{file.name}</div>
-              <div style={{ fontSize: 11, color: 'var(--text3)' }}>{t('ai.readyToAnalyze')} · {formatSize(file.size)}</div>
-            </div>
-            <button
-              onClick={() => removeFile(i)}
-              style={{ width: 26, height: 26, flexShrink: 0, borderRadius: '50%', background: 'transparent', border: 'none', color: 'var(--text3)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <CloseOutlined sx={{ fontSize: 16 }} />
-            </button>
-          </div>
-        ))}
+        {/* Приложенные файлы — ярлыки в ряд: расширение, имя, размер, убрать */}
+        {dropping && <p className="ai-drop" role="status">{t('ai.dropHere')}</p>}
+        {attachedFiles.length > 0 && (
+          <ul className="ai-files">
+            {attachedFiles.map((file, i) => (
+              <li key={`${file.name}-${i}`}>
+                <b>{(file.name.split('.').pop() || '').toUpperCase().slice(0, 4)}</b>
+                <span title={file.name}>{file.name}</span>
+                <small>{formatSize(file.size)}</small>
+                <button type="button" aria-label={`${t('ai.removeFile')}: ${file.name}`} onClick={() => removeFile(i)}><CloseOutlined sx={{ fontSize: 15 }} /></button>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {/* Voice input panel */}
         {voiceOn && (
@@ -1109,10 +1123,29 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-thinking time{margin-left:10px;font-variant-numeric:tabular-nums;color:var(--text3);font-size:13px}
 .ai-thinking>div{flex:1;min-width:0}
 .ai-thinking p b{display:inline-block;animation:aiIn .35s ease both}
-.ai-thinking .thread-stages{margin:10px 0 8px}
-.ai-thinking .thread-stages>li{font-size:12.5px}
-.ai-thinking .thread-stages>.now:not(:last-child)::after{border-top-color:transparent}
-.ai-thinking .thread-stages>.now:not(:last-child){background:linear-gradient(var(--accent),var(--accent)) no-repeat 26px 12px/0 1.5px,repeating-linear-gradient(90deg,var(--border-strong) 0 4px,transparent 4px 8px) no-repeat 26px 12px/calc(100% - 26px) 1.5px;animation:aiPull 1.8s cubic-bezier(.6,0,.3,1) infinite}
+.ai-trace-steps{list-style:none;margin:10px 0 8px;padding:0;display:grid;gap:6px;font-size:13.5px;color:var(--text3)}
+.ai-trace-steps>li{display:flex;align-items:baseline;gap:10px;animation:aiIn .35s ease both}
+.ai-trace-steps>li::before{content:'';flex:none;width:7px;height:7px;align-self:center;transform:rotate(45deg);border:1px solid var(--border-strong)}
+.ai-trace-steps>li.done{color:var(--text2)}.ai-trace-steps>li.done::before{background:var(--accent);border-color:var(--accent)}
+.ai-trace-steps>li.now{color:var(--text);font-weight:600}.ai-trace-steps>li.now::before{border-color:var(--accent);animation:aiBeat 1.2s ease-in-out infinite}
+.ai-trace-steps time{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--text3);font-weight:400}
+@keyframes aiBeat{50%{background:var(--accent);transform:rotate(45deg) scale(1.35)}}
+.ai-trace{margin:0 0 12px;max-width:340px;font-size:12.5px;color:var(--text3)}
+.ai-trace summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:8px;min-height:28px}
+.ai-trace summary::-webkit-details-marker{display:none}
+.ai-trace summary::before{content:'';width:6px;height:6px;transform:rotate(45deg);background:var(--accent)}
+.ai-trace summary::after{content:'›';transition:transform .2s}.ai-trace[open] summary::after{transform:rotate(90deg)}
+.ai-trace summary:hover{color:var(--text)}
+.ai-fresh .ai-sheet>:nth-child(2){animation-delay:.25s}.ai-fresh .ai-sheet>:nth-child(3){animation-delay:.5s}.ai-fresh .ai-sheet>:nth-child(4){animation-delay:.75s}.ai-fresh .ai-sheet>:nth-child(5){animation-delay:1s}.ai-fresh .ai-sheet>:nth-child(n+6){animation-delay:1.25s}
+.ai-files{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.ai-files li{display:flex;align-items:center;gap:8px;max-width:100%;min-height:36px;padding:0 4px 0 10px;border:1px solid var(--border-strong);border-radius:8px;font-size:13px;color:var(--text);animation:aiIn .3s ease both}
+.ai-files b{font-size:10.5px;font-weight:700;color:var(--accent-dark)}
+.ai-files span{min-width:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-files small{color:var(--text3);white-space:nowrap}
+.ai-files button{display:grid;place-items:center;width:28px;height:28px;min-width:0;min-height:0;padding:0;border:0;background:none;color:var(--text3);cursor:pointer;border-radius:6px}
+.ai-files button:hover{color:var(--error)}
+.ai-composer.dropping{outline:2px dashed var(--accent);outline-offset:-6px}
+.ai-drop{margin:0 0 10px;font-size:13px;color:var(--accent-dark)}
 @keyframes aiPull{0%{background-size:0 1.5px,calc(100% - 26px) 1.5px}75%,100%{background-size:calc(100% - 26px) 1.5px,calc(100% - 26px) 1.5px}}
 @keyframes aiIn{from{opacity:0;transform:translateY(5px)}}
 .ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*{animation:aiIn .4s ease both}
@@ -1158,7 +1191,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 @media(max-width:600px){.ai-bar{justify-content:space-between;gap:8px;padding:2px 14px 0;border-bottom:1px solid var(--border)}.ai-bar .ai-act{white-space:nowrap}}
 /* на страницах ИИ нижней командной строки нет — место под неё отдаём чату */
 @media(max-width:1023px){.screen:has(.ai-page){padding:8px 8px calc(8px + env(safe-area-inset-bottom)) !important}}
-.ai-store{margin:6px 4px 0;font-size:11.5px;line-height:1.45;color:var(--text3)}.ai-store summary{cursor:pointer;list-style:none}.ai-store summary::after{content:' ›'}.ai-store[open] summary::after{content:''}
+.ai-store{margin:6px 4px 0;font-size:11.5px;line-height:1.45;color:var(--text3)}.ai-store summary{cursor:pointer;list-style:none}.ai-store summary::after{content:'\\00a0›'}.ai-store[open] summary::after{content:''}
 .ai-wide .ai-pins{margin-inline:0;padding-inline:0}
 .ai-wide .ai-message-region,.ai-wide .ai-composer{padding-inline:max(28px,calc((100% - 980px)/2)) !important}
 .ai-alldone{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:14px;color:var(--text2);animation:aiIn .35s ease both}
@@ -1190,7 +1223,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-answer ol li::marker{color:var(--accent-dark);font-weight:600}
 textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.ai-pins{top:-14px;margin:-14px -10px 0;padding:6px 10px}.ai-thinking{max-width:100%}}
-@media(prefers-reduced-motion:reduce){.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-alldone,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
+@media(prefers-reduced-motion:reduce){.ai-trace-steps>li,.ai-trace-steps>li.now::before,.ai-files li,.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-alldone,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
 .ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}.ai-pill,.ai-act,.ai-rate button{min-height:44px}}`}</style>
     </GlassShell>
   );

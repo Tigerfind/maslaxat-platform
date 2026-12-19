@@ -2623,7 +2623,7 @@ const translations = {
       recording: 'Запись...',
       thinking: 'AI думает...',
       newChat: 'Новый чат',
-      history: 'История чатов', chatsShort: 'Чаты', lawyersShort: 'Юристы',
+      history: 'История чатов', traceDone: 'Ход работы · {{time}}', fileTypes: 'подходят JPG, PNG, PDF, DOCX и TXT', removeFile: 'Убрать файл', dropHere: 'Отпустите файл — приложу к вопросу', chatsShort: 'Чаты', lawyersShort: 'Юристы',
       clearHistory: 'Очистить историю',
 
       // Подсказки
@@ -2677,7 +2677,7 @@ const translations = {
       recording: 'Ёзиб олинмоқда...',
       thinking: 'AI ўйламоқда...',
       newChat: 'Янги чат',
-      history: 'Чатлар тарихи', chatsShort: 'Чатлар', lawyersShort: 'Юристлар',
+      history: 'Чатлар тарихи', traceDone: 'Иш жараёни · {{time}}', fileTypes: 'JPG, PNG, PDF, DOCX ва TXT мос келади', removeFile: 'Файлни олиб ташлаш', dropHere: 'Файлни қўйиб юборинг — саволга бириктираман', chatsShort: 'Чатлар', lawyersShort: 'Юристлар',
       clearHistory: 'Тарихни тозалаш',
 
       // Подсказки
@@ -2731,7 +2731,7 @@ const translations = {
       recording: 'Recording...',
       thinking: 'AI is thinking...',
       newChat: 'New chat',
-      history: 'Chat history', chatsShort: 'Chats', lawyersShort: 'Lawyers',
+      history: 'Chat history', traceDone: 'How I worked · {{time}}', fileTypes: 'use JPG, PNG, PDF, DOCX or TXT', removeFile: 'Remove the file', dropHere: 'Drop the file to attach it', chatsShort: 'Chats', lawyersShort: 'Lawyers',
       clearHistory: 'Clear history',
 
       // Подсказки
