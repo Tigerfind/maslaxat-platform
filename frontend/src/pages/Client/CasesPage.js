@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from '@mui/material';
 import { Add, Archive, FolderShared, Search } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
@@ -96,7 +96,7 @@ const CasesPage = () => {
       <PageState loading={state.loading} error={state.error} onRetry={load} empty={!state.cases.length} emptyIcon={<FolderShared />} emptyTitle={t('cabinet.noCases')} emptySubtitle={t('cabinet.noCasesHint')}>
         <Box className="on-thread">
           {state.cases.map((item) => <Box component="article" key={item.id} onClick={() => navigate(`/cases/${item.id}`)} sx={{ ...cabinetCardSx, cursor: 'pointer' }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}><Typography variant="h6">{item.title}</Typography><Chip size="small" sx={{ flexShrink: 0 }} label={t(`caseStatus.${item.status || 'draft'}`)} /></Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}><Typography variant="h6">{item.title}</Typography><Box component="span" sx={{ flexShrink: 0, fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap', pt: 0.5 }}>{t(`caseStatus.${item.status || 'draft'}`)}</Box></Box>
             <Typography variant="body2" color="text.secondary" sx={{ my: 1, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{item.description || t('cabinet.noDescription')}</Typography>
             <CaseVerdict analysis={item.analysis} />
             <Typography variant="caption" color="text.secondary">{formatDateTime(item.updatedAt, language)}</Typography>

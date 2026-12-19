@@ -1,5 +1,5 @@
 /**
- * Система переводов MaslaXat
+ * Система переводов eMaslaXat
  *
  * Языки:
  * - ru: Русский
@@ -16,7 +16,7 @@ const translations = {
   // ==================== ОБЩИЕ ====================
   common: {
     ru: {
-      appName: 'MaslaXat',
+      appName: 'eMaslaXat',
       loading: 'Загрузка...',
       save: 'Сохранить',
       cancel: 'Отмена',
@@ -74,7 +74,7 @@ const translations = {
       loadFailedHint: 'Уланишни текширинг ва қайта уриниб кўринг. Бу юклаш хатоси, бўш рўйхат эмас.',
     },
     en: {
-      appName: 'MaslaXat',
+      appName: 'eMaslaXat',
       loading: 'Loading...',
       save: 'Save',
       cancel: 'Cancel',
@@ -107,7 +107,7 @@ const translations = {
   // ==================== СТРАНИЦА ВХОДА ====================
   login: {
     ru: {
-      title: 'MaslaXat',
+      title: 'eMaslaXat',
       subtitle: 'Онлайн юридическая платформа Узбекистана',
       subtitleEn: 'Online Legal Platform of Uzbekistan',
       selectRole: 'Выберите тип входа',
@@ -211,7 +211,7 @@ const translations = {
       demoQuickLogin: 'Тезкор демо-кириш', demoData: 'Кириш учун демо-маълумотлар:', featureAi: 'AI-консультант', featureVerified: 'Текширилган юристлар', featureSecure: 'Хавфсиз',
     },
     en: {
-      title: 'MaslaXat',
+      title: 'eMaslaXat',
       subtitle: 'Online Legal Platform of Uzbekistan',
       subtitleEn: 'Online Legal Platform of Uzbekistan',
       selectRole: 'Select login type',
@@ -338,20 +338,20 @@ const translations = {
     ru: {
       updateAvailable: 'Доступна новая версия eMaslaXat', updateAction: 'Обновить', skipToContent: 'Перейти к основному содержанию',
       offlineTitle: 'Нет подключения', offlineMessage: 'Сетевые действия временно недоступны.', onlineAgain: 'Подключение восстановлено',
-      installTitle: 'Установить MaslaXat', installMessage: 'Добавьте приложение на устройство для быстрого доступа.', installAction: 'Установить', dismissInstall: 'Закрыть предложение установки',
-      iosInstructions: 'В Safari нажмите «Поделиться», затем «На экран Домой».', installedTitle: 'MaslaXat установлен', installedMessage: 'Приложение готово к использованию.', installStatus: 'Установка приложения', installedStatus: 'Приложение уже установлено', installUnavailable: 'Установка из браузера недоступна на этом устройстве.',
+      installTitle: 'Установить eMaslaXat', installMessage: 'Добавьте приложение на устройство для быстрого доступа.', installAction: 'Установить', dismissInstall: 'Закрыть предложение установки',
+      iosInstructions: 'В Safari нажмите «Поделиться», затем «На экран Домой».', installedTitle: 'eMaslaXat установлен', installedMessage: 'Приложение готово к использованию.', installStatus: 'Установка приложения', installedStatus: 'Приложение уже установлено', installUnavailable: 'Установка из браузера недоступна на этом устройстве.',
     },
     uz: {
       updateAvailable: 'eMaslaXat янги версияси тайёр', updateAction: 'Янгилаш', skipToContent: 'Асосий мазмунга ўтиш',
       offlineTitle: 'Интернет алоқаси йўқ', offlineMessage: 'Тармоқ амаллари вақтинча мавжуд эмас.', onlineAgain: 'Алоқа тикланди',
-      installTitle: 'MaslaXat иловасини ўрнатиш', installMessage: 'Тез кириш учун иловани қурилмангизга қўшинг.', installAction: 'Ўрнатиш', dismissInstall: 'Ўрнатиш таклифини ёпиш',
-      iosInstructions: 'Safari браузерида «Улашиш», сўнг «Бош экранга» ни босинг.', installedTitle: 'MaslaXat ўрнатилди', installedMessage: 'Илова фойдаланишга тайёр.', installStatus: 'Иловани ўрнатиш', installedStatus: 'Илова аллақачон ўрнатилган', installUnavailable: 'Бу қурилмада браузер орқали ўрнатиш мавжуд эмас.',
+      installTitle: 'eMaslaXat иловасини ўрнатиш', installMessage: 'Тез кириш учун иловани қурилмангизга қўшинг.', installAction: 'Ўрнатиш', dismissInstall: 'Ўрнатиш таклифини ёпиш',
+      iosInstructions: 'Safari браузерида «Улашиш», сўнг «Бош экранга» ни босинг.', installedTitle: 'eMaslaXat ўрнатилди', installedMessage: 'Илова фойдаланишга тайёр.', installStatus: 'Иловани ўрнатиш', installedStatus: 'Илова аллақачон ўрнатилган', installUnavailable: 'Бу қурилмада браузер орқали ўрнатиш мавжуд эмас.',
     },
     en: {
       updateAvailable: 'A new eMaslaXat version is available', updateAction: 'Update', skipToContent: 'Skip to main content',
       offlineTitle: 'You are offline', offlineMessage: 'Network actions are temporarily unavailable.', onlineAgain: 'Connection restored',
-      installTitle: 'Install MaslaXat', installMessage: 'Add the app to your device for quicker access.', installAction: 'Install', dismissInstall: 'Dismiss install prompt',
-      iosInstructions: 'In Safari, tap Share, then Add to Home Screen.', installedTitle: 'MaslaXat installed', installedMessage: 'The app is ready to use.', installStatus: 'App installation', installedStatus: 'The app is already installed', installUnavailable: 'Browser installation is unavailable on this device.',
+      installTitle: 'Install eMaslaXat', installMessage: 'Add the app to your device for quicker access.', installAction: 'Install', dismissInstall: 'Dismiss install prompt',
+      iosInstructions: 'In Safari, tap Share, then Add to Home Screen.', installedTitle: 'eMaslaXat installed', installedMessage: 'The app is ready to use.', installStatus: 'App installation', installedStatus: 'The app is already installed', installUnavailable: 'Browser installation is unavailable on this device.',
     },
   },
 
@@ -848,7 +848,7 @@ const translations = {
       lawyer: 'Юрист', paid: 'Оплачено', confirmSent: 'Подтверждение отправлено на email и SMS',
       addCalendar: 'Добавить в календарь', myConsultations: 'Мои консультации',
       back: 'Назад', paying: 'Оплата…', bookFree: 'Записаться бесплатно', pay: 'Оплатить', next: 'Далее', consentPrefix: 'Подтверждаю бронирование и принимаю', terms: 'условия', privacy: 'политику конфиденциальности', and: 'и', refundPolicy: 'правила возврата', consentRequired: 'Примите условия бронирования и возврата',
-      toastCategory: 'Пожалуйста, выберите категорию права', toastQuestion: 'Пожалуйста, опишите ваш вопрос', toastDateTime: 'Пожалуйста, выберите дату и время', toastConflict: 'Обнаружены конфликты при бронировании', toastError: 'Ошибка отправки запроса', verifyContact: 'Подтвердите email или телефон, чтобы бронировать — это в вашем профиле.', toastCalendar: 'Файл календаря скачан (.ics)', calTitle: 'Юридическая консультация', calDesc: 'Консультация на платформе MaslaXat', conflict_duplicate: 'У вас уже есть активный запрос к этому юристу', conflict_time_overlap: 'Это время уже занято другой консультацией', conflict_unique_violation: 'Эти контактные данные уже используются', conflict_capacity_exceeded: 'Юрист полностью занят на эту дату', conflict_business_rule: 'Консультация должна быть забронирована минимум за {{hours}} ч', promoCheckError: 'Не удалось проверить промокод', promo_empty: 'Введите промокод', promo_notfound: 'Промокод не найден или неактивен', promo_expired: 'Срок действия промокода истёк', promo_limit: 'Лимит использований исчерпан', promo_min: 'Сумма меньше минимальной для этого промокода', promo_error: 'Не удалось проверить промокод',
+      toastCategory: 'Пожалуйста, выберите категорию права', toastQuestion: 'Пожалуйста, опишите ваш вопрос', toastDateTime: 'Пожалуйста, выберите дату и время', toastConflict: 'Обнаружены конфликты при бронировании', toastError: 'Ошибка отправки запроса', verifyContact: 'Подтвердите email или телефон, чтобы бронировать — это в вашем профиле.', toastCalendar: 'Файл календаря скачан (.ics)', calTitle: 'Юридическая консультация', calDesc: 'Консультация на платформе eMaslaXat', conflict_duplicate: 'У вас уже есть активный запрос к этому юристу', conflict_time_overlap: 'Это время уже занято другой консультацией', conflict_unique_violation: 'Эти контактные данные уже используются', conflict_capacity_exceeded: 'Юрист полностью занят на эту дату', conflict_business_rule: 'Консультация должна быть забронирована минимум за {{hours}} ч', promoCheckError: 'Не удалось проверить промокод', promo_empty: 'Введите промокод', promo_notfound: 'Промокод не найден или неактивен', promo_expired: 'Срок действия промокода истёк', promo_limit: 'Лимит использований исчерпан', promo_min: 'Сумма меньше минимальной для этого промокода', promo_error: 'Не удалось проверить промокод',
       months: ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'], dows: ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'],
     },
     uz: {
@@ -864,7 +864,7 @@ const translations = {
       lawyer: 'Юрист', paid: 'Тўланди', confirmSent: 'Тасдиқ email ва SMS орқали юборилди',
       addCalendar: 'Календарга қўшиш', myConsultations: 'Менинг консультацияларим',
       back: 'Орқага', paying: 'Тўлов…', bookFree: 'Бепул ёзилиш', pay: 'Тўлаш', next: 'Кейинги', consentPrefix: 'Бронни тасдиқлайман ва қабул қиламан:', terms: 'шартлар', privacy: 'махфийлик сиёсати', and: 'ва', refundPolicy: 'қайтариш қоидалари', consentRequired: 'Брон ва қайтариш шартларини қабул қилинг',
-      toastCategory: 'Илтимос, ҳуқуқ соҳасини танланг', toastQuestion: 'Илтимос, саволингизни ёзинг', toastDateTime: 'Илтимос, сана ва вақтни танланг', toastConflict: 'Банд қилишда зиддиятлар аниқланди', toastError: 'Сўровни юборишда хатолик', verifyContact: 'Бронь қилиш учун email ёки телефонни тасдиқланг — профилингизда.', toastCalendar: 'Календар файли юкланди (.ics)', calTitle: 'Юридик консультация', calDesc: 'MaslaXat платформасидаги консультация', conflict_duplicate: 'Сизда бу юристга фаол сўров бор', conflict_time_overlap: 'Бу вақт бошқа консультация билан банд', conflict_unique_violation: 'Бу контакт маълумотлари аллақачон ишлатилмоқда', conflict_capacity_exceeded: 'Юрист бу санага тўлиқ банд', conflict_business_rule: 'Консультация камида {{hours}} соат олдин банд қилиниши керак', promoCheckError: 'Промокодни текшириб бўлмади', promo_empty: 'Промокодни киритинг', promo_notfound: 'Промокод топилмади ёки нофаол', promo_expired: 'Промокод муддати тугаган', promo_limit: 'Фойдаланиш лимити тугаган', promo_min: 'Сумма бу промокод учун минимумдан кам', promo_error: 'Промокодни текшириб бўлмади',
+      toastCategory: 'Илтимос, ҳуқуқ соҳасини танланг', toastQuestion: 'Илтимос, саволингизни ёзинг', toastDateTime: 'Илтимос, сана ва вақтни танланг', toastConflict: 'Банд қилишда зиддиятлар аниқланди', toastError: 'Сўровни юборишда хатолик', verifyContact: 'Бронь қилиш учун email ёки телефонни тасдиқланг — профилингизда.', toastCalendar: 'Календар файли юкланди (.ics)', calTitle: 'Юридик консультация', calDesc: 'eMaslaXat платформасидаги консультация', conflict_duplicate: 'Сизда бу юристга фаол сўров бор', conflict_time_overlap: 'Бу вақт бошқа консультация билан банд', conflict_unique_violation: 'Бу контакт маълумотлари аллақачон ишлатилмоқда', conflict_capacity_exceeded: 'Юрист бу санага тўлиқ банд', conflict_business_rule: 'Консультация камида {{hours}} соат олдин банд қилиниши керак', promoCheckError: 'Промокодни текшириб бўлмади', promo_empty: 'Промокодни киритинг', promo_notfound: 'Промокод топилмади ёки нофаол', promo_expired: 'Промокод муддати тугаган', promo_limit: 'Фойдаланиш лимити тугаган', promo_min: 'Сумма бу промокод учун минимумдан кам', promo_error: 'Промокодни текшириб бўлмади',
       months: ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'], dows: ['Як','Ду','Се','Чо','Па','Жу','Ша'],
     },
     en: {
@@ -880,7 +880,7 @@ const translations = {
       lawyer: 'Lawyer', paid: 'Paid', confirmSent: 'Confirmation sent to email and SMS',
       addCalendar: 'Add to calendar', myConsultations: 'My consultations',
       back: 'Back', paying: 'Paying…', bookFree: 'Book for free', pay: 'Pay', next: 'Next', consentPrefix: 'I confirm the booking and accept the', terms: 'terms', privacy: 'privacy policy', and: 'and', refundPolicy: 'refund policy', consentRequired: 'Accept the booking and refund terms',
-      toastCategory: 'Please select an area of law', toastQuestion: 'Please describe your question', toastDateTime: 'Please select a date and time', toastConflict: 'Booking conflicts detected', toastError: 'Error sending request', verifyContact: 'Verify your email or phone to book — it is in your profile.', toastCalendar: 'Calendar file downloaded (.ics)', calTitle: 'Legal consultation', calDesc: 'Consultation on the MaslaXat platform', conflict_duplicate: 'You already have an active request to this lawyer', conflict_time_overlap: 'This time is already taken by another consultation', conflict_unique_violation: 'These contact details are already in use', conflict_capacity_exceeded: 'The lawyer is fully booked on this date', conflict_business_rule: 'A consultation must be booked at least {{hours}}h in advance', promoCheckError: 'Could not validate the promo code', promo_empty: 'Enter a promo code', promo_notfound: 'Promo code not found or inactive', promo_expired: 'The promo code has expired', promo_limit: 'Usage limit reached', promo_min: 'Order amount is below the minimum for this code', promo_error: 'Could not validate the promo code',
+      toastCategory: 'Please select an area of law', toastQuestion: 'Please describe your question', toastDateTime: 'Please select a date and time', toastConflict: 'Booking conflicts detected', toastError: 'Error sending request', verifyContact: 'Verify your email or phone to book — it is in your profile.', toastCalendar: 'Calendar file downloaded (.ics)', calTitle: 'Legal consultation', calDesc: 'Consultation on the eMaslaXat platform', conflict_duplicate: 'You already have an active request to this lawyer', conflict_time_overlap: 'This time is already taken by another consultation', conflict_unique_violation: 'These contact details are already in use', conflict_capacity_exceeded: 'The lawyer is fully booked on this date', conflict_business_rule: 'A consultation must be booked at least {{hours}}h in advance', promoCheckError: 'Could not validate the promo code', promo_empty: 'Enter a promo code', promo_notfound: 'Promo code not found or inactive', promo_expired: 'The promo code has expired', promo_limit: 'Usage limit reached', promo_min: 'Order amount is below the minimum for this code', promo_error: 'Could not validate the promo code',
       months: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], dows: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
     },
   },
@@ -2634,7 +2634,7 @@ const translations = {
       suggestion4: 'Регистрация бизнеса',
 
       // Сообщения
-      welcome: 'Здравствуйте! Я AI-помощник MaslaXat. Задайте мне любой юридический вопрос, и я постараюсь помочь.',
+      welcome: 'Здравствуйте! Я AI-помощник eMaslaXat. Задайте мне любой юридический вопрос, и я постараюсь помочь.',
       disclaimer: 'Обратите внимание: AI-консультация носит информационный характер и не заменяет консультацию с профессиональным юристом.',
       noConversations: 'Нет сохранённых разговоров', searchConversations: 'Поиск по чатам…', nothingFound: 'Ничего не найдено',
       matchedLawyers: 'Подходящие юристы',
@@ -2742,7 +2742,7 @@ const translations = {
       suggestion4: 'Business registration',
 
       // Сообщения
-      welcome: 'Hello! I am MaslaXat AI assistant. Ask me any legal question and I will try to help.',
+      welcome: 'Hello! I am eMaslaXat AI assistant. Ask me any legal question and I will try to help.',
       disclaimer: 'Please note: AI consultation is for informational purposes only and does not replace consultation with a professional lawyer.',
       noConversations: 'No saved conversations', searchConversations: 'Search chats…', nothingFound: 'Nothing found',
       matchedLawyers: 'Matching lawyers',
