@@ -283,6 +283,7 @@ const converseStudio = async ({ brief, instructions, messages, schema, steps, ab
       messages: [{ role: 'user', content: `${before ? `Раньше в разговоре:\n${before}\n\n` : ''}${gist}` }],
       schema: PLAN_SCHEMA, maxTokens: 300, priority,
     });
+    onStage('search'); // план готов, пошёл поиск: число найденного придёт отдельной строкой
     const guessed = new Map(); // номера по памяти модель часто путает, поэтому они в конце очереди
     const [, , story, how, core] = await Promise.all([
       searchLaws({ queries: plan.queries }, norms),

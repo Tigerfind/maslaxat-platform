@@ -365,7 +365,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 
     stopRef.current = new AbortController();
     try {
-      const response = await clientService.aiChat.sendMessage(sentMessage, currentConversationId, filesToSend, setStage, stopRef.current.signal);
+      const response = await clientService.aiChat.sendMessage(sentMessage, currentConversationId, filesToSend, (at) => setStage((was) => ({ ...was, ...at })), stopRef.current.signal);
 
       const aiMessage = {
         text: response.message || response.reply,
