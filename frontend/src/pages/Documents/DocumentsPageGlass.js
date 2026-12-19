@@ -400,7 +400,7 @@ const DocumentsPageGlass = () => {
         <label htmlFor="documents-search" style={{ display: 'block', fontSize: 12, color: 'var(--text3)', marginBottom: 6 }}>{t('common.search')}</label>
         <input id="documents-search" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} style={{ width: '100%', minHeight: 44, marginBottom: 16, padding: '10px 14px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface)', color: 'var(--text)' }} />
         {/* Upload CTA */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10, marginBottom: 22 }}>
+        <div className="documents-cta" style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10, marginBottom: 22 }}>
           <button
             onClick={() => navigate('/draft')}
             style={{ minHeight: 44, padding: '12px 22px', display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 12, border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-dark)', font: 'inherit', fontSize: 14, cursor: 'pointer' }}
@@ -956,7 +956,7 @@ const DocumentsPageGlass = () => {
           {snackbar.message}
         </Alert>
       </Snackbar>
-      <style>{`@media(max-width:360px){.document-card-actions{flex-wrap:wrap}.document-card-actions>button:first-child{flex-basis:100%}.document-card-actions>button:not(:first-child){flex:1;min-width:44px}}`}</style>
+      <style>{`@media(max-width:600px){.documents-cta>button{flex:1 1 100%;justify-content:center}}@media(max-width:360px){.document-card-actions{flex-wrap:wrap}.document-card-actions>button:first-child{flex-basis:100%}.document-card-actions>button:not(:first-child){flex:1;min-width:44px}}`}</style>
     </GlassShell>
   );
 };

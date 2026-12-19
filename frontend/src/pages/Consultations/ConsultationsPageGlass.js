@@ -356,7 +356,7 @@ const ConsultationsPageGlass = () => {
   const tabs = [
     ['all', 'tabAll'], ['payment_pending', 'tabPaymentPending'], ['upcoming', 'tabUpcoming'],
     ['completed', 'tabCompleted'], ['cancelled', 'tabCancelled'], ['archived', 'tabArchive'],
-  ];
+  ].filter(([key]) => key === 'all' || key === currentTab || counts[key] > 0); // пустые вкладки не показываем
   const emptyKey = querySearch ? 'Search' : ({ all: 'All', payment_pending: 'Payment', upcoming: 'Upcoming', completed: 'Completed', cancelled: 'Cancelled', archived: 'Archive' }[currentTab]);
   const emptyHasAction = !querySearch && ['all', 'upcoming'].includes(currentTab);
   const selectedSlots = slotsState.dates.find((item) => item.date === slotDate)?.slots || [];

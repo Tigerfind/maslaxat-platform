@@ -567,7 +567,7 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
 .thread-ask:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .thread-ask > input { flex: 1; min-width: 0; border: 0 !important; outline: 0; background: none !important; box-shadow: none !important; font: inherit; font-size: 16px; color: var(--text); }
 .thread-ask > input::placeholder { color: var(--text3); }
-@media (max-width: 600px) { .thread-knot-value, .thread-knot-unit { font-size: 44px; } .thread-aside { max-width: none; } .thread-hero-go { margin-left: 0; } }
+@media (max-width: 600px) { .thread-knot-value, .thread-knot-unit { font-size: 44px; } .thread-aside { max-width: none; } .thread-hero { flex-direction: column; align-items: stretch; } .thread-hero-text { flex: 0 0 auto; } .thread-hero-go { margin-left: 0; width: 100%; justify-content: center; } }
 @media (prefers-reduced-motion: reduce) { .thread-nodes::before { animation: none; } .thread-aside > button > b, .thread-knot { transition: none; } }
 
 /* ---------- Стадии на нити: пройденное — сплошная, вокруг текущей нить делает петлю, дальше пунктир ---------- */

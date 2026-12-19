@@ -60,19 +60,6 @@ const sectionTitle = {
   color: 'var(--text)',
 };
 
-const iconBox = {
-  width: 34,
-  height: 34,
-  flexShrink: 0,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  borderRadius: 'var(--radius)',
-  background: 'var(--canvas)',
-  border: '1px solid var(--border)',
-  color: 'var(--accent)',
-};
-
 // ── Custom glass toggle (matches mockup <button><knob/></button>) ──
 const Toggle = ({ on, onClick, label }) => (
   <button
@@ -96,10 +83,10 @@ const Toggle = ({ on, onClick, label }) => (
   </button>
 );
 
-const Section = ({ icon, title, subtitle, children }) => (
+// значок у заголовка раздела ничего не сообщал: раздел называет себя словами
+const Section = ({ title, subtitle, children }) => (
   <div style={glassCard}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-      <span style={iconBox}>{icon}</span>
       <div>
         <div style={sectionTitle}>{title}</div>
         {subtitle && (
