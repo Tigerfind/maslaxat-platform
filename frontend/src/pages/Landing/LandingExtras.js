@@ -39,6 +39,7 @@ const TEXT = {
       { q: 'Как проходит оплата консультации?', a: 'Вы платите при записи. Деньги хранятся на платформе и переходят юристу после того, как консультация состоялась.' },
     ],
     theme: 'Светлая или тёмная тема',
+    shotAlt: 'Кабинет клиента: срок по делу и события на нити',
     storyLabel: 'Пример одного дела',
     story: [
       'Вы пишете: «Не платят зарплату второй месяц». ИИ отвечает и показывает статьи закона.',
@@ -81,6 +82,7 @@ const TEXT = {
       { q: 'Маслаҳат учун тўлов қандай ўтади?', a: 'Ёзилиш пайтида тўлайсиз. Пул платформада сақланади ва маслаҳат бўлиб ўтгандан кейин юристга ўтади.' },
     ],
     theme: 'Ёруғ ёки қоронғи мавзу',
+    shotAlt: 'Мижоз кабинети: иш бўйича муддат ва воқеалар',
     storyLabel: 'Битта иш мисоли',
     story: [
       'Сиз ёзасиз: «Икки ойдан бери маош тўланмаяпти». AI жавоб беради ва қонун моддаларини кўрсатади.',
@@ -122,6 +124,7 @@ const TEXT = {
       { q: 'How is a consultation paid for?', a: 'You pay when you book. The money is held by the platform and goes to the lawyer once the consultation has taken place.' },
     ],
     theme: 'Light or dark theme',
+    shotAlt: 'Client cabinet: the case deadline and events on the thread',
     storyLabel: 'One case, as an example',
     story: [
       'You write: “My salary has not been paid for two months.” The AI answers and shows the articles of law.',
@@ -223,6 +226,9 @@ export const LivePath = () => {
     </div>
   );
 };
+
+/** Снимок кабинета клиента справа в первом экране (только на широком экране; картинка — фоном, на телефоне не грузится). */
+export const HeroShot = () => <div className="lx-shot" role="img" aria-label={useText().shotAlt} />;
 
 /** Кнопка темы (тот же ключ localStorage 'theme', что в кабинете клиента) и блик за курсором. */
 export const ThemeGloss = () => {

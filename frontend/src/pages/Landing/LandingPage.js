@@ -6,7 +6,7 @@ import { useTranslation } from '../../i18n';
 import Logo from '../../components/Brand/Logo';
 import Rule45 from '../../components/UI/Rule45';
 import { ghostBtn, goldBtn } from '../../components/Client/caseUi';
-import { WhySection, ConsultationRoute, ThemeGloss, LivePath, useExtraFaq } from './LandingExtras';
+import { WhySection, ConsultationRoute, ThemeGloss, LivePath, HeroShot, useExtraFaq } from './LandingExtras';
 
 // Раздел: заголовок слева, содержание справа; на телефоне — друг под другом (.land-sec в glass.css).
 const Section = ({ id, title, children }) => (
@@ -57,6 +57,7 @@ const LandingPage = () => {
             <button type="button" style={ghostBtn} onClick={() => goRegister('client')}>{t('landing.ctaClient')}</button>
             <Link to="/calculator" style={{ ...ghostBtn, textDecoration: 'none' }}>{t('calc.landingLink')}</Link>
           </div>
+          <HeroShot />
         </div>
 
         <WhySection />
