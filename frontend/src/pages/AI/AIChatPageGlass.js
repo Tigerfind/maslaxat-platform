@@ -19,7 +19,7 @@ import MarkdownMessage, { lawNumber } from '../../components/MarkdownMessage';
 import { useTranslation } from '../../i18n';
 import api from '../../services/api';
 import Logo, { meetLogo } from '../../components/Brand/Logo';
-import Thinking, { Trace } from './Thinking';
+import Thinking, { Found, Trace } from './Thinking';
 import ClarifyForm from './ClarifyForm';
 import LiveText from './LiveText';
 
@@ -607,6 +607,18 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     </div>
   );
 
+  // Пока ответ пишется, на большом экране найденные статьи стоят справа: закон и черновик видны одновременно.
+  const lawsLive = !compact && isLoading && stage?.sources?.length > 0;
+  const lawsPanel = lawsLive && (
+    <div className="ai-laws-live" style={{ ...glassPanel, gridColumn: 2, gridRow: 2, minHeight: 0 }}>
+      <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border)' }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{t('ai.lawsTitle')}</div>
+        <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3 }}>{t('ai.foundLaws', { n: stage.sources.length })}</div>
+      </div>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '14px 20px' }}><Found sources={stage.sources} /></div>
+    </div>
+  );
+
   // ── Matched lawyers panel ──
   const lawyersPanel = (
     <div style={lawyersStyle}>
@@ -933,6 +945,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           );
         })}
 
+        {/* индикатор один и тот же (счётчик времени не сбрасывается): до черновика — список этапов, с черновиком — строка над ним */}
+        {isLoading && <Thinking compact={Boolean(stage?.draft)} stage={stage?.stage} found={stage?.found} sources={lawsLive ? undefined : stage?.sources} log={stage?.log} files={messages[messages.length - 1]?.files?.length > 0} />}
+
         {/* короткий режим: черновик растёт тем же листом — вывод первым, риски и шаги следом; до сверки он помечен */}
         {isLoading && stage?.draft && (() => {
           // порция может оборваться посреди слова («ГК Р») — недописанное слово придерживаем до следующей порции
@@ -951,7 +966,6 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           );
         })()}
 
-        {isLoading && <Thinking stage={stage?.stage} found={stage?.found} sources={stage?.sources} log={stage?.log} files={messages[messages.length - 1]?.files?.length > 0} />}
 
         <div ref={messagesEndRef} />
       </div>
@@ -1076,7 +1090,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       <div className="ai-page" style={containerStyle}>
         {compact ? <Drawer anchor="right" open={Boolean(side)} onClose={() => setSide(null)} onClick={(e) => { if (e.target.closest('.ai-conv button:not(.ai-conv-del), .console-btn')) setSide(null); }}>{side === 'lawyers' ? lawyersPanel : conversationsPanel}</Drawer> : conversationsPanel}
         {chatPanel}
-        {!compact && !lawyerMode && lawyersPanel}
+        {lawsPanel || (!compact && !lawyerMode && lawyersPanel)}
       </div>
       <AILimitUpsell
         open={showLimitUpsell}
@@ -1131,7 +1145,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-rate button:hover{color:var(--text)}
 .ai-rate button[aria-pressed="true"]{color:var(--accent-dark);font-weight:600;border-bottom-color:var(--accent)}
 .ai-field:focus-within{border-color:var(--accent) !important}
-.ai-thinking{align-self:flex-start;display:flex;gap:12px;width:min(660px,100%);padding:4px 0}
+.ai-thinking{align-self:flex-start;display:block;width:min(660px,100%);padding:4px 0}
 .ai-thinking p{margin:0;font-size:14px;color:var(--text)}
 .ai-thinking p span{color:var(--text2)}
 .ai-thinking time{margin-left:10px;font-variant-numeric:tabular-nums;color:var(--text3);font-size:13px}
@@ -1145,8 +1159,21 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-trace-steps>li:has(.ai-found){flex-wrap:wrap}
 .ai-found{flex:0 0 100%;list-style:none;margin:2px 0 4px;padding:0 0 0 17px;display:grid;gap:3px;font-size:13px;font-weight:400;color:var(--text2)}
 .ai-found li{animation:aiIn .35s ease both;overflow-wrap:anywhere}.ai-found b{font-weight:600;color:var(--text)}
-.ai-found-more{display:none;color:var(--text3)}
-@media(max-width:600px){.ai-found li:nth-child(n+5):not(.ai-found-more){display:none}.ai-found-more{display:block}}
+.ai-found button{min-height:32px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.ai-found li>button:hover,.ai-found li>button[aria-expanded="true"]{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+.ai-found button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.ai-found em{font-style:normal;color:var(--error)}
+.ai-found-text{margin:4px 0 8px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--surface) 70%,transparent);border:1px solid var(--sheet-brd,var(--border));box-shadow:inset 0 1px 2px rgba(0,0,0,.06);max-width:100%;box-sizing:border-box}
+.ai-found-text p{margin:0;max-height:240px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6;color:var(--text)}
+.ai-found-text small{display:block;margin-top:8px;color:var(--text3)}.ai-found-text a{display:inline-block;margin-top:8px;font-size:13px;color:var(--accent-dark)}
+.ai-laws-live .ai-found{padding:0;gap:6px}
+.ai-found-more{display:none}.ai-found-more button{color:var(--accent-dark);min-height:44px}
+@media(max-width:600px){.ai-found:not(.all) li:nth-child(n+5):not(.ai-found-more){display:none}.ai-found-more{display:block}}
+.ai-thinking>summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;list-style:none;font-size:14px;color:var(--text2);cursor:default}
+.ai-thinking>summary::-webkit-details-marker{display:none}.ai-thinking>summary b{color:var(--text);font-weight:600}.ai-thinking>summary time{margin-left:0}
+.ai-thinking>.ai-trace-steps,.ai-thinking>small{margin-left:36px}.ai-thinking>small{display:block}
+.ai-thinking-fold>summary{min-height:44px;cursor:pointer}.ai-thinking-fold>summary::after{content:'+';color:var(--text3)}.ai-thinking-fold[open]>summary::after{content:'−'}
+.ai-thinking-fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 @media(prefers-reduced-motion:reduce){.ai-found li{animation:none}}
 .ai-trace-steps time{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--text3);font-weight:400}
 @keyframes aiBeat{50%{background:var(--accent);transform:rotate(45deg) scale(1.35)}}

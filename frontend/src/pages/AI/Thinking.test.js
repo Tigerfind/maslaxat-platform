@@ -1,4 +1,4 @@
-import { stageTimes } from './Thinking';
+import { stageTimes, lexUrl } from './Thinking';
 
 test('время этапа — до начала следующего, последнего — до конца; перевод считается сверкой', () => {
   const log = [{ stage: 'read', t: 0 }, { stage: 'search', t: 2000 }, { stage: 'check', t: 9000 }, { stage: 'translate', t: 12000 }];
@@ -8,4 +8,10 @@ test('время этапа — до начала следующего, посл
 test('этапов, о которых сервер не сообщал, в ходе работы нет', () => {
   expect(stageTimes([], 5000)).toEqual([]);
   expect(stageTimes([{ stage: 'unknown', t: 0 }], 5000)).toEqual([]);
+});
+
+it('ссылку статьи открывает только на lex.uz по https', () => {
+  expect(lexUrl('https://lex.uz/docs/6257288')).toBe('https://lex.uz/docs/6257288');
+  expect(lexUrl('https://www.lex.uz/ru/docs/1')).toBe('https://www.lex.uz/ru/docs/1');
+  ['http://lex.uz/docs/1', 'https://lex.uz.evil.com/x', 'javascript:alert(1)', 'https://evil.com/?https://lex.uz/', undefined].forEach((u) => expect(lexUrl(u)).toBeNull());
 });
