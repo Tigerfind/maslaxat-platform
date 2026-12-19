@@ -36,18 +36,21 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
   const fields = t('ai.fields');
   const [done, toggle] = useDone(doneKey);
   const [reminded, setReminded] = useState([]);
+  // в ленту уходит вопрос вместе с ответом: голое «сокращение штата» потом не прочесть
+  const answer = (v) => onOption(`${b.clarify.question} — ${v}`);
   return (
     <div className="ai-sheet">
       <div className="ai-verdict">{text(b.verdict)}</div>
       {b.clarify && (
         <section className="ai-cell">
+          <h3>{t('ai.clarifyTitle')}</h3>
           <p className="ai-ask">{b.clarify.question}</p>
           <div className="ai-options">
-            {b.clarify.options.map((o) => <button key={o} type="button" disabled={!onOption} onClick={() => onOption(o)}>{o}</button>)}
+            {b.clarify.options.map((o) => <button key={o} type="button" disabled={!onOption} onClick={() => answer(o)}>{o}</button>)}
           </div>
           {/* свой вариант — тут же, не уходя в нижнее поле */}
           {onOption && (
-            <form className="ai-own" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get('own').trim(); if (v) onOption(v); }}>
+            <form className="ai-own" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get('own').trim(); if (v) answer(v); }}>
               <input name="own" placeholder={t('ai.clarifyOwnField')} aria-label={t('ai.clarifyOwnField')} enterKeyHint="send" />
               <button type="submit" className="thread-action">{t('ai.clarifySend')}</button>
             </form>

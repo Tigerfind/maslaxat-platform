@@ -1145,10 +1145,10 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-clarify label{display:grid;gap:8px}
 .ai-clarify label>b{font-weight:600}
 .ai-clarify .ai-options button{font-weight:500;color:var(--text)}
-.ai-clarify .ai-options button[aria-pressed="true"]{background:var(--nav-active);color:var(--accent-dark);font-weight:600;text-decoration:none !important}
-/* поле — строка для вписывания, как пропуск на бумажном листе */
-.ai-clarify input,.ai-own input{width:100%;min-height:40px;padding:0;border:0;border-bottom:1px solid var(--border-strong);border-radius:0 !important;background:none;color:var(--text);font:inherit;font-size:16px;outline:0;transition:border-color .2s}
-.ai-clarify input:focus,.ai-own input:focus{border-bottom-color:var(--accent);box-shadow:0 1px 0 var(--accent)}
+.ai-clarify .ai-options button[aria-pressed="true"]{background:var(--nav-active);border-color:var(--accent);color:var(--accent-dark);font-weight:600;text-decoration:none !important}
+/* поля и варианты — то же стекло, что у полей кабинета (glass.css, вариант B): полупрозрачная заливка, тонкая кромка, блик сверху */
+.ai-clarify input,.ai-own input{width:100%;min-height:44px;padding:0 14px;border-radius:14px;background:color-mix(in srgb,var(--surface) 70%,transparent);border:1px solid var(--sheet-brd);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 1px 2px rgba(0,0,0,.06);color:var(--text);font:inherit;font-size:16px;outline:0;transition:border-color .2s}
+.ai-clarify input:focus,.ai-own input:focus{border-color:var(--accent)}
 .ai-clarify>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:16px}
 .ai-clarify>div small{margin:0}
 .ai-own{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px}.ai-own input{flex:1 1 200px;width:auto}
@@ -1211,8 +1211,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-deadline b{display:block;font-size:18px;line-height:1.3;font-weight:600}
 .ai-sheet .ai-ask{font-size:16px;font-weight:600;margin-bottom:12px}
 .ai-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.ai-options button{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;text-align:left;color:var(--accent-dark);background:none;border:1px solid var(--accent);cursor:pointer;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
-.ai-options button:hover:not(:disabled),.ai-options button:focus-visible{background:var(--nav-active);outline:none;text-decoration:underline}
+.ai-options button{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;text-align:left;color:var(--accent-dark);background:color-mix(in srgb,var(--surface) 70%,transparent);border:1px solid var(--sheet-brd);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 1px 2px rgba(0,0,0,.06);border-radius:var(--radius);cursor:pointer;transition:background .2s,border-color .2s}
+.ai-options button:hover:not(:disabled),.ai-options button:focus-visible{background:var(--nav-active);border-color:var(--accent);outline:none}
 .ai-options button:disabled{cursor:default;opacity:.6}
 @media(max-width:600px){.ai-options{grid-template-columns:1fr}.ai-verdict{font-size:18px}}
 .ai-thinking small{font-size:12px;color:var(--text3)}
