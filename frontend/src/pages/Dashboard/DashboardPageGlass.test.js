@@ -16,7 +16,7 @@ test('loads the dashboard from one aggregate endpoint and renders independent me
   clientService.dashboard.getDashboard.mockResolvedValue({ pendingPaymentsCount: 2, activeCasesCount: 3, unreadMessagesCount: 4, documentsAttentionCount: 1, upcomingDeadlines: [], recentPayments: [], onboarding: {} });
   const store = configureStore({ reducer: { auth: () => ({ user: { name: 'Aziza Karimova' } }) } });
   render(<Provider store={store}><LanguageProvider><MemoryRouter><DashboardPageGlass /></MemoryRouter></LanguageProvider></Provider>);
-  expect(await screen.findByText('Ожидают оплаты')).toBeVisible();
-  expect(screen.getByText('Активные дела')).toBeVisible();
+  expect(await screen.findByText('Ожидают оплаты: 2')).toBeVisible();
+  expect(screen.getByText('Активные дела: 3')).toBeVisible();
   expect(clientService.dashboard.getDashboard).toHaveBeenCalledTimes(1);
 });

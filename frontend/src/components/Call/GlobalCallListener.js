@@ -164,7 +164,7 @@ const GlobalCallListener = () => {
   return (
     <Dialog open aria-labelledby="incoming-call-title" aria-describedby="incoming-call-description" onClose={() => {}} disableEscapeKeyDown PaperProps={{ sx: { width: 340, maxWidth: 'calc(100vw - 24px)', m: 1.5, borderRadius: '20px', background: 'var(--surface, #fff)' } }}>
       <DialogContent sx={{ p: 'max(24px, env(safe-area-inset-top)) 26px max(24px, env(safe-area-inset-bottom))', textAlign: 'center' }}>
-        <div style={{ fontSize: 13, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text3, #999)', marginBottom: 20, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ fontSize: 13, letterSpacing: 0, textTransform: 'none', color: 'var(--text3, #999)', marginBottom: 20, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <VideocamOutlined sx={{ fontSize: 18 }} /> <span id="incoming-call-title">{t('call.incoming')}</span>
         </div>
         <div style={{ position: 'relative', width: 96, height: 96, margin: '0 auto 16px' }}>

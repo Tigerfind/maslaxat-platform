@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
-import { axelionColors } from '../../theme/axelionTheme';
+import { tokenColors as axelionColors } from '../../theme/tokenColors';
 import { LEGAL_VERSION } from '../../constants/legal';
 
 /**
@@ -55,15 +55,15 @@ export default function PhoneAuth({ onSuccess }) {
     } finally { setLoading(false); }
   };
 
-  const inputStyle = { width: '100%', boxSizing: 'border-box', padding: '13px 15px', borderRadius: 12, border: `1px solid ${axelionColors.borderLight}`, background: '#fff', color: axelionColors.textDark, fontFamily: 'inherit', fontSize: 15, outline: 'none', marginBottom: 12 };
-  const btnStyle = { width: '100%', padding: '13px', borderRadius: 12, border: 'none', background: axelionColors.gold, color: '#fff', fontFamily: 'inherit', fontSize: 15, fontWeight: 600, cursor: loading ? 'default' : 'pointer', opacity: loading ? 0.7 : 1 };
+  const inputStyle = { width: '100%', boxSizing: 'border-box', padding: '13px 15px', borderRadius: 14, border: `1px solid ${axelionColors.borderLight}`, background: 'var(--canvas)', color: axelionColors.textDark, fontFamily: 'inherit', fontSize: 15, outline: 'none', marginBottom: 12 };
+  const btnStyle = { width: '100%', padding: '13px', borderRadius: 14, border: 'none', background: axelionColors.gold, color: 'var(--on-accent, #fff)', fontFamily: 'inherit', fontSize: 15, fontWeight: 600, cursor: loading ? 'default' : 'pointer', opacity: loading ? 0.7 : 1 };
   const linkStyle = { background: 'none', border: 'none', color: axelionColors.textMuted, fontSize: 13, marginTop: 10, cursor: 'pointer', fontFamily: 'inherit', width: '100%' };
 
   if (step === 'phone') {
     return (
       <div>
         <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t('phoneAuth.phonePlaceholder')} style={inputStyle} />
-        {error && <div style={{ color: '#C0492F', fontSize: 13, marginBottom: 10 }}>{error}</div>}
+        {error && <div style={{ color: 'var(--error)', fontSize: 13, marginBottom: 10 }}>{error}</div>}
         <button onClick={requestCode} disabled={loading || !phone.trim()} style={btnStyle}>{loading ? t('phoneAuth.sending') : t('phoneAuth.getCode')}</button>
       </div>
     );
@@ -81,7 +81,7 @@ export default function PhoneAuth({ onSuccess }) {
           <span>{t('phoneAuth.acceptLegal')} <a href="/terms" target="_blank" rel="noopener noreferrer">{t('phoneAuth.terms')}</a> / <a href="/privacy" target="_blank" rel="noopener noreferrer">{t('phoneAuth.privacy')}</a></span>
         </label>
       )}
-      {error && <div style={{ color: needName ? axelionColors.textMuted : '#C0492F', fontSize: 13, marginBottom: 10 }}>{error}</div>}
+      {error && <div style={{ color: needName ? axelionColors.textMuted : 'var(--error)', fontSize: 13, marginBottom: 10 }}>{error}</div>}
       <button onClick={verify} disabled={loading || code.length < 6 || (needName && name.trim().length < 2) || ((needName || needLegal) && !acceptedTerms)} style={btnStyle}>{loading ? t('phoneAuth.checking') : t('phoneAuth.verify')}</button>
       <button onClick={() => { setStep('phone'); setCode(''); setNeedName(false); setNeedLegal(false); setAcceptedTerms(false); setError(''); }} style={linkStyle}>{t('phoneAuth.changeNumber')}</button>
     </div>

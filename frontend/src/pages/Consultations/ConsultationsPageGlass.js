@@ -28,9 +28,7 @@ import { consultationDialogPaperSx, localeForLanguage } from '../../utils/consul
 import { isAuthoritativeUnavailableLawyerError, joinPolicyRefreshKey, nextJoinPolicyRefreshDelay } from '../../utils/consultationRefresh';
 
 const glassCard = {
-  background: 'var(--card-glass)', backdropFilter: 'blur(24px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(180%)', border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)', borderRadius: 'var(--radius)',
+  background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0,
 };
 
 const legacyTabs = ['all', 'upcoming', 'completed', 'cancelled', 'archived'];
@@ -389,13 +387,13 @@ const ConsultationsPageGlass = () => {
     <GlassShell active="/consultations" title={t('consultations.title')} subtitle={t('consultations.subtitle')}>
       <div style={{ maxWidth: 980, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, marginBottom: 20, flexWrap: 'wrap' }}>
-          <div ref={tabsRef} role="tablist" aria-label={t('consultations.tabsLabel')} className="consultation-tabs" style={{ ...glassCard, display: 'flex', gap: 4, padding: 5, maxWidth: '100%', overflowX: 'auto' }}>
+          <div ref={tabsRef} role="tablist" aria-label={t('consultations.tabsLabel')} className="consultation-tabs" style={{ display: 'flex', gap: 4, maxWidth: '100%', overflowX: 'auto' }}>
             {tabs.map(([key, label], index) => <button type="button" role="tab" id={`consultation-tab-${key}`} aria-controls="consultation-panel" aria-selected={currentTab === key} tabIndex={currentTab === key ? 0 : -1} key={key} onClick={(event) => selectTab(key, event.currentTarget)} onKeyDown={(event) => handleTabKeyDown(event, index)} className={currentTab === key ? 'consultation-tab active' : 'consultation-tab'}>{t(`consultations.${label}`)} ({counts[key] || 0})</button>)}
           </div>
           <Button variant="contained" startIcon={<AddOutlined />} onClick={() => navigate('/lawyers')}>{t('consultations.book')}</Button>
         </div>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
-          <TextField size="small" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('consultations.searchPlaceholder')} inputProps={{ 'aria-label': t('consultations.searchPlaceholder') }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchOutlined /></InputAdornment> }} sx={{ flex: '1 1 260px' }} />
+          <TextField size="small" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('consultations.searchPlaceholder')} inputProps={{ 'aria-label': t('consultations.searchPlaceholder') }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchOutlined /></InputAdornment> }} sx={{ flex: '1 1 260px', '& .MuiOutlinedInput-root': { background: 'var(--surface)', color: 'var(--text)' }, '& .MuiSvgIcon-root': { color: 'var(--text3)' } }} />
           <select value={period} onChange={(event) => updateQuery({ period: event.target.value, page: 1 })} aria-label={t('consultations.periodLabel')} className="consultation-select">
             <option value="all">{t('consultations.periodAll')}</option><option value="30d">{t('consultations.period30')}</option><option value="365d">{t('consultations.period365')}</option>
           </select>
@@ -405,7 +403,7 @@ const ConsultationsPageGlass = () => {
         <div role="tabpanel" id="consultation-panel" aria-labelledby={`consultation-tab-${currentTab}`} tabIndex={0}>
         {(initialLoading || (!showingCurrentQuery && !error)) ? <div style={{ display: 'grid', gap: 16 }}>{[1, 2, 3].map((key) => <SkeletonCard key={key} lines={3} />)}</div>
           : error && visibleConsultations.length === 0 ? <ErrorState error={t('consultations.loadError')} onRetry={refetch} />
-            : visibleConsultations.length ? <div style={{ display: 'grid', gap: 16 }}>{visibleConsultations.map((consultation) => <ConsultationCard key={consultation.id} consultation={consultation} now={now} serverOffset={serverOffset} loadingAction={loadingActions} disabledActions={unavailableLawyers.has(consultation.lawyerId || consultation.lawyer?.id) ? ['rebook'] : []} onAction={handleAction} from={`${location.pathname}${location.search}`} />)}{totalPages > 1 && <Pagination page={page} count={totalPages} onChange={(_, value) => updateQuery({ page: value })} sx={{ justifySelf: 'center' }} />}</div>
+            : visibleConsultations.length ? <div className="on-thread">{visibleConsultations.map((consultation) => <ConsultationCard key={consultation.id} consultation={consultation} now={now} serverOffset={serverOffset} loadingAction={loadingActions} disabledActions={unavailableLawyers.has(consultation.lawyerId || consultation.lawyer?.id) ? ['rebook'] : []} onAction={handleAction} from={`${location.pathname}${location.search}`} fold defaultOpen={['payment_pending', 'accepted', 'in_progress'].includes(consultation.status)} />)}{totalPages > 1 && <Pagination page={page} count={totalPages} onChange={(_, value) => updateQuery({ page: value })} sx={{ justifySelf: 'center' }} />}</div>
               : <EmptyState title={t(`consultations.empty${emptyKey}Title`)} subtitle={t(`consultations.empty${emptyKey}Sub`)} actionLabel={emptyHasAction ? t('consultations.findLawyer') : undefined} onAction={emptyHasAction ? () => navigate('/lawyers') : undefined} />}
         {error && visibleConsultations.length > 0 && <div role="alert" style={{ marginTop: 12, color: '#B07070' }}>{t('consultations.refreshError')} <button type="button" onClick={refetch}>{t('consultations.retry')}</button></div>}
         </div>
@@ -438,7 +436,7 @@ const ConsultationsPageGlass = () => {
       <BookingModal open={Boolean(rebookLawyer)} onClose={() => setRebookLawyer(null)} lawyer={rebookLawyer?.lawyer || rebookLawyer || {}} initialConsultation={rebookLawyer?.initialConsultation || null} />
       <CaseDocuments consultationId={docsFor?.id} open={Boolean(docsFor)} onClose={() => setDocsFor(null)} currentUserId={user?.id} readOnly={!isConsultationWritable(docsFor, 'documentsWritable')} />
       <style>{`
-        .consultation-tabs{scrollbar-width:none;scroll-padding-inline:10px}.consultation-tabs::-webkit-scrollbar{display:none}.consultation-tab{min-height:44px;padding:9px 15px;border:0;border-radius:var(--radius);background:transparent;color:var(--text2);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;scroll-margin-inline:10px}.consultation-tab.active{background:var(--accent);color:#fff}.consultation-tab:focus-visible{outline:2px solid var(--text);outline-offset:2px}.consultation-select{min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;max-width:100%}.consultation-select.full{display:block;width:100%;margin-top:6px}
+        .consultation-tabs{scrollbar-width:none;scroll-padding-inline:10px}.consultation-tabs::-webkit-scrollbar{display:none}.consultation-tab{flex:0 0 auto;min-height:44px;padding:9px 15px;border:0;border-radius:var(--radius);background:transparent;color:var(--text2);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;scroll-margin-inline:10px}.consultation-tab.active{border-radius:0;color:var(--text);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}.consultation-tab:focus-visible{outline:2px solid var(--text);outline-offset:2px}.consultation-select{min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;max-width:100%}.consultation-select.full{display:block;width:100%;margin-top:6px}
         @media(max-width:600px){.consultation-tabs{width:100%}}
       `}</style>
     </GlassShell>

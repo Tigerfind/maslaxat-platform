@@ -96,7 +96,7 @@ const AILimitUpsell = ({ open, onClose, onUpgraded }) => {
           }}>
             <BoltRounded sx={{ fontSize: 34, color: '#fff' }} />
           </div>
-          <div style={{ fontSize: 21, fontWeight: 600, color: 'var(--text, #3a2f22)', marginBottom: 8, letterSpacing: '-0.01em' }}>
+          <div style={{ fontSize: 21, fontWeight: 600, color: 'var(--text, #3a2f22)', marginBottom: 8, letterSpacing: 0 }}>
             {t('aiLimit.title')}
           </div>
           <div style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--text3, #8a7a66)', maxWidth: 400, margin: '0 auto' }}>
@@ -116,7 +116,7 @@ const AILimitUpsell = ({ open, onClose, onUpgraded }) => {
                 <div style={{
                   position: 'absolute', top: -11, left: '50%', transform: 'translateX(-50%)',
                   background: 'linear-gradient(135deg, #C9A15E, #A6844F)', color: '#fff',
-                  fontSize: 10.5, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
+                  fontSize: 10.5, fontWeight: 700, letterSpacing: 0, textTransform: 'none',
                   padding: '4px 12px', borderRadius: 20, whiteSpace: 'nowrap',
                   boxShadow: '0 4px 12px rgba(166,132,79,0.4)',
                 }}>

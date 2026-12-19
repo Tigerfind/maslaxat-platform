@@ -105,7 +105,7 @@ test('GetStatement возвращает только Payme и все четыр�
   const client = await makeClient('payme-statement-client@test.uz');
   const { user: lawyer } = await makeLawyer('payme-statement-lawyer@test.uz');
   const consultation = await Consultation.create({ clientId: client.id, lawyerId: lawyer.id, question: 'statement', status: 'cancelled' });
-  const from = Date.now() - 1000;
+  const from = Date.now() + 60_000; // вдали от платежей соседних тестов
   for (const [index, status] of ['pending', 'paid', 'failed', 'refunded'].entries()) {
     await Payment.create({
       consultationId: consultation.id, userId: client.id, amount: 1000 + index, provider: 'payme', status,

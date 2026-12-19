@@ -147,3 +147,18 @@ test('documents preserve legacy arrays and provide paginated search/rename/archi
   expect((await document.reload()).clientCaseId).toBe(secondCase.id);
   expect((await request(app).patch(`/api/documents/${document.id}/case`).set('Authorization', `Bearer ${tokenB}`).send({ caseId: secondCase.id })).status).toBe(404);
 });
+
+test('досье из беседы с ИИ: дело привязано к своей беседе, рассказ собран из вопросов, чужая беседа и повтор отклонены', async () => {
+  const { AIConversation, AIMessage } = models;
+  const talk = await AIConversation.create({ userId: clientA.id, title: 'Не платят зарплату' });
+  await AIMessage.create({ conversationId: talk.id, text: 'Уволили без приказа', isUser: true });
+  await AIMessage.create({ conversationId: talk.id, text: 'Ответ ИИ', isUser: false });
+  const post = (token, body) => request(app).post('/api/client/cases').set('Authorization', `Bearer ${token}`).send(body);
+  expect((await post(tokenB, { title: 'Чужое', conversationId: talk.id })).status).toBe(404);
+  const made = await post(tokenA, { title: 'Зарплата', conversationId: talk.id });
+  expect(made.status).toBe(201);
+  expect(made.body).toMatchObject({ conversationId: talk.id, description: 'Уволили без приказа' });
+  expect((await post(tokenA, { title: 'Ещё раз', conversationId: talk.id })).status).toBe(409);
+  const list = await request(app).get('/api/ai/chat/conversations').set('Authorization', `Bearer ${tokenA}`);
+  expect(list.body.find((c) => c.id === talk.id).clientCase).toMatchObject({ id: made.body.id, title: 'Зарплата' });
+});

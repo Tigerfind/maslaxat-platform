@@ -9,3 +9,9 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-key-for-jest';
 process.env.PAYME_MERCHANT_ID = process.env.PAYME_MERCHANT_ID || 'test-merchant-id';
 // В тестах Redis не поднимаем — код работает без него (fail-open на лимитах).
 delete process.env.REDIS_URL;
+// Тесты никогда не вызывают настоящий Claude; пустая строка не даёт dotenv вернуть ключ из .env.
+process.env.ANTHROPIC_API_KEY = '';
+// и не ходят на Mac Studio
+for (const key of ['AI_BASE_URL', 'AI_API_KEY', 'LEXBASE_URL', 'LEXBASE_API_KEY']) process.env[key] = '';
+// Платёжный ключ из .env не должен переключать денежные тесты с локального симулятора.
+process.env.PAYME_KEY = '';

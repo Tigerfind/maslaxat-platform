@@ -43,7 +43,7 @@ test('полная регистрация юриста требует специ
 
 test('регистрация нормализует пробелы и показывает понятную ошибку занятого email', async ({ page, playwright }) => {
   const email = `duplicate.${Date.now()}@example.uz`;
-  const api = await playwright.request.newContext({ baseURL: 'http://127.0.0.1:3101' });
+  const api = await playwright.request.newContext({ baseURL: `http://127.0.0.1:${process.env.E2E_API_PORT || 3101}` });
   const created = await api.post('/api/auth/register', { data: {
     name: 'Existing Client', email, password: 'Playwright123!', role: 'client',
     acceptedTerms: true, legalVersion: '2026-08-13',

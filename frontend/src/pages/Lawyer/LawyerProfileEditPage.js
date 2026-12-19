@@ -30,27 +30,24 @@ import { formatMoneyInput } from '../../utils/consultationLocale';
 */
 
 const glassCard = {
-  background: 'var(--card-glass)',
-  backdropFilter: 'blur(24px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-  border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)',
-  borderRadius: 'var(--radius)',
+  background: 'transparent',
+  borderTop: '1px solid var(--border)',
+  borderRadius: 0,
 };
 
 const cardHeading = {
   fontSize: 14,
   fontWeight: 600,
-  letterSpacing: '0.06em',
-  textTransform: 'uppercase',
+  letterSpacing: 0,
+  textTransform: 'none',
   color: 'var(--text)',
   marginBottom: 20,
 };
 
 const fieldLabel = {
   fontSize: 12,
-  letterSpacing: '0.05em',
-  textTransform: 'uppercase',
+  letterSpacing: 0,
+  textTransform: 'none',
   color: 'var(--text3)',
   marginBottom: 8,
 };
@@ -99,6 +96,8 @@ const LawyerProfileEditPage = () => {
   const [form, setForm] = useState({
     description: '',
     greeting: '',
+    showOutcomes: false,
+    autoReports: true,
     experience: 0,
     price: 200000,
     location: 'Ташкент',
@@ -118,6 +117,8 @@ const LawyerProfileEditPage = () => {
         setForm({
           description: p.description || '',
           greeting: p.greeting || '',
+          showOutcomes: p.showOutcomes === true,
+          autoReports: p.autoReports !== false,
           experience: p.experience || 0,
           price: p.price || 200000,
           location: p.location || 'Ташкент',
@@ -189,6 +190,8 @@ const LawyerProfileEditPage = () => {
       const formData = new FormData();
       formData.append('description', form.description);
       formData.append('greeting', form.greeting || '');
+      formData.append('showOutcomes', String(form.showOutcomes));
+      formData.append('autoReports', String(form.autoReports));
       formData.append('experience', String(form.experience));
       formData.append('specializations', JSON.stringify(form.specializations));
       formData.append('price', String(form.price));
@@ -240,13 +243,13 @@ const LawyerProfileEditPage = () => {
           {/* Обложка: меш-градиент (аврора) + стеклянная кнопка «Сменить фото» */}
           <div style={{
             height: 120, position: 'relative',
-            background: 'radial-gradient(60% 120% at 15% 20%, rgba(216,196,166,0.9), transparent 60%), radial-gradient(50% 120% at 85% 10%, rgba(122,154,107,0.5), transparent 60%), radial-gradient(80% 140% at 60% 120%, rgba(139,115,85,0.95), transparent 60%), linear-gradient(120deg, #B8956E, #8B7355)',
+            background: 'radial-gradient(60% 140% at 12% 0%, color-mix(in srgb, var(--accent) 45%, transparent), transparent 62%), repeating-linear-gradient(45deg, color-mix(in srgb, var(--accent) 14%, transparent) 0 1px, transparent 1px 22px), var(--nav-active)',
           }}>
             <label style={{
               position: 'absolute', right: 16, top: 16, display: 'inline-flex', alignItems: 'center', gap: 6,
               background: 'rgba(255,255,255,0.18)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
               border: '1px solid rgba(255,255,255,0.3)', color: '#fff', borderRadius: 12, padding: '9px 14px',
-               fontSize: 12, fontWeight: 600, letterSpacing: '0.03em', cursor: 'pointer', fontFamily: 'inherit',
+               fontSize: 12, fontWeight: 600, letterSpacing: 0, cursor: 'pointer', fontFamily: 'inherit',
             }} role="button" tabIndex={0} onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
@@ -263,7 +266,7 @@ const LawyerProfileEditPage = () => {
               <div style={{
                 width: 96, height: 96, borderRadius: 26, border: '4px solid var(--surface)',
                 background: form.avatarPreview ? `center/cover no-repeat url(${form.avatarPreview})` : 'linear-gradient(135deg, #B8956E, #8B7355)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 30, fontWeight: 300,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 30, fontWeight: 400,
                 boxShadow: '0 12px 26px rgba(0,0,0,0.22)',
               }}>
                 {!form.avatarPreview && initialsOf(user?.name)}
@@ -274,7 +277,7 @@ const LawyerProfileEditPage = () => {
                 </div>
               )}
             </div>
-            <div style={{ fontSize: 21, fontWeight: 650, color: 'var(--text)', marginTop: 14, letterSpacing: '-0.01em' }}>{user?.name || t('lawyerPanel.lawyerFallback')}</div>
+            <div style={{ fontSize: 21, fontWeight: 650, color: 'var(--text)', marginTop: 14, letterSpacing: 0 }}>{user?.name || t('lawyerPanel.lawyerFallback')}</div>
             <div style={{ fontSize: 13, color: 'var(--text3)', marginTop: 3 }}>
               {(form.specializations || []).map((s) => specLabel(t, s)).join(' · ') || t('lawyerPanel.fillProfile')}
             </div>
@@ -282,15 +285,15 @@ const LawyerProfileEditPage = () => {
             <div style={{ display: 'flex', gap: 24, marginTop: 16, flexWrap: 'wrap' }}>
               <div>
                 <div style={{ fontSize: 16, fontWeight: 650, color: 'var(--text)', lineHeight: 1 }}>{Number(meta.rating) > 0 ? `${Number(meta.rating).toFixed(1)}★` : '—'}</div>
-                <div style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: 4 }}>{t('lawyerPanel.rating')}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'none', letterSpacing: 0, marginTop: 4 }}>{t('lawyerPanel.rating')}</div>
               </div>
               <div>
                 <div style={{ fontSize: 16, fontWeight: 650, color: 'var(--text)', lineHeight: 1 }}>{meta.cases || 0}</div>
-                <div style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: 4 }}>{t('lawyerPanel.consultationsDone')}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'none', letterSpacing: 0, marginTop: 4 }}>{t('lawyerPanel.consultationsDone')}</div>
               </div>
               <div>
                 <div style={{ fontSize: 16, fontWeight: 650, color: 'var(--text)', lineHeight: 1 }}>{form.location || '—'}</div>
-                <div style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: 4 }}>{t('lawyerPanel.city')}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'none', letterSpacing: 0, marginTop: 4 }}>{t('lawyerPanel.city')}</div>
               </div>
             </div>
           </div>
@@ -326,6 +329,22 @@ const LawyerProfileEditPage = () => {
             inputProps={{ maxLength: 1000 }}
             sx={{ mb: 2.5, ...inputSx }}
           />
+
+          <label style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 22, cursor: 'pointer' }}>
+            <input type="checkbox" checked={form.showOutcomes} onChange={(e) => handleChange('showOutcomes', e.target.checked)} style={{ width: 22, height: 22, flexShrink: 0, margin: '1px 0 0', accentColor: 'var(--accent)' }} />
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 15, color: 'var(--text)' }}>{t('lawyerPanel.showOutcomes')}</span>
+              <span style={{ display: 'block', marginTop: 2, fontSize: 13, lineHeight: 1.5, color: 'var(--text2)' }}>{t('lawyerPanel.showOutcomesHelper')}</span>
+            </span>
+          </label>
+
+          <label style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 22, cursor: 'pointer' }}>
+            <input type="checkbox" checked={form.autoReports} onChange={(e) => handleChange('autoReports', e.target.checked)} style={{ width: 22, height: 22, flexShrink: 0, margin: '1px 0 0', accentColor: 'var(--accent)' }} />
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 15, color: 'var(--text)' }}>{t('lawyerPanel.autoReports')}</span>
+              <span style={{ display: 'block', marginTop: 2, fontSize: 13, lineHeight: 1.5, color: 'var(--text2)' }}>{t('lawyerPanel.autoReportsHelper')}</span>
+            </span>
+          </label>
 
           <div className="lawyer-profile-city-price" style={{ display: 'flex', gap: 18, marginBottom: 20 }}>
             <div style={{ flex: 1 }}>
@@ -459,8 +478,8 @@ const LawyerProfileEditPage = () => {
             border: 'none',
             fontSize: 13,
             fontWeight: 500,
-            letterSpacing: '0.07em',
-            textTransform: 'uppercase',
+            letterSpacing: 0,
+            textTransform: 'none',
             padding: '14px 32px',
             borderRadius: 'var(--radius)',
             cursor: saving ? 'default' : 'pointer',

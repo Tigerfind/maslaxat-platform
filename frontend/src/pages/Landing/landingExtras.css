@@ -1,0 +1,75 @@
+/* Дополнения к публичной главной («Нить»): было → стало, путь консультации, тема и блик.
+   Только свои классы .lx-*; общие правила главной — в styles/glass.css (.land-*). */
+
+/* Было → стало: строка = зачёркнутое прошлое слева, новое справа, волосяная линия снизу */
+.lx-swap { margin: 0 0 28px; }
+.lx-swap:last-child { margin-bottom: 0; }
+.lx-swap > h3 { margin: 0 0 6px; }
+.lx-swap > div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4px 32px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.lx-swap s { font-size: 15px; line-height: 1.5; color: var(--text3); text-decoration-color: color-mix(in srgb, var(--error) 60%, transparent); }
+.lx-swap b { display: block; font-size: 16px; font-weight: 600; }
+.lx-swap span { display: block; margin-top: 4px; font-size: 14px; line-height: 1.55; color: var(--text2); }
+
+/* Путь одной консультации — внутри графитового блока юристов */
+.lx-route { margin: 0 0 28px; max-width: 680px; }
+.lx-route h3 { margin: 0 0 4px; font-size: 17px; font-weight: 600; color: #ECE7DF; }
+.lx-route > p { margin: 0 0 8px; font-size: 14px; color: #A9A39A; }
+.lx-route ol { list-style: none; margin: 0; padding: 0; }
+.land-console .lx-route li { display: flex; justify-content: space-between; gap: 16px; }
+.land-console .lx-route li small { flex: none; font-size: 13px; color: #A9A39A; text-align: right; }
+/* шаг платформы — пустой ромб, шаг юриста — залитый (как в PathLine) */
+.land-console .lx-route li:not(.lx-me)::before { background: transparent; box-shadow: inset 0 0 0 1.5px #E0A458; }
+.land-console .lx-route li.lx-done { color: #E0A458; font-weight: 600; }
+
+/* Кнопка темы в шапке */
+.lx-theme { width: 40px; height: 40px; flex: none; display: grid; place-items: center; padding: 0; border: 1px solid var(--border-strong); border-radius: 12px; background: transparent; color: var(--text2); cursor: pointer; }
+.lx-theme:hover { color: var(--accent-dark); }
+.lx-theme:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.lx-theme svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Блик, идущий за курсором по горизонтали */
+.lx-gloss { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; opacity: .5; mix-blend-mode: screen; }
+.lx-gloss i { position: absolute; top: -30%; left: calc(-10% + var(--gx, 0px)); width: 40%; height: 160%; transform: rotate(16deg); background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.5) 50%, transparent 60%); filter: blur(8px); transition: left .15s ease-out; }
+[data-theme="dark"] .lx-gloss { opacity: .1; }
+
+@media (max-width: 720px) {
+  .lx-swap > div { grid-template-columns: 1fr; }
+  .land-console .lx-route li { flex-direction: column; gap: 2px; }
+  .land-console .lx-route li small { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { .lx-gloss { display: none; } }
+
+/* Логотип главной закреплён светлым (<Logo light>); в тёмной теме возвращаем ему цвета темы */
+[data-theme="dark"] .land svg[aria-label="eMaslaXat"] { --text: #F5F1EB !important; --accent: #C9A980 !important; }
+
+/* ── Движение главной ── */
+/* Живой путь: подпись шага сменяется вместе с ромбом на нити */
+.lx-live { max-width: 680px; }
+.lx-story { margin: 14px 0 0; min-height: 3.1em; font-size: 15px; line-height: 1.55; color: var(--text2); animation: aiReveal .45s cubic-bezier(.4, 0, .2, 1) both; }
+.lx-story b { font-weight: 600; color: var(--accent-dark, var(--accent)); }
+.lx-live-btn { margin: 2px 0 0; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--text3); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.lx-live-btn:hover { color: var(--accent-dark, var(--accent)); }
+.lx-live-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Первый экран поднимается при загрузке */
+.land-hero > h1, .land-hero > p { animation: fadeUp .7s cubic-bezier(.2, .7, .2, 1) both; }
+.land-hero > p { animation-delay: .12s; }
+
+/* Разделы проявляются при прокрутке (.lx-anim ставит скрипт; без него всё видно) */
+.lx-anim :is(.land-sec, .land-console) { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s cubic-bezier(.2, .7, .2, 1); }
+.lx-anim :is(.land-sec, .land-console).lx-in { opacity: 1; transform: none; }
+/* «Было» зачёркивается на глазах, «стало» выходит следом */
+.lx-anim .lx-swap s { text-decoration-color: transparent; transition: text-decoration-color .5s ease .15s, color .5s ease .15s; color: var(--text2); }
+.lx-anim .lx-swap .lx-in s { text-decoration-color: color-mix(in srgb, var(--error) 60%, transparent); color: var(--text3); }
+.lx-anim .lx-swap > div > div { opacity: 0; transform: translateX(-12px); transition: opacity .45s ease .5s, transform .45s cubic-bezier(.2, .7, .2, 1) .5s; }
+.lx-anim .lx-swap > .lx-in > div { opacity: 1; transform: none; }
+/* Путь консультации загорается шаг за шагом */
+.lx-anim .lx-route li { opacity: .22; transition: opacity .45s ease calc(var(--i, 0) * .28s); }
+.lx-anim .lx-route li.lx-in { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-story, .land-hero > h1, .land-hero > p { animation: none; }
+}
+
+/* На узком телефоне шапке не хватает места: тема там остаётся как в системе */
+@media (max-width: 480px) { .lx-theme { display: none; } }

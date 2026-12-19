@@ -16,6 +16,7 @@ function safeLawyer(user) {
     languages: profile?.languages || [],
     price: Number(profile?.price) || 0,
     durationPrices: profile?.durationPrices || {},
+    consultationDurations: profile?.consultationDurations || [],
     isAvailable: profile?.isAvailable === true,
   };
 }
@@ -34,6 +35,8 @@ function safePayment(row) {
   return {
     id: value.id,
     consultationId: value.consultationId,
+    invoiceId: value.invoiceId || null,
+    matter: value.invoice?.matter || null,
     amount: Number(value.amount),
     currency: value.currency,
     provider: value.provider,

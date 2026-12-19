@@ -26,12 +26,9 @@ import { useTranslation } from '../../i18n';
 */
 
 const glassCard = {
-  background: 'var(--card-glass)',
-  backdropFilter: 'blur(24px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-  border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)',
-  borderRadius: 'var(--radius)',
+  background: 'transparent',
+  borderTop: '1px solid var(--border)',
+  borderRadius: 0,
 };
 
 // Оформление событий ленты активности по типу
@@ -50,8 +47,8 @@ const fmtActDate = (d) => {
 const sectionTitle = {
   fontSize: 14,
   fontWeight: 600,
-  letterSpacing: '0.06em',
-  textTransform: 'uppercase',
+  letterSpacing: 0,
+  textTransform: 'none',
   color: 'var(--text)',
 };
 
@@ -74,8 +71,8 @@ const primaryBtn = {
   border: 'none',
   fontSize: 13,
   fontWeight: 500,
-  letterSpacing: '0.06em',
-  textTransform: 'uppercase',
+  letterSpacing: 0,
+  textTransform: 'none',
   padding: '14px 28px',
   borderRadius: 'var(--radius)',
   cursor: 'pointer',
@@ -92,7 +89,7 @@ const tabBtnStyle = (active) => ({
   color: active ? '#FFFFFF' : 'var(--text2)',
   fontSize: 13,
   fontWeight: 500,
-  letterSpacing: '0.03em',
+  letterSpacing: 0,
   cursor: 'pointer',
   fontFamily: 'inherit',
 });
@@ -359,7 +356,7 @@ const ProfilePageGlass = () => {
                 justifyContent: 'center',
                 color: '#FFFFFF',
                 fontSize: 30,
-                fontWeight: 300,
+                fontWeight: 400,
                 overflow: 'hidden',
                 cursor: 'default',
               }}
@@ -396,15 +393,15 @@ const ProfilePageGlass = () => {
           </div>
 
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 22, fontWeight: 300, letterSpacing: '0.02em', color: 'var(--text)', overflowWrap: 'anywhere' }}>
+            <div style={{ fontSize: 22, fontWeight: 400, letterSpacing: 0, color: 'var(--text)', overflowWrap: 'anywhere' }}>
               {formData.name || t('profile.userFallback')}
             </div>
             <div style={{ fontSize: 14, color: 'var(--text2)', marginTop: 4, overflowWrap: 'anywhere' }}>{formData.email}</div>
             <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', padding: '5px 12px', borderRadius: 20, background: 'rgba(122,154,107,0.16)', color: '#5E7A50' }}>
+              <span style={{ fontSize: 11, letterSpacing: 0, textTransform: 'none', padding: '5px 12px', borderRadius: 20, background: 'rgba(122,154,107,0.16)', color: '#5E7A50' }}>
                 ● {t('profile.statusActive')}
               </span>
-              <span style={{ fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', padding: '5px 12px', borderRadius: 20, background: 'rgba(184,149,110,0.14)', color: 'var(--accent-dark)' }}>
+              <span style={{ fontSize: 11, letterSpacing: 0, textTransform: 'none', padding: '5px 12px', borderRadius: 20, background: 'rgba(184,149,110,0.14)', color: 'var(--accent-dark)' }}>
                 {t('profile.roleClient')}
               </span>
             </div>
@@ -434,8 +431,8 @@ const ProfilePageGlass = () => {
                     color: 'var(--accent-dark)',
                     fontSize: 12,
                     fontWeight: 500,
-                    letterSpacing: '0.05em',
-                    textTransform: 'uppercase',
+                    letterSpacing: 0,
+                    textTransform: 'none',
                     padding: '8px 18px',
                     borderRadius: 'var(--radius)',
                     cursor: 'pointer',
@@ -486,7 +483,7 @@ const ProfilePageGlass = () => {
                     <div>
                       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                         <input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} placeholder={t('profile.otpPlaceholder')} inputMode="numeric" maxLength={6}
-                          style={{ ...inputStyle, flex: 1, minWidth: 160, opacity: 1, cursor: 'text', letterSpacing: '0.3em' }} />
+                          style={{ ...inputStyle, flex: 1, minWidth: 160, opacity: 1, cursor: 'text', letterSpacing: 0 }} />
                         <button onClick={confirmOtp} disabled={otpConfirming || otpCode.trim().length < 4}
                           style={{ background: 'var(--accent)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 600, padding: '10px 20px', borderRadius: 'var(--radius)', cursor: otpConfirming ? 'default' : 'pointer', fontFamily: 'inherit', opacity: otpConfirming ? 0.7 : 1 }}>
                           {otpConfirming ? t('profile.saving') : t('profile.otpConfirm')}
@@ -507,7 +504,7 @@ const ProfilePageGlass = () => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }} className="prof-grid">
                 {fields.map((f) => (
                   <div key={f.name}>
-                    <div style={{ fontSize: 12, letterSpacing: '0.04em', color: 'var(--text3)', marginBottom: 7 }}>{f.label}</div>
+                    <div style={{ fontSize: 12, letterSpacing: 0, color: 'var(--text3)', marginBottom: 7 }}>{f.label}</div>
                     <input
                       name={f.name}
                       type={f.type}
@@ -533,7 +530,7 @@ const ProfilePageGlass = () => {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }} className="prof-stats">
                 {accountStats.map((s) => (
                   <div key={s.label} style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: 28, fontWeight: 300, color: 'var(--accent-dark)' }}>{s.num}</div>
+                    <div style={{ fontSize: 28, fontWeight: 400, color: 'var(--accent-dark)' }}>{s.num}</div>
                     <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{s.label}</div>
                   </div>
                 ))}
@@ -626,7 +623,7 @@ const ProfilePageGlass = () => {
               </div>
               <button
                 onClick={() => navigate('/lawyers')}
-                style={{ background: 'var(--accent)', color: '#FFFFFF', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: '0.07em', textTransform: 'uppercase', padding: '12px 22px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit' }}
+                style={{ background: 'var(--accent)', color: '#FFFFFF', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: '12px 22px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit' }}
               >
                 {t('profile.findLawyer')} →
               </button>

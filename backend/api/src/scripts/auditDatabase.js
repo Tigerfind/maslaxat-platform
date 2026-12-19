@@ -10,6 +10,8 @@ const EXPECTED_TABLES = [
   'phone_otps', 'promos', 'push_subscriptions', 'reviews', 'specializations',
   'subscriptions', 'support_tickets', 'users', 'withdrawals', 'zoom_connections',
   'consultation_meetings', 'zoom_webhook_events', 'lawyer_profile_status_histories',
+  'client_cases', 'case_deadlines', 'deadline_reminders', 'case_document_analyses', 'case_audit_events', 'meeting_events',
+  'ai_usage', 'matters', 'time_entries', 'invoices', 'law_articles', 'law_methods',
 ];
 
 const REQUIRED_INDEXES = [

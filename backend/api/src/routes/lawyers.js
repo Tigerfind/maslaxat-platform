@@ -23,7 +23,7 @@ const PUBLIC_PROFILE_ATTRIBUTES = [
   'professionalTitle', 'specialization', 'specializations', 'description', 'experience', 'price',
   'rating', 'reviewsCount', 'completedCases', 'location', 'languages',
   'region', 'linkedinUrl', 'licenseNumber', 'licenseIssuer', 'licenseIssuedAt', 'licenseExpiresAt',
-  'consultationFormats', 'consultationDurations', 'durationPrices', 'timezone', 'isAvailable',
+  'consultationFormats', 'consultationDurations', 'durationPrices', 'timezone', 'isAvailable', 'showOutcomes',
 ];
 const CATALOG_PROFILE_ATTRIBUTES = [
   'professionalTitle', 'specialization', 'specializations', 'experience', 'price',
@@ -448,6 +448,7 @@ router.get('/:id', async (req, res, next) => {
       verifiedDocumentTypes: documentTypes.get(lawyer.id) || [],
       medianResponseMinutes: responseTimes.get(lawyer.id),
       isVerifiedLawyer: true,
+      outcomes: plainProfile.showOutcomes ? await require('../services/matterService').publicOutcomes(lawyer.id) : null,
     };
     const presenceSnapshot = await presenceService.getSnapshot('lawyer');
     plainLawyer.presence = presenceService.getPresenceFromSnapshot(lawyer.id, presenceSnapshot);

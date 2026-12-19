@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const { Op } = require('sequelize');
-const { DeadlineReminder, CaseDeadline, ClientCase, User, PushSubscription, Notification } = require('../models');
+const { DeadlineReminder, CaseDeadline, ClientCase, User, PushSubscription, Notification, Matter } = require('../models');
 const { createNotification } = require('./notificationService');
 const { sendMail, isEmailConfigured } = require('./emailService');
 const pushService = require('./pushService');
@@ -21,10 +21,14 @@ async function deliver(reminder) {
   const body = messageFor(deadline);
   const metadata = { clientCaseId: deadline.clientCaseId, deadlineId: deadline.id, reminderId: reminder.id };
   if (reminder.channel === 'in_app') {
-    const existing = await Notification.findOne({ where: { userId: user.id, type: 'case_deadline', metadata: { [Op.contains]: { reminderId: reminder.id } } } });
-    if (existing) return;
-    const created = await createNotification(user.id, 'case_deadline', 'Напоминание о сроке', body, metadata, { push: false });
-    if (!created) throw new Error('IN_APP_DELIVERY_FAILED');
+    // Срок общий: вместе с клиентом его получает юрист, которому клиент открыл это дело
+    const lawyers = await Matter.findAll({ where: { clientCaseId: deadline.clientCaseId, status: 'active', caseSharedAt: { [Op.ne]: null } }, attributes: ['lawyerId'] });
+    for (const userId of new Set([user.id, ...lawyers.map((m) => m.lawyerId)])) {
+      const existing = await Notification.findOne({ where: { userId, type: 'case_deadline', metadata: { [Op.contains]: { reminderId: reminder.id } } } });
+      if (existing) continue;
+      const created = await createNotification(userId, 'case_deadline', 'Напоминание о сроке', body, metadata, { push: false });
+      if (!created && userId === user.id) throw new Error('IN_APP_DELIVERY_FAILED');
+    }
     return;
   }
   if (reminder.channel === 'email') {

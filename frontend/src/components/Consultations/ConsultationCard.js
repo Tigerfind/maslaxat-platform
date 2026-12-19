@@ -4,15 +4,11 @@ import { Tooltip } from '@mui/material';
 import {
   AccessTimeRounded,
   ArchiveOutlined,
-  AutorenewRounded,
   CalendarMonthOutlined,
-  CancelOutlined,
   ChatBubbleOutline,
-  CheckCircleOutlined,
   EventAvailableOutlined,
   EventRepeatOutlined,
   FolderOpenOutlined,
-  HelpOutline,
   MicNoneOutlined,
   PaymentOutlined,
   ReplayOutlined,
@@ -31,17 +27,11 @@ import {
   getJoinState,
   isPaymentExpired,
 } from '../../utils/consultationPresentation';
+import { nearDate } from '../../utils/nearDate';
 import { formatConsultationCurrency, formatConsultationDateTime, localeForLanguage } from '../../utils/consultationLocale';
 
 const glassCard = {
-  background: 'var(--card-glass)', backdropFilter: 'blur(24px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(180%)', border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)', borderRadius: 'var(--radius)', overflow: 'hidden',
-};
-
-const STATUS_ICONS = {
-  payment: PaymentOutlined, time: AccessTimeRounded, accepted: CheckCircleOutlined,
-  completed: CheckCircleOutlined, live: AutorenewRounded, cancel: CancelOutlined, unknown: HelpOutline,
+  background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0, overflow: 'hidden',
 };
 
 const FORMAT_ICONS = { chat: ChatBubbleOutline, audio: MicNoneOutlined, video: VideocamOutlined, zoom: VideocamOutlined };
@@ -81,7 +71,8 @@ const joinReason = (consultation, join, locale, t) => {
   return translated === `consultations.${key}` ? t('consultations.joinUnavailable') : translated;
 };
 
-const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, loadingAction, disabledActions = [], onAction, showTimeline = true, detail = false, from }) => {
+const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, loadingAction, disabledActions = [], onAction, showTimeline = true, detail = false, from, fold = false, defaultOpen = false }) => {
+  const [open, setOpen] = useState(defaultOpen);
   const { t, language } = useTranslation();
   const [avatarFailed, setAvatarFailed] = useState(false);
   const locale = localeForLanguage(language);
@@ -97,7 +88,6 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
   }
   const join = getJoinState(consultation, now, serverOffset);
   if (join.visible && !actions.includes('join')) actions.splice(Math.min(1, actions.length), 0, 'join');
-  const StatusIcon = STATUS_ICONS[status.icon] || HelpOutline;
   const FormatIcon = FORMAT_ICONS[format.icon] || ChatBubbleOutline;
   const lawyer = consultation.lawyer || {};
   const profile = lawyer.profile || {};
@@ -131,30 +121,42 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
     if (!busy(action)) onAction?.(action, consultation);
   };
 
+  const Wrap = fold ? 'div' : React.Fragment;
   return (
-    <article style={glassCard} data-testid={`consultation-${consultation.id}`}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 18px', background: status.background, color: status.color, fontSize: 12, fontWeight: 650, letterSpacing: '0.04em', textTransform: 'uppercase', flexWrap: 'wrap' }}>
-        <StatusIcon sx={{ fontSize: 17 }} aria-hidden="true" />
+    <article style={glassCard} className={fold ? `consult-fold${open ? ' open' : ''}` : undefined} data-testid={`consultation-${consultation.id}`}>
+      {fold && (
+        <button type="button" className="consult-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <b>{name}</b>
+          <span><i aria-hidden="true" style={{ background: status.color }} />{t(`consultations.${status.labelKey}`)}{validStart ? ` · ${nearDate(start, language, new Date(now + serverOffset))}` : ''}{` · ${specialization}`}</span>
+        </button>
+      )}
+      <Wrap {...(fold ? { className: `thread-fold${open ? ' open' : ''}` } : {})}>
+      <div className={fold ? 'thread-open consult-body' : undefined}>
+      {!fold && <>
+      {/* статус — строка с ромбом цвета статуса: слово читается и без цвета */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--text)', fontSize: 13, fontWeight: 600, flexWrap: 'wrap' }}>
+        <i aria-hidden="true" style={{ width: 9, height: 9, flexShrink: 0, background: status.color, transform: 'rotate(45deg)' }} />
         <span>{t(`consultations.${status.labelKey}`)}</span>
-        <span className="consultation-card-date" style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 500, textTransform: 'none', letterSpacing: 0 }}>
+        <span className="consultation-card-date" style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 400, color: 'var(--text2)' }}>
           <CalendarMonthOutlined sx={{ fontSize: 16 }} aria-hidden="true" /> {dateText}
         </span>
       </div>
+      </>}
 
       {status.status === 'in_progress' && (
-        <div role="status" style={{ padding: '13px 18px', color: '#fff', background: 'linear-gradient(100deg,#9A6F4C,#B8956E)', fontWeight: 650 }}>
+        <div role="status" style={{ marginTop: 8, color: 'var(--accent-dark)', fontSize: 17, fontWeight: 600 }}>
           {t('consultations.liveNow')}
         </div>
       )}
 
-      <div style={{ padding: '18px 20px' }}>
+      <div style={{ paddingTop: 14 }}>
         <div className="consultation-card-person" style={{ display: 'flex', alignItems: 'flex-start', gap: 15 }}>
-          <div style={{ width: 52, height: 52, borderRadius: '50%', flexShrink: 0, overflow: 'hidden', background: 'linear-gradient(135deg,#6A8A9A,#4A6A7A)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 650 }}>
+          {!fold && <div style={{ width: 52, height: 52, borderRadius: '50%', flexShrink: 0, overflow: 'hidden', background: 'var(--nav-active)', color: 'var(--accent-dark)', display: 'grid', placeItems: 'center', fontWeight: 650 }}>
             <span>{initialsOf(name)}</span>
             {avatar && !avatarFailed && <img src={avatar} alt="" loading="lazy" decoding="async" onError={() => setAvatarFailed(true)} style={{ width: '100%', height: '100%', objectFit: 'cover', gridArea: '1/1', position: 'relative' }} />}
-          </div>
+          </div>}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <Link to={`/consultations/${consultation.id}`} state={from ? { from } : undefined} style={{ color: 'var(--text)', fontSize: 17, fontWeight: 600, textDecoration: 'none', outlineOffset: 4 }}>{name}</Link>
+            {!fold && <Link to={`/consultations/${consultation.id}`} state={from ? { from } : undefined} style={{ color: 'var(--text)', fontSize: 17, fontWeight: 600, textDecoration: 'none', outlineOffset: 4 }}>{name}</Link>}
             <div style={{ color: 'var(--text3)', fontSize: 13, marginTop: 3 }}>
               {specialization}{Number.isFinite(rating) && rating > 0 ? ` · ★ ${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(rating)}` : ''}
             </div>
@@ -162,12 +164,12 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
             <div style={{ display: 'flex', gap: '8px 20px', flexWrap: 'wrap', color: 'var(--text2)', fontSize: 13, marginTop: 10 }}>
               <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><FormatIcon sx={{ fontSize: 17 }} />{t(`consultations.${format.labelKey}`)}</span>
               <span><AccessTimeRounded sx={{ fontSize: 16, verticalAlign: 'text-bottom', mr: .5 }} />{consultation.duration || 60} {t('consultations.minutesShort')}</span>
-              <span>{timezone}</span>
-              <strong style={{ color: 'var(--text)' }}>{price}</strong>
+              {timezone !== Intl.DateTimeFormat().resolvedOptions().timeZone && <span>{timezone}</span>}
+              {amount > 0 && <strong style={{ color: 'var(--text)' }}>{price}</strong>}
               <span>{t(`consultations.payment_${paymentStatus}`)}</span>
             </div>
             {status.status === 'payment_pending' && paymentRemaining != null && (
-              <div aria-live="off" style={{ marginTop: 10, color: paymentExpired ? '#B07070' : '#9A6F4C', fontSize: 13, fontWeight: 650 }}>
+              <div aria-live="off" style={{ marginTop: 10, color: paymentExpired ? 'var(--error)' : 'var(--accent-dark)', fontSize: 13, fontWeight: 600 }}>
                 {paymentExpired ? t('consultations.paymentExpired') : t('consultations.paymentExpiresIn', { minutes: Math.max(1, Math.ceil(paymentRemaining / 60000)) })}
               </div>
             )}
@@ -175,8 +177,8 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
         </div>
 
         {cancellation && (
-          <div style={{ marginTop: 16, padding: 14, background: 'rgba(176,112,112,0.08)', border: '1px solid rgba(176,112,112,0.22)', borderRadius: 10 }}>
-            <strong>{t(`consultations.${getCancellationTypeKey(cancellation)}`)}</strong>
+          <div style={{ marginTop: 16 }}>
+            <strong style={{ color: 'var(--error)' }}>{t(`consultations.${getCancellationTypeKey(cancellation)}`)}</strong>
             <div style={{ marginTop: 5, color: 'var(--text2)', fontSize: 13 }}>{t('consultations.cancellationInitiator')}: {t(`consultations.${getCancellationTypeKey(cancellation)}`)}</div>
             <div style={{ marginTop: 5, color: 'var(--text2)', fontSize: 13 }}>{t('consultations.cancellationReason')}: {cancellation.reason || t('consultations.cancellationReasonMissing')}</div>
             <div style={{ marginTop: 5, color: 'var(--text2)', fontSize: 13 }}>{t('consultations.cancellationDate')}: {cancellationAt ? new Date(cancellationAt).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : t('consultations.dateUnknown')}</div>
@@ -184,18 +186,18 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
         )}
 
         {review && (
-          <div style={{ marginTop: 15, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+          <div style={{ marginTop: 15 }}>
             <span style={{ color: 'var(--text3)', fontSize: 12 }}>{t('consultations.yourRating')}</span>
-            <div style={{ color: '#B8956E', marginTop: 4 }}>{Array.from({ length: 5 }).map((_, index) => <StarRounded key={index} sx={{ fontSize: 18, opacity: index < review.rating ? 1 : .25 }} />)}</div>
+            <div style={{ color: 'var(--accent)', marginTop: 4 }}>{Array.from({ length: 5 }).map((_, index) => <StarRounded key={index} sx={{ fontSize: 18, opacity: index < review.rating ? 1 : .25 }} />)}</div>
             {review.text && <p style={{ color: 'var(--text2)', fontSize: 13, fontStyle: 'italic', margin: '5px 0 0' }}>“{review.text}”</p>}
           </div>
         )}
       </div>
 
-      {showTimeline && <div style={{ padding: '14px 20px', borderTop: '1px solid var(--border)' }}><ConsultationTimeline consultation={consultation} role="client" /></div>}
+      {showTimeline && <div style={{ paddingTop: 16 }}><ConsultationTimeline consultation={consultation} role="client" /></div>}
 
       {actions.length > 0 && (
-        <div className="consultation-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 1, borderTop: '1px solid var(--border)', background: 'var(--border)' }}>
+        <div className="consultation-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 22px', paddingTop: 14 }}>
           {actions.map((action) => {
             const Icon = actionIcon[action];
             const disabled = itemBusy
@@ -210,20 +212,24 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
               </button>
             );
             return action === 'join' && disabled
-              ? <Tooltip key={action} title={joinReason(consultation, join, locale, t)}><span tabIndex={0} aria-describedby={reasonId} style={{ display: 'flex', flex: '1 1 150px' }}>{button}<span id={reasonId} className="consultation-sr-only">{joinReason(consultation, join, locale, t)}</span></span></Tooltip>
+              ? <Tooltip key={action} title={joinReason(consultation, join, locale, t)}><span tabIndex={0} aria-describedby={reasonId} style={{ display: 'flex' }}>{button}<span id={reasonId} className="consultation-sr-only">{joinReason(consultation, join, locale, t)}</span></span></Tooltip>
               : button;
           })}
         </div>
       )}
+      </div>
+      </Wrap>
       <style>{`
-        .consultation-action { min-height:44px; flex:1 1 160px; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:10px 12px; border:0; background:var(--card-glass); color:var(--text2); font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
-        .consultation-action:hover { background:var(--canvas); color:var(--accent-dark); }
-        .consultation-action:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
-        .consultation-action:disabled { cursor:not-allowed; opacity:.55; }
-        .consultation-action-join, .consultation-action-pay { color:#9A6F4C; }
-        .consultation-action-complete { color:#607F54; }
+        .consultation-action { min-height:44px; display:inline-flex; align-items:center; gap:7px; padding:0; border:0; background:none; color:var(--text2); font:inherit; font-size:14px; font-weight:500; cursor:pointer; }
+        .consultation-action:hover { color:var(--accent-dark); text-decoration:underline; text-underline-offset:4px; }
+        .consultation-action:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+        .consultation-action:disabled { cursor:not-allowed; opacity:.55; text-decoration:none; }
+        /* одно главное действие — кнопкой, остальные — тихими ссылками в ряд */
+        .consultation-action-join, .consultation-action-pay { padding:0 18px; border-radius:22px; background:var(--accent); color:var(--on-accent); font-weight:600; }
+        .consultation-action-join:hover, .consultation-action-pay:hover { background:var(--accent-dark); color:var(--on-accent); text-decoration:none; }
+        .consultation-action-complete { color:var(--success); }
         .consultation-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
-        @media (max-width:600px) { .consultation-card-date { width:100%; margin-left:25px !important; } .consultation-action { flex-basis:100%; min-width:0; } }
+        @media (max-width:600px) { .consultation-card-date { width:100%; margin-left:19px !important; } }
         @media (max-width:359px) { .consultation-card-person { gap:10px !important; } }
       `}</style>
     </article>

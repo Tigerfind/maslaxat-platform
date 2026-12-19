@@ -5,8 +5,9 @@ import EmptyState from '../UI/EmptyState';
 import { SkeletonCard } from '../UI/Skeleton';
 
 export const cabinetCardSx = {
-  bgcolor: 'var(--card-glass)', border: '1px solid var(--card-brd)', borderRadius: 'var(--radius)',
-  boxShadow: 'var(--card-shadow)', backdropFilter: 'blur(24px) saturate(180%)', p: { xs: 2, sm: 2.5 },
+  bgcolor: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0, px: 0, py: { xs: 2, sm: 2.5 },
+  // В теме MUI цвет текста прибит к светлой теме: в тёмной он сливается с карточкой
+  '[data-theme="dark"] & :is(.MuiTypography-h5, .MuiTypography-h6, .MuiTypography-body1)': { color: 'var(--text)' },
 };
 
 export const localeFor = (language) => ({ ru: 'ru-RU', uz: 'uz-UZ', en: 'en-US' }[language] || 'ru-RU');

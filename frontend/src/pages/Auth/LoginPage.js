@@ -1,39 +1,17 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import {
-  Container,
-  Box,
-  Typography,
-  TextField,
-  Button,
-  Alert,
-  CircularProgress,
-  InputAdornment,
-  IconButton,
-  Card,
-  Tabs,
-  Tab,
-  Checkbox,
-  FormControlLabel,
-} from '@mui/material';
-import { motion } from 'framer-motion';
-import {
-  Visibility,
-  VisibilityOff,
-  Person,
-  Lock,
-  Gavel,
-  AdminPanelSettings,
-  CheckCircle,
-} from '@mui/icons-material';
+import { CircularProgress } from '@mui/material';
+import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { loginStart, loginSuccess, loginFailure } from '../../store/slices/authSlice';
 import api from '../../services/api';
-import { axelionColors } from '../../theme/axelionTheme';
 import { useTranslation } from '../../i18n';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import SocialLogin from '../../components/Auth/SocialLogin';
 import PhoneAuth from '../../components/Auth/PhoneAuth';
+import Logo, { meetLogo } from '../../components/Brand/Logo';
+import useCabinetLook from '../../hooks/useCabinetLook';
+import PathLine from '../../components/Thread/PathLine';
 
 /**
  * MaslaXat Unified Login Page
@@ -67,16 +45,22 @@ const LoginPage = () => {
   // Демо-креды нужны только для локальной разработки. Раньше они были вшиты в
   // объект безусловно и попадали в прод-бандл вместе с паролями, а demoEmail ещё
   // и показывался всем как placeholder поля — то есть публиковал рабочий логин.
-  const DEMO = isDev ? {
+  // На боевом сайте кнопки включает сборка с VITE_DEMO_LOGIN=1: только отдельные
+  // демо-аккаунты клиента и юриста, админа среди них нет.
+  const demoOn = isDev || import.meta.env.VITE_DEMO_LOGIN === '1';
+  const DEMO = !isDev && demoOn ? {
+    client: { email: 'cdemo@t.uz', password: 'Passw0rd1' },
+    lawyer: { email: 'ldemo@t.uz', password: 'Passw0rd1' },
+  } : isDev ? {
     client: { email: 'client@maslaxat.uz', password: 'client123' },
     lawyer: { email: 'ivanov@maslaxat.uz', password: 'lawyer123' },
     admin: { email: 'admin@maslaxat.uz', password: 'admin123' },
   } : {};
 
   const userTypes = [
-    { label: t('login.client'), icon: <Person sx={{ fontSize: 20 }} />, role: 'client', dashboard: '/dashboard' },
-    { label: t('login.lawyer'), icon: <Gavel sx={{ fontSize: 20 }} />, role: 'lawyer', dashboard: '/lawyer/dashboard' },
-    { label: t('login.admin'), icon: <AdminPanelSettings sx={{ fontSize: 20 }} />, role: 'admin', dashboard: '/admin/dashboard' },
+    { label: t('login.client'), role: 'client' },
+    { label: t('login.lawyer'), role: 'lawyer' },
+    { label: t('login.admin'), role: 'admin' },
   ];
 
   const currentUserType = userTypes[activeTab];
@@ -158,448 +142,106 @@ const LoginPage = () => {
     performLogin(formData.email, formData.password);
   };
 
-  const inputStyles = {
-    '& .MuiOutlinedInput-root': {
-      backgroundColor: axelionColors.bgLight,
-      borderRadius: '8px',
-      '& fieldset': {
-        borderColor: axelionColors.borderLight,
-      },
-      '&:hover fieldset': {
-        borderColor: axelionColors.gold,
-      },
-      '&.Mui-focused fieldset': {
-        borderColor: axelionColors.gold,
-        borderWidth: 1,
-      },
-    },
-    '& .MuiInputLabel-root.Mui-focused': {
-      color: axelionColors.gold,
-    },
-  };
+  // Экран входа показывает кабинет выбранной роли: клиент — бумага и бронза, юрист — графит и янтарь.
+  // Те же атрибуты на <html>, что ставит GlassShell, поэтому цвета и стекло берутся из общих токенов.
+  const lawyer = currentUserType.role === 'lawyer';
+  useCabinetLook(lawyer);
+  const pickRole = (index) => { setActiveTab(index); meetLogo(); };
+  const points = t('landing.lawyerPoints');
 
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        backgroundColor: axelionColors.bgCream,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        py: 4,
-        position: 'relative',
-      }}
-    >
-      {/* Language Switcher */}
-      <Box sx={{ position: 'fixed', top: 20, right: 20, zIndex: 10 }}>
-        <LanguageSwitcher variant="dropdown" />
-      </Box>
+    <div className="login-page">
+      <div className="login-lang"><LanguageSwitcher variant="dropdown" /></div>
 
-      {/* Decorative elements */}
-      <Box
-        sx={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '200px',
-          height: '200px',
-          borderTop: `1px solid ${axelionColors.gold}15`,
-          borderLeft: `1px solid ${axelionColors.gold}15`,
-        }}
-      />
-      <Box
-        sx={{
-          position: 'fixed',
-          bottom: 0,
-          right: 0,
-          width: '200px',
-          height: '200px',
-          borderBottom: `1px solid ${axelionColors.gold}15`,
-          borderRight: `1px solid ${axelionColors.gold}15`,
-        }}
-      />
+      <aside className="login-side">
+        <a href="/" aria-label="eMaslaXat"><Logo height={36} tile={lawyer} /></a>
+        <h1>{t(lawyer ? 'landing.forLawyersTitle' : 'landing.heroTitle')}</h1>
+        {lawyer
+          ? <ul>{(Array.isArray(points) ? points : []).slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ul>
+          : <PathLine step={0} />}
+      </aside>
 
-      <Container maxWidth="sm">
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        >
-        <Card
-          sx={{
-            p: { xs: 3, sm: 5 },
-            boxShadow: '0 8px 40px rgba(26, 26, 26, 0.08)',
-            border: `1px solid ${axelionColors.borderLight}`,
-            borderRadius: '8px',
-            backgroundColor: axelionColors.bgLight,
-          }}
-        >
-          {/* Logo */}
-          <Box sx={{ textAlign: 'center', mb: 4 }}>
-            <Typography
-              sx={{
-                fontWeight: 300,
-                fontSize: '2.5rem',
-                letterSpacing: '0.3em',
-                color: axelionColors.gold,
-                mb: 0.5,
-              }}
-            >
-              M
-            </Typography>
-            <Typography
-              sx={{
-                fontWeight: 300,
-                fontSize: '1.25rem',
-                letterSpacing: '0.2em',
-                textTransform: 'uppercase',
-                color: axelionColors.textDark,
-              }}
-            >
-              MaslaXat
-            </Typography>
-            <Box
-              sx={{
-                width: '50px',
-                height: '1px',
-                backgroundColor: axelionColors.gold,
-                margin: '12px auto',
-              }}
-            />
-            <Typography
-              sx={{
-                color: axelionColors.textMuted,
-                fontSize: '0.75rem',
-                letterSpacing: '0.15em',
-                textTransform: 'uppercase',
-              }}
-            >
-              Legal Platform
-            </Typography>
-          </Box>
+      <main className="login-sheet">
+        <a className="login-logo" href="/" aria-label="eMaslaXat"><Logo height={32} tile={lawyer} /></a>
 
-          {/* User Type Tabs */}
-          <Tabs
-            value={activeTab}
-            onChange={(e, val) => setActiveTab(val)}
-            variant="fullWidth"
-            sx={{
-              mb: 4,
-              '& .MuiTabs-indicator': {
-                backgroundColor: axelionColors.gold,
-                height: '2px',
-              },
-              '& .MuiTab-root': {
-                color: axelionColors.textMuted,
-                fontWeight: 500,
-                fontSize: '0.85rem',
-                textTransform: 'none',
-                letterSpacing: '0.05em',
-                minHeight: 48,
-                '&.Mui-selected': {
-                  color: axelionColors.gold,
-                },
-              },
-            }}
-          >
-            {userTypes.map((type, index) => (
-              <Tab
-                key={index}
-                icon={type.icon}
-                label={type.label}
-                iconPosition="start"
-                sx={{ gap: 1 }}
-              />
-            ))}
-          </Tabs>
+        <div role="radiogroup" aria-label={t('login.selectRole')} className="login-roles">
+          {userTypes.slice(0, 2).map((type, index) => (
+            <button key={type.role} type="button" role="radio" aria-checked={activeTab === index} onClick={() => pickRole(index)}>{type.label}</button>
+          ))}
+        </div>
 
-          {/* Error Alert */}
-          {error && (
-            <Alert
-              severity="error"
-              sx={{
-                mb: 3,
-                borderRadius: '8px',
-                backgroundColor: axelionColors.errorLight,
-                border: `1px solid ${axelionColors.error}20`,
-                '& .MuiAlert-icon': {
-                  color: axelionColors.error,
-                },
-              }}
-            >
-              {error}
-            </Alert>
-          )}
+        {error && <p role="alert" className="login-error">{error}</p>}
 
-          {/* ── Шаг 2FA: ввод кода ── */}
-          {twoFA.required && (
-            <form onSubmit={submit2FA}>
-              <Typography sx={{ fontSize: 15, fontWeight: 600, color: axelionColors.textDark, mb: 0.5 }}>
-                {t('login.twoFA.title')}
-              </Typography>
-              <Typography sx={{ fontSize: 13, color: axelionColors.textMuted, mb: 2.5 }}>
-                {t('login.twoFA.subtitle')}
-              </Typography>
-              {twoFA.error && (
-                <Alert severity="error" sx={{ mb: 2, borderRadius: '8px' }}>{twoFA.error}</Alert>
-              )}
-              <TextField
-                fullWidth
-                autoFocus
-                label={t('login.twoFA.codeLabel')}
-                value={twoFA.code}
-                onChange={(e) => setTwoFA((p) => ({ ...p, code: e.target.value }))}
-                placeholder="123456"
-                inputProps={{ inputMode: 'text', autoComplete: 'one-time-code', maxLength: 9 }}
-                sx={{ mb: 2.5, ...inputStyles }}
-              />
-              <Button
-                type="submit"
-                fullWidth
-                variant="contained"
-                disabled={twoFA.loading || !twoFA.code.trim()}
-                sx={{ py: 1.5, borderRadius: '8px', textTransform: 'none', fontSize: 16, fontWeight: 600, backgroundColor: axelionColors.gold, '&:hover': { backgroundColor: axelionColors.bronze } }}
-              >
-                {twoFA.loading ? t('login.twoFA.checking') : t('login.twoFA.submit')}
-              </Button>
-              <Button
-                fullWidth
-                onClick={cancel2FA}
-                sx={{ mt: 1.5, textTransform: 'none', color: axelionColors.textMuted }}
-              >
-                {t('login.twoFA.back')}
-              </Button>
-            </form>
-          )}
-
-          {/* Login Form */}
-          {!twoFA.required && !phoneMode && (
-          <form onSubmit={handleSubmit}>
-            <TextField
-              fullWidth
-              label="Email"
-              name="email"
-              type="email"
-              value={formData.email}
-              onChange={handleChange}
-              onBlur={handleBlur}
-              error={Boolean(emailError)}
-              helperText={emailError}
-              placeholder={DEMO[currentUserType.role]?.email || 'email@example.com'}
-              sx={{ mb: emailError ? 1.5 : 2.5, ...inputStyles }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Person sx={{ color: axelionColors.textMuted, fontSize: 20 }} />
-                  </InputAdornment>
-                ),
-              }}
-            />
-
-            <TextField
-              fullWidth
-              label={t('login.password')}
-              name="password"
-              type={showPassword ? 'text' : 'password'}
-              value={formData.password}
-              onChange={handleChange}
-              onBlur={handleBlur}
-              error={Boolean(passwordError)}
-              helperText={passwordError}
-              placeholder="••••••••"
-              sx={{ mb: passwordError ? 1.5 : 3, ...inputStyles }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Lock sx={{ color: axelionColors.textMuted, fontSize: 20 }} />
-                  </InputAdornment>
-                ),
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      onClick={() => setShowPassword(!showPassword)}
-                      edge="end"
-                      sx={{ color: axelionColors.textMuted }}
-                    >
-                      {showPassword ? <VisibilityOff /> : <Visibility />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              }}
-            />
-
-            {/* Remember me + forgot password */}
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    size="small"
-                    sx={{ color: axelionColors.textMuted, '&.Mui-checked': { color: axelionColors.gold } }}
-                  />
-                }
-                label={<Typography sx={{ fontSize: '0.8rem', color: axelionColors.textSecondary }}>{t('login.rememberMe')}</Typography>}
-              />
-              <Box
-                component="span"
-                onClick={() => navigate('/forgot-password')}
-                sx={{ color: axelionColors.textMuted, fontSize: '0.8rem', cursor: 'pointer', '&:hover': { color: axelionColors.gold } }}
-              >
-                {t('login.forgotPassword')}
-              </Box>
-            </Box>
-
-            <Button
-              fullWidth
-              type="submit"
-              disabled={loading || !formValid}
-              sx={{
-                background: `linear-gradient(135deg, ${axelionColors.gold} 0%, ${axelionColors.goldDark} 100%)`,
-                color: '#FFFFFF',
-                py: 1.5,
-                borderRadius: '8px',
-                textTransform: 'uppercase',
-                letterSpacing: '0.1em',
-                fontWeight: 500,
-                fontSize: '0.85rem',
-                boxShadow: 'none',
-                mb: 2,
-                '&:hover': {
-                  background: `linear-gradient(135deg, ${axelionColors.goldDark} 0%, ${axelionColors.bronze} 100%)`,
-                  boxShadow: 'none',
-                },
-                '&.Mui-disabled': {
-                  backgroundColor: axelionColors.bgBeige,
-                  color: axelionColors.textMuted,
-                },
-              }}
-            >
-              {loading ? <CircularProgress size={22} sx={{ color: '#FFFFFF' }} /> : t('login.login')}
-            </Button>
+        {twoFA.required && (
+          <form onSubmit={submit2FA}>
+            <h2>{t('login.twoFA.title')}</h2>
+            <p className="login-hint">{t('login.twoFA.subtitle')}</p>
+            {twoFA.error && <p role="alert" className="login-error">{twoFA.error}</p>}
+            <label className="login-field">
+              <span>{t('login.twoFA.codeLabel')}</span>
+              <input autoFocus value={twoFA.code} onChange={(e) => setTwoFA((p) => ({ ...p, code: e.target.value }))} placeholder="123456" inputMode="text" autoComplete="one-time-code" maxLength={9} />
+            </label>
+            <button type="submit" className="login-submit" disabled={twoFA.loading || !twoFA.code.trim()}>{twoFA.loading ? t('login.twoFA.checking') : t('login.twoFA.submit')}</button>
+            <button type="button" className="login-link" onClick={cancel2FA}>{t('login.twoFA.back')}</button>
           </form>
-          )}
+        )}
 
-          {/* Вход/регистрация по телефону (номер → код) */}
-          {!twoFA.required && (
-            <Box sx={{ mt: 2 }}>
-              {phoneMode ? (
-                <>
-                  <PhoneAuth onSuccess={finishAlternativeLogin} />
-                  <Button fullWidth onClick={() => setPhoneMode(false)} sx={{ mt: 1, textTransform: 'none', color: axelionColors.textMuted }}>
-                    {t('phoneAuth.useEmail')}
-                  </Button>
-                </>
-              ) : (
-                <Button fullWidth variant="outlined" onClick={() => setPhoneMode(true)} sx={{ textTransform: 'none', borderColor: axelionColors.borderLight, color: axelionColors.textDark, py: 1.3, borderRadius: '8px' }}>
-                  {t('phoneAuth.usePhone')}
-                </Button>
-              )}
-            </Box>
-          )}
+        {!twoFA.required && !phoneMode && (
+          <form onSubmit={handleSubmit} noValidate>
+            <label className="login-field">
+              <span>Email</span>
+              <input name="email" type="email" autoComplete="username" value={formData.email} onChange={handleChange} onBlur={handleBlur}
+                aria-invalid={Boolean(emailError)} placeholder={DEMO[currentUserType.role]?.email || 'email@example.com'} />
+              {emailError && <small role="alert">{emailError}</small>}
+            </label>
+            <div className="login-field">
+              <label htmlFor="login-password">{t('login.password')}</label>
+              <div className="login-pass">
+                <input id="login-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={formData.password}
+                  onChange={handleChange} onBlur={handleBlur} aria-invalid={Boolean(passwordError)} />
+                <button type="button" aria-pressed={showPassword} title={t(showPassword ? 'login.hide' : 'login.show')} aria-label={t(showPassword ? 'login.hide' : 'login.show')} onClick={() => setShowPassword(!showPassword)}>
+                  {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                </button>
+              </div>
+              {passwordError && <small role="alert">{passwordError}</small>}
+            </div>
+            <div className="login-row">
+              <label><input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />{t('login.rememberMe')}</label>
+              <button type="button" className="login-link" onClick={() => navigate('/forgot-password')}>{t('login.forgotPassword')}</button>
+            </div>
+            <button type="submit" className="login-submit" disabled={loading || !formValid}>
+              {loading ? <CircularProgress size={20} sx={{ color: 'inherit' }} /> : t('login.login')}
+            </button>
+          </form>
+        )}
 
-          {/* Соц-вход (кнопки видны только если провайдер включён на сервере) */}
-          {!twoFA.required && !phoneMode && (
-            <SocialLogin
-              role={currentUserType.role}
-              onSuccess={finishAlternativeLogin}
-              onError={(err) => dispatch(loginFailure(err.response?.data?.error || t('login.loginError')))}
-            />
-          )}
+        {/* Вход/регистрация по телефону (номер → код) */}
+        {!twoFA.required && (phoneMode ? (
+          <>
+            <PhoneAuth onSuccess={finishAlternativeLogin} />
+            <button type="button" className="login-link" onClick={() => setPhoneMode(false)}>{t('phoneAuth.useEmail')}</button>
+          </>
+        ) : <button type="button" className="login-ghost" onClick={() => setPhoneMode(true)}>{t('phoneAuth.usePhone')}</button>)}
 
-          {/* Demo Section — только в dev, не попадает в прод-сборку */}
-          {isDev && !twoFA.required && !phoneMode && (
-            <Box sx={{ mt: 3, pt: 3, borderTop: `1px solid ${axelionColors.borderLight}` }}>
-              <Typography
-                sx={{
-                  textAlign: 'center',
-                  fontSize: '0.7rem',
-                  letterSpacing: '0.15em',
-                  textTransform: 'uppercase',
-                  color: axelionColors.textMuted,
-                  mb: 2,
-                }}
-              >
-                {t('login.demoQuickLogin')}
-              </Typography>
+        {/* Соц-вход (кнопки видны только если провайдер включён на сервере) */}
+        {!twoFA.required && !phoneMode && (
+          <SocialLogin role={currentUserType.role} onSuccess={finishAlternativeLogin}
+            onError={(err) => dispatch(loginFailure(err.response?.data?.error || t('login.loginError')))} />
+        )}
 
-              <Button
-                fullWidth
-                onClick={handleDemoLogin}
-                disabled={loading}
-                sx={{
-                  backgroundColor: axelionColors.textDark,
-                  color: '#FFFFFF',
-                  py: 1.5,
-                  borderRadius: '8px',
-                  textTransform: 'none',
-                  fontWeight: 500,
-                  fontSize: '0.85rem',
-                  boxShadow: 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1,
-                  '&:hover': {
-                    backgroundColor: '#2D2D2D',
-                    boxShadow: 'none',
-                  },
-                }}
-              >
-                {currentUserType.icon}
-                {t('login.loginAs')} {currentUserType.label}
-              </Button>
-            </Box>
-          )}
+        {/* Демо-вход: в dev или в сборке с VITE_DEMO_LOGIN=1 */}
+        {demoOn && DEMO[currentUserType.role] && !twoFA.required && !phoneMode && (
+          <button type="button" className="login-link" onClick={handleDemoLogin} disabled={loading}>{t('login.demoQuickLogin')}: {t('login.loginAs')} {currentUserType.label}</button>
+        )}
 
-          {/* Features */}
-          <Box sx={{ mt: 4, pt: 3, borderTop: `1px solid ${axelionColors.borderLight}` }}>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 2 }}>
-              {[t('login.featureAi'), t('login.featureVerified'), t('login.featureSecure')].map((feature, index) => (
-                <Box key={index} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <CheckCircle sx={{ fontSize: 14, color: axelionColors.gold }} />
-                  <Typography sx={{ color: axelionColors.textSecondary, fontSize: '0.75rem' }}>
-                    {feature}
-                  </Typography>
-                </Box>
-              ))}
-            </Box>
-          </Box>
-
-          {/* Register Link */}
-          <Box sx={{ mt: 3, textAlign: 'center' }}>
-            <Typography sx={{ color: axelionColors.textMuted, fontSize: '0.85rem' }}>
-              {t('login.noAccount')}{' '}
-              <Box
-                component="span"
-                onClick={() => navigate('/register')}
-                sx={{
-                  color: axelionColors.gold,
-                  cursor: 'pointer',
-                  fontWeight: 500,
-                  '&:hover': { textDecoration: 'underline' },
-                }}
-              >
-                {t('login.register')}
-              </Box>
-            </Typography>
-          </Box>
-
-          {/* Footer */}
-          <Typography
-            sx={{
-              textAlign: 'center',
-              color: axelionColors.textMuted,
-              fontSize: '0.7rem',
-              letterSpacing: '0.05em',
-              mt: 3,
-            }}
-          >
-            © 2024 MaslaXat. Все права защищены.
-          </Typography>
-        </Card>
-        </motion.div>
-      </Container>
-    </Box>
+        <p className="login-foot">
+          {t('login.noAccount')} <a href="/register" onClick={(e) => { e.preventDefault(); navigate(lawyer ? '/register?role=lawyer' : '/register'); }}>{t('login.register')}</a>
+        </p>
+        <p className="login-foot">
+          <button type="button" className="login-link" aria-pressed={activeTab === 2} onClick={() => pickRole(activeTab === 2 ? 0 : 2)}>{t('login.admin')}</button>
+        </p>
+      </main>
+    </div>
   );
 };
 

@@ -38,6 +38,7 @@ import { axelionColors } from '../../theme/axelionTheme';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
+import Logo, { meetLogo } from '../../components/Brand/Logo';
 import { createClientMessageId, mergeChatMessages, normalizeMessagePage, sendChatMessage } from '../../utils/chatMessages';
 import { callElapsedSeconds, mediaConstraintsForCall, remoteCallEndAction, safeEndError, videoAccessState } from './videoCallLifecycle';
 import { consultationDialogPaperSx, localeForLanguage } from '../../utils/consultationLocale';
@@ -247,7 +248,7 @@ const VideoCallPage = () => {
   }, [consultation?.iceServersExpiresAt, consultationId]);
 
   // Держим ref в синхроне со state (для доступа из endCall-замыкания)
-  useEffect(() => { peerConnectedRef.current = peerConnected; }, [peerConnected]);
+  useEffect(() => { peerConnectedRef.current = peerConnected; if (peerConnected) meetLogo(); }, [peerConnected]);
   useEffect(() => { callDurationRef.current = callDuration; }, [callDuration]);
 
   useEffect(() => { extendWaitingRef.current = extendWaiting; }, [extendWaiting]);
@@ -1278,7 +1279,7 @@ const VideoCallPage = () => {
         </Box>
         <Typography sx={{ fontSize: 20, fontWeight: 600, mb: 1 }}>{t(endSummary.awaitingClientConfirmation ? 'videoCall.completionRequestedTitle' : 'videoCall.callEnded')}</Typography>
         {endSummary.awaitingClientConfirmation && <Typography sx={{ color: '#C9C4BC', maxWidth: 460, textAlign: 'center', mb: 2 }}>{t('videoCall.completionRequestedLawyer')}</Typography>}
-        <Typography sx={{ fontSize: 32, fontWeight: 300, color: '#C9A980', mb: 0.5 }}>{formatDuration(endSummary.seconds)}</Typography>
+        <Typography sx={{ fontSize: 32, fontWeight: 400, color: '#C9A980', mb: 0.5 }}>{formatDuration(endSummary.seconds)}</Typography>
         <Typography sx={{ fontSize: 13, color: '#9A9A9A', mb: 3 }}>
           {t('videoCall.callDurationOf').replace('{planned}', Math.round(planned / 60))}
         </Typography>
@@ -1415,32 +1416,7 @@ const VideoCallPage = () => {
       >
         {/* Brand */}
         <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-          <Box
-            sx={{
-              width: 32,
-              height: 32,
-              flexShrink: 0,
-              border: '1.5px solid #B8956E',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#B8956E',
-              fontWeight: 300,
-            }}
-          >
-            M
-          </Box>
-          <Typography
-            sx={{
-              color: '#FFFFFF',
-              fontSize: 14,
-              letterSpacing: '0.12em',
-              textTransform: 'uppercase',
-              display: { xs: 'none', sm: 'block' },
-            }}
-          >
-            eMaslaXat
-          </Typography>
+          <Logo height={26} style={{ '--text': '#FFFFFF', '--accent': '#D0AA7D' }} />
         </Box>
 
         {/* Status */}
@@ -1459,7 +1435,7 @@ const VideoCallPage = () => {
               color: peerConnected ? timeColor : '#C9A980',
               fontSize: 13,
               fontWeight: peerConnected && remaining <= 300 ? 700 : 400,
-              letterSpacing: '0.06em',
+              letterSpacing: 0,
               whiteSpace: { xs: 'normal', sm: 'nowrap' },
               textAlign: 'center',
             }}
@@ -1479,7 +1455,7 @@ const VideoCallPage = () => {
               title={billingCharged ? t('videoCall.billCharged') : t('videoCall.billPending')}
             >
               <span style={{ fontSize: 12 }}>{billingCharged ? '✓' : '💳'}</span>
-              <Typography sx={{ fontSize: 12, fontWeight: 600, color: billingCharged ? '#8FBF7F' : '#E0C069', letterSpacing: '0.02em' }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: billingCharged ? '#8FBF7F' : '#E0C069', letterSpacing: 0 }}>
                 {billingCharged
                   ? t('videoCall.billCharged')
                   : `${t('videoCall.billIn')} ${formatDuration(Math.ceil(billingRemainingMs / 1000))}`}
@@ -1499,7 +1475,7 @@ const VideoCallPage = () => {
                     <Box key={n} sx={{ width: 3, height: 3 + n * 3, borderRadius: '1px', bgcolor: n <= bars ? qColor : 'rgba(255,255,255,0.22)' }} />
                   ))}
                 </Box>
-                <Typography sx={{ color: qColor, fontSize: 11, letterSpacing: '0.04em' }}>{qLabel}</Typography>
+                <Typography sx={{ color: qColor, fontSize: 11, letterSpacing: 0 }}>{qLabel}</Typography>
               </Box>
             );
           })()}
@@ -1546,7 +1522,7 @@ const VideoCallPage = () => {
             {/* Камера собеседника выключена → аватар вместо чёрного кадра */}
             {(audioOnly || !remoteMedia.video) && (
               <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1.5 }}>
-                <Box sx={{ width: 120, height: 120, borderRadius: '50%', background: 'linear-gradient(135deg, #B8956E, #8B7355)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFF', fontSize: 44, fontWeight: 300 }}>
+                <Box className={expectedRemoteRole === 'lawyer' ? 'knot-frame' : undefined} sx={{ width: 120, height: 120, borderRadius: '24px', background: expectedRemoteRole === 'lawyer' ? '#8A623C' : '#3A3835', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFF', fontSize: 44, fontWeight: 400 }}>
                   {(otherPartyName || remoteName)?.charAt(0) || '?'}
                 </Box>
                 <Typography sx={{ color: '#FFF', fontSize: 18 }}>{otherPartyName || remoteName || t('videoCall.participant')}</Typography>
@@ -1564,19 +1540,20 @@ const VideoCallPage = () => {
         ) : (
           <Box sx={{ textAlign: 'center', animation: `${fadeIn} 0.5s ease-out` }}>
             <Box
+              className={expectedRemoteRole === 'lawyer' ? 'knot-frame' : undefined}
               sx={{
                 width: 140,
                 height: 140,
                 mx: 'auto',
                 mb: 2.5,
-                borderRadius: '50%',
-                background: 'linear-gradient(135deg, #B8956E, #8B7355)',
+                borderRadius: '28px',
+                background: expectedRemoteRole === 'lawyer' ? '#8A623C' : '#3A3835',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 color: '#FFFFFF',
                 fontSize: 48,
-                fontWeight: 300,
+                fontWeight: 400,
               }}
             >
               {(otherPartyName || remoteName)?.charAt(0) || '?'}
@@ -1588,8 +1565,8 @@ const VideoCallPage = () => {
               sx={{
                 color: '#9A9A9A',
                 fontSize: 13,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
+                letterSpacing: 0,
+                textTransform: 'none',
                 mt: 0.75,
               }}
             >

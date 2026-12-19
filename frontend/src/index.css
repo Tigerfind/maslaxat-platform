@@ -25,7 +25,7 @@ body {
   background-color: #F5F1EB;
   color: #2D2D2D;
   line-height: 1.6;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
   max-width: 100%;
   overflow-x: hidden;
 }
@@ -142,18 +142,18 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #B8956E;
+  background: var(--accent);
 }
 
 /* Focus outline */
 *:focus-visible {
-  outline: 2px solid #B8956E;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 /* Links */
 a {
-  color: #B8956E;
+  color: var(--accent);
   text-decoration: none;
   transition: color 0.3s ease;
 }
@@ -189,7 +189,7 @@ pre code {
 
 /* Utility classes */
 .text-gold {
-  color: #B8956E;
+  color: var(--accent);
 }
 
 .text-dark {
@@ -213,20 +213,20 @@ pre code {
 }
 
 .bg-gold {
-  background-color: #B8956E;
+  background-color: var(--accent);
 }
 
 /* Brand typography */
 .brand-text {
   font-weight: 300;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .brand-heading {
   font-weight: 300;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: #1A1A1A;
 }
 
@@ -435,7 +435,7 @@ select,
   /* Mobile typography scaling */
   .brand-heading {
     font-size: 1.25rem;
-    letter-spacing: 0.1em;
+    letter-spacing: 0;
   }
 
   /* MUI Dialog fullscreen on mobile */

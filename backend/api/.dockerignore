@@ -6,3 +6,4 @@ logs
 uploads
 tests
 npm-debug.log*
+data/laws.jsonl.gz

@@ -1,8 +1,8 @@
 export const MOBILE_NAV_ITEMS = {
   client: [
     { path: '/dashboard', tKey: 'nav.overview', icon: 'dashboard' },
+    { path: '/ai-chat', tKey: 'nav.aiChat', icon: 'ai' },
     { path: '/consultations', tKey: 'nav.consultations', icon: 'consultations' },
-    { path: '/my-lawyers', tKey: 'nav.myLawyers', icon: 'lawyers' },
     { path: '/messages', tKey: 'nav.messages', icon: 'messages' },
     { path: '#more', tKey: 'nav.more', icon: 'more' },
   ],

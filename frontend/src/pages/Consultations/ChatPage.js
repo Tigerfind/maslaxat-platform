@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -19,8 +19,9 @@ import api from '../../services/api';
 import { useTranslation } from '../../i18n';
 import CaseDocuments from '../../components/Consultations/CaseDocuments';
 import ErrorState from '../../components/UI/ErrorState';
-import { createClientMessageId, isConsultationWritable, mergeChatMessages, normalizeMessagePage, sendChatMessage } from '../../utils/chatMessages';
+import { createClientMessageId, firstReply, isConsultationWritable, mergeChatMessages, normalizeMessagePage, sendChatMessage } from '../../utils/chatMessages';
 import { localeForLanguage } from '../../utils/consultationLocale';
+import { meetLogo } from '../../components/Brand/Logo';
 
 // socket.io на корне хоста; VITE_API_URL в проде содержит /api — срезаем.
 const API_URL = (import.meta.env.VITE_API_URL || `${window.location.origin}/api`).replace(/\/api\/?$/, '');
@@ -30,8 +31,11 @@ const ChatPage = () => {
   const navigate = useNavigate();
   const { t, language } = useTranslation();
   const { user, token: authToken } = useSelector((state) => state.auth);
+  const userIdRef = useRef(user?.id); // обработчик сокета живёт дольше одного рендера
+  userIdRef.current = user?.id;
   const [messages, setMessages] = useState([]);
-  const [newMessage, setNewMessage] = useState('');
+  // Заготовка вопроса, с которой сюда приводят из уведомления («Есть вопрос по плану»): человек дописывает и отправляет сам
+  const [newMessage, setNewMessage] = useState(useLocation().state?.draft || '');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [sending, setSending] = useState(false);
@@ -125,6 +129,8 @@ const ChatPage = () => {
 
     socket.on('message-received', (message) => {
       setMessages((prev) => {
+        // собеседник написал впервые — в логотипе сходятся половины X
+        if (firstReply(prev, message, userIdRef.current)) meetLogo();
         // Avoid duplicates
         return mergeChatMessages(prev, [message]);
       });
@@ -318,17 +324,17 @@ const ChatPage = () => {
         >
           <ArrowBackOutlined />
         </IconButton>
+        {/* роль цветом и формой, как в знаке: юрист — бронзовый восьмиугольник, клиент — графитовый квадрат */}
         <Box
+          className={user?.role === 'lawyer' ? 'role-client' : 'role-lawyer knot-frame'}
           sx={{
             width: 44,
             height: 44,
             flexShrink: 0,
-            borderRadius: '50%',
-            background: 'linear-gradient(135deg, #B8956E, #8B7355)',
+            borderRadius: '12px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#FFFFFF',
             fontSize: 15,
           }}
         >
@@ -396,6 +402,7 @@ const ChatPage = () => {
               return (
                 <Box
                   key={msg.id}
+                  className={isOwn === (user?.role === 'lawyer') ? 'role-lawyer' : 'role-client'}
                   sx={{
                     alignSelf: isOwn ? 'flex-end' : 'flex-start',
                     maxWidth: { xs: '86%', sm: '66%' },
@@ -403,9 +410,6 @@ const ChatPage = () => {
                     py: 1.5,
                     fontSize: 14,
                     lineHeight: 1.5,
-                    bgcolor: isOwn ? 'var(--accent)' : 'var(--surface)',
-                    color: isOwn ? '#FFFFFF' : 'var(--text)',
-                    border: isOwn ? 'none' : '1px solid var(--border)',
                     borderRadius: isOwn ? '12px 12px 4px 12px' : '12px 12px 12px 4px',
                   }}
                 >
@@ -416,7 +420,7 @@ const ChatPage = () => {
                     sx={{
                       fontSize: 11,
                       mt: 0.75,
-                      color: isOwn ? 'rgba(255,255,255,0.7)' : 'var(--text3)',
+                      opacity: 0.7,
                     }}
                   >
                     {new Date(msg.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}

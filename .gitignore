@@ -92,3 +92,6 @@ __pycache__/
 # Secrets
 secrets/
 *.secret
+
+# Копия текстов законов: в Git и в production не уходит (docs/LEGAL_KNOWLEDGE.md)
+backend/api/data/laws.jsonl.gz

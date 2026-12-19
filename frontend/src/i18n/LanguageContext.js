@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import translations from './translations';
+import { latinize } from '../utils/uzLatin';
 
 // Доступные языки
 export const LANGUAGES = {
@@ -13,6 +14,15 @@ export const LANGUAGES = {
     code: 'uz',
     name: 'Uzbek',
     nativeName: 'Ўзбекча',
+    short: 'ўз',
+    flag: '🇺🇿',
+  },
+  // Та же узбекская речь латиницей: тексты берутся из uz и переводятся в латиницу на лету
+  uzl: {
+    code: 'uzl',
+    name: 'Uzbek (Latin)',
+    nativeName: 'Oʻzbekcha',
+    short: 'uz',
     flag: '🇺🇿',
   },
   en: {
@@ -34,17 +44,21 @@ const LanguageContext = createContext();
  */
 export const LanguageProvider = ({ children }) => {
   // Инициализируем язык из localStorage или по умолчанию
-  const [language, setLanguageState] = useState(() => {
+  const [choice, setLanguageState] = useState(() => {
     const saved = localStorage.getItem('language');
     return saved && LANGUAGES[saved] ? saved : DEFAULT_LANGUAGE;
   });
 
+  const latin = choice === 'uzl';
+  // Для всего кода язык остаётся 'uz': даты, запросы и условия по языку не знают о письменности
+  const language = latin ? 'uz' : choice;
+
   // Сохраняем язык в localStorage при изменении
   useEffect(() => {
-    localStorage.setItem('language', language);
+    localStorage.setItem('language', choice);
     // Устанавливаем атрибут lang для HTML
-    document.documentElement.lang = language;
-  }, [language]);
+    document.documentElement.lang = latin ? 'uz-Latn' : language;
+  }, [choice, latin, language]);
 
   /**
    * Функция перевода
@@ -97,7 +111,7 @@ export const LanguageProvider = ({ children }) => {
       });
     }
 
-    return translation;
+    return latin ? latinize(translation) : translation;
   };
 
   /**
@@ -115,7 +129,7 @@ export const LanguageProvider = ({ children }) => {
   /**
    * Получить информацию о текущем языке
    */
-  const getCurrentLanguage = () => LANGUAGES[language];
+  const getCurrentLanguage = () => LANGUAGES[choice];
 
   /**
    * Получить список всех языков

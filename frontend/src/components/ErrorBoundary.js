@@ -38,7 +38,7 @@ class ErrorBoundary extends React.Component {
         background: '#F5F1EB', padding: 24, fontFamily: '"Inter", sans-serif',
       }}>
         <div style={{
-          fontSize: '2.5rem', fontWeight: 300, letterSpacing: '0.3em',
+          fontSize: '2.5rem', fontWeight: 400, letterSpacing: 0,
           color: '#B8956E', marginBottom: 8,
         }}>M</div>
         <div style={{ fontSize: 20, fontWeight: 500, color: '#1A1A1A', marginBottom: 8 }}>
@@ -52,7 +52,7 @@ class ErrorBoundary extends React.Component {
           style={{
             background: 'linear-gradient(135deg, #B8956E, #9A7B5A)', color: '#FFFFFF',
             border: 'none', borderRadius: 8, padding: '12px 28px', fontSize: 14, fontWeight: 500,
-            letterSpacing: '0.05em', cursor: 'pointer', fontFamily: 'inherit',
+            letterSpacing: 0, cursor: 'pointer', fontFamily: 'inherit',
           }}
         >
           Обновить страницу

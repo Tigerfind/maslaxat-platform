@@ -1,0 +1,486 @@
+const request = require('supertest');
+const { sequelize, models, resetDb, tokenFor, makeClient, makeLawyer } = require('./helpers');
+const app = require('../src/server');
+const { costNote, forecast } = require('../src/services/costForecast');
+
+const { Consultation, ClientCase, Matter, TimeEntry, Payment, LawyerProfile } = models;
+let client; let lawyer; let stranger; let consultation;
+
+const as = (user) => ({
+  get: (url) => request(app).get(`/api/matters${url}`).set('Authorization', `Bearer ${tokenFor(user)}`),
+  post: (url, body = {}) => request(app).post(`/api/matters${url}`).set('Authorization', `Bearer ${tokenFor(user)}`).send(body),
+  del: (url) => request(app).delete(`/api/matters${url}`).set('Authorization', `Bearer ${tokenFor(user)}`),
+});
+const one = async (user) => (await as(user).get('/')).body[0];
+const offer = async (over = {}) => (await as(lawyer).post('/', {
+  consultationId: consultation.id, title: 'Взыскание зарплаты', scope: 'Претензия и иск', rate: 200000, hoursFrom: 2, hoursTo: 4, ...over,
+}));
+const active = async () => { const { id } = (await offer()).body; await as(client).post(`/${id}/accept`); return id; };
+const work = (id, minutes) => as(lawyer).post(`/${id}/entries`, { minutes, note: 'Составил претензию', startedAt: new Date().toISOString() });
+
+beforeEach(async () => {
+  await resetDb();
+  client = await makeClient();
+  stranger = await makeClient('other@test.uz');
+  ({ user: lawyer } = await makeLawyer());
+  consultation = await Consultation.create({ clientId: client.id, lawyerId: lawyer.id, question: 'Не платят зарплату', specialization: 'labor', status: 'completed', price: 100000 });
+});
+afterAll(() => sequelize.close());
+
+test('часы идут только после согласия клиента, счёт оплачивается ровно один раз', async () => {
+  const created = await offer();
+  expect(created.status).toBe(200);
+  const { id } = created.body;
+  expect((await as(lawyer).post(`/${id}/start`)).status).toBe(409);
+  expect((await as(lawyer).post(`/${id}/accept`)).status).toBe(404); // юрист не соглашается за клиента
+  expect((await as(client).post(`/${id}/accept`)).status).toBe(200);
+
+  // Своего дела у клиента не было: завели и связали с консультацией
+  const matter = await Matter.findByPk(id);
+  expect(matter.category).toBe('Трудовое право');
+  expect((await ClientCase.findByPk(matter.clientCaseId)).clientId).toBe(client.id);
+
+  await as(lawyer).post(`/${id}/start`);
+  expect((await as(lawyer).post(`/${id}/start`)).body.code).toBe('TIMER_RUNNING');
+  await TimeEntry.update({ startedAt: new Date(Date.now() - 45 * 60000 + 1000) }, { where: { matterId: id } });
+  expect((await as(lawyer).post(`/${id}/stop`, { minutes: 60, note: 'x' })).status).toBe(400); // больше, чем прошло
+  expect((await as(lawyer).post(`/${id}/stop`, { minutes: 45 })).status).toBe(400); // без пояснения
+  expect((await as(lawyer).post(`/${id}/stop`, { minutes: 40, note: 'Изучил договор' })).status).toBe(200);
+  expect((await work(id, 50)).status).toBe(200);
+  expect((await one(client)).minutes).toBe(90);
+
+  const invoice = (await as(lawyer).post(`/${id}/invoices`)).body.id;
+  expect((await one(client)).invoices[0]).toMatchObject({ minutes: 90, amount: 300000, status: 'sent' });
+  expect((await as(stranger).get(`/invoices/${invoice}`)).status).toBe(404);
+  expect((await as(stranger).post(`/invoices/${invoice}/pay`)).status).toBe(404);
+  const inInvoice = (await one(lawyer)).entries[0].id;
+  expect((await as(lawyer).del(`/${id}/entries/${inInvoice}`)).status).toBe(409);
+
+  const [a, b] = await Promise.all([as(client).post(`/invoices/${invoice}/pay`), as(client).post(`/invoices/${invoice}/pay`)]);
+  expect([a.status, b.status]).toContain(200);
+  expect(Number((await LawyerProfile.findOne({ where: { userId: lawyer.id } })).balance)).toBe(300000);
+  expect(await Payment.count({ where: { status: 'paid' } })).toBe(1);
+});
+
+test('сверх потолка счёт не выставить без согласия клиента', async () => {
+  const id = await active();
+  await work(id, 5 * 60);
+  expect((await as(lawyer).post(`/${id}/invoices`)).body.code).toBe('OVER_LIMIT');
+  await as(lawyer).post(`/${id}/limit`, { hoursTo: 6, reason: 'Ответчик подал встречный иск' });
+  expect((await as(lawyer).post(`/${id}/limit/accept`)).status).toBe(404);
+  expect((await as(client).post(`/${id}/limit/accept`)).status).toBe(200);
+  expect((await as(lawyer).post(`/${id}/invoices`)).status).toBe(200);
+});
+
+test('спор и отмена счёта возвращают часы в дело', async () => {
+  const id = await active();
+  await work(id, 60);
+  const invoice = (await as(lawyer).post(`/${id}/invoices`)).body.id;
+  expect((await as(client).post(`/invoices/${invoice}/dispute`, { reason: 'Звонок длился 20 минут' })).status).toBe(200);
+  expect((await as(lawyer).post(`/invoices/${invoice}/cancel`)).status).toBe(200);
+  expect((await one(lawyer)).unbilledMinutes).toBe(60);
+  expect((await as(client).post(`/invoices/${invoice}/pay`)).status).toBe(409);
+});
+
+test('предложить дело можно только своему клиенту', async () => {
+  const foreign = await Consultation.create({ clientId: stranger.id, lawyerId: (await makeLawyer('l2@test.uz')).user.id, question: 'q', status: 'completed' });
+  expect((await offer({ consultationId: foreign.id })).status).toBe(404);
+  await consultation.update({ status: 'pending' });
+  expect((await offer()).status).toBe(404);
+});
+
+test('Payme проводит счёт через тот же вебхук, повтор денег не добавляет', async () => {
+  const id = await active();
+  await work(id, 60);
+  const invoice = (await as(lawyer).post(`/${id}/invoices`)).body.id;
+  process.env.PAYME_KEY = 'secret'; process.env.PAYME_MERCHANT_ID = 'merchant';
+  try {
+    const { checkoutUrl } = (await as(client).post(`/invoices/${invoice}/pay`)).body;
+    expect(checkoutUrl).toMatch(/^https:\/\/checkout\.paycom\.uz\//);
+    const payment = await Payment.findOne({ where: { invoiceId: invoice } });
+    const rpc = async (method, params) => (await request(app).post('/api/payments/webhook')
+      .set('Authorization', `Basic ${Buffer.from('Paycom:secret').toString('base64')}`).send({ id: 1, method, params })).body;
+    const account = { consultation_id: payment.id };
+    expect((await rpc('CheckPerformTransaction', { account, amount: 1 })).error.code).toBe(-31001);
+    expect((await rpc('CheckPerformTransaction', { account, amount: 20000000 })).result.allow).toBe(true);
+    expect((await rpc('CreateTransaction', { id: 'tx1', time: Date.now(), account, amount: 20000000 })).result.state).toBe(1);
+    expect((await as(lawyer).post(`/invoices/${invoice}/cancel`)).status).toBe(409); // клиент уже платит
+    expect((await rpc('PerformTransaction', { id: 'tx1' })).result.state).toBe(2);
+    expect((await rpc('PerformTransaction', { id: 'tx1' })).result.state).toBe(2);
+    expect((await rpc('CancelTransaction', { id: 'tx1', reason: 5 })).error.code).toBe(-31007);
+    expect(Number((await LawyerProfile.findOne({ where: { userId: lawyer.id } })).balance)).toBe(200000);
+  } finally { process.env.PAYME_KEY = ''; delete process.env.PAYME_MERCHANT_ID; }
+});
+
+test('прогноз: сначала оценка ИИ, с трёх похожих дел — факт; деньги считает код', async () => {
+  const effort = { why: 'Нужен ли суд', stages: [{ name: 'Претензия', hoursFrom: 2, hoursTo: 1 }, { name: 'Иск', hoursFrom: 3, hoursTo: 6 }] };
+  expect(await forecast({ category: 'Трудовое право', effort })).toMatchObject({ basis: 'ai', hoursFrom: 4, hoursTo: 8, moneyFrom: 400000, moneyTo: 800000 });
+  for (const minutes of [600, 600, 660]) {
+    const m = await Matter.create({ lawyerId: lawyer.id, clientId: client.id, consultationId: consultation.id, title: 't', category: 'Трудовое право', rate: 1000, hoursFrom: 1, hoursTo: 20, status: 'closed' });
+    await TimeEntry.create({ matterId: m.id, lawyerId: lawyer.id, startedAt: new Date(), minutes });
+  }
+  expect(await forecast({ category: 'Трудовое право', effort })).toMatchObject({ basis: 'similar', similar: 3, hoursFrom: 10, hoursTo: 11 });
+  const item = await ClientCase.create({ clientId: client.id, title: 'Дело', analysis: { category: 'Трудовое право', effort } });
+  expect(await costNote(item)).toMatch(/10–11 ч, 1000000–1100000 сум[\s\S]*31 ч/);
+});
+
+test('материалы дела юрист видит только с согласия клиента и только пока дело активно', async () => {
+  const id = await active();
+  const other = (await makeLawyer('other-lawyer@test.uz')).user;
+  expect((await as(lawyer).get(`/${id}/case`)).status).toBe(404); // клиент ещё не открыл
+  expect((await as(lawyer).post(`/${id}/share`, { share: true })).status).toBe(404); // юрист не открывает сам себе
+  expect((await as(client).post(`/${id}/share`, { share: true })).status).toBe(200);
+  expect((await one(lawyer)).caseShared).toBe(true);
+  expect((await one(lawyer)).caseWaitingSince).toBeTruthy(); // клиент открыл, юрист не смотрел
+
+  const seen = await as(lawyer).get(`/${id}/case`);
+  expect(seen.status).toBe(200);
+  expect(seen.body).toMatchObject({ title: 'Взыскание зарплаты', documents: [], deadlines: [] });
+  expect((await as(other).get(`/${id}/case`)).status).toBe(404);
+  expect((await as(client).get(`/${id}/case`)).status).toBe(403);
+  expect((await one(client)).caseSeenAt).toBeTruthy(); // клиент видит, что юрист открывал
+  const events = (await models.CaseAuditEvent.findAll({ order: [['createdAt', 'ASC']] })).map((e) => e.eventType);
+  expect(events).toEqual(expect.arrayContaining(['case_shared_with_lawyer', 'case_viewed_by_lawyer']));
+  await as(lawyer).get(`/${id}/case`);
+  expect(await models.Notification.count({ where: { userId: client.id, type: 'matter_case_seen' } })).toBe(1); // о первом просмотре — один раз
+  expect((await as(client).post(`/${id}/nudge-case`)).status).toBe(409); // юрист уже смотрел
+  await as(client).post(`/${id}/share`, { share: false });
+  await as(client).post(`/${id}/share`, { share: true });
+  expect((await as(client).post(`/${id}/nudge-case`)).status).toBe(409); // трёх дней не прошло
+  await models.Matter.update({ caseSharedAt: new Date(Date.now() - 4 * 86400000) }, { where: { id } });
+  await models.CaseAuditEvent.destroy({ where: { eventType: 'case_viewed_by_lawyer' } }); // прежние просмотры попали бы в эти четыре дня
+  expect((await one(client)).canNudge).toBe(true);
+  expect((await as(client).post(`/${id}/nudge-case`)).status).toBe(200);
+  expect((await as(client).post(`/${id}/nudge-case`)).status).toBe(429); // раз в сутки
+  expect(await models.Notification.count({ where: { userId: lawyer.id, type: 'matter_case_nudge' } })).toBe(1);
+  await models.Matter.update({ caseSharedAt: new Date() }, { where: { id } });
+
+  await as(client).post(`/${id}/share`, { share: false });
+  expect((await as(lawyer).get(`/${id}/case`)).status).toBe(404);
+  await as(client).post(`/${id}/share`, { share: true });
+  await as(client).post(`/${id}/close`);
+  expect((await as(lawyer).get(`/${id}/case`)).status).toBe(404); // работа закончена — доступ закрыт
+});
+
+test('стадию ставит юрист, сроки по открытому делу общие и напоминают обоим', async () => {
+  const id = await active();
+  const due = new Date(Date.now() + 10 * 86400000).toISOString();
+  expect((await as(client).post(`/${id}/stage`, { stage: 'first' })).status).toBe(404); // клиент стадию не двигает
+  expect((await as(lawyer).post(`/${id}/stage`, { stage: 'nowhere' })).status).toBe(400);
+  expect((await as(lawyer).post(`/${id}/stage`, { stage: 'first' })).status).toBe(200);
+  expect((await one(client)).stage).toBe('first');
+  expect(await models.Notification.count({ where: { userId: client.id, type: 'matter_stage' } })).toBe(1);
+
+  expect((await as(lawyer).post(`/${id}/deadlines`, { title: 'Подать иск', dueAt: due })).status).toBe(404); // дело не открыто
+  await as(client).post(`/${id}/share`, { share: true });
+  expect((await as(lawyer).post(`/${id}/deadlines`, { title: 'Подать иск', dueAt: '2020-01-01T10:00:00+05:00' })).status).toBe(400);
+  const made = await as(lawyer).post(`/${id}/deadlines`, { title: 'Подать иск', dueAt: due });
+  expect(made.status).toBe(200);
+  const own = await models.CaseDeadline.create({ clientCaseId: (await Matter.findByPk(id)).clientCaseId, title: 'Забрать справку', dueAt: due });
+
+  const seen = (await as(lawyer).get('/deadlines')).body;
+  expect(seen.deadlines.map((d) => d.title).sort()).toEqual(['Забрать справку', 'Подать иск']);
+  expect(seen.matters).toHaveLength(1);
+  expect((await as(client).get('/deadlines')).status).toBe(403);
+
+  // Напоминание уходит и клиенту, и юристу; повторный прогон не дублирует
+  const { processDueReminders } = require('../src/services/deadlineReminderService');
+  const later = new Date(Date.now() + 9.5 * 86400000);
+  await processDueReminders(later);
+  await processDueReminders(later);
+  for (const user of [client, lawyer]) {
+    expect(await models.Notification.count({ where: { userId: user.id, type: 'case_deadline', title: 'Напоминание о сроке' } })).toBe(2);
+  }
+
+  expect((await as(lawyer).del(`/${id}/deadlines/${own.id}`)).status).toBe(404); // срок клиента юрист не снимает
+  expect((await as(lawyer).del(`/${id}/deadlines/${made.body.id}`)).status).toBe(200);
+  await as(client).post(`/${id}/share`, { share: false });
+  expect((await as(lawyer).get('/deadlines')).body.deadlines).toEqual([]);
+});
+
+test('в сроках юриста видны предстоящие консультации', async () => {
+  await Consultation.create({ clientId: client.id, lawyerId: lawyer.id, question: 'Вопрос по аренде', specialization: 'civil', status: 'accepted', price: 100000, scheduledStartAt: new Date(Date.now() + 2 * 86400000) });
+  const seen = (await as(lawyer).get('/deadlines')).body;
+  expect(seen.consultations).toHaveLength(1); // завершённая из beforeEach в календарь не попадает
+  expect(seen.consultations[0].client).toBe(client.name);
+});
+
+test('конфликт интересов: другая сторона — клиент юриста, в любом падеже', async () => {
+  const other = await makeClient('karimova@test.uz');
+  await other.update({ name: 'Азиза Каримова' });
+  await client.update({ name: 'Рустам Алиев' });
+  const theirs = await Consultation.create({ clientId: other.id, lawyerId: lawyer.id, question: 'Сосед Алиев Рустам залил квартиру и не платит', specialization: 'civil', status: 'completed', price: 100000 });
+  await consultation.update({ question: 'Хочу взыскать долг с Каримовой Азизы по расписке' });
+
+  const mine = (await as(lawyer).get(`/conflicts?consultationId=${consultation.id}`)).body;
+  expect(mine.hits).toEqual(expect.arrayContaining([
+    expect.objectContaining({ kind: 'opponentIsClient', name: 'Азиза Каримова' }), // в обращении назван другой клиент юриста
+    expect.objectContaining({ kind: 'clientIsOpponent', name: 'Азиза Каримова' }), // а сам он назван в её обращении
+  ]));
+  expect((await as(lawyer).get(`/conflicts?consultationId=${theirs.id}&name=${encodeURIComponent('Алиеву Рустаму')}`)).body.hits.some((h) => h.kind === 'opponentIsClient' && h.name === 'Рустам Алиев')).toBe(true);
+  expect((await as(lawyer).get(`/conflicts?name=${encodeURIComponent('Бахтиёр Усманов')}`)).body).toMatchObject({ hits: [], checked: 2 });
+  expect((await as(client).get('/conflicts?name=x')).status).toBe(403);
+  const stranger2 = (await makeLawyer('lawyer2@test.uz')).user;
+  expect((await as(stranger2).get(`/conflicts?consultationId=${consultation.id}`)).status).toBe(404);
+});
+
+test('исход дела записывает юрист после закрытия, клиент его видит', async () => {
+  const id = await active();
+  expect((await as(lawyer).post(`/${id}/outcome`, { outcome: 'won' })).status).toBe(409); // дело ещё идёт
+  await as(lawyer).post(`/${id}/close`);
+  expect((await as(client).post(`/${id}/outcome`, { outcome: 'won' })).status).toBe(404);
+  expect((await as(lawyer).post(`/${id}/outcome`, { outcome: 'great' })).status).toBe(400);
+  expect((await as(lawyer).post(`/${id}/outcome`, { outcome: 'settled', note: 'Работодатель выплатил долг до суда' })).status).toBe(200);
+  expect(await one(client)).toMatchObject({ outcome: 'settled', outcomeNote: 'Работодатель выплатил долг до суда' });
+  expect(await models.Notification.count({ where: { userId: client.id, type: 'matter_outcome' } })).toBe(1);
+});
+
+test('клиент подтверждает итог один раз; в открытый профиль идут только подтверждённые и только с согласия юриста', async () => {
+  const id = await active();
+  await as(lawyer).post(`/${id}/close`);
+  expect((await as(client).post(`/${id}/outcome/answer`, { agree: true })).status).toBe(409); // итога ещё нет
+  await as(lawyer).post(`/${id}/outcome`, { outcome: 'won' });
+  expect((await as(lawyer).post(`/${id}/outcome/answer`, { agree: true })).status).toBe(404);
+  expect((await as(client).post(`/${id}/outcome/answer`, { agree: false })).status).toBe(200);
+  expect((await as(client).post(`/${id}/outcome/answer`, { agree: true })).status).toBe(409);
+  await as(lawyer).post(`/${id}/outcome`, { outcome: 'partly' }); // правка сбрасывает ответ
+  expect((await one(client)).outcomeAnswer).toBeNull();
+  await as(client).post(`/${id}/outcome/answer`, { agree: true });
+  expect(await one(lawyer)).toMatchObject({ outcome: 'partly', outcomeAnswer: 'confirmed' });
+
+  const matterService = require('../src/services/matterService');
+  expect(await matterService.publicOutcomes(lawyer.id)).toBeNull(); // одного дела мало
+  const row = (await models.Matter.findByPk(id)).toJSON(); delete row.id;
+  await models.Matter.bulkCreate([1, 2, 3, 4].map(() => ({ ...row, outcome: 'won' })));
+  await models.Matter.create({ ...row, outcome: 'lost', outcomeAnswer: 'disputed' });
+  expect(await matterService.publicOutcomes(lawyer.id)).toMatchObject({ total: 5, won: 4, partly: 1, lost: 0 });
+  const profile = () => request(app).get(`/api/lawyers/${lawyer.id}`).then((r) => r.body.lawyer?.profile?.outcomes);
+  expect(await profile()).toBeNull(); // юрист не включал показ
+  await models.LawyerProfile.update({ showOutcomes: true }, { where: { userId: lawyer.id } });
+  expect(await profile()).toMatchObject({ total: 5, won: 4 });
+});
+
+test('конфликт интересов по телефону и ИНН', async () => {
+  const other = await makeClient('inn@test.uz');
+  await other.update({ name: 'Дильноза Юсупова', phone: '+998 90 123-45-67' });
+  await Consultation.create({ clientId: other.id, lawyerId: lawyer.id, question: 'Спор с ООО, ИНН 305 111 222, не возвращают аванс', specialization: 'civil', status: 'completed', price: 100000 });
+  const hits = async (name) => (await as(lawyer).get(`/conflicts?name=${encodeURIComponent(name)}`)).body.hits;
+  expect(await hits('90 123 45 67')).toEqual([expect.objectContaining({ kind: 'opponentIsClient', name: 'Дильноза Юсупова' })]);
+  expect(await hits('ИНН 305111222')).toEqual([expect.objectContaining({ kind: 'numberSeen', name: 'Дильноза Юсупова' })]);
+  expect(await hits('305111223')).toEqual([]);
+  expect(await hits('Yusupova Dilnoza')).toEqual([expect.objectContaining({ kind: 'opponentIsClient', name: 'Дильноза Юсупова' })]);
+  expect(await hits('Yunusov Dilshod')).toEqual([]);
+  await consultation.update({ question: 'Должник не отвечает, его телефон 998901234567' });
+  expect((await as(lawyer).get(`/conflicts?consultationId=${consultation.id}`)).body.hits).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'opponentIsClient', name: 'Дильноза Юсупова' })]));
+});
+
+test('о 80 % потолка часов клиент и юрист узнают один раз', async () => {
+  const id = await active(); // потолок 4 ч: черта 192 минуты
+  const told = (user) => models.Notification.count({ where: { userId: user.id, type: 'matter_limit', title: 'Часы по делу подходят к потолку' } });
+  await work(id, 180);
+  expect(await told(client)).toBe(0);
+  await work(id, 20);
+  await work(id, 10);
+  expect([await told(client), await told(lawyer)]).toEqual([1, 1]);
+});
+
+test('отчёт по клиенту: часы и деньги сходятся со счетами, чужого клиента юрист не видит', async () => {
+  const id = await active();
+  await work(id, 90);
+  const invoice = (await as(lawyer).post(`/${id}/invoices`)).body.id;
+  await work(id, 30);
+  const report = await as(lawyer).get(`/clients/${client.id}/report`);
+  expect(report.status).toBe(200);
+  expect(report.body).toMatchObject({
+    client: { name: client.name }, totals: { minutes: 120, unbilled: 100000, owed: 300000, paid: 0 },
+    matters: [{ id, minutes: 120, unbilledMinutes: 30, hoursTo: 4 }], invoices: [{ id: invoice, amount: 300000, status: 'sent' }], meetings: { done: 1 },
+  });
+  expect((await as(lawyer).get(`/clients/${stranger.id}/report`)).status).toBe(404);
+  expect((await as(client).get(`/clients/${client.id}/report`)).status).toBe(403);
+  // Список клиентов: у каждого строка «что горит», клиент с долгом и спором стоит первым
+  await Consultation.create({ clientId: stranger.id, lawyerId: lawyer.id, question: 'Вопрос про аренду', specialization: 'civil', status: 'completed', price: 100000 });
+  await as(client).post(`/invoices/${invoice}/dispute`, { reason: 'Не согласна с часами: работа заняла меньше' });
+  const overview = (await as(lawyer).get('/clients/overview')).body;
+  expect(overview.map((c) => c.name)).toEqual([client.name, stranger.name]);
+  expect(overview[0]).toMatchObject({ id: client.id, active: 1, unbilled: 100000, owed: 300000, disputed: true, sheets: 0, deadline: null });
+  expect(overview[1]).toMatchObject({ active: 0, owed: 0, disputed: false });
+  expect((await as(client).get('/clients/overview')).status).toBe(403);
+});
+
+test('отчёт за месяц, файл PDF клиенту и напоминание об оплате', async () => {
+  const id = await active();
+  await work(id, 90);
+  await TimeEntry.create({ matterId: id, lawyerId: lawyer.id, startedAt: new Date('2020-03-10T10:00:00Z'), minutes: 60, note: 'Старая работа', manual: true });
+  const month = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 7);
+  const period = (await as(lawyer).get(`/clients/${client.id}/report?month=${month}`)).body.period;
+  expect(period).toMatchObject({ month, minutes: 90, amount: 300000, issued: 0, paid: 0 });
+  expect(period.entries.map((e) => e.note)).toEqual(['Составил претензию']);
+  const old = await as(lawyer).get(`/clients/${client.id}/report?month=2020-03`);
+  if (!old.body.period) throw new Error(JSON.stringify(old.body).slice(0, 600));
+  expect(old.body.period).toMatchObject({ minutes: 60, amount: 200000 });
+  expect((await as(lawyer).get(`/clients/${client.id}/report?month=${encodeURIComponent("март")}`)).status).toBe(400);
+
+  // Настоящий PDF: скачивается юристом и уходит клиенту в документы и в переписку
+  const file = await as(lawyer).get(`/clients/${client.id}/report.pdf?month=${month}`).responseType('blob');
+  if (!String(file.headers['content-type']).includes('pdf')) throw new Error(file.body.toString());
+  expect(file.body.subarray(0, 5).toString()).toBe('%PDF-');
+  const sent = await as(lawyer).post(`/clients/${client.id}/report/send`, { month });
+  expect(sent.body).toMatchObject({ chat: true });
+  const stored = await models.Document.findByPk(sent.body.documentId);
+  expect(stored).toMatchObject({ userId: client.id, type: 'PDF' });
+  const docs = (await request(app).get('/api/documents').set('Authorization', `Bearer ${tokenFor(client)}`)).body;
+  expect(docs.find((d) => d.id === stored.id).fromLawyer).toBe(lawyer.name); // у клиента файл помечен именем юриста
+  await models.Document.create({ userId: client.id, name: 'свой.pdf', type: 'PDF', size: 1, path: 'x', status: 'pending' });
+  expect((await request(app).get('/api/documents?fromLawyer=true').set('Authorization', `Bearer ${tokenFor(client)}`)).body.map((d) => d.id)).toEqual([stored.id]);
+  expect((await as(lawyer).get('/clients/overview')).body.find((c) => c.id === client.id).reportSentAt).toBeTruthy();
+  expect(require('fs').readFileSync(stored.path).subarray(0, 5).toString()).toBe('%PDF-'); // текст внутри под jest не читается, сверен вручную
+  expect(await models.Message.count({ where: { consultationId: consultation.id, senderId: lawyer.id } })).toBe(1);
+  expect((await as(lawyer).post(`/clients/${client.id}/report/send`, { month })).status).toBe(429);
+  expect((await as(lawyer).get(`/clients/${client.id}/report?month=${month}`)).body.period.sentAt).toBeTruthy(); // юрист видит, что отчёт за месяц ушёл
+  expect((await as(lawyer).post(`/clients/${stranger.id}/report/send`)).status).toBe(404);
+  require('fs').unlinkSync(stored.path);
+
+  // Напоминание об оплате: только когда счёт ждёт клиента, и не чаще раза в сутки
+  expect((await as(lawyer).post(`/clients/${client.id}/remind-payment`)).status).toBe(409);
+  const invoice = (await as(lawyer).post(`/${id}/invoices`)).body.id;
+  expect((await as(lawyer).post(`/clients/${client.id}/remind-payment`)).body).toEqual({ amount: 500000, invoices: 1 });
+  expect((await as(lawyer).get('/clients/overview')).body[0]).toMatchObject({ waiting: 500000, payReminded: true });
+  expect((await as(lawyer).post(`/clients/${client.id}/remind-payment`)).status).toBe(429);
+  expect(await models.Notification.count({ where: { userId: client.id, type: 'invoice', metadata: { by: lawyer.id, invoiceId: invoice } } })).toBe(1);
+  expect((await as(client).post(`/clients/${client.id}/remind-payment`)).status).toBe(403);
+});
+
+test('автоотчёт за прошлый месяц уходит клиенту один раз и только в первые дни месяца', async () => {
+  const { sendMonthlyReports } = require('../src/services/reminderService');
+  const id = await active();
+  await TimeEntry.create({ matterId: id, lawyerId: lawyer.id, startedAt: new Date('2031-04-12T08:00:00Z'), minutes: 60, note: 'Подал иск', manual: true });
+  const reports = () => models.Notification.findAll({ where: { userId: client.id, type: 'client_report' } });
+  expect(await sendMonthlyReports(new Date('2031-05-10T06:00:00Z'))).toBe(0); // десятое число: поздно
+  expect(await sendMonthlyReports(new Date('2031-06-01T06:00:00Z'))).toBe(0); // в мае работ не было
+  expect(await sendMonthlyReports(new Date('2031-05-01T06:00:00Z'))).toBe(1);
+  const [told] = await reports();
+  expect(told.metadata).toMatchObject({ auto: '2031-04', by: lawyer.id });
+  const stored = await models.Document.findByPk(told.metadata.documentId);
+  expect(stored).toMatchObject({ userId: client.id, type: 'PDF' });
+  require('fs').unlinkSync(stored.path);
+  expect(await models.Notification.count({ where: { userId: lawyer.id, type: 'client_report_sent' } })).toBe(1);
+  // План на следующий месяц: назначенная встреча попадает в отчёт за апрель
+  await Consultation.create({ clientId: client.id, lawyerId: lawyer.id, question: 'Подготовка к заседанию', specialization: 'labor', status: 'accepted', price: 100000, scheduledStartAt: new Date('2031-05-14T09:00:00Z') });
+  expect((await as(lawyer).get(`/clients/${client.id}/report?month=2031-04`)).body.period.plan).toMatchObject({ month: '2031-05', deadlines: [], meetings: ['2031-05-14T09:00:00.000Z'] });
+  // Юрист выключил автоотчёт: следующий месяц клиенту не уходит
+  await TimeEntry.create({ matterId: id, lawyerId: lawyer.id, startedAt: new Date('2031-05-12T08:00:00Z'), minutes: 30, note: 'Заседание', manual: true });
+  await LawyerProfile.update({ autoReports: false }, { where: { userId: lawyer.id } });
+  expect(await sendMonthlyReports(new Date('2031-06-01T06:00:00Z'))).toBe(0);
+  // Повтор на следующий день (и после перезапуска сервера) второй файл не шлёт
+  jest.resetModules();
+  expect(await require('../src/services/reminderService').sendMonthlyReports(new Date('2031-05-02T06:00:00Z'))).toBe(0);
+  expect((await reports()).length).toBe(1);
+});
+
+test('беседу с ИИ стирает только её хозяин; уведомление о счёте несёт сумму для кнопки «Оплатить»', async () => {
+  const { AIConversation, AIMessage } = models;
+  const talk = await AIConversation.create({ userId: client.id, title: 'Не платят зарплату' });
+  await AIMessage.create({ conversationId: talk.id, text: 'Что делать?', isUser: true });
+  const legalCase = await ClientCase.create({ clientId: client.id, title: 'Зарплата', description: 'Не платят два месяца', conversationId: talk.id });
+  const del = (user) => request(app).delete(`/api/client/ai-chat/conversations/${talk.id}`).set('Authorization', `Bearer ${tokenFor(user)}`);
+  expect((await del(stranger)).status).toBe(404);
+  expect(await AIMessage.count({ where: { conversationId: talk.id } })).toBe(1);
+  expect((await del(client)).status).toBe(200);
+  expect([await AIConversation.count({ where: { id: talk.id } }), await AIMessage.count({ where: { conversationId: talk.id } })]).toEqual([0, 0]);
+  expect((await legalCase.reload()).conversationId).toBeNull();
+  expect((await del(client)).status).toBe(404);
+  // «Удалить все»: стирает только свои беседы
+  await AIConversation.bulkCreate([{ userId: client.id, title: 'Первая' }, { userId: client.id, title: 'Вторая' }, { userId: stranger.id, title: 'Чужая' }]);
+  const all = (user) => request(app).delete('/api/client/ai-chat/conversations').set('Authorization', `Bearer ${tokenFor(user)}`);
+  expect((await all(client)).body).toEqual({ deleted: 2 });
+  expect([await AIConversation.count({ where: { userId: client.id } }), await AIConversation.count({ where: { userId: stranger.id } })]).toEqual([0, 1]);
+
+  const id = await active();
+  await work(id, 60);
+  const invoice = (await as(lawyer).post(`/${id}/invoices`)).body.id;
+  const note = await models.Notification.findOne({ where: { userId: client.id, type: 'invoice' } });
+  expect(note.metadata).toMatchObject({ invoiceId: invoice, pay: 200000 });
+  expect((await as(client).post(`/invoices/${invoice}/pay`)).body).toEqual({ paid: true });
+  expect((await note.reload()).metadata.pay).toBeUndefined();
+});
+
+test('предпросмотр автоотчёта, срок хранения бесед и «план видел»', async () => {
+  const { previewMonthlyReports, purgeOldChats } = require('../src/services/reminderService');
+  const { AIConversation, AIMessage, Notification, User } = models;
+  const id = await active();
+  await work(id, 45);
+  // Предпросмотр: кому и сколько уйдёт первого числа; с 28-го юрист получает одно уведомление
+  const preview = (await as(lawyer).get('/clients/auto-preview')).body;
+  expect(preview).toMatchObject({ on: true, clients: [{ id: client.id, minutes: 45 }] });
+  const d28 = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 28, 6));
+  const early = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 10, 6));
+  expect(await previewMonthlyReports(early)).toBe(0);
+  if (d28.getTime() >= Date.now() - 864e5 * 31) {
+    await TimeEntry.update({ startedAt: new Date(d28.getTime() - 864e5) }, { where: { matterId: id } });
+    expect([await previewMonthlyReports(d28), await previewMonthlyReports(d28)]).toEqual([1, 0]);
+  }
+  await LawyerProfile.update({ autoReports: false }, { where: { userId: lawyer.id } });
+  expect((await as(lawyer).get('/clients/auto-preview')).body).toMatchObject({ on: false, clients: [] });
+
+  // Срок хранения: принимается только 0/30/90; старая беседа стирается, свежая и привязанная к делу — нет
+  const settings = (body) => request(app).put('/api/users/settings').set('Authorization', `Bearer ${tokenFor(client)}`).send({ settings: body });
+  expect((await settings({ aiRetentionDays: 7 })).status).toBe(400);
+  expect((await settings({ aiRetentionDays: 30 })).status).toBe(200);
+  const [old, fresh, tied] = await AIConversation.bulkCreate([{ userId: client.id, title: 'Старая' }, { userId: client.id, title: 'Свежая' }, { userId: client.id, title: 'По делу' }]);
+  await AIMessage.bulkCreate([{ conversationId: old.id, text: 'Вопрос', isUser: true }, { conversationId: fresh.id, text: 'Вопрос', isUser: true }, { conversationId: tied.id, text: 'Вопрос', isUser: true }]);
+  await ClientCase.create({ clientId: client.id, title: 'Дело', description: 'Описание дела клиента', conversationId: tied.id });
+  const later = new Date(Date.now() + 40 * 864e5);
+  await AIMessage.create({ conversationId: fresh.id, text: 'Ещё вопрос', isUser: true, createdAt: new Date(later.getTime() - 864e5) });
+  // Предупреждение перед выбором срока: сейчас стирать нечего, а беседа месячной давности попала бы под 30 дней
+  const stale = (days) => request(app).get(`/api/client/ai-chat/stale?days=${days}`).set('Authorization', `Bearer ${tokenFor(client)}`);
+  expect((await stale(30)).body).toEqual({ count: 0 });
+  expect((await stale(7)).status).toBe(400);
+  expect((await require('../src/services/reminderService').staleChats(client.id, 30, later)).length).toBe(1);
+  expect(await purgeOldChats(later)).toBe(1);
+  expect((await AIConversation.findAll({ where: { userId: client.id } })).map((c) => c.title).sort()).toEqual(['По делу', 'Свежая']);
+  expect((await User.findByPk(stranger.id)).settings.aiRetentionDays).toBeUndefined();
+
+  // План: уведомление об отчёте несёт пункты плана, клиент отмечает один раз, юрист видит отметку в отчёте
+  await LawyerProfile.update({ autoReports: true }, { where: { userId: lawyer.id } });
+  const month = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 7);
+  const nextMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 10, 6));
+  await Consultation.create({ clientId: client.id, lawyerId: lawyer.id, question: 'Подготовка к заседанию', specialization: 'labor', status: 'accepted', price: 100000, scheduledStartAt: nextMonth });
+  const sent = (await as(lawyer).post(`/clients/${client.id}/report/send`, { month })).body;
+  require('fs').unlinkSync((await models.Document.findByPk(sent.documentId)).path);
+  const note = await Notification.findOne({ where: { userId: client.id, type: 'client_report' } });
+  expect(note.metadata.plan.items).toMatchObject([{ title: 'Встреча с юристом', at: nextMonth.toISOString() }]);
+  expect(note.metadata.chatId).toBeTruthy(); // для кнопки «Есть вопрос по плану»
+  expect((await as(stranger).post(`/plans/${note.id}/seen`)).status).toBe(404);
+  const first = (await as(client).post(`/plans/${note.id}/seen`)).body.seenAt;
+  expect((await as(client).post(`/plans/${note.id}/seen`)).body.seenAt).toBe(first);
+  expect(await Notification.count({ where: { userId: lawyer.id, type: 'client_plan_seen' } })).toBe(1);
+  const seenPlan = (await as(lawyer).get(`/clients/${client.id}/report?month=${month}`)).body.period.plan;
+  expect(seenPlan).toMatchObject({ seenAt: first, cant: [] });
+  // «Не смогу в этот день»: по конкретной встрече, один раз, юрист узнаёт
+  const meeting = note.metadata.plan.items[0].consultationId;
+  expect((await as(client).post(`/plans/${note.id}/cant`, { consultationId: consultation.id })).status).toBe(404); // встречи нет в плане
+  expect((await as(client).post(`/plans/${note.id}/cant`, { consultationId: meeting })).body).toEqual({ cant: true });
+  await as(client).post(`/plans/${note.id}/cant`, { consultationId: meeting });
+  expect(await Notification.count({ where: { userId: lawyer.id, type: 'client_cant' } })).toBe(1);
+  expect((await as(lawyer).get(`/clients/${client.id}/report?month=${month}`)).body.period.plan.cant).toEqual([meeting]);
+});
+
+test('запись, снятая с отчёта, не идёт в файл клиенту, но остаётся в деле и на экране юриста', async () => {
+  const id = await active();
+  await work(id, 60);
+  await work(id, 30);
+  const month = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 7);
+  const entry = (await one(lawyer)).entries[0];
+  expect((await as(client).post(`/${id}/entries/${entry.id}/report`, { off: true })).status).toBe(403);
+  expect((await as(lawyer).post(`/${id}/entries/${entry.id}/report`, { off: true, reason: 'internal' })).body).toEqual({ offReport: true, offReason: 'internal' });
+  const screen = (await as(lawyer).get(`/clients/${client.id}/report?month=${month}`)).body.period;
+  expect(screen.entries.map((e) => e.offReport).sort()).toEqual([false, true]);
+  expect(screen.entries.find((e) => e.offReport).offReason).toBe('internal');
+  const file = (await require('../src/services/matterService').reportFile(lawyer, client.id, month)).report.period;
+  expect(file.entries.length).toBe(1);
+  expect(file.minutes).toBe(90 - entry.minutes);
+  // Клиент видит запись в деле, но без пометки юриста
+  const mine = (await one(client)).entries;
+  expect(mine.length).toBe(2);
+  expect(mine.every((e) => !('offReport' in e) && !('offReason' in e))).toBe(true);
+});

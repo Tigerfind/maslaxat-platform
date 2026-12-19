@@ -15,7 +15,7 @@ import { axelionColors } from '../theme/axelionTheme';
  * Elegant, minimalist language selection
  */
 const LanguageSwitcher = ({ variant = 'dropdown', sx = {} }) => {
-  const { language, setLanguage, getAvailableLanguages, getCurrentLanguage } =
+  const { setLanguage, getAvailableLanguages, getCurrentLanguage } =
     useTranslation();
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
@@ -34,6 +34,7 @@ const LanguageSwitcher = ({ variant = 'dropdown', sx = {} }) => {
   };
 
   const currentLang = getCurrentLanguage();
+  const language = currentLang.code;
   const languages = getAvailableLanguages();
 
   // Button variant - three separate buttons
@@ -53,8 +54,8 @@ const LanguageSwitcher = ({ variant = 'dropdown', sx = {} }) => {
               borderRadius: '8px',
               fontSize: '0.75rem',
               fontWeight: 500,
-              letterSpacing: '0.05em',
-              textTransform: 'uppercase',
+              letterSpacing: 0,
+              textTransform: 'none',
               bgcolor: language === lang.code ? axelionColors.gold : 'transparent',
               borderColor: language === lang.code ? axelionColors.gold : axelionColors.borderLight,
               color: language === lang.code ? '#FFFFFF' : axelionColors.textSecondary,
@@ -65,7 +66,7 @@ const LanguageSwitcher = ({ variant = 'dropdown', sx = {} }) => {
               },
             }}
           >
-            {lang.flag} {lang.code.toUpperCase()}
+            {lang.flag} {(lang.short || lang.code).toUpperCase()}
           </Button>
         ))}
       </Box>
@@ -101,24 +102,21 @@ const LanguageSwitcher = ({ variant = 'dropdown', sx = {} }) => {
         onClick={handleClick}
         endIcon={<KeyboardArrowDown sx={{ fontSize: '1rem' }} />}
         sx={{
-          color: axelionColors.textPrimary,
-          backgroundColor: axelionColors.bgLight,
-          border: `1px solid ${axelionColors.borderLight}`,
+          color: 'var(--text)',
+          backgroundColor: 'var(--card-glass)',
+          border: '1px solid var(--border)',
           borderRadius: '10px',
           px: 1.75,
           py: 0.9,
           textTransform: 'none',
           fontWeight: 500,
-          '&:hover': {
-            backgroundColor: axelionColors.bgWarm,
-            borderColor: axelionColors.gold,
-          },
+          '&:hover': { backgroundColor: 'var(--nav-hover)', borderColor: 'var(--accent)' },
           ...sx,
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <LanguageOutlined sx={{ fontSize: 18, color: axelionColors.goldDark }} />
-          <Typography sx={{ fontWeight: 500, fontSize: '0.875rem' }}>
+          <LanguageOutlined sx={{ fontSize: 18, color: 'var(--accent-dark)' }} />
+          <Typography sx={{ fontWeight: 500, fontSize: '0.875rem', color: 'var(--text)' }}>
             {currentLang.nativeName}
           </Typography>
         </Box>
@@ -177,10 +175,10 @@ const LanguageSwitcher = ({ variant = 'dropdown', sx = {} }) => {
                   color: active ? axelionColors.gold : axelionColors.textMuted,
                   fontSize: '0.72rem',
                   fontWeight: 600,
-                  letterSpacing: '0.06em',
+                  letterSpacing: 0,
                 }}
               >
-                {lang.code.toUpperCase()}
+                {(lang.short || lang.code).toUpperCase()}
               </Typography>
             </MenuItem>
           );

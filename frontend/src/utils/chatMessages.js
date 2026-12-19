@@ -67,3 +67,10 @@ export const sendChatMessage = async ({ socket, api, consultationId, text, clien
   const response = await api.post(`/chat/${consultationId}/messages`, payload);
   return response.data;
 };
+
+// Первое сообщение собеседника в этой переписке: до него от него ничего не было.
+export const firstReply = (prev, message, myId) => {
+  const from = (m) => m?.senderId || m?.sender?.id;
+  const who = from(message);
+  return Boolean(who) && who !== myId && !prev.some((m) => from(m) === who);
+};

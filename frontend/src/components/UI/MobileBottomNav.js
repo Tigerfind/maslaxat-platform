@@ -17,6 +17,7 @@ import {
   ReceiptLong,
   EventNote,
   FolderShared,
+  AutoAwesome,
 } from '@mui/icons-material';
 import { useSelector } from 'react-redux';
 import { useTranslation } from '../../i18n';
@@ -35,13 +36,15 @@ const ICONS = {
   settings: Settings,
   messages: Forum,
   more: MoreHoriz,
+  ai: AutoAwesome,
 };
 
 const MORE_ITEMS = [
+  { path: '/cases', tKey: 'nav.cases', icon: FolderShared },
+  { path: '/my-lawyers', tKey: 'nav.myLawyers', icon: Gavel },
   { path: '/documents', tKey: 'nav.documents', icon: Description },
   { path: '/payments', tKey: 'nav.payments', icon: ReceiptLong },
   { path: '/deadlines', tKey: 'nav.deadlines', icon: EventNote },
-  { path: '/cases', tKey: 'nav.cases', icon: FolderShared },
   { path: '/profile', tKey: 'nav.profile', icon: Person },
 ];
 
@@ -108,7 +111,7 @@ const MobileBottomNav = () => {
               background: 'transparent',
               fontFamily: 'inherit',
               transition: 'all 0.2s ease',
-              '-webkit-tap-highlight-color': 'transparent',
+              WebkitTapHighlightColor: 'transparent',
             }}
           >
             <Icon
@@ -124,7 +127,7 @@ const MobileBottomNav = () => {
                 fontSize: '0.6rem',
                 fontWeight: active ? 600 : 400,
                 color: active ? 'var(--accent)' : 'var(--text3)',
-                letterSpacing: '0.02em',
+                letterSpacing: 0,
                 lineHeight: 1,
               }}
             >

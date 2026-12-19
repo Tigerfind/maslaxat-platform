@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -38,11 +38,29 @@ const components = {
   td: (props) => <td style={{ border: '1px solid var(--border)', padding: '6px 9px' }} {...props} />,
 };
 
-export default function MarkdownMessage({ text }) {
+// Номер статьи из «ст. 13», «ст.150», «статья 18»: по нему ярлык в тексте находит статью под ответом.
+export const lawNumber = (ref) => (String(ref || '').match(/ст(?:атья|атьи|атье|\.)\s*(\d+)/i) || [])[1] || null;
+
+// «ст. 13» в тексте становится ссылкой #law-13, но только для статей, текст которых у нас есть.
+export const markCites = (text, numbers) => (numbers.length
+  ? String(text).replace(/(?<![[\wа-яё])ст\.\s?(\d+)(?!\d)/gi, (hit, n) => (numbers.includes(n) ? `[${hit}](#law-${n})` : hit))
+  : String(text));
+
+/**
+ * cites — номера статей, чей текст показан под ответом; onCite(n) раскрывает нужную.
+ * Без них текст рендерится как раньше.
+ */
+export default function MarkdownMessage({ text, cites = [], onCite }) {
+  const withCites = useMemo(() => ({
+    ...components,
+    a: ({ href, children, ...props }) => (href?.startsWith('#law-') && onCite
+      ? <button type="button" className="law-cite" onClick={() => onCite(href.slice(5))}>{children}</button>
+      : components.a({ href, children, ...props })),
+  }), [onCite]);
   if (!text) return null;
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components} skipHtml>
-      {String(text)}
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={onCite ? withCites : components} skipHtml>
+      {onCite ? markCites(text, cites) : String(text)}
     </ReactMarkdown>
   );
 }

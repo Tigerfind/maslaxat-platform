@@ -18,19 +18,7 @@ const ConsultationTimeline = ({ consultation, status: legacyStatus, role = 'clie
   const status = presentation.status;
   const terminal = presentation.terminal || status === 'unknown';
 
-  if (terminal) {
-    return (
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 9, padding: '9px 12px', borderRadius: 10,
-        background: 'rgba(192,73,47,0.08)', border: '1px solid rgba(192,73,47,0.25)',
-      }}>
-        <span style={{ fontSize: 14 }}>×</span>
-        <span style={{ fontSize: 12.5, color: 'var(--text2)' }}>
-          {t(`consultations.${presentation.labelKey}`)}
-        </span>
-      </div>
-    );
-  }
+  if (terminal) return <p className="thread-stage-off">{t(`consultations.${presentation.labelKey}`)}</p>;
 
   const cur = presentation.step;
   const labels = {
@@ -47,34 +35,18 @@ const ConsultationTimeline = ({ consultation, status: legacyStatus, role = 'clie
     return t('timeline.hintDone');
   })();
 
+  // Нить идёт через четыре стадии: пройденное сплошной линией, вокруг текущей — петля
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center' }}>
-        {STEPS.map((s, i) => {
-          const done = i < cur;
-          const active = i === cur;
-          return (
-            <React.Fragment key={s}>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, minWidth: 0, width: '25%' }}>
-                <div style={{
-                  width: 20, height: 20, borderRadius: '50%', flexShrink: 0,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 10.5, fontWeight: 700, color: (done || active) ? '#fff' : 'var(--text3)',
-                  background: done ? 'var(--success, #6E9A5F)' : active ? 'linear-gradient(135deg,var(--accent),var(--accent-dark))' : 'var(--border)',
-                  boxShadow: active ? '0 0 0 4px rgba(184,149,110,0.16)' : 'none',
-                }}>{done ? '✓' : i + 1}</div>
-                <span style={{ fontSize: 10.5, fontWeight: active ? 600 : 400, color: active ? 'var(--text)' : 'var(--text3)', textAlign: 'center', overflowWrap: 'anywhere' }}>{labels[s]}</span>
-              </div>
-              {i < STEPS.length - 1 && (
-                <div style={{ flex: 1, height: 2, margin: '0 6px', marginBottom: 16, borderRadius: 2, background: i < cur ? 'var(--success, #6E9A5F)' : 'var(--border-strong)', transition: 'background .25s' }} />
-              )}
-            </React.Fragment>
-          );
-        })}
-      </div>
-      {hint && (
-        <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 8, textAlign: 'center' }}>{hint}</div>
-      )}
+      <ol className="thread-stages">
+        {STEPS.map((s, i) => (
+          <li key={s} className={i < cur ? 'done' : i === cur ? 'now' : undefined} aria-current={i === cur ? 'step' : undefined}>
+            {i === cur && <i aria-hidden="true" />}
+            <span>{labels[s]}</span>
+          </li>
+        ))}
+      </ol>
+      {hint && <p className="thread-stage-hint">{hint}</p>}
     </div>
   );
 };

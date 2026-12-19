@@ -7,6 +7,7 @@ const {
 } = require('../models');
 const { authenticate, authorize } = require('../middleware/auth');
 const policy = require('../services/consultationPolicy');
+const { caseSummary } = require('../services/caseAnalysisService');
 const { safeLawyer, safeConsultation, safePayment } = require('../services/clientCabinetSerializers');
 
 router.use(['/dashboard', '/lawyers/history', '/messages', '/cases', '/deadlines'], authenticate, authorize('client'));
@@ -14,7 +15,7 @@ router.use(['/dashboard', '/lawyers/history', '/messages', '/cases', '/deadlines
 const CASE_ACTIVE_STATUSES = CLIENT_CASE_STATUSES.filter((status) => !['resolved', 'closed', 'archived'].includes(status));
 const DEADLINE_STATUSES = ['pending', 'completed', 'cancelled'];
 const PRIORITIES = ['low', 'medium', 'high', 'critical'];
-const SOURCES = ['manual', 'consultation', 'document', 'ai'];
+const SOURCES = ['manual', 'consultation', 'document', 'ai', 'lawyer']; // lawyer — срок поставил юрист по открытому ему делу
 const CHANNELS = ['in_app', 'email', 'push', 'sms'];
 const PRESET_INTERVALS = { '24h': 1440, '1h': 60, '10m': 10 };
 const pageParams = (query, defaultLimit = 20) => ({
@@ -83,20 +84,22 @@ router.get('/dashboard', async (req, res, next) => {
       include: [lawyerInclude, { model: ConsultationMeeting, as: 'meeting', attributes: ['provider', 'status', 'scheduledAt', 'duration', 'startedAt', 'endedAt', 'lastSafeError'] }, { model: Payment, as: 'payments', attributes: ['id', 'status', 'refundStatus'], separate: true }],
       order: [[sequelize.literal(`CASE WHEN "Consultation"."status" = 'in_progress' THEN 0 ELSE 1 END`), 'ASC'], ['scheduledStartAt', 'ASC']],
     });
-    const [pendingPaymentsCount, activeCasesCount, unreadMessagesCount, upcomingDeadlines, recentDocuments, recentPayments, documentsAttentionCount, consultationsCount] = await Promise.all([
+    const [pendingPaymentsCount, activeCasesCount, unreadMessagesCount, upcomingDeadlines, recentDocuments, recentPayments, documentsAttentionCount, consultationsCount, recentEvents] = await Promise.all([
       Payment.count({ where: { userId: req.userId, status: 'pending' } }),
       ClientCase.count({ where: { clientId: req.userId, status: { [Op.in]: CASE_ACTIVE_STATUSES } } }),
       Message.count({ include: [{ model: Consultation, required: true, attributes: [], where: { clientId: req.userId } }], where: { senderId: { [Op.ne]: req.userId }, isRead: false } }),
-      CaseDeadline.findAll({ include: [{ model: ClientCase, as: 'clientCase', required: true, attributes: ['id', 'title'], where: { clientId: req.userId } }], where: { status: 'pending', dueAt: { [Op.gte]: now } }, order: [['dueAt', 'ASC']], limit: 5 }),
+      CaseDeadline.findAll({ include: [{ model: ClientCase, as: 'clientCase', required: true, attributes: ['id', 'title'], where: { clientId: req.userId } }, { model: DeadlineReminder, as: 'reminders', attributes: ['remindAt', 'state'] }], where: { status: 'pending', dueAt: { [Op.gte]: now } }, order: [['dueAt', 'ASC']], limit: 5 }),
       Document.findAll({ where: { userId: req.userId, archivedAt: null }, attributes: { exclude: ['path'] }, order: [['updatedAt', 'DESC']], limit: 5 }),
       Payment.findAll({ where: { userId: req.userId }, include: [{ model: Consultation, attributes: ['id', 'type', 'preferredDate', 'preferredTime'], include: [lawyerInclude] }], order: [['createdAt', 'DESC']], limit: 5 }),
       Document.count({ where: { userId: req.userId, archivedAt: null, status: { [Op.in]: ['issues', 'rejected'] } } }),
       Consultation.count({ where: { clientId: req.userId } }),
+      // Последние события по делам клиента: обзор показывает их на нити
+      CaseAuditEvent.findAll({ attributes: ['id', 'eventType', 'createdAt', 'clientCaseId'], include: [{ model: ClientCase, as: 'clientCase', required: true, attributes: ['id', 'title'], where: { clientId: req.userId } }], order: [['createdAt', 'DESC']], limit: 6 }),
     ]);
     res.json({
       nextConsultation: nextConsultationRow ? safeConsultation(nextConsultationRow, 'client', now) : null,
       pendingPaymentsCount, activeCasesCount, unreadMessagesCount, upcomingDeadlines,
-      recentDocuments, recentPayments: recentPayments.map(safePayment), documentsAttentionCount,
+      recentDocuments, recentPayments: recentPayments.map(safePayment), documentsAttentionCount, recentEvents,
       onboarding: { profile: Boolean(req.user.name && (req.user.email || req.user.phone)), document: recentDocuments.length > 0, consultation: consultationsCount > 0, email: Boolean(req.user.isVerified) },
     });
   } catch (error) { next(error); }
@@ -109,7 +112,7 @@ router.get('/lawyers/history', async (req, res, next) => {
     const replacements = { clientId: req.userId, limit, offset: (page - 1) * limit, search: `%${search.replace(/[\\%_]/g, '\\$&')}%` };
     const searchSql = search ? 'AND u.name ILIKE :search' : '';
     const [rows, countRows] = await Promise.all([
-      sequelize.query(`SELECT u.id, u.name, u.avatar, lp.professional_title, lp.specialization, lp.specializations, lp.rating, lp.reviews_count, lp.experience, lp.languages, lp.price, lp.is_available, MAX(c.updated_at) AS "lastConsultationAt", (ARRAY_AGG(c.type ORDER BY c.updated_at DESC))[1] AS "lastType", (ARRAY_AGG(c.specialization ORDER BY c.updated_at DESC))[1] AS "lastSpecialization" FROM consultations c JOIN users u ON u.id = c.lawyer_id LEFT JOIN lawyer_profiles lp ON lp.user_id = u.id WHERE c.client_id = :clientId ${searchSql} GROUP BY u.id, u.name, u.avatar, lp.professional_title, lp.specialization, lp.specializations, lp.rating, lp.reviews_count, lp.experience, lp.languages, lp.price, lp.is_available ORDER BY "lastConsultationAt" DESC LIMIT :limit OFFSET :offset`, { replacements, type: QueryTypes.SELECT }),
+      sequelize.query(`SELECT u.id, u.name, u.avatar, lp.professional_title, lp.specialization, lp.specializations, lp.rating, lp.reviews_count, lp.experience, lp.languages, lp.price, lp.is_available, lp.consultation_durations AS "consultationDurations", MAX(c.updated_at) AS "lastConsultationAt", (ARRAY_AGG(c.type ORDER BY c.updated_at DESC))[1] AS "lastType", (ARRAY_AGG(c.specialization ORDER BY c.updated_at DESC))[1] AS "lastSpecialization" FROM consultations c JOIN users u ON u.id = c.lawyer_id LEFT JOIN lawyer_profiles lp ON lp.user_id = u.id WHERE c.client_id = :clientId ${searchSql} GROUP BY u.id, u.name, u.avatar, lp.professional_title, lp.specialization, lp.specializations, lp.rating, lp.reviews_count, lp.experience, lp.languages, lp.price, lp.is_available, lp.consultation_durations ORDER BY "lastConsultationAt" DESC LIMIT :limit OFFSET :offset`, { replacements, type: QueryTypes.SELECT }),
       sequelize.query(`SELECT COUNT(DISTINCT c.lawyer_id)::int AS count FROM consultations c JOIN users u ON u.id = c.lawyer_id WHERE c.client_id = :clientId ${searchSql}`, { replacements, type: QueryTypes.SELECT }),
     ]);
     const total = Number(countRows[0]?.count) || 0;
@@ -141,12 +144,22 @@ router.get('/messages', async (req, res, next) => {
 router.post('/cases', async (req, res, next) => {
   try {
     const title = text(req.body.title, 200);
-    const description = text(req.body.description, 10000) || null;
+    let description = text(req.body.description, 10000) || null;
     const status = req.body.status || 'draft';
     if (!title) return res.status(400).json({ error: 'Название дела обязательно' });
+    // Досье из беседы с ИИ: дело привязывается к своей беседе, рассказом становятся вопросы человека
+    let conversationId = null;
+    if (req.body.conversationId) {
+      const { AIConversation, AIMessage } = require('../models');
+      const conversation = /^[0-9a-f-]{36}$/i.test(req.body.conversationId) && await AIConversation.findOne({ where: { id: req.body.conversationId, userId: req.userId } });
+      if (!conversation) return res.status(404).json({ error: 'Беседа не найдена' });
+      if (await ClientCase.findOne({ where: { conversationId: conversation.id }, attributes: ['id'] })) return res.status(409).json({ error: 'По этой беседе уже есть дело' });
+      conversationId = conversation.id;
+      if (!description) description = (await AIMessage.findAll({ where: { conversationId, isUser: true }, order: [['createdAt', 'ASC']], limit: 20 })).map((m) => m.text).join('\n\n').slice(0, 10000) || null;
+    }
     if (!CLIENT_CASE_STATUSES.includes(status) || status === 'archived') return res.status(400).json({ error: 'Некорректный статус дела' });
     const result = await sequelize.transaction(async (transaction) => {
-      const clientCase = await ClientCase.create({ clientId: req.userId, title, description, status }, { transaction });
+      const clientCase = await ClientCase.create({ clientId: req.userId, title, description, status, conversationId }, { transaction });
       await audit(clientCase.id, req.userId, 'case_created', { status }, transaction);
       return clientCase;
     });
@@ -171,7 +184,7 @@ router.get('/cases', async (req, res, next) => {
         CaseDeadline.findOne({ where: { clientCaseId: clientCase.id, status: 'pending' }, attributes: ['id', 'title', 'dueAt', 'timezone'], order: [['dueAt', 'ASC']] }),
         Consultation.findOne({ where: { clientCaseId: clientCase.id, clientId: req.userId }, include: [lawyerInclude], order: [['updatedAt', 'DESC']] }),
       ]);
-      return { ...clientCase.toJSON(), documentsCount, consultationsCount, nextDeadline, lawyer: lastConsultation?.lawyer ? safeLawyer(lastConsultation.lawyer) : null, lastActivityAt: lastConsultation?.updatedAt || clientCase.updatedAt };
+      return { ...clientCase.toJSON(), analysis: caseSummary(clientCase), documentsCount, consultationsCount, nextDeadline, lawyer: lastConsultation?.lawyer ? safeLawyer(lastConsultation.lawyer) : null, lastActivityAt: lastConsultation?.updatedAt || clientCase.updatedAt };
     }));
     const statusRows = await ClientCase.findAll({ where: { clientId: req.userId }, attributes: ['status', [sequelize.fn('COUNT', sequelize.col('id')), 'count']], group: ['status'], raw: true });
     const counts = Object.fromEntries(statusRows.map((item) => [item.status, Number(item.count)]));

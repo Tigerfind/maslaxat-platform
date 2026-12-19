@@ -16,7 +16,8 @@ const roleNav = {
   ],
 };
 
-for (const role of Object.keys(roleNav)) {
+// У клиента и юриста вместо панели командная строка (проверка ниже); панель с разделами осталась у администратора.
+for (const role of ['admin']) {
   test(`mobile ${role} shell has one role-aware bottom navigation`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, role);
@@ -59,11 +60,16 @@ test('fullscreen consultation routes do not mount mobile shell navigation', asyn
   await expect(page.getByTestId('mobile-bottom-nav')).toHaveCount(0);
 });
 
-test('client More menu exposes secondary cabinet destinations', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await login(page, 'client');
-  await page.getByTestId('mobile-bottom-nav').getByRole('button', { name: 'Ещё', exact: true }).click();
-  for (const label of ['Документы', 'Платежи', 'Сроки', 'Мои дела', 'Профиль']) {
-    await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible();
-  }
-});
+for (const [role, quick, target] of [['client', 'Сообщения', 'Документы'], ['lawyer', 'Дела и часы', 'Расписание']]) {
+  test(`mobile ${role} command line opens every cabinet destination`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await login(page, role);
+    const bar = page.getByTestId('mobile-bottom-nav');
+    await expect(bar).toHaveCount(1);
+    await expect(bar.getByRole('button', { name: quick, exact: true })).toBeVisible();
+    await bar.getByRole('button').first().click();
+    await page.getByRole('combobox').fill(target.slice(0, 4));
+    await page.getByRole('option', { name: target }).click();
+    await expect(page.getByRole('main', { name: target })).toBeVisible();
+  });
+}

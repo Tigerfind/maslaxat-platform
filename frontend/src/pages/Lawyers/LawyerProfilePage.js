@@ -24,6 +24,7 @@ import GlassShell from '../../components/GlassKit/GlassShell';
 import BookingModal from '../../components/BookingModal';
 import { SkeletonLine } from '../../components/UI/Skeleton';
 import { useTranslation } from '../../i18n';
+import Rule45 from '../../components/UI/Rule45';
 import './LawyerProfilePage.css';
 
 const REVIEW_PAGE_SIZE = 6;
@@ -78,6 +79,7 @@ const normalizeLawyer = (payload, fallbackName) => {
     zoomAvailable: profile.zoomAvailable === true,
     isAvailable: profile.isAvailable === true,
     verifiedDocumentTypes: Array.isArray(profile.verifiedDocumentTypes) ? profile.verifiedDocumentTypes : [],
+    outcomes: profile.outcomes?.total ? profile.outcomes : null,
     medianResponseMinutes: Number.isFinite(Number(profile.medianResponseMinutes)) ? Number(profile.medianResponseMinutes) : null,
     licenseNumber: profile.licenseNumber || '',
     licenseIssuer: profile.licenseIssuer || '',
@@ -308,7 +310,7 @@ const LawyerProfilePage = () => {
         <button type="button" className="lpv2-back" onClick={() => navigate('/lawyers')}>{t('lawyerProfile.backToCatalog')}</button>
 
         <section className="lpv2-card lpv2-hero" aria-labelledby="lawyer-profile-name">
-          <div className="lpv2-avatar" aria-hidden={!lawyer.avatar || avatarFailed}>
+          <div className="lpv2-avatar knot-frame" aria-hidden={!lawyer.avatar || avatarFailed}>
             <span>{initialsOf(lawyer.name)}</span>
             {lawyer.avatar && !avatarFailed && <img src={lawyer.avatar} alt={t('lawyerProfile.photoAlt').replace('{name}', lawyer.name)} decoding="async" fetchpriority="high" onError={() => setAvatarFailed(true)} />}
           </div>
@@ -331,6 +333,7 @@ const LawyerProfilePage = () => {
                 {lawyer.rating > 0 ? <><Rating value={lawyer.rating} precision={0.5} readOnly aria-hidden="true" /><strong>{lawyer.rating.toFixed(1)}</strong><span>{lawyer.reviewsCount} {t('lawyerProfile.reviewsCount')}</span></> : <span>{t('lawyerProfile.noRating')}</span>}
               </div>
               <span className="lpv2-stat"><strong>{lawyer.completedConsultations}</strong> {t('lawyerProfileV2.consultations')}</span>
+              {lawyer.outcomes && <span className="lpv2-stat"><strong>{lawyer.outcomes.total}</strong> {t('lawyerProfileV2.outcomes')}: {['won', 'partly', 'settled', 'lost', 'stopped'].filter((o) => lawyer.outcomes[o]).map((o) => `${t(`matters.outcome_${o}`).toLowerCase()} ${lawyer.outcomes[o]}`).join(', ')}</span>}
               {lawyer.medianResponseMinutes != null && <span className="lpv2-stat"><AccessTimeOutlined /><strong>~{Math.max(1, Math.ceil(lawyer.medianResponseMinutes / 60))}</strong> {t('lawyerProfileV2.hoursToReply')}</span>}
             </div>
             <div className="lpv2-actions">
@@ -355,6 +358,7 @@ const LawyerProfilePage = () => {
                 <section className="lpv2-card lpv2-section">
                   <h2>{t('lawyerProfile.aboutHeading')}</h2>
                   {lawyer.bio ? <><p className={`lpv2-bio ${expandedBio ? 'is-expanded' : ''}`}>{lawyer.bio}</p>{lawyer.bio.length > 320 && <button type="button" className="lpv2-text-btn" onClick={() => setExpandedBio((value) => !value)} aria-expanded={expandedBio}>{t(expandedBio ? 'lawyerProfileV2.collapse' : 'lawyerProfileV2.expand')}</button>}</> : <p className="lpv2-muted">{t('lawyerProfile.noBio')}</p>}
+                  <Rule45 style={{ marginTop: 28 }} />
                   <div className="lpv2-detail-grid">
                     {lawyer.specializations.length > 0 && <div><h3>{t('lawyerProfileV2.specializations')}</h3><div className="lpv2-chips">{lawyer.specializations.map((item) => <span key={item}>{item}</span>)}</div></div>}
                     {lawyer.languages.length > 0 && <div><h3>{t('lawyerProfile.languages')}</h3><p>{lawyer.languages.map((code) => langNames[code] || code).join(', ')}</p></div>}

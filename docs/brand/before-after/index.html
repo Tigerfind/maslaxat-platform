@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eMaslaXat: было и стало</title>
+<style>
+  :root { --bg: #F7F5F1; --card: #fff; --text: #1F1E1C; --text2: #5D5851; --line: #E6E1D9; --accent: #8A623C; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #171614; --card: #211F1D; --text: #F4F1EB; --text2: #B8B0A5; --line: rgba(255,255,255,.12); --accent: #C9A980; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 Inter, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 48px 24px 96px; }
+  h1 { font-size: 32px; line-height: 40px; font-weight: 600; margin: 0 0 8px; }
+  h2 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 56px 0 4px; }
+  p { margin: 0 0 16px; color: var(--text2); max-width: 720px; }
+  ul { margin: 0 0 16px; padding-left: 20px; color: var(--text2); max-width: 760px; }
+  li { margin-bottom: 4px; }
+  li b { color: var(--text); font-weight: 600; }
+  .cmp { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); user-select: none; touch-action: pan-y; }
+  .cmp img { display: block; width: 100%; height: auto; }
+  .cmp .before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; clip-path: inset(0 calc(100% - var(--x, 50%)) 0 0); }
+  .cmp .bar { position: absolute; top: 0; bottom: 0; left: var(--x, 50%); width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+  .cmp .tag { position: absolute; top: 12px; padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: 500; background: rgba(23,22,20,.78); color: #fff; pointer-events: none; }
+  .cmp .tag.l { left: 12px; } .cmp .tag.r { right: 12px; }
+  .cmp input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .cmp:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .narrow { max-width: 390px; }
+  .single { border: 1px solid var(--line); border-radius: 12px; display: block; width: 100%; }
+  .logo { background: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Было и стало</h1>
+  <p>Ведите ползунок по снимку: слева старый экран, справа новый. С клавиатуры работают стрелки. Снимки сделаны с одного и того же локального стенда 18 декабря 2026.</p>
+
+  <h2>Обзор клиента</h2>
+  <ul>
+    <li><b>Было:</b> четыре плитки с нулями, шесть кнопок капсом, пустая карточка на пол-экрана, сырые ключи <code>onboardingStatus.profile</code>.</li>
+    <li><b>Стало:</b> первым стоит поле «Опишите, что случилось», вопрос сразу уходит в AI-помощник. Нулевые показатели и выполненные шаги скрыты.</li>
+  </ul>
+  <div class="cmp"><img src="after/client-dashboard.png" alt="Обзор клиента, стало"><img class="before" src="before/client-dashboard.png" alt="Обзор клиента, было"><span class="bar"></span><span class="tag l">Было</span><span class="tag r">Стало</span><input type="range" min="0" max="100" value="50" aria-label="Граница между старым и новым снимком"></div>
+
+  <h2>Главная администратора</h2>
+  <ul>
+    <li><b>Было:</b> «Поддержка» в меню дважды, пункт «Управление пользователями» в две строки по центру, цветные плитки с иконками, график из чёрточек.</li>
+    <li><b>Стало:</b> меню разбито на группы с короткими названиями, плитки одного тона, вместо пустого графика сказано, что оплат не было.</li>
+  </ul>
+  <div class="cmp"><img src="after/admin-admin_dashboard.png" alt="Главная администратора, стало"><img class="before" src="before/admin-admin_dashboard.png" alt="Главная администратора, было"><span class="bar"></span><span class="tag l">Было</span><span class="tag r">Стало</span><input type="range" min="0" max="100" value="50" aria-label="Граница между старым и новым снимком"></div>
+
+  <h2>Аналитика юриста</h2>
+  <ul>
+    <li><b>Было:</b> цветное пятно за карточками, три полосы воронки трёх разных цветов, пустой график без шкалы.</li>
+    <li><b>Стало:</b> один акцент на то, что важно (завершённые), пустое состояние объясняет, когда появится доход.</li>
+  </ul>
+  <div class="cmp"><img src="after/lawyer-lawyer_analytics.png" alt="Аналитика юриста, стало"><img class="before" src="before/lawyer-lawyer_analytics.png" alt="Аналитика юриста, было"><span class="bar"></span><span class="tag l">Было</span><span class="tag r">Стало</span><input type="range" min="0" max="100" value="50" aria-label="Граница между старым и новым снимком"></div>
+
+  <h2>Лендинг</h2>
+  <ul>
+    <li><b>Было:</b> заголовок капсом с разрядкой, буква M в плитке, название MASLAXAT (в кабинете EMASLAXAT).</li>
+    <li><b>Стало:</b> обычный регистр, одно написание eMaslaXat везде. Текст и состав блоков не менялись.</li>
+  </ul>
+  <div class="cmp"><img src="after/public-landing.png" alt="Лендинг, стало"><img class="before" src="before/public-landing.png" alt="Лендинг, было"><span class="bar"></span><span class="tag l">Было</span><span class="tag r">Стало</span><input type="range" min="0" max="100" value="50" aria-label="Граница между старым и новым снимком"></div>
+
+  <h2>Страницы, которые не трогали руками</h2>
+  <p>Эти экраны изменились только за счёт общей оболочки и темы: сайдбар, шапка, фон, регистр, цвет акцента.</p>
+  <div class="cmp"><img src="after/client-documents.png" alt="Документы, стало"><img class="before" src="before/client-documents.png" alt="Документы, было"><span class="bar"></span><span class="tag l">Было</span><span class="tag r">Стало</span><input type="range" min="0" max="100" value="50" aria-label="Граница между старым и новым снимком"></div>
+  <p></p>
+  <div class="cmp"><img src="after/lawyer-lawyer_dashboard.png" alt="Главная юриста, стало"><img class="before" src="before/lawyer-lawyer_dashboard.png" alt="Главная юриста, было"><span class="bar"></span><span class="tag l">Было</span><span class="tag r">Стало</span><input type="range" min="0" max="100" value="50" aria-label="Граница между старым и новым снимком"></div>
+  <p></p>
+  <div class="cmp"><img src="after/admin-admin_users.png" alt="Пользователи, стало"><img class="before" src="before/admin-admin_users.png" alt="Пользователи, было"><span class="bar"></span><span class="tag l">Было</span><span class="tag r">Стало</span><input type="range" min="0" max="100" value="50" aria-label="Граница между старым и новым снимком"></div>
+
+  <h2>Изюминка: помета со статьёй закона</h2>
+  <ul>
+    <li><b>Было:</b> статья упомянута в тексте, а её текст лежит отдельным списком ниже, связь между ними человек ищет сам.</li>
+    <li><b>Стало:</b> «ст. 150» в ответе стала ярлыком. По нажатию под ответом раскрывается сама статья и подсвечивается; главный вывод один раз подчёркивается линией. Ярлык появляется только у статей, текст которых у нас есть.</li>
+  </ul>
+  <div class="cmp"><img src="after/cite.png" alt="Ответ ИИ с ярлыками статей, стало"><img class="before" src="before/cite.png" alt="Ответ ИИ, было"><span class="bar"></span><span class="tag l">Было</span><span class="tag r">Стало</span><input type="range" min="0" max="100" value="50" aria-label="Граница между старым и новым снимком"></div>
+
+  <h2>Телефон</h2>
+  <div class="cmp narrow"><img src="after/client-dashboard-mobile.png" alt="Обзор на телефоне, стало"><img class="before" src="before/client-dashboard-mobile.png" alt="Обзор на телефоне, было"><span class="bar"></span><span class="tag l">Было</span><span class="tag r">Стало</span><input type="range" min="0" max="100" value="50" aria-label="Граница между старым и новым снимком"></div>
+
+  <h2>Новый график, тёмная тема</h2>
+  <p>Курсор стоит на сентябре: число и подпись над графиком показывают выбранный месяц. Работает от наведения, касания и клавиши Tab.</p>
+  <img class="single" src="after/dark-admin.png" alt="График роста пользователей в тёмной теме">
+
+  <h2>Знак: «Двое» без арок</h2>
+  <p>Круглые арки читались как чужой знак, поэтому плечи стали прямыми. В работу взят вариант B.</p>
+  <img class="single logo" src="../logo-concepts/concepts-v6.png" alt="Три варианта знака без арок">
+
+  <h2>Знак: «Двое» и слово с X</h2>
+  <p>Буква m как два человека рядом: клиент и юрист. В слове eMaslaXat буква X собрана из двух половин, идущих навстречу. Слева вариант после правок, справа первый.</p>
+  <img class="single logo" src="../logo-concepts/concepts-v5.png" alt="Знак «Двое» после правок и слово eMaslaXat с собранной X">
+  <p></p>
+  <p>Четвёртый круг: «Двое», слово без знака, m без хвоста.</p>
+  <img class="single logo" src="../logo-concepts/concepts-v4.png" alt="Концепты H, W, G">
+  <p></p>
+  <p>Третий круг, отклонён: получились обычные значки интерфейса.</p>
+  <img class="single logo" src="../logo-concepts/concepts-v3.png" alt="Концепты D1, D2, E, F, G">
+
+  <h2>Знак: второй круг</h2>
+  <p>A2: половины X разведены по высоте, чтобы читались как вопрос и ответ. B2: буква m видна по силуэту, ножка уходит в хвост реплики. B3: те же плечи со стрельчатыми проёмами. В интерфейсе пока стоит только слово eMaslaXat.</p>
+  <img class="single logo" src="../logo-concepts/concepts-v2.png" alt="Доработанные концепты логотипа A2, B2, B3">
+  <p></p>
+  <p>Первый круг:</p>
+  <img class="single logo" src="../logo-concepts/concepts.png" alt="Первые три концепта логотипа">
+</main>
+<script>
+  document.querySelectorAll('.cmp').forEach((box) => {
+    const input = box.querySelector('input');
+    const set = () => box.style.setProperty('--x', input.value + '%');
+    input.addEventListener('input', set);
+    set();
+  });
+</script>
+</body>
+</html>

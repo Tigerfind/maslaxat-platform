@@ -94,9 +94,9 @@ const LoadingSpinner = ({ size = 'medium', fullScreen = false }) => {
           sx={{
             fontFamily: '"Inter", sans-serif',
             fontSize: '0.75rem',
-            fontWeight: 300,
-            letterSpacing: '0.2em',
-            textTransform: 'uppercase',
+            fontWeight: 400,
+            letterSpacing: 0,
+            textTransform: 'none',
             color: axelionColors.textMuted,
           }}
         >

@@ -86,7 +86,7 @@ const RatingDialog = ({ open, onClose, onSubmit, lawyerName }) => {
           <Close fontSize="small" />
         </IconButton>
 
-        <Typography id="consultation-rating-title" sx={{ color: '#FFFFFF', fontSize: '1.2rem', fontWeight: 600, letterSpacing: '0.01em' }}>
+        <Typography id="consultation-rating-title" sx={{ color: '#FFFFFF', fontSize: '1.2rem', fontWeight: 600, letterSpacing: 0 }}>
           {t('rating.title')}
         </Typography>
         {lawyerName && (

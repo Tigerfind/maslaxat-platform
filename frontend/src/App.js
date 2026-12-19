@@ -59,6 +59,14 @@ const AdminSupportPage = lazy(() => import('./pages/Admin/AdminSupportPage'));
 const AdminReviewsPage = lazy(() => import('./pages/Admin/AdminReviewsPage'));
 const AdminFinancePage = lazy(() => import('./pages/Admin/AdminFinancePage'));
 const AdminConsultationsPage = lazy(() => import('./pages/Admin/AdminConsultationsPage'));
+const LawyerMattersPage = lazy(() => import('./pages/Lawyer/LawyerMattersPage'));
+const CalcPage = lazy(() => import('./pages/Tools/CalcPage'));
+const ComparePage = lazy(() => import('./pages/Tools/ComparePage'));
+const LawyerDeadlinesPage = lazy(() => import('./pages/Lawyer/LawyerDeadlinesPage'));
+const LawyerCasePage = lazy(() => import('./pages/Lawyer/LawyerCasePage'));
+const LawyerClientPage = lazy(() => import('./pages/Lawyer/LawyerClientPage'));
+const LawyerClientsPage = lazy(() => import('./pages/Lawyer/LawyerClientsPage'));
+const InvoicePage = lazy(() => import('./pages/Payments/InvoicePage'));
 const PortfolioPage = lazy(() => import('./pages/Client/PortfolioPage'));
 const PaymentsPageGlass = lazy(() => import('./pages/Payments/PaymentsPageGlass'));
 const VerifyEmailPage = lazy(() => import('./pages/Auth/VerifyEmailPage'));
@@ -68,6 +76,7 @@ const MyLawyersPage = lazy(() => import('./pages/Client/MyLawyersPage'));
 const MessagesPage = lazy(() => import('./pages/Client/MessagesPage'));
 const DeadlinesPage = lazy(() => import('./pages/Client/DeadlinesPage'));
 const CasesPage = lazy(() => import('./pages/Client/CasesPage'));
+const DraftPage = lazy(() => import('./pages/Client/DraftPage'));
 const CaseDetailsPage = lazy(() => import('./pages/Client/CaseDetailsPage'));
 
 const theme = axelionTheme;
@@ -140,6 +149,8 @@ const AppContent = () => {
         <Route path="/forgot-password" element={!isAuthenticated ? <ForgotPasswordPage /> : <Navigate to="/dashboard" />} />
         <Route path="/reset-password" element={!isAuthenticated ? <ResetPasswordPage /> : <Navigate to="/dashboard" />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/calculator" element={<CalcPage role="guest" />} />
+        <Route path="/calculator/:court" element={<CalcPage role="guest" />} />
         <Route path="/terms" element={<LegalPage documentType="terms" />} />
         <Route path="/privacy" element={<LegalPage documentType="privacy" />} />
         <Route path="/refund-policy" element={<LegalPage documentType="refund" />} />
@@ -149,17 +160,21 @@ const AppContent = () => {
             <Layout />
           </ProtectedRoute>
         }>
-          <Route path="dashboard" element={<DashboardPageGlass />} />
+          {/* Черновик с главной: человек описал беду до входа и попадает сразу в форму дела */}
+          <Route path="dashboard" element={sessionStorage.getItem('caseDraft') ? <Navigate to="/cases" replace /> : <DashboardPageGlass />} />
           <Route path="ai-chat" element={<AIChatPageGlass />} />
           <Route path="consultations" element={<ConsultationsPageGlass />} />
           <Route path="consultations/:consultationId" element={<ConsultationDetailsPage />} />
           <Route path="lawyers" element={<LawyersPageGlass />} />
           <Route path="lawyers/:lawyerId" element={<LawyerProfilePage />} />
           <Route path="documents" element={<DocumentsPageGlass />} />
+          <Route path="draft" element={<DraftPage />} />
           <Route path="favorites" element={<Navigate to="/my-lawyers" replace />} />
           <Route path="my-lawyers" element={<MyLawyersPage />} />
           <Route path="messages" element={<MessagesPage />} />
           <Route path="deadlines" element={<DeadlinesPage />} />
+          <Route path="calc" element={<CalcPage />} />
+          <Route path="compare" element={<ComparePage />} />
           <Route path="cases" element={<CasesPage />} />
           <Route path="cases/:caseId" element={<CaseDetailsPage />} />
           <Route path="portfolio" element={<PortfolioPage />} />
@@ -206,6 +221,56 @@ const AppContent = () => {
         <Route path="/lawyer/consultations" element={
           <ProtectedRoute allowedRoles={['lawyer']}>
             <LawyerConsultationsPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/lawyer/ai" element={
+          <ProtectedRoute allowedRoles={['lawyer']}>
+            <AIChatPageGlass role="lawyer" />
+          </ProtectedRoute>
+        } />
+        <Route path="/lawyer/matters" element={
+          <ProtectedRoute allowedRoles={['lawyer']}>
+            <LawyerMattersPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/lawyer/deadlines" element={
+          <ProtectedRoute allowedRoles={['lawyer']}>
+            <LawyerDeadlinesPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/lawyer/templates" element={
+          <ProtectedRoute allowedRoles={['lawyer']}>
+            <DraftPage role="lawyer" />
+          </ProtectedRoute>
+        } />
+        <Route path="/lawyer/compare" element={
+          <ProtectedRoute allowedRoles={['lawyer']}>
+            <ComparePage role="lawyer" />
+          </ProtectedRoute>
+        } />
+        <Route path="/lawyer/calc" element={
+          <ProtectedRoute allowedRoles={['lawyer']}>
+            <CalcPage role="lawyer" />
+          </ProtectedRoute>
+        } />
+        <Route path="/lawyer/clients" element={
+          <ProtectedRoute allowedRoles={['lawyer']}>
+            <LawyerClientsPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/lawyer/clients/:id" element={
+          <ProtectedRoute allowedRoles={['lawyer']}>
+            <LawyerClientPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/lawyer/matters/:id/case" element={
+          <ProtectedRoute allowedRoles={['lawyer']}>
+            <LawyerCasePage />
+          </ProtectedRoute>
+        } />
+        <Route path="/invoices/:invoiceId" element={
+          <ProtectedRoute allowedRoles={['client', 'lawyer']}>
+            <InvoicePage />
           </ProtectedRoute>
         } />
         <Route path="/lawyer/schedule" element={

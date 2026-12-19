@@ -21,9 +21,10 @@ import pushService from '../../services/pushService';
 import TwoFactorSection from '../../components/Settings/TwoFactorSection';
 import ZoomConnectionSection from '../../components/Settings/ZoomConnectionSection';
 import { useTranslation } from '../../i18n';
-import GlassShell from '../../components/GlassKit/GlassShell';
+import GlassShell, { storedDark, themeKey } from '../../components/GlassKit/GlassShell';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import api from '../../services/api';
+import clientService from '../../services/clientService';
 import { getInstallEnvironment, requestInstallPrompt } from '../../utils/pwaInstall';
 
 /*
@@ -45,20 +46,17 @@ import { getInstallEnvironment, requestInstallPrompt } from '../../utils/pwaInst
 */
 
 const glassCard = {
-  background: 'var(--card-glass)',
-  backdropFilter: 'blur(24px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-  border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)',
-  borderRadius: 'var(--radius)',
+  background: 'transparent',
+  borderTop: '1px solid var(--border)',
+  borderRadius: 0,
   padding: 24,
 };
 
 const sectionTitle = {
   fontSize: 14,
   fontWeight: 600,
-  letterSpacing: '0.06em',
-  textTransform: 'uppercase',
+  letterSpacing: 0,
+  textTransform: 'none',
   color: 'var(--text)',
 };
 
@@ -82,31 +80,19 @@ const Toggle = ({ on, onClick, label }) => (
     onClick={onClick}
     aria-pressed={on}
     aria-label={label}
-    style={{
-      width: 46,
-      height: 26,
-      flexShrink: 0,
-      borderRadius: 13,
-      border: 'none',
-      cursor: 'pointer',
-      padding: 3,
-      background: on ? 'var(--accent)' : 'var(--border-strong)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: on ? 'flex-end' : 'flex-start',
-      transition: 'background 0.22s',
-    }}
+    // кнопка 46×44 прозрачная (зона нажатия), видимая дорожка 46×26 внутри неё
+    style={{ width: 46, height: 44, flexShrink: 0, border: 'none', cursor: 'pointer', padding: 0, background: 'none', display: 'flex', alignItems: 'center' }}
   >
-    <div
+    <span
       style={{
-        width: 20,
-        height: 20,
-        borderRadius: '50%',
-        background: '#FFFFFF',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.28)',
-        transition: 'all 0.22s',
+        width: 46, height: 26, boxSizing: 'border-box', borderRadius: 13, padding: 3,
+        background: on ? 'var(--accent)' : 'var(--border-strong)',
+        display: 'flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start',
+        transition: 'background 0.22s',
       }}
-    />
+    >
+      <span style={{ width: 20, height: 20, borderRadius: '50%', background: '#FFFFFF', boxShadow: '0 1px 3px rgba(0,0,0,0.28)' }} />
+    </span>
   </button>
 );
 
@@ -254,11 +240,11 @@ const SettingsPageGlass = () => {
   };
 
   // ── Тема: wired to the SAME mechanism as GlassShell's toggle ──
-  const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark');
+  const [dark, setDark] = useState(storedDark);
   const toggleDark = () =>
     setDark((prev) => {
       const next = !prev;
-      localStorage.setItem('theme', next ? 'dark' : 'light');
+      localStorage.setItem(themeKey(), next ? 'dark' : 'light');
       document.documentElement.setAttribute('data-theme', next ? 'dark' : 'light');
       return next;
     });
@@ -335,6 +321,31 @@ const SettingsPageGlass = () => {
     '& .MuiSlider-markLabel': { color: 'var(--text3)', fontSize: '0.72rem', fontWeight: 500 },
   };
 
+  const [wiping, setWiping] = useState(false);
+  // Срок хранения сохраняется сразу: это не вид экрана, а то, что произойдёт с данными
+  const keepChats = async (days) => {
+    const before = settings.aiRetentionDays || 0;
+    // Срок короче прежнего может стереть беседы сразу: сначала говорим сколько
+    if (days && (!before || days < before)) {
+      const count = await clientService.aiChat.staleCount(days).catch(() => null);
+      if (count === null) { toast.error(t('common.error')); return; }
+      if (count > 0 && !window.confirm(t('settings.aiKeepWarn', { count, n: days }))) return;
+    }
+    setSettings((prev) => ({ ...prev, aiRetentionDays: days }));
+    try {
+      await api.put('/users/settings', { settings: { aiRetentionDays: days } });
+      toast.success(t(days ? 'settings.aiKeepSaved' : 'settings.aiKeepSavedForever', { n: days }));
+    } catch (err) { setSettings((prev) => ({ ...prev, aiRetentionDays: before })); toast.error(err.response?.data?.error || t('common.error')); }
+  };
+  const wipeChats = async () => {
+    if (!window.confirm(t('settings.aiChatsConfirm'))) return;
+    setWiping(true);
+    try {
+      const { deleted } = await clientService.aiChat.deleteAllConversations();
+      toast.success(deleted ? t('settings.aiChatsDeleted', { n: deleted }) : t('settings.aiChatsNone'));
+    } catch (err) { toast.error(err.response?.data?.error || t('common.error')); } finally { setWiping(false); }
+  };
+
   return (
     <GlassShell active="/settings" title={t('settings.title')} subtitle={t('settings.subtitle')} role={role || 'client'}>
       <div style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -382,7 +393,7 @@ const SettingsPageGlass = () => {
             label={t('pwa.installTitle')}
             description={installEnvironment.installed ? t('pwa.installedStatus') : installEnvironment.iosSafari ? t('pwa.iosInstructions') : t('pwa.installMessage')}
             control={!installEnvironment.installed ? (
-              <button type="button" onClick={requestInstallPrompt} style={{ minHeight: 44, padding: '8px 14px', border: '1px solid var(--accent)', borderRadius: 10, background: 'transparent', color: 'var(--text)', fontFamily: 'inherit', cursor: 'pointer' }}>
+              <button type="button" onClick={requestInstallPrompt} style={{ minHeight: 44, padding: '8px 14px', border: '1px solid var(--accent)', borderRadius: 10, background: 'transparent', color: 'var(--text)', fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
                 {t('pwa.installAction')}
               </button>
             ) : null}
@@ -506,8 +517,24 @@ const SettingsPageGlass = () => {
             label={t('settings.dataSharing')}
             description={t('settings.dataSharingDesc')}
              control={<Toggle label={t('settings.dataSharing')} on={settings.dataSharing} onClick={() => handleToggle('dataSharing')} />}
-            last
+            last={(role || 'client') !== 'client'}
           />
+          {(role || 'client') === 'client' && <Row
+            label={t('settings.aiKeep')}
+            description={t('settings.aiKeepDesc')}
+            control={<select value={settings.aiRetentionDays || 0} onChange={(e) => keepChats(Number(e.target.value))} aria-label={t('settings.aiKeep')}
+              style={{ minHeight: 44, padding: '0 10px', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', background: 'var(--surface)', font: 'inherit', fontSize: 14, color: 'var(--text)' }}>
+              <option value={0}>{t('settings.aiKeepForever')}</option>
+              <option value={30}>{t('settings.aiKeepDays', { n: 30 })}</option>
+              <option value={90}>{t('settings.aiKeepDays', { n: 90 })}</option>
+            </select>}
+          />}
+          {(role || 'client') === 'client' && <Row
+            label={t('settings.aiChats')}
+            description={t('settings.aiChatsDesc')}
+            control={<button type="button" disabled={wiping} onClick={wipeChats} style={{ minHeight: 44, padding: '0 16px', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', background: 'none', font: 'inherit', fontSize: 14, color: 'var(--error)', cursor: 'pointer', whiteSpace: 'nowrap' }}>{t('settings.aiChatsDelete')}</button>}
+            last
+          />}
         </Section>
 
         {/* ── Язык интерфейса ── */}
@@ -623,7 +650,7 @@ const SettingsPageGlass = () => {
         </Section>
 
         {/* ── Действия: Сохранить / Сбросить ── */}
-        <div className="settings-save-bar" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <div className={hasChanges ? 'settings-save-bar dirty' : 'settings-save-bar'} style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={handleSaveSettings}
@@ -637,8 +664,8 @@ const SettingsPageGlass = () => {
               fontFamily: 'inherit',
               fontSize: 13,
               fontWeight: 500,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
+              letterSpacing: 0,
+              textTransform: 'none',
               color: '#FFFFFF',
               background: hasChanges
                 ? 'linear-gradient(135deg, var(--accent), var(--accent-dark))'
@@ -665,8 +692,8 @@ const SettingsPageGlass = () => {
               fontFamily: 'inherit',
               fontSize: 13,
               fontWeight: 500,
-              letterSpacing: '0.05em',
-              textTransform: 'uppercase',
+              letterSpacing: 0,
+              textTransform: 'none',
               transition: 'all 0.2s',
             }}
           >
@@ -706,8 +733,8 @@ const SettingsPageGlass = () => {
               fontFamily: 'inherit',
               fontSize: 13,
               fontWeight: 500,
-              letterSpacing: '0.05em',
-              textTransform: 'uppercase',
+              letterSpacing: 0,
+              textTransform: 'none',
               transition: 'all 0.2s',
             }}
           >
@@ -720,7 +747,7 @@ const SettingsPageGlass = () => {
           {t('settings.syncNote')}
         </div>
       </div>
-      <style>{`@media(max-width:600px){.settings-save-bar{position:sticky;bottom:calc(var(--mobile-bottom-nav-height,64px) + env(safe-area-inset-bottom));z-index:4;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;box-shadow:0 -8px 24px rgba(26,26,26,.1)}.settings-save-bar>button{flex:1 1 120px !important;min-width:0}.settings-save-bar+div{margin-bottom:8px}}`}</style>
+      <style>{`@media(max-width:600px){.settings-save-bar.dirty{position:sticky;bottom:calc(var(--mobile-bottom-nav-height,64px) + env(safe-area-inset-bottom));z-index:4;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;box-shadow:0 -8px 24px rgba(26,26,26,.1)}.settings-save-bar>button{flex:1 1 120px !important;min-width:0}.settings-save-bar+div{margin-bottom:8px}}`}</style>
 
       {/* ── Logout confirmation dialog ── */}
       <Dialog
@@ -736,7 +763,7 @@ const SettingsPageGlass = () => {
           },
         }}
       >
-        <DialogTitle sx={{ color: 'var(--text)', fontWeight: 500, letterSpacing: '0.02em' }}>
+        <DialogTitle sx={{ color: 'var(--text)', fontWeight: 500, letterSpacing: 0 }}>
           {t('settings.logoutConfirmTitle')}
         </DialogTitle>
         <DialogContent>
@@ -761,8 +788,8 @@ const SettingsPageGlass = () => {
               fontFamily: 'inherit',
               fontSize: 13,
               fontWeight: 500,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
+              textTransform: 'none',
+              letterSpacing: 0,
             }}
           >
             <CloseOutlined sx={{ fontSize: 17 }} /> {t('settings.cancel')}
@@ -783,8 +810,8 @@ const SettingsPageGlass = () => {
               fontFamily: 'inherit',
               fontSize: 13,
               fontWeight: 500,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
+              textTransform: 'none',
+              letterSpacing: 0,
             }}
           >
             <CheckOutlined sx={{ fontSize: 17 }} /> {t('settings.logoutBtn')}

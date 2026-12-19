@@ -2,10 +2,10 @@
 // через Promise.all. #4 требует Redis, которого в тестах нет → мокаем in-memory
 // клиент с атомарным incr/decr (jest однопоточный: тело incr атомарно на вызов).
 
-process.env.ANTHROPIC_API_KEY = 'test-anthropic-key';
-jest.mock('@anthropic-ai/sdk', () => jest.fn().mockImplementation(() => ({
-  messages: { create: jest.fn().mockResolvedValue({ content: [{ text: 'Проверенный тестовый ответ.\n[КАТЕГОРИЯ: Гражданское право]' }] }) },
-})));
+jest.mock('../src/services/legalAi', () => ({
+  ...jest.requireActual('../src/services/legalAi'),
+  ask: jest.fn().mockResolvedValue({ reply: 'Проверенный тестовый ответ.', category: 'Гражданское право', sources: [] }),
+}));
 
 const mockRedisStore = {};
 let mockRedisEnabled = true;
@@ -77,11 +77,12 @@ describe('#4 AI daily limit — reserve + refund', () => {
     expect(mockRedisStore[limitKey()]).toBe(3);
   });
 
-  test('без Redis → 503 (fail-closed)', async () => {
-    const client = await makeClient(`ai5_${Date.now()}@t.uz`);
+  test('без Redis лимит держит Postgres: 3 ответа, четвёртый → 429', async () => {
+    const token = tokenFor(await makeClient(`ai5_${Date.now()}@t.uz`));
     mockRedisEnabled = false;
-    const r = await send(tokenFor(client));
-    expect(r.status).toBe(503);
+    const codes = [];
+    for (let i = 0; i < 4; i += 1) codes.push((await send(token)).status);
+    expect(codes).toEqual([200, 200, 200, 429]);
   });
 });
 

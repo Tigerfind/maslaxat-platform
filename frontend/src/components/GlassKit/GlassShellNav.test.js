@@ -1,8 +1,8 @@
 import { NAV } from './GlassShell';
 
-test('client desktop navigation contains the eight cabinet destinations in order', () => {
+test('client desktop navigation contains the cabinet destinations in order', () => {
   expect(NAV.client.map((item) => item.key)).toEqual([
-    '/dashboard', '/consultations', '/my-lawyers', '/documents',
-    '/payments', '/messages', '/deadlines', '/cases',
+    '/dashboard', '/ai-chat', '/lawyers', '/cases', '/deadlines', '/documents', '/payments',
+    '/consultations', '/messages', '/my-lawyers', '/calc', '/compare',
   ]);
 });

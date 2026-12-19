@@ -1,0 +1,94 @@
+const { Subscription, sequelize } = require('../models');
+const { getRedis } = require('../config/redis');
+const logger = require('../config/logger');
+
+// Счётчик с интерфейсом Redis поверх таблицы ai_usage: атомарный upsert, как INCR.
+const bump = async (key, by) => {
+  const [[row]] = await sequelize.query(
+    `INSERT INTO ai_usage (key, count, created_at) VALUES (:key, GREATEST(:by, 0), now())
+     ON CONFLICT (key) DO UPDATE SET count = GREATEST(ai_usage.count + :by, 0) RETURNING count`,
+    { replacements: { key, by } },
+  );
+  return row.count;
+};
+const pgCounter = {
+  incr: (key) => bump(key, 1),
+  decr: (key) => bump(key, -1),
+  expire: () => sequelize.query("DELETE FROM ai_usage WHERE created_at < now() - interval '2 days'"),
+};
+
+// ─── Лимит ИИ по плану подписки ─────────────────────────────
+const PLAN_LIMITS = { free: 3, basic: Infinity, pro: Infinity };
+
+const checkAIRateLimit = async (req, res, next) => {
+  try {
+    // Определяем план пользователя
+    const subscription = await Subscription.findOne({ where: { userId: req.userId } });
+    const plan = subscription?.plan || 'free';
+    const now = new Date();
+
+    // BASIC/PRO — безлимит, если подписка активна
+    if (plan !== 'free') {
+      const isActive = !subscription.expiresAt || subscription.expiresAt > now;
+      if (isActive) {
+        req.subscriptionPlan = plan;
+        return next();
+      }
+      // Подписка истекла → откатываемся на free
+    }
+
+    // FREE: 3 запроса в день через Redis.
+    // Без Redis считаем в Postgres: лимит действует всегда, а ИИ не зависит от кэша.
+    const redis = getRedis() || pgCounter;
+
+    const today = new Date().toISOString().split('T')[0];
+    const key = `ai_limit:${req.userId}:${today}`;
+    const limit = PLAN_LIMITS.free;
+
+    // РЕЗЕРВИРОВАНИЕ (закрывает гонку): атомарно захватываем слот через INCR, а не
+    // read-then-increment. incr возвращает новое значение атомарно — конкурентные
+    // запросы получают разные n, лимит не пробить пачкой параллельных вызовов.
+    const n = await redis.incr(key);
+    // TTL ставим на ПЕРВОМ инкременте дня (ключ и так датирован — суточный сброс встроен
+    // в ключ, expire лишь GC). Идемпотентно перезаписывать не нужно.
+    if (n === 1) await redis.expire(key, 86400);
+
+    if (n > limit) {
+      // Превышение: сразу возвращаем слот (этот запрос его не займёт) и 429.
+      // Refund-on-finish на этой ветке НЕ вешаем — иначе двойной decr.
+      await redis.decr(key);
+      return res.status(429).json({
+        error: 'Достигнут дневной лимит AI запросов (3/день для бесплатного плана)',
+        limit,
+        used: limit,
+        resetAt: `${today}T23:59:59`,
+        upgradeTo: 'basic',
+      });
+    }
+
+    // Слот захвачен. ВОЗВРАТ на неуспехе (сохраняет UX «неуспех не сжигает лимит»):
+    // на любой не-2xx ответ — включая ошибку multer, который стоит в цепочке ПОСЛЕ
+    // этого гейта и не попадает в try/finally хендлера — возвращаем слот. res.on('finish')
+    // ловит любой финальный статус. Идемпотентный флаг — decr максимум один раз.
+    // Успешный ответ (в т.ч. fallback Claude, 200) слот ПОТРАЧИВАЕТ — как и раньше.
+    let refunded = false;
+    req.refundAI = () => {
+      if (refunded) return;
+      refunded = true;
+      redis.decr(key).catch(() => {});
+    };
+    res.on('finish', () => { if (res.statusCode >= 400) req.refundAI(); });
+
+    res.set('X-AI-Limit', limit);
+    res.set('X-AI-Remaining', Math.max(0, limit - n));
+    req.subscriptionPlan = 'free';
+    req.aiLimitKey = key;
+    next();
+  } catch (err) {
+    logger.error('AI rate limit check failed:', err.message);
+    // FAIL-CLOSED: при сбое лимитера не открываем платный Claude без учёта
+    return res.status(503).json({ error: 'Лимит временно недоступен, попробуйте позже' });
+  }
+};
+
+module.exports = { checkAIRateLimit };

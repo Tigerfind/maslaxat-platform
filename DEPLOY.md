@@ -10,7 +10,9 @@
 
 | Ключ (в `.env`) | Где получить | Без него |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | console.anthropic.com → API Keys | AI работает в фолбэк-режиме (шаблонные ответы по законам РУз), не реальный Claude |
+| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Наш шлюз на Mac Studio, те же, что у Farmonix (лучше отдельный ключ для maslaxat) | Если нет и `ANTHROPIC_API_KEY`, ИИ честно отвечает 503 |
+| `LEXBASE_URL`, `LEXBASE_API_KEY` | База законов на Mac Studio | Поиск статей идёт по локальной таблице `law_articles`, в production она пустая |
+| `ANTHROPIC_API_KEY` | Не обязателен: запасной путь, если `AI_*` не заданы. При нём в интерфейсе надо вернуть упоминание Anthropic (`cases.privacy`) | — |
 | `PAYME_KEY` + `PAYME_MERCHANT_ID` | merchant.payme.uz (регистрация мерчанта) | Реальная оплата отключена; в dev доступен тест-платёж (`/payments/simulate`) |
 | `SMTP_HOST/PORT/USER/PASS/FROM`, `EMAIL_OTP_SECRET` | Любой SMTP: Gmail App Password, SendGrid, Mailgun, Yandex 360; `openssl rand -hex 32` для OTP secret | Письма (сброс пароля, 6-значный код верификации) уходят только в тестовый Ethereal (dev), реальные юзеры их не получают |
 | `SMS_PROVIDER` + `ESKIZ_EMAIL/ESKIZ_PASSWORD` (или `PLAYMOBILE_*`) | Eskiz.uz (регистрация → API-пароль) или Play Mobile | Вход/регистрация по телефону: в dev код возвращается в ответе (`devCode`), в проде `phone/request` вернёт ошибку — реальная SMS не уходит |
@@ -55,7 +57,7 @@ cp .env.example .env
 
 Код уже написан так, что не нужно менять логику — только `.env`:
 
-- **AI**: как только задан `ANTHROPIC_API_KEY` — ответы идут через реальный Claude (иначе фолбэк).
+- **AI**: при `AI_*` отвечает модель на Mac Studio (чат около 45 с, документ 1–2 мин, разбор дела около 4 мин). Машина общая с Farmonix: наши запросы идут в полосе `inline`/`background` и уступают ему.
 - **Оплата подписок и консультаций**: при `PAYME_KEY` тест-платёж отключается, включается
   реальный Payme-webhook. В проде `/payments/simulate` и бесплатная активация подписок
   заблокированы (fail-closed).
@@ -123,9 +125,12 @@ Runtime runner не выполняет `down`. Если миграция не п
 если она прошла, но приложение нужно откатить, сначала оценить совместимость и использовать ручной,
 проверенный план восстановления. Не удалять записи `SequelizeMeta` и не откатывать DDL вслепую.
 
-Правовая база AI загружается отдельно только из разрешённой выгрузки:
-`npm run legal:import -- /path/corpus.json`. Формат и лицензионные ограничения описаны в
-`docs/LEGAL_KNOWLEDGE.md`. Пустой корпус не ломает чат, но AI не показывает подтверждённые источники.
+Правовая база и методики лежат в образе: `backend/api/data/laws.jsonl.gz` и `methods.jsonl.gz`.
+Сервер сам загружает их в таблицы `law_articles` и `law_methods` при старте, если файл новый.
+**До выпуска нужно письменное разрешение владельца lex.uz на эту копию** (`docs/LEGAL_KNOWLEDGE.md`).
+
+Новые миграции ИИ-разбора и почасовых дел: `20260920000000-add-case-ai-analysis.js`,
+`20260921000000-add-matters-billing.js`.
 
 Текущая обязательная миграция платежей создаёт уникальный индекс
 `payments_provider_transaction_id_unique`. Если в базе уже есть повторяющиеся Payme transaction ID,
@@ -206,7 +211,7 @@ Compose-сеть использует `api:3001` и `frontend:3000`; nginx-ко�
 - [ ] Backup восстановлен в отдельную disposable-БД; совпали число таблиц и ключевые row counts
 - [ ] `npm run db:migrate:runtime:check` завершается с кодом 0 и без pending
 - [ ] Регистрация + вход работают (JWT выдаётся)
-- [ ] AI-чат отвечает (реальный Claude, если ключ задан)
+- [ ] `/api/system/capabilities` → `ai:true, laws:true`; AI-чат отвечает, «Составить документ» отдаёт DOCX
 - [ ] Тест-оплата **недоступна** в проде (`/payments/simulate` → 403)
 - [ ] Письмо сброса пароля реально приходит на почту
 - [ ] Видеозвонок между двумя устройствами соединяется (нужен TURN)

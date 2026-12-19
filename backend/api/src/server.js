@@ -129,7 +129,9 @@ app.get('/api/health/ready', async (req, res) => {
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/system', require('./routes/system'));
 app.use('/api/users', require('./routes/users'));
+app.use('/api/client/cases', require('./routes/case-analysis'));
 app.use('/api/client', require('./routes/client-cabinet'));
+app.use('/api/laws', require('./routes/laws'));
 app.use('/api/client/users', require('./routes/users'));
 app.use('/api/lawyers', require('./routes/lawyers'));
 app.use('/api/consultations', require('./routes/consultations'));
@@ -151,6 +153,8 @@ app.use('/api/zoom', require('./routes/zoom'));
 app.use('/api/favorites', require('./routes/favorites'));
 app.use('/api/client/favorites', require('./routes/favorites'));
 app.use('/api/payments', require('./routes/payments'));
+app.use('/api/matters', require('./routes/matters'));
+app.use('/api/drafts', require('./routes/drafts'));
 app.use('/api/subscriptions', require('./routes/subscriptions'));
 app.use('/api/support', require('./routes/support'));
 app.use('/api/promo', require('./routes/promo'));
@@ -272,6 +276,9 @@ async function start() {
         port: PORT,
         env: process.env.NODE_ENV || 'development',
       });
+      // Законы и методики: грузятся один раз на новую версию файла, старт не задерживает
+      require('./services/lawBase').ensureLoaded().then(() => require('./services/methodBase').ensureLoaded())
+        .catch((e) => logger.error('Law base load failed', { message: e.message }));
       // Фоновая задача: напоминания за 1 час до консультации
       require('./services/reminderService').startReminderJob();
       // Фоновая задача: захват оплаты через 5 минут разговора (модель B)

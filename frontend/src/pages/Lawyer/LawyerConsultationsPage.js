@@ -25,9 +25,7 @@ import { useTranslation } from '../../i18n';
 */
 
 const glassCard = {
-  background: 'var(--card-glass)', backdropFilter: 'blur(24px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(180%)', border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)', borderRadius: 'var(--radius)',
+  background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0,
 };
 
 const initials = (n = '') => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '—';
@@ -242,13 +240,13 @@ const LawyerConsultationsPage = () => {
               const isVideo = c.consultationType === 'video';
               const sm = STATUS_META[c.status] || { label: c.status, c: 'var(--text3)', bg: 'var(--border)' };
               const busy = acting === c.id;
-              const secLabel = { fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 10 };
+              const secLabel = { fontSize: 11, fontWeight: 700, letterSpacing: 0, textTransform: 'none', color: 'var(--text3)', marginBottom: 10 };
               const sec = { padding: '16px 20px', borderTop: '1px solid var(--border)' };
               return (
-                <div key={c.id} style={{ ...glassCard, padding: 0, overflow: 'hidden' }}>
+                <details key={c.id} className="console-fold" open={['pending', 'accepted', 'in_progress'].includes(c.status)}>
                   {/* ── Хедер: клиент · статус · тип/дата · цена ── */}
-                  <div className="lawyer-consult-header" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '18px 20px', background: 'linear-gradient(180deg, rgba(184,149,110,0.09), transparent)' }}>
-                    <div style={{ width: 46, height: 46, flexShrink: 0, borderRadius: '50%', background: c.client?.avatar ? `center/cover url(${c.client.avatar})` : 'linear-gradient(135deg,#B8956E,#8B7355)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 15, fontWeight: 600 }}>
+                  <summary className="lawyer-consult-header" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '18px 20px' }}>
+                    <div style={{ width: 46, height: 46, flexShrink: 0, borderRadius: '50%', background: c.client?.avatar ? `center/cover url(${c.client.avatar})` : 'var(--nav-active)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-dark)', fontSize: 15, fontWeight: 600 }}>
                       {!c.client?.avatar && initials(c.client?.name)}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -270,7 +268,7 @@ const LawyerConsultationsPage = () => {
                     {c.price != null && (
                       <div style={{ fontSize: 16, fontWeight: 650, color: 'var(--text)', whiteSpace: 'nowrap' }}>{(c.price || 0).toLocaleString()} <span style={{ fontSize: 12, color: 'var(--text3)', fontWeight: 400 }}>{t('lawyerPanel.sum')}</span></div>
                     )}
-                  </div>
+                  </summary>
 
                   {/* ── Секция: Дело ── */}
                   <div style={sec}>
@@ -373,7 +371,7 @@ const LawyerConsultationsPage = () => {
                       </button>
                     )}
                   </div>
-                </div>
+                </details>
               );
             })}
           </div>

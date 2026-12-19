@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box,
   Grid,
@@ -20,6 +21,7 @@ import {
   DeleteOutlined,
   AutoAwesomeOutlined,
   CloseOutlined,
+  EditNote,
   GavelOutlined,
   WarningAmberOutlined,
   LightbulbOutlined,
@@ -50,12 +52,9 @@ import { DOCUMENT_ACCEPT, DOCUMENT_FORMAT_LABEL, DOCUMENT_MAX_BYTES, getPreviewK
 */
 
 const glassCard = {
-  background: 'var(--card-glass)',
-  backdropFilter: 'blur(24px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-  border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)',
-  borderRadius: 'var(--radius)',
+  background: 'transparent',
+  borderTop: '1px solid var(--border)',
+  borderRadius: 0,
 };
 
 const goldGradientBtn = {
@@ -64,8 +63,8 @@ const goldGradientBtn = {
   border: 'none',
   fontSize: 13,
   fontWeight: 500,
-  letterSpacing: '0.06em',
-  textTransform: 'uppercase',
+  letterSpacing: 0,
+  textTransform: 'none',
   borderRadius: 'var(--radius)',
   cursor: 'pointer',
   fontFamily: 'inherit',
@@ -104,6 +103,7 @@ const scoreColor = (score) =>
   score >= 80 ? 'var(--success)' : score >= 50 ? 'var(--warning)' : 'var(--error)';
 
 const DocumentsPageGlass = () => {
+  const navigate = useNavigate();
   const { t } = useTranslation();
   // State management
   const [documents, setDocuments] = useState([]);
@@ -114,6 +114,9 @@ const DocumentsPageGlass = () => {
   const [selectedFile, setSelectedFile] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [filterCategory, setFilterCategory] = useState(null); // null = все категории
+  const [fromLawyerOnly, setFromLawyerOnly] = useState(false);
+  const [fromLawyerCount, setFromLawyerCount] = useState(0);
+  const [categoryCounts, setCategoryCounts] = useState(null); // с сервера: по всем документам, не по странице
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -142,8 +145,10 @@ const DocumentsPageGlass = () => {
     try {
       setIsLoading(true);
       setLoadError(null);
-      const data = await clientService.documents.getDocuments({ page, limit: 12, search: search || undefined, category: filterCategory || undefined });
+      const data = await clientService.documents.getDocuments({ page, limit: 12, search: search || undefined, category: filterCategory || undefined, fromLawyer: fromLawyerOnly || undefined });
       setDocuments(data.documents || []);
+      setCategoryCounts(data.categoryCounts || null);
+      setFromLawyerCount(data.fromLawyerCount ?? (data.documents || []).filter((d) => d.fromLawyer).length);
       setTotalPages(data.totalPages || 1);
     } catch (error) {
       console.error('Error fetching documents:', error);
@@ -160,7 +165,7 @@ const DocumentsPageGlass = () => {
     return () => clearTimeout(timer);
     // Server-side list controls refresh independently from upload/delete actions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, filterCategory]);
+  }, [page, search, filterCategory, fromLawyerOnly]);
 
   const handleArchive = async (doc) => {
     try {
@@ -288,19 +293,19 @@ const DocumentsPageGlass = () => {
     }
   };
 
-  const handleAICheck = async (doc) => {
+  const handleAICheck = async (doc, side) => {
     try {
       setSelectedDocument(doc);
       setAiDialogOpen(true);
       setAiCheckLoading(true);
       setAiCheckResult(null);
 
-      const result = await clientService.documents.checkDocument(doc.id);
+      const result = await clientService.documents.checkDocument(doc.id, side);
       setAiCheckResult(result);
       fetchDocuments(); // status/score may update after analysis
     } catch (error) {
       console.error('Error checking document:', error);
-      showSnackbar(error.response?.data?.message || t('documents.analyzeError'), 'error');
+      showSnackbar(error.response?.data?.error || t('documents.analyzeError'), 'error');
       setAiDialogOpen(false);
     } finally {
       setAiCheckLoading(false);
@@ -397,7 +402,13 @@ const DocumentsPageGlass = () => {
         <label htmlFor="documents-search" style={{ display: 'block', fontSize: 12, color: 'var(--text3)', marginBottom: 6 }}>{t('common.search')}</label>
         <input id="documents-search" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} style={{ width: '100%', minHeight: 44, marginBottom: 16, padding: '10px 14px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface)', color: 'var(--text)' }} />
         {/* Upload CTA */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 22 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10, marginBottom: 22 }}>
+          <button
+            onClick={() => navigate('/draft')}
+            style={{ minHeight: 44, padding: '12px 22px', display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 12, border: '1px solid var(--accent)', background: 'transparent', color: 'var(--accent-dark)', font: 'inherit', fontSize: 14, cursor: 'pointer' }}
+          >
+            <EditNote sx={{ fontSize: 20 }} /> {t('draft.title')}
+          </button>
           <button
             onClick={() => setUploadDialogOpen(true)}
             style={{ ...goldGradientBtn, padding: '13px 24px', display: 'inline-flex', alignItems: 'center', gap: 8 }}
@@ -427,18 +438,18 @@ const DocumentsPageGlass = () => {
         )}
 
         {/* Фильтр по категориям (папкам) */}
-        {!isLoading && documents.length > 0 && (
+        {!isLoading && (documents.length > 0 || fromLawyerOnly) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
             {[{ v: null, k: 'catAll' }, ...DOC_CATEGORIES].map((cat) => {
-              const active = filterCategory === cat.v;
-              const count = cat.v === null
-                ? documents.length
-                : documents.filter((d) => ((d.category && d.category.trim()) || 'Другое') === cat.v).length;
+              const active = filterCategory === cat.v && !(cat.v === null && fromLawyerOnly);
+              const count = categoryCounts
+                ? (cat.v === null ? Object.values(categoryCounts).reduce((a, b) => a + b, 0) : categoryCounts[cat.v] || 0)
+                : cat.v === null ? documents.length : documents.filter((d) => ((d.category && d.category.trim()) || 'Другое') === cat.v).length;
               if (cat.v !== null && count === 0) return null; // прячем пустые категории
               return (
                 <button
                   key={cat.v || 'all'}
-                  onClick={() => setFilterCategory(cat.v)}
+                  onClick={() => { setFilterCategory(cat.v); if (cat.v === null) setFromLawyerOnly(false); }}
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 7, padding: '8px 15px', borderRadius: 20,
                     fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', transition: 'all .15s ease',
@@ -453,6 +464,13 @@ const DocumentsPageGlass = () => {
                 </button>
               );
             })}
+            {(fromLawyerOnly || fromLawyerCount > 0) && (
+              <button type="button" aria-pressed={fromLawyerOnly} onClick={() => { setFromLawyerOnly(!fromLawyerOnly); setPage(1); }}
+                style={{ padding: '8px 15px', borderRadius: 20, fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: fromLawyerOnly ? 'var(--accent)' : 'var(--card-glass)', color: fromLawyerOnly ? '#FFFFFF' : 'var(--text2)', border: `1px solid ${fromLawyerOnly ? 'var(--accent)' : 'var(--border)'}`, fontWeight: fromLawyerOnly ? 600 : 400 }}>
+                {t('documents.fromLawyerOnly')}
+                <span style={{ marginLeft: 7, fontSize: 11, opacity: 0.85, background: fromLawyerOnly ? 'rgba(255,255,255,0.22)' : 'var(--border)', padding: '1px 7px', borderRadius: 10 }}>{fromLawyerCount}</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -466,7 +484,7 @@ const DocumentsPageGlass = () => {
         ) : documents.length === 0 ? (
           <div style={{ ...glassCard, textAlign: 'center', padding: '64px 32px' }}>
             <DescriptionOutlined sx={{ fontSize: 72, color: 'var(--border-strong)', mb: 2 }} />
-            <div style={{ fontSize: 20, fontWeight: 300, letterSpacing: '0.04em', color: 'var(--text)', marginBottom: 8 }}>
+            <div style={{ fontSize: 20, fontWeight: 400, letterSpacing: 0, color: 'var(--text)', marginBottom: 8 }}>
               {t('documents.emptyTitle')}
             </div>
             <div style={{ fontSize: 14, color: 'var(--text3)', marginBottom: 24 }}>
@@ -480,7 +498,7 @@ const DocumentsPageGlass = () => {
             </button>
           </div>
         ) : (
-          <Grid container spacing={2.25}>
+          <Grid container spacing={2.25} className="on-thread">
             {documents
               .filter((doc) => !filterCategory || ((doc.category && doc.category.trim()) || 'Другое') === filterCategory)
               .map((doc) => {
@@ -501,14 +519,14 @@ const DocumentsPageGlass = () => {
                       >
                         <DescriptionOutlined sx={{ fontSize: 24 }} />
                       </div>
-                      <span
+                      {!doc.lawyerReport && <span
                         style={{
-                          fontSize: 11, letterSpacing: '0.05em', textTransform: 'uppercase',
+                          fontSize: 11, letterSpacing: 0, textTransform: 'none',
                           color: meta.color, background: meta.bg, padding: '5px 11px', borderRadius: 'var(--radius)',
                         }}
                       >
                         {t('documents.' + meta.key)}
-                      </span>
+                      </span>}
                     </div>
 
                     {/* Name */}
@@ -532,6 +550,7 @@ const DocumentsPageGlass = () => {
                         </span>
                       </div>
                     )}
+                    {doc.fromLawyer && <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--accent)' }}>{t('documents.fromLawyer', { name: doc.fromLawyer })}{doc.chatId && <> · <button type="button" className="thread-action" style={{ fontSize: 12.5, minHeight: 0, padding: 0 }} onClick={() => navigate(`/consultations/chat/${doc.chatId}`, { state: { draft: t('documents.askDraft', { name: doc.name.replace(/\.[a-z0-9]+$/i, '') }) } })}>{t('documents.askLawyer')}</button></>}</div>}
                     {(doc.case?.title || doc.caseTitle) && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text3)' }}>{t('cabinet.caseLabel')}: {doc.case?.title || doc.caseTitle}</div>}
 
                     {/* AI score */}
@@ -549,7 +568,8 @@ const DocumentsPageGlass = () => {
 
                     {/* Actions */}
                     <div className="document-card-actions" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: score !== null ? 18 : 'auto', paddingTop: score !== null ? 0 : 18 }}>
-                      <button
+                      {/* отчёт юриста проверять нечем и незачем */}
+                      {!doc.lawyerReport && <button
                         onClick={() => handleAICheck(doc)}
                         title={t('documents.aiAnalysis')}
                         style={{
@@ -559,7 +579,7 @@ const DocumentsPageGlass = () => {
                           // и общая высота 44 держат ряд ровным.
                           flex: 1, minWidth: 0, height: 44, background: 'var(--canvas)',
                           border: '1px solid var(--accent)', color: 'var(--text)',
-                          fontSize: 12.5, fontWeight: 600, letterSpacing: '0.03em',
+                          fontSize: 12.5, fontWeight: 600, letterSpacing: 0,
                           padding: '0 12px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit',
                           display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7,
                           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
@@ -567,7 +587,7 @@ const DocumentsPageGlass = () => {
                       >
                         <AutoAwesomeOutlined sx={{ fontSize: 16, flexShrink: 0 }} />
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('documents.aiAnalysisShort')}</span>
-                      </button>
+                      </button>}
                       <Tooltip title={t('documents.preview')}>
                         <button
                           type="button"
@@ -627,7 +647,7 @@ const DocumentsPageGlass = () => {
       >
         <DialogContent sx={{ p: '28px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-            <div style={{ fontSize: 18, fontWeight: 500, color: 'var(--text)', letterSpacing: '0.02em' }}>
+            <div style={{ fontSize: 18, fontWeight: 500, color: 'var(--text)', letterSpacing: 0 }}>
               {t('documents.uploadModalTitle')}
             </div>
             <button type="button" aria-label={t('common.close')} onClick={closeUploadDialog} style={{ background: 'transparent', border: 'none', color: 'var(--text3)', cursor: 'pointer', display: 'flex' }}>
@@ -636,7 +656,7 @@ const DocumentsPageGlass = () => {
           </div>
 
           {/* Category */}
-          <div style={{ fontSize: 12, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 12 }}>
+          <div style={{ fontSize: 12, letterSpacing: 0, textTransform: 'none', color: 'var(--text3)', marginBottom: 12 }}>
             {t('documents.docCategory')}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 24 }}>
@@ -695,11 +715,11 @@ const DocumentsPageGlass = () => {
           {/* Selected file with progress placeholder */}
           {selectedFile && (
             <>
-              <div style={{ fontSize: 12, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 12 }}>
+              <div style={{ fontSize: 12, letterSpacing: 0, textTransform: 'none', color: 'var(--text3)', marginBottom: 12 }}>
                 {t('documents.fileLabel')} (1)
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, ...glassCard, padding: '14px 16px', marginBottom: 24 }}>
-                <span style={{ width: 40, height: 40, borderRadius: 'var(--radius)', background: 'var(--accent-tint, rgba(184,149,110,0.16))', color: 'var(--accent)', fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <span style={{ width: 40, height: 40, borderRadius: 'var(--radius)', background: 'var(--accent-tint, rgba(184,149,110,0.16))', color: 'var(--accent)', fontSize: 11, fontWeight: 700, letterSpacing: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   {fileBadge(selectedFile.name)}
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -785,7 +805,7 @@ const DocumentsPageGlass = () => {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <AutoAwesomeOutlined sx={{ color: 'var(--accent)', fontSize: 26 }} />
-              <div style={{ fontSize: 18, fontWeight: 500, color: 'var(--text)', letterSpacing: '0.02em' }}>
+              <div style={{ fontSize: 18, fontWeight: 500, color: 'var(--text)', letterSpacing: 0 }}>
                 {t('documents.aiAnalysis')}
               </div>
             </div>
@@ -806,7 +826,7 @@ const DocumentsPageGlass = () => {
             <div className="ai-reveal">
               {/* Summary card */}
               <div style={{ ...glassCard, background: 'var(--canvas)', boxShadow: 'none', padding: 20, marginBottom: 20 }}>
-                <div style={{ fontSize: 11, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 8 }}>
+                <div style={{ fontSize: 11, letterSpacing: 0, textTransform: 'none', color: 'var(--text3)', marginBottom: 8 }}>
                   {aiCheckResult.documentType || t('documents.fileLabel')}
                 </div>
                 <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--text)', marginBottom: 12 }}>
@@ -825,6 +845,18 @@ const DocumentsPageGlass = () => {
                   )}
                 </div>
               </div>
+
+              {/* Проверка договора с позиции одной стороны */}
+              <form onSubmit={(e) => { e.preventDefault(); const side = new FormData(e.currentTarget).get('side').trim(); if (side) handleAICheck(selectedDocument, side); }}
+                style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10, marginBottom: 20 }}>
+                <label style={{ flex: '1 1 240px', minWidth: 0, fontSize: 13, color: 'var(--text2)' }}>
+                  {aiCheckResult.side ? t('cmp.sideChecked', { side: aiCheckResult.side }) : t('cmp.sideAsk')}
+                  <input name="side" list="doc-sides" maxLength={60} defaultValue={aiCheckResult.side || ''} placeholder={t('cmp.sideHint')}
+                    style={{ display: 'block', width: '100%', boxSizing: 'border-box', minHeight: 44, marginTop: 6, padding: '8px 12px', fontFamily: 'inherit', fontSize: 16, color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)' }} />
+                  <datalist id="doc-sides">{t('cmp.sideList').split(',').map((x) => <option key={x} value={x.trim()} />)}</datalist>
+                </label>
+                <button type="submit" style={{ minHeight: 44, padding: '8px 16px', fontFamily: 'inherit', fontSize: 14, color: 'var(--text)', background: 'transparent', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', cursor: 'pointer' }}>{t('cmp.sideRun')}</button>
+              </form>
 
               {/* Summary */}
               {aiCheckResult.summary && (
@@ -931,7 +963,7 @@ const DocumentsPageGlass = () => {
                 onClick={() => { if (previewDoc) handleDownload(previewDoc); }}
                 style={{
                   background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: '#FFFFFF', border: 'none',
-                  fontSize: 12, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', padding: '11px 22px',
+                  fontSize: 12, fontWeight: 600, letterSpacing: 0, textTransform: 'none', padding: '11px 22px',
                   borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8,
                 }}
               >

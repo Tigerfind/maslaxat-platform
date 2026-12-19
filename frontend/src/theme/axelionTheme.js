@@ -10,9 +10,9 @@ import { createTheme } from '@mui/material/styles';
 // AXELION Color Palette - extracted from brand guidelines
 export const axelionColors = {
   // Primary Gold/Bronze tones
-  gold: '#B8956E',
+  gold: '#8A623C',
   goldLight: '#C9A980',
-  goldDark: '#9A7B5A',
+  goldDark: '#6F4E32',
   goldMuted: '#D4C5B5',
 
   // Bronze/Tan variations
@@ -22,7 +22,7 @@ export const axelionColors = {
 
   // Background colors
   bgLight: '#FFFFFF',
-  bgCream: '#F5F1EB',
+  bgCream: '#F7F5F1',
   bgWarm: '#FAF8F5',
   bgBeige: '#E8DFD5',
   bgSand: '#D4C5B5',
@@ -35,13 +35,13 @@ export const axelionColors = {
   // Text colors
   textDark: '#1A1A1A',
   textPrimary: '#2D2D2D',
-  textSecondary: '#6B6B6B',
-  textMuted: '#9A9A9A',
+  textSecondary: '#5D5851',
+  textMuted: '#77716A',
   textLight: '#FFFFFF',
-  textGold: '#B8956E',
+  textGold: '#8A623C',
 
   // Borders
-  borderLight: '#E8E4DE',
+  borderLight: '#E6E1D9',
   borderMedium: '#D4C5B5',
   borderDark: '#3A3A3A',
 
@@ -56,8 +56,8 @@ export const axelionColors = {
   infoLight: '#E4EEF2',
 
   // Accent colors for UI elements
-  accent: '#B8956E',
-  accentHover: '#9A7B5A',
+  accent: '#8A623C',
+  accentHover: '#6F4E32',
   accentLight: 'rgba(184, 149, 110, 0.1)',
   accentMedium: 'rgba(184, 149, 110, 0.2)',
 };
@@ -111,92 +111,92 @@ export const axelionTheme = createTheme({
     // Brand heading - wide letter spacing like AXELION logo
     h1: {
       fontSize: '2.5rem',
-      fontWeight: 300,
-      letterSpacing: '0.2em',
+      fontWeight: 600,
+      letterSpacing: 0,
       lineHeight: 1.2,
       color: axelionColors.textDark,
-      textTransform: 'uppercase',
+      textTransform: 'none',
     },
     h2: {
       fontSize: '2rem',
-      fontWeight: 300,
-      letterSpacing: '0.15em',
+      fontWeight: 600,
+      letterSpacing: 0,
       lineHeight: 1.3,
       color: axelionColors.textDark,
-      textTransform: 'uppercase',
+      textTransform: 'none',
     },
     h3: {
       fontSize: '1.5rem',
-      fontWeight: 300,
-      letterSpacing: '0.1em',
+      fontWeight: 600,
+      letterSpacing: 0,
       lineHeight: 1.4,
       color: axelionColors.textDark,
     },
     h4: {
       fontSize: '1.25rem',
-      fontWeight: 400,
-      letterSpacing: '0.05em',
+      fontWeight: 600,
+      letterSpacing: 0,
       lineHeight: 1.5,
       color: axelionColors.textDark,
     },
     h5: {
       fontSize: '1.125rem',
-      fontWeight: 400,
-      letterSpacing: '0.03em',
+      fontWeight: 600,
+      letterSpacing: 0,
       lineHeight: 1.5,
       color: axelionColors.textDark,
     },
     h6: {
       fontSize: '1rem',
       fontWeight: 500,
-      letterSpacing: '0.02em',
+      letterSpacing: 0,
       lineHeight: 1.5,
       color: axelionColors.textDark,
     },
     subtitle1: {
       fontSize: '1rem',
-      fontWeight: 300,
-      letterSpacing: '0.05em',
+      fontWeight: 400,
+      letterSpacing: 0,
       color: axelionColors.textSecondary,
     },
     subtitle2: {
       fontSize: '0.875rem',
       fontWeight: 400,
-      letterSpacing: '0.03em',
+      letterSpacing: 0,
       color: axelionColors.textSecondary,
     },
     body1: {
       fontSize: '1rem',
       fontWeight: 400,
       lineHeight: 1.6,
-      letterSpacing: '0.01em',
+      letterSpacing: 0,
       color: axelionColors.textPrimary,
     },
     body2: {
       fontSize: '0.875rem',
       fontWeight: 400,
       lineHeight: 1.6,
-      letterSpacing: '0.01em',
+      letterSpacing: 0,
       color: axelionColors.textSecondary,
     },
     caption: {
       fontSize: '0.75rem',
       fontWeight: 400,
-      letterSpacing: '0.03em',
+      letterSpacing: 0,
       color: axelionColors.textMuted,
     },
     overline: {
       fontSize: '0.75rem',
       fontWeight: 500,
-      letterSpacing: '0.15em',
-      textTransform: 'uppercase',
+      letterSpacing: 0,
+      textTransform: 'none',
       color: axelionColors.gold,
     },
     button: {
       fontSize: '0.875rem',
       fontWeight: 500,
-      letterSpacing: '0.1em',
-      textTransform: 'uppercase',
+      letterSpacing: 0,
+      textTransform: 'none',
     },
   },
 
@@ -235,8 +235,8 @@ export const axelionTheme = createTheme({
           padding: '12px 32px',
           minHeight: 48,
           fontWeight: 500,
-          letterSpacing: '0.1em',
-          textTransform: 'uppercase',
+          letterSpacing: 0,
+          textTransform: 'none',
           boxShadow: 'none',
           transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
           '&:hover': {
@@ -320,10 +320,10 @@ export const axelionTheme = createTheme({
           '& .MuiInputBase-input': {
             padding: '14px 16px',
             fontSize: '0.9375rem',
-            letterSpacing: '0.01em',
+            letterSpacing: 0,
           },
           '& .MuiInputLabel-root': {
-            letterSpacing: '0.02em',
+            letterSpacing: 0,
             '&.Mui-focused': {
               color: axelionColors.gold,
             },
@@ -347,14 +347,14 @@ export const axelionTheme = createTheme({
           color: axelionColors.textSecondary,
           fontWeight: 500,
           fontSize: '0.75rem',
-          letterSpacing: '0.1em',
-          textTransform: 'uppercase',
+          letterSpacing: 0,
+          textTransform: 'none',
           borderBottom: `1px solid ${axelionColors.borderLight}`,
           padding: '16px',
         },
         body: {
           fontSize: '0.875rem',
-          letterSpacing: '0.01em',
+          letterSpacing: 0,
           borderBottom: `1px solid ${axelionColors.borderLight}`,
           padding: '16px',
         },
@@ -367,7 +367,7 @@ export const axelionTheme = createTheme({
           borderRadius: 2,
           fontWeight: 500,
           fontSize: '0.75rem',
-          letterSpacing: '0.05em',
+          letterSpacing: 0,
         },
         outlined: {
           borderColor: axelionColors.borderMedium,
@@ -428,8 +428,8 @@ export const axelionTheme = createTheme({
     MuiTab: {
       styleOverrides: {
         root: {
-          textTransform: 'uppercase',
-          letterSpacing: '0.1em',
+          textTransform: 'none',
+          letterSpacing: 0,
           fontWeight: 500,
           fontSize: '0.8125rem',
           minHeight: 48,
@@ -458,7 +458,7 @@ export const axelionTheme = createTheme({
         tooltip: {
           backgroundColor: axelionColors.textDark,
           fontSize: '0.75rem',
-          letterSpacing: '0.02em',
+          letterSpacing: 0,
           borderRadius: 2,
         },
       },
@@ -604,7 +604,7 @@ export const axelionTheme = createTheme({
       styleOverrides: {
         root: {
           fontSize: '0.875rem',
-          letterSpacing: '0.01em',
+          letterSpacing: 0,
           '&:hover': {
             backgroundColor: axelionColors.bgWarm,
           },
@@ -692,16 +692,16 @@ export const axelionStyles = {
   headerGold: {
     color: axelionColors.gold,
     fontSize: '1.5rem',
-    fontWeight: 300,
-    letterSpacing: '0.2em',
-    textTransform: 'uppercase',
+    fontWeight: 400,
+    letterSpacing: 0,
+    textTransform: 'none',
   },
 
   // Brand text style
   brandText: {
-    fontWeight: 300,
-    letterSpacing: '0.2em',
-    textTransform: 'uppercase',
+    fontWeight: 400,
+    letterSpacing: 0,
+    textTransform: 'none',
     color: axelionColors.textDark,
   },
 
@@ -712,7 +712,7 @@ export const axelionStyles = {
     borderRadius: '8px',
     padding: '14px 16px',
     fontSize: '0.9375rem',
-    letterSpacing: '0.01em',
+    letterSpacing: 0,
     outline: 'none',
     transition: 'border-color 0.3s ease',
     '&:focus': {
@@ -729,8 +729,8 @@ export const axelionStyles = {
     padding: '12px 32px',
     fontSize: '0.875rem',
     fontWeight: 500,
-    letterSpacing: '0.1em',
-    textTransform: 'uppercase',
+    letterSpacing: 0,
+    textTransform: 'none',
     cursor: 'pointer',
     transition: 'all 0.3s ease',
     '&:hover': {
@@ -747,8 +747,8 @@ export const axelionStyles = {
     padding: '12px 32px',
     fontSize: '0.875rem',
     fontWeight: 500,
-    letterSpacing: '0.1em',
-    textTransform: 'uppercase',
+    letterSpacing: 0,
+    textTransform: 'none',
     cursor: 'pointer',
     transition: 'all 0.3s ease',
     '&:hover': {
@@ -765,8 +765,8 @@ export const axelionStyles = {
     padding: '12px 32px',
     fontSize: '0.875rem',
     fontWeight: 500,
-    letterSpacing: '0.1em',
-    textTransform: 'uppercase',
+    letterSpacing: 0,
+    textTransform: 'none',
     cursor: 'pointer',
     transition: 'all 0.3s ease',
     '&:hover': {
@@ -795,8 +795,8 @@ export const axelionStyles = {
       color: c.color,
       fontSize: '0.75rem',
       fontWeight: 500,
-      letterSpacing: '0.05em',
-      textTransform: 'uppercase',
+      letterSpacing: 0,
+      textTransform: 'none',
     };
   },
 
@@ -831,10 +831,10 @@ export const axelionStyles = {
   // Logo style (A icon)
   logoIcon: {
     fontFamily: '"Inter", sans-serif',
-    fontWeight: 300,
+    fontWeight: 400,
     fontSize: '2rem',
     color: axelionColors.gold,
-    letterSpacing: '0.05em',
+    letterSpacing: 0,
   },
 
   // Navigation link
@@ -842,8 +842,8 @@ export const axelionStyles = {
     color: axelionColors.textSecondary,
     fontSize: '0.875rem',
     fontWeight: 500,
-    letterSpacing: '0.1em',
-    textTransform: 'uppercase',
+    letterSpacing: 0,
+    textTransform: 'none',
     textDecoration: 'none',
     transition: 'color 0.3s ease',
     '&:hover': {
@@ -877,8 +877,8 @@ export const axelionStyles = {
       color: axelionColors.textSecondary,
       fontWeight: 500,
       fontSize: '0.75rem',
-      letterSpacing: '0.1em',
-      textTransform: 'uppercase',
+      letterSpacing: 0,
+      textTransform: 'none',
       padding: '16px',
       borderBottom: `1px solid ${axelionColors.borderLight}`,
     },

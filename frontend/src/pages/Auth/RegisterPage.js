@@ -7,15 +7,16 @@ import {
   InputAdornment, IconButton, Card, Checkbox,
 } from '@mui/material';
 import {
-  Visibility, VisibilityOff, Person, Lock, Email, Gavel, ArrowBack,
-  ArrowForward, CheckCircle,
-} from '@mui/icons-material';
+  Visibility, VisibilityOff, Person, Lock, Email, ArrowBack,
+  ArrowForward, } from '@mui/icons-material';
 import { motion, AnimatePresence } from 'framer-motion';
 import { loginSuccess } from '../../store/slices/authSlice';
 import SocialLogin from '../../components/Auth/SocialLogin';
 import api from '../../services/api';
-import { axelionColors } from '../../theme/axelionTheme';
+import { tokenColors as axelionColors } from '../../theme/tokenColors';
+import useCabinetLook from '../../hooks/useCabinetLook';
 import { useTranslation } from '../../i18n';
+import Logo from '../../components/Brand/Logo';
 import { SPECIALIZATION_NAMES } from '../../constants/specializations';
 import { specLabel } from '../../utils/specLabel';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
@@ -41,6 +42,7 @@ const RegisterPage = () => {
   const [searchParams] = useSearchParams();
   const roleFromUrl = searchParams.get('role');
   const [role, setRole] = useState(roleFromUrl === 'lawyer' ? 'lawyer' : 'client');
+  useCabinetLook(role === 'lawyer'); // выбрал «Юрист» — регистрация становится «Пультом», как вход
   const [step, setStep] = useState(0);
   // Локальный сабмит-лоадер (НЕ глобальный auth.loading — тот разбирает роутер и ломает
   // navigate после регистрации; login полагается на редирект маршрута, а мы — на navigate).
@@ -150,34 +152,13 @@ const RegisterPage = () => {
   };
 
   // ── Шаг 1: выбор роли (карточки) ──
-  const RoleCard = ({ value, icon, title, desc }) => {
+  const RoleCard = ({ value, title, desc }) => {
     const active = role === value;
     return (
-      <Card
-        component="button"
-        type="button"
-        role="radio"
-        aria-checked={active}
-        disabled={submitting}
-        onClick={() => { setRole(value); setError(''); }}
-        sx={{
-          flex: 1, p: 2.5, cursor: 'pointer', textAlign: 'center', borderRadius: '12px', boxShadow: 'none', font: 'inherit',
-          border: `1.5px solid ${active ? axelionColors.gold : axelionColors.borderLight}`,
-          background: active ? `${axelionColors.gold}12` : axelionColors.bgLight,
-          transition: 'all .18s',
-          '&:hover': { borderColor: axelionColors.gold },
-        }}
-      >
-        <Box sx={{
-          width: 52, height: 52, borderRadius: '14px', mx: 'auto', mb: 1.5,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: active ? `linear-gradient(135deg, ${axelionColors.gold}, ${axelionColors.goldDark})` : `${axelionColors.gold}18`,
-          color: active ? '#fff' : axelionColors.goldDark,
-        }}>{icon}</Box>
-        <Typography sx={{ fontWeight: 600, fontSize: '0.98rem', color: axelionColors.textDark, mb: 0.5 }}>{title}</Typography>
-        <Typography sx={{ fontSize: '0.76rem', color: axelionColors.textMuted, lineHeight: 1.4 }}>{desc}</Typography>
-        {active && <CheckCircle sx={{ color: axelionColors.gold, fontSize: 20, mt: 1 }} />}
-      </Card>
+      <button type="button" role="radio" aria-checked={active} disabled={submitting} className="auth-role" onClick={() => { setRole(value); setError(''); }}>
+        <b>{title}</b>
+        <span>{desc}</span>
+      </button>
     );
   };
 
@@ -188,9 +169,9 @@ const RegisterPage = () => {
         <Box>
           <Typography sx={stepTitleSx}>{t('register.stepRoleTitle')}</Typography>
           <Typography sx={stepSubSx}>{t('register.stepRoleSub')}</Typography>
-           <Box role="radiogroup" aria-label={t('register.stepRoleTitle')} sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, mt: 2 }}>
-            <RoleCard value="client" icon={<Person />} title={t('register.roleClient')} desc={t('register.roleClientDesc')} />
-            <RoleCard value="lawyer" icon={<Gavel />} title={t('register.roleLawyer')} desc={t('register.roleLawyerDesc')} />
+           <Box role="radiogroup" aria-label={t('register.stepRoleTitle')} sx={{ mt: 2 }}>
+            <RoleCard value="client" title={t('register.roleClient')} desc={t('register.roleClientDesc')} />
+            <RoleCard value="lawyer" title={t('register.roleLawyer')} desc={t('register.roleLawyerDesc')} />
           </Box>
         </Box>
       );
@@ -280,7 +261,7 @@ const RegisterPage = () => {
                   cursor: 'pointer', px: 1.6, py: 0.9, borderRadius: '10px', fontSize: '0.83rem', fontWeight: on ? 600 : 400, fontFamily: 'inherit',
                   border: `1px solid ${on ? axelionColors.gold : axelionColors.borderLight}`,
                   background: on ? axelionColors.gold : axelionColors.bgLight,
-                  color: on ? '#fff' : axelionColors.textSecondary, transition: 'all .15s',
+                  color: on ? 'var(--on-accent, #fff)' : axelionColors.textSecondary, transition: 'all .15s',
                   '&:hover': { borderColor: axelionColors.gold },
                 }}>
                 {on && '✓ '}{specLabel(t, sp)}
@@ -288,7 +269,7 @@ const RegisterPage = () => {
             );
           })}
         </Box>
-        <Box sx={{ mt: 2.5, p: 2, bgcolor: axelionColors.bgCream, borderRadius: '8px', border: `1px solid ${axelionColors.borderLight}` }}>
+        <Box sx={{ mt: 2.5, p: 2, background: 'var(--shell-bg, var(--canvas))', borderRadius: '8px', border: `1px solid ${axelionColors.borderLight}` }}>
           <Typography sx={{ fontSize: '0.8rem', color: axelionColors.textSecondary }}>{t('register.lawyerNote')}</Typography>
         </Box>
       </Box>
@@ -296,33 +277,30 @@ const RegisterPage = () => {
   };
 
   return (
-    <Box sx={{ minHeight: '100vh', backgroundColor: axelionColors.bgCream, display: 'flex', alignItems: 'center', justifyContent: 'center', py: 4 }}>
+    <Box sx={{ minHeight: '100vh', background: 'var(--shell-bg, var(--canvas))', display: 'flex', alignItems: 'center', justifyContent: 'center', py: 4 }}>
+      <Box sx={{ position: 'fixed', top: 16, right: 16, zIndex: 5 }}><LanguageSwitcher variant="dropdown" /></Box>
       <Container maxWidth="sm">
-        <Card component="form" onSubmit={(event) => { event.preventDefault(); next(); }} noValidate sx={{ p: { xs: 2, sm: 5 }, boxShadow: '0 8px 40px rgba(26, 26, 26, 0.08)', border: `1px solid ${axelionColors.borderLight}`, borderRadius: '8px', backgroundColor: axelionColors.bgLight }}>
+        <Card component="form" onSubmit={(event) => { event.preventDefault(); next(); }} noValidate className="auth-sheet" sx={{ p: { xs: 2, sm: 5 } }}>
           {/* Logo */}
           <Box sx={{ textAlign: 'center', mb: 2.5, position: 'relative' }}>
-            <LanguageSwitcher variant="minimal" sx={{ position: 'absolute', right: 0, top: 0 }} />
-            <Typography sx={{ fontWeight: 300, fontSize: '2rem', letterSpacing: '0.3em', color: axelionColors.gold, mb: 0.5 }}>M</Typography>
-            <Typography sx={{ fontWeight: 300, fontSize: '1.1rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: axelionColors.textDark }}>{t('register.title')}</Typography>
+            
+            <Box component="a" href="/" aria-label="eMaslaXat" sx={{ display: 'inline-block', mb: 1.5 }}><Logo height={32} tile={role === 'lawyer'} /></Box>
+            <Typography sx={{ fontWeight: 400, fontSize: '1.1rem', letterSpacing: 0, textTransform: 'none', color: axelionColors.textDark }}>{t('register.title')}</Typography>
           </Box>
 
           {/* Step progress */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3, justifyContent: 'center' }}>
             {steps.map((s, i) => (
               <React.Fragment key={s}>
-                <Box sx={{
-                  width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '0.75rem', fontWeight: 600, transition: 'all .25s',
-                  background: i <= step ? `linear-gradient(135deg, ${axelionColors.gold}, ${axelionColors.goldDark})` : axelionColors.bgBeige,
-                  color: i <= step ? '#fff' : axelionColors.textMuted,
-                }}>{i < step ? '✓' : i + 1}</Box>
-                {i < steps.length - 1 && <Box sx={{ width: 34, height: 2, borderRadius: 1, background: i < step ? axelionColors.gold : axelionColors.borderLight, transition: 'background .25s' }} />}
+                {/* Шаги — ромбы на нити, как стадии в кабинете */}
+                <Box aria-hidden="true" sx={{ width: 11, height: 11, transform: 'rotate(45deg)', boxSizing: 'border-box', border: '1.5px solid var(--accent)', background: i <= step ? 'var(--accent)' : 'transparent', transition: 'background .25s' }} />
+                {i < steps.length - 1 && <Box sx={{ width: 40, height: '1.5px', background: i < step ? 'var(--accent)' : 'var(--border-strong)', transition: 'background .25s' }} />}
               </React.Fragment>
             ))}
           </Box>
 
           {error && (
-            <Alert severity="error" sx={{ mb: 2, borderRadius: '8px', backgroundColor: axelionColors.errorLight, border: `1px solid ${axelionColors.error}20` }}>{error}</Alert>
+            <Alert severity="error" sx={{ mb: 2, borderRadius: '8px', backgroundColor: axelionColors.errorLight, border: '1px solid var(--error)' }}>{error}</Alert>
           )}
 
           {/* Animated step body */}
@@ -342,17 +320,17 @@ const RegisterPage = () => {
               endIcon={!isLast && !submitting ? <ArrowForward /> : null}
               sx={{
                 background: `linear-gradient(135deg, ${axelionColors.gold} 0%, ${axelionColors.goldDark} 100%)`,
-                color: '#FFFFFF', py: 1.4, borderRadius: '8px', textTransform: 'uppercase', letterSpacing: '0.08em',
+                color: 'var(--on-accent, #fff)', py: 1.4, borderRadius: '8px', textTransform: 'none', letterSpacing: 0,
                 fontWeight: 500, fontSize: '0.82rem', boxShadow: 'none',
                 '&:hover': { background: `linear-gradient(135deg, ${axelionColors.goldDark} 0%, ${axelionColors.bronze} 100%)` },
                 '&.Mui-disabled': { backgroundColor: axelionColors.bgBeige, color: axelionColors.textMuted },
               }}>
-              {submitting ? <CircularProgress size={22} sx={{ color: '#FFFFFF' }} />
+              {submitting ? <CircularProgress size={22} sx={{ color: 'var(--on-accent, #fff)' }} />
                 : isLast ? (role === 'lawyer' ? t('register.submitLawyer') : t('register.submit')) : t('register.next')}
             </Button>
           </Box>
 
-          <Typography sx={{ textAlign: 'center', color: axelionColors.textMuted, fontSize: '0.7rem', letterSpacing: '0.05em', mt: 3.5 }}>{t('register.copyright')}</Typography>
+          <Typography sx={{ textAlign: 'center', color: axelionColors.textMuted, fontSize: '0.7rem', letterSpacing: 0, mt: 3.5 }}>{t('register.copyright')}</Typography>
         </Card>
       </Container>
     </Box>

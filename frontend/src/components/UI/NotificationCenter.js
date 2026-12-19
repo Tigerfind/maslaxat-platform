@@ -1,70 +1,28 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Box,
   IconButton,
   Badge,
-  Typography,
-  Button,
   ClickAwayListener,
   Popper,
-  Paper,
   Fade,
 } from '@mui/material';
-import {
-  Notifications,
-  NotificationsNone,
-  Circle,
-  Gavel,
-  CheckCircle,
-  VideoCall,
-  Star,
-  Close,
-  DoneAll,
-  AccessTime,
-  VerifiedUser,
-  DescriptionOutlined,
-  FactCheckOutlined,
-  AccountBalanceWalletOutlined,
-  SupportAgentOutlined,
-} from '@mui/icons-material';
+import { Notifications, NotificationsNone } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import io from 'socket.io-client';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
-import { axelionColors } from '../../theme/axelionTheme';
+import matterService from '../../services/matterService';
 import { useTranslation } from '../../i18n';
 
 // socket.io на корне хоста; VITE_API_URL в проде содержит /api — срезаем.
 const API_URL = (import.meta.env.VITE_API_URL || `${window.location.origin}/api`).replace(/\/api\/?$/, '');
 
-const NOTIFICATION_ICONS = {
-  consultation_request: <Gavel sx={{ fontSize: 20, color: axelionColors.gold }} />,
-  consultation_accepted: <CheckCircle sx={{ fontSize: 20, color: axelionColors.success }} />,
-  consultation_rejected: <Close sx={{ fontSize: 20, color: axelionColors.error }} />,
-  consultation_cancelled: <Close sx={{ fontSize: 20, color: axelionColors.error }} />,
-  consultation_started: <VideoCall sx={{ fontSize: 20, color: axelionColors.gold }} />,
-  consultation_completed: <CheckCircle sx={{ fontSize: 20, color: axelionColors.success }} />,
-  consultation_reminder: <AccessTime sx={{ fontSize: 20, color: axelionColors.gold }} />,
-  consultation_rescheduled: <AccessTime sx={{ fontSize: 20, color: axelionColors.gold }} />,
-  new_review: <Star sx={{ fontSize: 20, color: axelionColors.gold }} />,
-  new_message: <Gavel sx={{ fontSize: 20, color: axelionColors.gold }} />,
-  // Модерация юриста: результат проверки (юристу) и заявка на проверку (админу)
-  verification: <VerifiedUser sx={{ fontSize: 20, color: axelionColors.success }} />,
-  verification_request: <FactCheckOutlined sx={{ fontSize: 20, color: axelionColors.gold }} />,
-  // Новый документ по делу (другой стороне консультации)
-  case_document: <DescriptionOutlined sx={{ fontSize: 20, color: axelionColors.gold }} />,
-  // Итог обработки заявки на вывод (юристу)
-  withdrawal: <AccountBalanceWalletOutlined sx={{ fontSize: 20, color: axelionColors.gold }} />,
-  // Поддержка: ответ админа (клиенту) и новое обращение (админу)
-  support_reply: <SupportAgentOutlined sx={{ fontSize: 20, color: axelionColors.gold }} />,
-  support_ticket: <SupportAgentOutlined sx={{ fontSize: 20, color: axelionColors.gold }} />,
-};
-
 const NotificationCenter = ({ sx = {} }) => {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const authToken = useSelector((s) => s.auth.token);
+  const role = useSelector((s) => s.auth.role);
   const anchorRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -126,6 +84,43 @@ const NotificationCenter = ({ sx = {} }) => {
 
   const handleClose = () => setOpen(false);
 
+  // «План видел»: клиент отмечает прямо под уведомлением об отчёте, юрист получает ответ
+  const seePlan = async (notif) => {
+    setPaying(notif.id);
+    try {
+      const { seenAt } = await matterService.planSeen(notif.id);
+      setNotifications((list) => list.map((n) => (n.id === notif.id ? { ...n, isRead: true, metadata: { ...n.metadata, planSeenAt: seenAt } } : n)));
+      if (!notif.isRead) handleMarkRead(notif.id);
+    } catch (err) { toast.error(err.response?.data?.error || t('common.error')); } finally { setPaying(null); }
+  };
+  // «Не смогу в этот день»: ответ по одной встрече из плана, перенос остаётся за юристом
+  const cantCome = async (notif, item) => {
+    setPaying(notif.id);
+    try {
+      await matterService.planCant(notif.id, item.consultationId);
+      setNotifications((list) => list.map((n) => (n.id === notif.id ? { ...n, metadata: { ...n.metadata, plan: { ...n.metadata.plan, items: n.metadata.plan.items.map((i) => (i.consultationId === item.consultationId ? { ...i, cant: true } : i)) } } } : n)));
+      toast.success(t('notif.cantSent'));
+    } catch (err) { toast.error(err.response?.data?.error || t('common.error')); } finally { setPaying(null); }
+  };
+  const shortDay = (value) => new Date(value).toLocaleDateString(language === 'en' ? 'en-US' : 'ru-RU', { day: 'numeric', month: 'short' });
+
+  const [paying, setPaying] = useState(null);
+  // Оплата прямо из уведомления: тот же вызов, что кнопка на странице счёта
+  const payFrom = async (notif) => {
+    setPaying(notif.id);
+    try {
+      const result = await matterService.invoiceAct(notif.metadata.invoiceId, 'pay');
+      if (result.checkoutUrl) { window.location.assign(result.checkoutUrl); return; }
+      if (!notif.isRead) handleMarkRead(notif.id);
+      toast.success(t('notif.paid'));
+      setNotifications((list) => list.map((n) => (n.metadata?.invoiceId === notif.metadata.invoiceId ? { ...n, metadata: { ...n.metadata, pay: 0 } } : n)));
+    } catch (err) {
+      // Счёт уже оплачен или оспорен: показываем сам счёт, там видно, что с ним
+      toast.info(err.response?.data?.error || t('common.error'));
+      openNotification(notif);
+    } finally { setPaying(null); }
+  };
+
   const openNotification = (notif) => {
     if (!notif.isRead) handleMarkRead(notif.id);
     handleClose();
@@ -137,6 +132,19 @@ const NotificationCenter = ({ sx = {} }) => {
     if (notif.type === 'verification') { navigate('/lawyer/profile/edit'); return; }
     if (notif.type === 'case_document' && metadata.consultationId) {
       navigate(`/consultations/chat/${metadata.consultationId}`);
+      return;
+    }
+    if (notif.type === 'case_analyzed') { navigate(`/cases/${metadata.caseId}`); return; }
+    if (notif.type === 'invoice') { navigate(`/invoices/${metadata.invoiceId}`); return; }
+    if (notif.type === 'sheet_request') { navigate('/draft'); return; }
+    if (notif.type === 'client_report') { navigate('/documents'); return; }
+    if (notif.type === 'client_report_sent' || notif.type === 'client_report_preview') { navigate('/lawyer/clients'); return; }
+    if (notif.type === 'client_cant') { navigate('/lawyer/consultations'); return; }
+    if (notif.type === 'client_plan_seen') { navigate(`/lawyer/clients/${metadata.clientId}?month=${metadata.month}`); return; }
+    if (notif.type === 'sheet_filled') { navigate('/lawyer/templates'); return; }
+    if (notif.type.startsWith('matter_')) {
+      const clientPath = metadata.caseId ? `/cases/${metadata.caseId}` : '/payments';
+      navigate(role === 'lawyer' ? '/lawyer/matters' : clientPath);
       return;
     }
     if (notif.type === 'case_deadline') {
@@ -188,15 +196,11 @@ const NotificationCenter = ({ sx = {} }) => {
         aria-expanded={open}
         aria-controls={open ? 'notification-panel' : undefined}
         sx={{
-          backgroundColor: axelionColors.bgLight,
-          border: `1px solid ${axelionColors.borderLight}`,
+          backgroundColor: 'var(--card-glass)',
+          border: '1px solid var(--border)',
           borderRadius: '8px',
-          color: axelionColors.textSecondary,
-          '&:hover': {
-            backgroundColor: axelionColors.bgWarm,
-            borderColor: axelionColors.gold,
-            color: axelionColors.gold,
-          },
+          color: 'var(--text2)',
+          '&:hover': { backgroundColor: 'var(--nav-hover)', borderColor: 'var(--accent)', color: 'var(--accent-dark)' },
           ...sx,
         }}
       >
@@ -204,8 +208,8 @@ const NotificationCenter = ({ sx = {} }) => {
           badgeContent={unreadCount}
           sx={{
             '& .MuiBadge-badge': {
-              backgroundColor: axelionColors.gold,
-              color: '#FFFFFF',
+              backgroundColor: 'var(--accent)',
+              color: 'var(--on-accent, #fff)',
               fontSize: '0.65rem',
             },
           }}
@@ -227,110 +231,67 @@ const NotificationCenter = ({ sx = {} }) => {
       >
         {({ TransitionProps }) => (
           <Fade {...TransitionProps} timeout={200}>
-            <Paper
+            <div
               id="notification-panel"
               role="region"
               aria-label={t('notif.title')}
-              sx={{
-                mt: 1,
+              className="notif-panel"
+              style={{
+                marginTop: 8,
                 width: 'min(380px, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px))',
-                maxWidth: 'calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px)',
                 maxHeight: 'min(480px, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 80px))',
-                borderRadius: '12px',
-                border: `1px solid ${axelionColors.borderLight}`,
-                boxShadow: '0 12px 40px rgba(26,26,26,0.12)',
-                overflow: 'hidden',
               }}
             >
               <ClickAwayListener onClickAway={handleClose}>
-                <Box>
-                  {/* Header */}
-                  <Box sx={{
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                    p: 2, borderBottom: `1px solid ${axelionColors.borderLight}`,
-                  }}>
-                    <Typography sx={{ fontWeight: 600, fontSize: '0.95rem', color: axelionColors.textDark }}>
-                      {t('notif.title')}
-                    </Typography>
-                    {unreadCount > 0 && (
-                      <Button
-                        size="small"
-                        startIcon={<DoneAll sx={{ fontSize: 16 }} />}
-                        onClick={handleMarkAllRead}
-                        sx={{
-                          color: axelionColors.gold,
-                          textTransform: 'none',
-                          fontSize: '0.75rem',
-                          '&:hover': { bgcolor: axelionColors.accentLight },
-                        }}
-                      >
-                        {t('notif.markAll')}
-                      </Button>
+                <div>
+                  <div className="notif-head">
+                    <span>{t('notif.title')}</span>
+                    {unreadCount > 0 && <button type="button" className="notif-all" onClick={handleMarkAllRead}>{t('notif.markAll')}</button>}
+                  </div>
+                  <div className="notif-list" style={{ maxHeight: 'min(420px, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 140px))' }}>
+                    {notifications.length === 0 ? <p className="notif-empty">{t('notif.empty')}</p> : (
+                      <div className="notif-rows">
+                        {notifications.map((notif) => (
+                          <React.Fragment key={notif.id}>
+                            <button type="button" className={`notif-item${notif.isRead ? '' : ' unread'}`} onClick={() => openNotification(notif)}>
+                              <span className="notif-title">{notif.title}</span>
+                              {notif.message && <span className="notif-text">{notif.message}</span>}
+                              <span className="notif-when">{formatTimeAgo(notif.createdAt)}</span>
+                            </button>
+                            {role === 'client' && notif.type === 'invoice' && notif.metadata?.pay > 0 && (
+                              <div className="notif-extra">
+                                <button type="button" className="console-btn primary" disabled={paying === notif.id} onClick={() => payFrom(notif)} style={{ minHeight: 40, fontSize: 13 }}>
+                                  {t('notif.pay', { sum: Number(notif.metadata.pay).toLocaleString('ru-RU') })}
+                                </button>
+                              </div>
+                            )}
+                            {role === 'client' && notif.type === 'client_report' && notif.metadata?.plan && (
+                              <div className="notif-extra">
+                                <small>{t('notif.planAhead')}</small>
+                                <ul>
+                                  {notif.metadata.plan.items.map((item) => (
+                                    <li key={item.title + item.at}>
+                                      <b>{shortDay(item.at)}</b><span>{item.title}</span>
+                                      {item.consultationId && (item.cant
+                                        ? <small>{t('notif.cantDone')}</small>
+                                        : <button type="button" className="notif-link" disabled={paying === notif.id} onClick={() => cantCome(notif, item)}>{t('notif.cant')}</button>)}
+                                    </li>
+                                  ))}
+                                </ul>
+                                {notif.metadata.planSeenAt
+                                  ? <small style={{ display: 'block', marginTop: 6 }}>{t('notif.planSeen', { date: shortDay(notif.metadata.planSeenAt) })}</small>
+                                  : <button type="button" className="console-btn" disabled={paying === notif.id} onClick={() => seePlan(notif)} style={{ minHeight: 40, fontSize: 13, marginTop: 8, marginRight: 8 }}>{t('notif.planOk')}</button>}
+                                {notif.metadata.chatId && <button type="button" className="notif-link" style={{ marginTop: 8 }} onClick={() => { handleClose(); navigate(`/consultations/chat/${notif.metadata.chatId}`, { state: { draft: t('notif.planDraft', { month: new Date(`${notif.metadata.plan.month}-15`).toLocaleDateString(language === 'en' ? 'en-US' : 'ru-RU', { month: 'long' }) }) } }); }}>{t('notif.planAsk')}</button>}
+                              </div>
+                            )}
+                          </React.Fragment>
+                        ))}
+                      </div>
                     )}
-                  </Box>
-
-                  {/* Notifications list */}
-                  <Box aria-label={t('notif.title')} sx={{ maxHeight: 'min(380px, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 154px))', overflowY: 'auto', overscrollBehavior: 'contain' }}>
-                    {notifications.length === 0 ? (
-                      <Box sx={{ textAlign: 'center', py: 6, px: 3 }}>
-                        <NotificationsNone sx={{ fontSize: 48, color: axelionColors.borderLight, mb: 1 }} />
-                        <Typography sx={{ color: axelionColors.textMuted, fontSize: '0.9rem' }}>
-                          {t('notif.empty')}
-                        </Typography>
-                      </Box>
-                    ) : (
-                      notifications.map((notif) => (
-                         <Box
-                           component="button"
-                           type="button"
-                           key={notif.id}
-                           onClick={() => openNotification(notif)}
-                           sx={{
-                             display: 'flex', width: '100%', gap: 1.5, p: 2,
-                             bgcolor: notif.isRead ? 'transparent' : axelionColors.accentLight + '30',
-                             borderBottom: `1px solid ${axelionColors.borderLight}`,
-                             borderTop: 0, borderLeft: 0, borderRight: 0,
-                             color: 'inherit', font: 'inherit', textAlign: 'left',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s',
-                            '&:hover': { bgcolor: axelionColors.bgWarm },
-                          }}
-                        >
-                          <Box sx={{
-                            width: 36, height: 36, borderRadius: '8px',
-                            bgcolor: axelionColors.bgWarm, display: 'flex',
-                            alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                          }}>
-                            {NOTIFICATION_ICONS[notif.type] || <Notifications sx={{ fontSize: 20, color: axelionColors.textMuted }} />}
-                          </Box>
-                          <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography sx={{
-                              fontSize: '0.85rem', color: axelionColors.textDark,
-                              fontWeight: notif.isRead ? 400 : 600,
-                              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                            }}>
-                              {notif.title}
-                            </Typography>
-                            <Typography sx={{
-                              fontSize: '0.75rem', color: axelionColors.textMuted,
-                              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                            }}>
-                              {notif.message}
-                            </Typography>
-                            <Typography sx={{ fontSize: '0.65rem', color: axelionColors.textMuted, mt: 0.5 }}>
-                              {formatTimeAgo(notif.createdAt)}
-                            </Typography>
-                          </Box>
-                          {!notif.isRead && (
-                            <Circle sx={{ fontSize: 8, color: axelionColors.gold, mt: 0.5, flexShrink: 0 }} />
-                          )}
-                        </Box>
-                      ))
-                    )}
-                  </Box>
-                </Box>
+                  </div>
+                </div>
               </ClickAwayListener>
-            </Paper>
+            </div>
           </Fade>
         )}
       </Popper>

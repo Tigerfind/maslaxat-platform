@@ -97,6 +97,7 @@ const User = sequelize.define('User', {
     type: DataTypes.JSONB,
     defaultValue: [],
   },
+  docFacts: { type: DataTypes.TEXT }, // анкета для документов (паспорт, адрес), зашифрована secretBox
 }, {
   hooks: {
     beforeCreate: async (user) => {
@@ -131,6 +132,7 @@ User.prototype.toJSON = function () {
   // Секрет и резервные коды 2FA не отдаём наружу никогда; флаг enabled — можно
   delete values.twoFactorSecret;
   delete values.twoFactorBackupCodes;
+  delete values.docFacts; // паспорт и адрес отдаёт только GET /users/doc-facts самому человеку
   return values;
 };
 
@@ -160,6 +162,8 @@ const LawyerProfile = sequelize.define('LawyerProfile', {
   greeting: {
     type: DataTypes.TEXT,
   },
+  autoReports: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true }, // первого числа клиентам уходит отчёт за прошлый месяц
+  showOutcomes: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, // подтверждённые клиентами итоги дел в открытом профиле
   professionalTitle: { type: DataTypes.STRING(180) },
   region: { type: DataTypes.STRING(120) },
   linkedinUrl: { type: DataTypes.TEXT },
@@ -417,7 +421,20 @@ const ClientCase = sequelize.define('ClientCase', {
   description: { type: DataTypes.TEXT },
   status: { type: DataTypes.STRING(40), allowNull: false, defaultValue: 'draft', validate: { isIn: [CLIENT_CASE_STATUSES] } },
   archivedAt: { type: DataTypes.DATE },
+  // Разбор дела ИИ: null — не запускали, дальше analyzing | ready | failed
+  analysisStatus: { type: DataTypes.STRING(20) },
+  analysisError: { type: DataTypes.STRING },
+  analysisStartedAt: { type: DataTypes.DATE }, // по нему виден разбор, прерванный перезапуском сервера
+  analysis: { type: DataTypes.JSONB },
+  doneSteps: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+  conversationId: { type: DataTypes.UUID }, // чат с ИИ по этому делу
 }, { tableName: 'client_cases', indexes: [{ name: 'client_cases_client_status_updated_idx', fields: ['client_id', 'status', 'updated_at'] }] });
+
+// Счётчик дневного лимита ИИ, когда нет Redis (см. middleware/aiLimit)
+const AiUsage = sequelize.define('AiUsage', {
+  key: { type: DataTypes.STRING, primaryKey: true },
+  count: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+}, { tableName: 'ai_usage', updatedAt: false });
 
 const CaseDeadline = sequelize.define('CaseDeadline', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
@@ -428,7 +445,7 @@ const CaseDeadline = sequelize.define('CaseDeadline', {
   timezone: { type: DataTypes.STRING(64), allowNull: false, defaultValue: 'Asia/Tashkent' },
   status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'pending', validate: { isIn: [['pending', 'completed', 'cancelled']] } },
   priority: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'medium', validate: { isIn: [['low', 'medium', 'high', 'critical']] } },
-  source: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'manual', validate: { isIn: [['manual', 'consultation', 'document', 'ai']] } },
+  source: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'manual', validate: { isIn: [['manual', 'consultation', 'document', 'ai', 'lawyer']] } },
   completedAt: { type: DataTypes.DATE },
 }, { tableName: 'case_deadlines', indexes: [{ name: 'case_deadlines_case_due_idx', fields: ['client_case_id', 'due_at'] }, { name: 'case_deadlines_status_due_idx', fields: ['status', 'due_at'] }] });
 
@@ -1016,7 +1033,85 @@ const Payment = sequelize.define('Payment', {
   refundedAt: { type: DataTypes.DATE },
   refundReason: { type: DataTypes.TEXT },
   refundRequestedBy: { type: DataTypes.UUID },
+  // Платёж либо за консультацию (consultationId), либо по счёту за часы (invoiceId)
+  invoiceId: { type: DataTypes.INTEGER },
 });
+
+// ─── ВЕДЕНИЕ ДЕЛА ПО ЧАСАМ ──────────────────────────────────
+// Юрист предлагает ставку и потолок часов, клиент соглашается, часы идут в счёт.
+const Matter = sequelize.define('Matter', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  lawyerId: { type: DataTypes.UUID, allowNull: false },
+  clientId: { type: DataTypes.UUID, allowNull: false },
+  consultationId: { type: DataTypes.UUID, allowNull: false },
+  clientCaseId: { type: DataTypes.UUID },
+  title: { type: DataTypes.STRING(200), allowNull: false },
+  scope: { type: DataTypes.TEXT, allowNull: false, defaultValue: '' },
+  category: { type: DataTypes.STRING },
+  rate: { type: DataTypes.INTEGER, allowNull: false }, // сум за час
+  hoursFrom: { type: DataTypes.INTEGER, allowNull: false },
+  hoursTo: { type: DataTypes.INTEGER, allowNull: false }, // потолок: сверх него счёт не выставить
+  status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'offered', validate: { isIn: [['offered', 'active', 'declined', 'closed']] } },
+  requestedHoursTo: { type: DataTypes.INTEGER }, // юрист просит поднять потолок
+  limitReason: { type: DataTypes.STRING(500) },
+  acceptedAt: { type: DataTypes.DATE },
+  closedAt: { type: DataTypes.DATE },
+  caseSharedAt: { type: DataTypes.DATE }, // клиент открыл юристу материалы дела; null — закрыто
+  stage: { type: DataTypes.STRING(20) }, // где дело сейчас: ставит юрист, видит клиент (matterService.STAGES)
+  stageAt: { type: DataTypes.DATE },
+  outcome: { type: DataTypes.STRING(20) }, // чем закончилось: matterService.OUTCOMES
+  outcomeNote: { type: DataTypes.STRING(500) },
+  outcomeAnswer: { type: DataTypes.STRING(12) }, // ответ клиента: confirmed | disputed
+  outcomeAnsweredAt: { type: DataTypes.DATE },
+}, { tableName: 'matters', indexes: [{ name: 'matters_lawyer_idx', fields: ['lawyer_id'] }, { name: 'matters_client_idx', fields: ['client_id'] }] });
+
+// Лист шаблона, который юрист отправил клиенту на заполнение
+const SheetRequest = sequelize.define('SheetRequest', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  matterId: { type: DataTypes.UUID, allowNull: false },
+  lawyerId: { type: DataTypes.UUID, allowNull: false },
+  clientId: { type: DataTypes.UUID, allowNull: false },
+  templateId: { type: DataTypes.UUID }, // документ юриста; может быть удалён позже
+  title: { type: DataTypes.STRING(200), allowNull: false },
+  body: { type: DataTypes.TEXT, allowNull: false },
+  values: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
+  status: { type: DataTypes.STRING(8), allowNull: false, defaultValue: 'sent' }, // sent | filled
+  lawyerDocumentId: { type: DataTypes.UUID },
+  clientDocumentId: { type: DataTypes.UUID },
+  filledAt: { type: DataTypes.DATE },
+  remindedAt: { type: DataTypes.DATE }, // клиенту напомнили (один раз)
+}, { tableName: 'sheet_requests', indexes: [{ name: 'sheet_requests_lawyer_idx', fields: ['lawyer_id'] }, { name: 'sheet_requests_client_idx', fields: ['client_id'] }] });
+
+const TimeEntry = sequelize.define('TimeEntry', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  matterId: { type: DataTypes.UUID, allowNull: false },
+  lawyerId: { type: DataTypes.UUID, allowNull: false },
+  startedAt: { type: DataTypes.DATE, allowNull: false },
+  minutes: { type: DataTypes.INTEGER }, // null — таймер ещё идёт
+  note: { type: DataTypes.STRING(500), allowNull: false, defaultValue: '' },
+  manual: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  invoiceId: { type: DataTypes.INTEGER }, // вошло в счёт — больше не меняется
+  offReport: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, // не включать в отчёт клиенту
+  offReason: { type: DataTypes.STRING(20) }, // зачем сняли с отчёта: видит только юрист
+}, {
+  tableName: 'time_entries',
+  indexes: [
+    { name: 'time_entries_matter_idx', fields: ['matter_id'] },
+    { name: 'time_entries_one_running', unique: true, fields: ['lawyer_id'], where: { minutes: null } },
+  ],
+});
+
+const Invoice = sequelize.define('Invoice', {
+  id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true }, // он же номер счёта
+  matterId: { type: DataTypes.UUID, allowNull: false },
+  minutes: { type: DataTypes.INTEGER, allowNull: false },
+  rate: { type: DataTypes.INTEGER, allowNull: false },
+  amount: { type: DataTypes.INTEGER, allowNull: false },
+  lines: { type: DataTypes.JSONB, allowNull: false }, // снимок работ на день выставления
+  status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'sent', validate: { isIn: [['sent', 'disputed', 'paid', 'cancelled']] } },
+  disputeReason: { type: DataTypes.STRING(1000) },
+  paidAt: { type: DataTypes.DATE },
+}, { tableName: 'invoices', indexes: [{ name: 'invoices_matter_idx', fields: ['matter_id'] }] });
 
 // ─── PHONE OTP MODEL ────────────────────────────────────────
 // Одноразовые коды подтверждения для входа/регистрации по номеру телефона.
@@ -1333,6 +1428,16 @@ Payment.belongsTo(Consultation, { foreignKey: 'consultationId' });
 User.hasMany(Payment, { foreignKey: 'userId', as: 'payments' });
 Payment.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
+Matter.belongsTo(User, { foreignKey: 'lawyerId', as: 'lawyer' });
+Matter.belongsTo(User, { foreignKey: 'clientId', as: 'client' });
+Matter.hasMany(TimeEntry, { foreignKey: 'matterId', as: 'entries' });
+SheetRequest.belongsTo(User, { foreignKey: 'lawyerId', as: 'lawyer' });
+SheetRequest.belongsTo(User, { foreignKey: 'clientId', as: 'client' });
+TimeEntry.belongsTo(Matter, { foreignKey: 'matterId', as: 'matter' });
+Matter.hasMany(Invoice, { foreignKey: 'matterId', as: 'invoices' });
+Invoice.belongsTo(Matter, { foreignKey: 'matterId', as: 'matter' });
+Payment.belongsTo(Invoice, { foreignKey: 'invoiceId', as: 'invoice' });
+
 User.hasMany(Withdrawal, { foreignKey: 'lawyerId', as: 'withdrawals' });
 Withdrawal.belongsTo(User, { foreignKey: 'lawyerId', as: 'lawyer' });
 
@@ -1372,6 +1477,10 @@ module.exports = {
   Message,
   FavoriteLawyer,
   Payment,
+  Matter,
+  SheetRequest,
+  TimeEntry,
+  Invoice,
   Subscription,
   SupportTicket,
   Promo,
@@ -1380,6 +1489,7 @@ module.exports = {
   PushSubscription,
   PhoneOtp,
   ClientCase,
+  AiUsage,
   CaseDeadline,
   DeadlineReminder,
   CaseAuditEvent,

@@ -2,12 +2,14 @@ const router = require('express').Router();
 const logger = require('../config/logger');
 const crypto = require('crypto');
 const { Op } = require('sequelize');
-const { sequelize, Payment, Consultation, User, LawyerProfile, Withdrawal, FinancialEvent, Promo } = require('../models');
+const { sequelize, Payment, Invoice, Matter, Consultation, User, LawyerProfile, Withdrawal, FinancialEvent, Promo } = require('../models');
 const { authenticate, authorize } = require('../middleware/auth');
 const notificationService = require('../services/notificationService');
 const { isPaymentReservationExpired } = require('../services/availabilityService');
 const { expireLockedReservation, expireReservationById } = require('../services/reservationExpiryService');
 const { safePayment } = require('../services/clientCabinetSerializers');
+const { checkoutUrl: payUrl, paymeConfigured, testPaymentsAllowed } = require('../services/paymeCheckout');
+const { OPEN_INVOICE, settlePayment } = require('../services/matterService');
 
 // ─── Payme JSON-RPC Error Codes ───────────────────────────────
 const ERRORS = {
@@ -19,11 +21,6 @@ const ERRORS = {
   CANT_CANCEL:         { code: -31007, message: 'Unable to cancel transaction' },
   ALREADY_DONE:        { code: -31060, message: 'Transaction already completed' },
   ALREADY_CANCELLED:   { code: -31061, message: 'Transaction already cancelled' },
-};
-const paymeConfigured = () => {
-  const key = String(process.env.PAYME_KEY || '').trim();
-  const merchant = String(process.env.PAYME_MERCHANT_ID || '').trim();
-  return Boolean(key && key !== 'CHANGE_ME' && merchant && merchant !== 'CHANGE_ME');
 };
 const paymentError = (status, error, code) => Object.assign(new Error(error), { status, code });
 
@@ -56,7 +53,6 @@ const verifyPayme = (req, res, next) => {
 router.post('/create', authenticate, authorize('client'), async (req, res, next) => {
   try {
     const { consultationId } = req.body;
-    const merchantId = String(process.env.PAYME_MERCHANT_ID || '').trim();
     if (!paymeConfigured()) {
       return res.status(503).json({ error: 'Оплата Payme временно недоступна' });
     }
@@ -93,13 +89,7 @@ router.post('/create', authenticate, authorize('client'), async (req, res, next)
     }
     const amountTiyin = amount * 100;  // Payme работает в тийинах
 
-    // Payme checkout URL
-    // Формат: account[consultation_id]=ID&amount=TIYIN
-    const params = Buffer.from(
-      `m=${merchantId};ac.consultation_id=${payment.id};a=${amountTiyin}`
-    ).toString('base64');
-
-    const checkoutUrl = `https://checkout.paycom.uz/${params}`;
+    const checkoutUrl = payUrl({ id: payment.id, amount });
 
     res.json({ paymentId: payment.id, checkoutUrl, amount, amountTiyin, reused });
   } catch (err) {
@@ -117,7 +107,7 @@ router.post('/create', authenticate, authorize('client'), async (req, res, next)
 // Работает только в dev/test И когда не подключён реальный Payme.
 router.post('/simulate', authenticate, authorize('client'), async (req, res, next) => {
   try {
-    if (process.env.NODE_ENV === 'production' || process.env.PAYME_KEY) {
+    if (!testPaymentsAllowed()) {
       return res.status(403).json({ error: 'Тестовая оплата недоступна в этом режиме' });
     }
 
@@ -192,7 +182,7 @@ router.post('/webhook', verifyPayme, async (req, res) => {
       case 'CheckPerformTransaction': {
         const payment = await Payment.findOne({
           where: { id: params.account.consultation_id, provider: 'payme' },
-          include: [{ model: Consultation }],
+          include: [{ model: Consultation }, { model: Invoice, as: 'invoice' }],
         });
 
         if (!payment) return replyError(ERRORS.TRANSACTION_NOT_FOUND);
@@ -201,6 +191,7 @@ router.post('/webhook', verifyPayme, async (req, res) => {
         if (params.amount !== expectedTiyin) return replyError(ERRORS.INVALID_AMOUNT);
 
         if (payment.status !== 'pending') return replyError(ERRORS.CANT_PERFORM);
+        if (payment.invoiceId) return OPEN_INVOICE.includes(payment.invoice?.status) ? reply({ allow: true }) : replyError(ERRORS.CANT_PERFORM);
         if (!payment.Consultation || payment.Consultation.status !== 'payment_pending') return replyError(ERRORS.CANT_PERFORM);
         if (isPaymentReservationExpired(payment.Consultation)) {
           await expireReservationById(payment.Consultation.id);
@@ -218,18 +209,16 @@ router.post('/webhook', verifyPayme, async (req, res) => {
         if (!initial) return replyError(ERRORS.TRANSACTION_NOT_FOUND);
 
         const outcome = await sequelize.transaction(async (transaction) => {
-          const consultation = await Consultation.findByPk(initial.consultationId, {
-            transaction, lock: transaction.LOCK.UPDATE,
-          });
-          const payment = await Payment.findOne({
-            where: { id: initial.id, provider: 'payme' },
-            transaction, lock: transaction.LOCK.UPDATE,
-          });
-          if (!payment || !consultation) return { error: ERRORS.TRANSACTION_NOT_FOUND };
+          const locked = { transaction, lock: transaction.LOCK.UPDATE };
+          const invoice = initial.invoiceId ? await Invoice.findByPk(initial.invoiceId, locked) : null;
+          const consultation = invoice ? null : await Consultation.findByPk(initial.consultationId, locked);
+          const payment = await Payment.findOne({ where: { id: initial.id, provider: 'payme' }, ...locked });
+          if (!payment || !(invoice || consultation)) return { error: ERRORS.TRANSACTION_NOT_FOUND };
           if (params.amount !== Number(payment.amount) * 100) return { error: ERRORS.INVALID_AMOUNT };
           if (payment.status === 'paid') return { error: ERRORS.ALREADY_DONE };
-          if (payment.status === 'failed' || consultation.status !== 'payment_pending') return { error: ERRORS.CANT_PERFORM };
-          if (await expireLockedReservation(consultation, transaction)) {
+          const payable = invoice ? OPEN_INVOICE.includes(invoice.status) : consultation.status === 'payment_pending';
+          if (payment.status === 'failed' || !payable) return { error: ERRORS.CANT_PERFORM };
+          if (consultation && await expireLockedReservation(consultation, transaction)) {
             return { error: ERRORS.CANT_PERFORM };
           }
           if (payment.transactionId && payment.transactionId !== params.id) return { error: ERRORS.CANT_PERFORM };
@@ -253,6 +242,11 @@ router.post('/webhook', verifyPayme, async (req, res) => {
           where: { transactionId: params.id, provider: 'payme' },
         });
         if (!initial) return replyError(ERRORS.TRANSACTION_NOT_FOUND);
+        if (initial.invoiceId) {
+          const { error, payment } = await settlePayment(initial.id);
+          return error ? replyError(ERRORS.CANT_PERFORM)
+            : reply({ perform_time: payment.providerResponse?.performTime || 0, transaction: payment.id, state: 2 });
+        }
 
         const outcome = await sequelize.transaction(async (transaction) => {
           // Единый порядок блокировок во всех денежных сценариях уменьшает риск deadlock.
@@ -328,6 +322,18 @@ router.post('/webhook', verifyPayme, async (req, res) => {
           where: { transactionId: params.id, provider: 'payme' },
         });
         if (!initial) return replyError(ERRORS.TRANSACTION_NOT_FOUND);
+        if (initial.invoiceId) {
+          // Оплаченные часы уже на балансе юриста; неоплаченный счёт остаётся и его можно оплатить снова
+          const cancelled = await sequelize.transaction(async (transaction) => {
+            const payment = await Payment.findByPk(initial.id, { transaction, lock: transaction.LOCK.UPDATE });
+            if (payment.status === 'paid') return null;
+            if (payment.status === 'pending') {
+              await payment.update({ status: 'failed', providerResponse: { ...payment.providerResponse, cancelTime: Date.now(), reason: params.reason } }, { transaction });
+            }
+            return payment;
+          });
+          return cancelled ? reply({ cancel_time: cancelled.providerResponse?.cancelTime || 0, transaction: cancelled.id, state: -1 }) : replyError(ERRORS.CANT_CANCEL);
+        }
 
         const outcome = await sequelize.transaction(async (transaction) => {
           const consultation = await Consultation.findByPk(initial.consultationId, {
@@ -522,7 +528,7 @@ router.get('/my', authenticate, async (req, res, next) => {
         model: Consultation,
         attributes: ['id', 'type', 'status', 'paymentExpiresAt', 'preferredDate', 'preferredTime'],
         include: [{ model: User, as: 'lawyer', attributes: ['id', 'name', 'avatar'] }],
-      }],
+      }, { model: Invoice, as: 'invoice', attributes: ['id'], include: [{ model: Matter, as: 'matter', attributes: ['title'], include: [{ model: User, as: 'lawyer', attributes: ['id', 'name', 'avatar'] }] }] }],
       order: [['createdAt', 'DESC']],
     };
     if (paged) Object.assign(query, { limit, offset: (page - 1) * limit });
@@ -546,14 +552,16 @@ router.get('/:id/receipt', authenticate, authorize('client'), async (req, res, n
   try {
     const payment = await Payment.findOne({
       where: { id: req.params.id, userId: req.userId },
-      include: [{ model: Consultation, attributes: ['id', 'type', 'preferredDate', 'preferredTime'], include: [{ model: User, as: 'lawyer', attributes: ['name'] }] }],
+      include: [{ model: Consultation, attributes: ['id', 'type', 'preferredDate', 'preferredTime'], include: [{ model: User, as: 'lawyer', attributes: ['name'] }] },
+        { model: Invoice, as: 'invoice', attributes: ['id'], include: [{ model: Matter, as: 'matter', attributes: ['id'], include: [{ model: User, as: 'lawyer', attributes: ['name'] }] }] }],
     });
     if (!payment) return res.status(404).json({ error: 'Платёж не найден' });
     const dto = safePayment(payment);
     const receipt = [
       'MaslaXat - payment receipt', `Payment: ${dto.id}`, `Status: ${dto.status}`,
       `Amount: ${dto.amount} ${dto.currency}`, `Provider: ${dto.provider}`,
-      `Consultation: ${dto.consultationId}`, `Lawyer: ${payment.Consultation?.lawyer?.name || '-'}`,
+      dto.invoiceId ? `Invoice: ${dto.invoiceId}` : `Consultation: ${dto.consultationId}`,
+      `Lawyer: ${(payment.Consultation?.lawyer || payment.invoice?.matter?.lawyer)?.name || '-'}`,
       `Created: ${new Date(dto.createdAt).toISOString()}`,
     ].join('\n');
     res.type('text/plain; charset=utf-8');

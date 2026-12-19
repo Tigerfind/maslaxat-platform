@@ -7,6 +7,7 @@ import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import api from '../../services/api';
 import { updateProfile } from '../../store/slices/authSlice';
 import { useTranslation } from '../../i18n';
+import Logo from '../../components/Brand/Logo';
 
 const VerifyEmailPage = () => {
   const [searchParams] = useSearchParams();
@@ -96,7 +97,7 @@ const VerifyEmailPage = () => {
   return (
     <Box sx={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F5F1EB', px: 2, py: 4 }}>
       <Box sx={{ maxWidth: 440, width: '100%', backgroundColor: '#fff', borderRadius: 3, border: '1px solid #E8E4DE', p: { xs: 3, sm: 5 }, textAlign: 'center' }}>
-        <Typography variant="h5" sx={{ fontWeight: 300, letterSpacing: '0.15em', color: '#B8956E', mb: 4, textTransform: 'uppercase' }}>MaslaXat</Typography>
+        <Logo height={36} light style={{ margin: '0 auto 32px' }} />
 
         {status === 'loading' && <><CircularProgress sx={{ color: '#B8956E', mb: 2 }} /><Typography color="text.secondary">{t('authFlow.verifyChecking')}</Typography></>}
 
@@ -117,7 +118,7 @@ const VerifyEmailPage = () => {
             <TextField autoFocus fullWidth label={t('authFlow.verifyCodeLabel')} value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
               autoComplete="one-time-code"
-              inputProps={{ inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6, style: { textAlign: 'center', fontSize: '1.5rem', letterSpacing: '0.35em' } }}
+              inputProps={{ inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6, style: { textAlign: 'center', fontSize: '1.5rem', letterSpacing: 0 } }}
               sx={{ mb: 2 }} />
             <Button type="submit" fullWidth variant="contained" disabled={submitting || code.length !== 6} sx={{ backgroundColor: '#B8956E', mb: 1.5 }}>
               {submitting ? <CircularProgress size={22} color="inherit" /> : t('authFlow.verifySubmit')}

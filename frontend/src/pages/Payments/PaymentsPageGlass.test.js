@@ -8,6 +8,7 @@ import PaymentsPageGlass, { displayStatus } from './PaymentsPageGlass';
 
 vi.mock('../../services/clientService', () => ({ default: { payments: { getMy: vi.fn(), getStatus: vi.fn(), getReceipt: vi.fn() }, lawyers: { payConsultation: vi.fn() } } }));
 vi.mock('../../components/GlassKit/GlassShell', () => ({ default: ({ children }) => <main>{children}</main> }));
+vi.mock('../../components/Matters/ClientMatters', () => ({ default: () => null }));
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
 
 test('checks authoritative payment status from the status endpoint', async () => {

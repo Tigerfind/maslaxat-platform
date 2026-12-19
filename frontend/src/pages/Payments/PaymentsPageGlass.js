@@ -5,6 +5,7 @@ import { Download, Gavel, ReceiptLong, Refresh } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import { cabinetCardSx, formatDateTime, OfflineAlert, PagePagination, PageState } from '../../components/Client/CabinetUI';
+import ClientMatters from '../../components/Matters/ClientMatters';
 import clientService from '../../services/clientService';
 import { useTranslation } from '../../i18n';
 import useOnlineStatus from '../../hooks/useOnlineStatus';
@@ -56,17 +57,17 @@ const PaymentsPageGlass = () => {
   };
 
   return <GlassShell active="/payments" title={t('payments.title')} subtitle={t('payments.subtitle')}>
-    <Box sx={{ maxWidth: 980, mx: 'auto' }}><OfflineAlert online={online} text={t('cabinet.offline')} />
+    <Box sx={{ maxWidth: 980, mx: 'auto' }}><OfflineAlert online={online} text={t('cabinet.offline')} /><ClientMatters />
       <Tabs value={tab} onChange={(_, value) => change(value)} variant="scrollable" scrollButtons="auto" aria-label={t('payments.title')} sx={{ mb: 2 }}>{TABS.map((item) => <Tab value={item} key={item} label={t(`payments.tab_${item}`)} />)}</Tabs>
       <PageState loading={state.loading} error={state.error} onRetry={load} empty={!state.payments.length} emptyIcon={<ReceiptLong />} emptyTitle={t('payments.empty')} emptySubtitle={t('payments.emptySub')}>
-        <Box sx={{ display: 'grid', gap: 1.5 }}>{state.payments.map((payment) => {
+        <Box className="on-thread">{state.payments.map((payment) => {
           const consultation = payment.consultation || payment.Consultation;
           const currentStatus = displayStatus(payment);
           return <Box key={payment.id} sx={{ ...cabinetCardSx, display: 'flex', alignItems: { xs: 'flex-start', sm: 'center' }, flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>
             <Gavel sx={{ color: 'var(--accent)' }} />
-            <Box sx={{ flex: 1, minWidth: 0 }}><Typography fontWeight={600} noWrap>{consultation?.lawyer?.name || payment.description || t('payments.consultation')}</Typography><Typography variant="body2" color="text.secondary">{formatDateTime(payment.createdAt, language)}</Typography><Chip size="small" color={STATUS_COLOR[currentStatus] || 'default'} label={t(`payments.status_${currentStatus}`)} sx={{ mt: .7 }} /></Box>
-            <Typography fontWeight={700}>{Number(payment.amount || 0).toLocaleString(language)} {payment.currency || 'UZS'}</Typography>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: .5 }}>{['pending', 'failed'].includes(payment.status) && (!payment.refundStatus || payment.refundStatus === 'none') && consultation?.status === 'payment_pending' && <Button disabled={busy === payment.id} onClick={() => pay(payment)}>{payment.status === 'failed' ? t('payments.retryPayment') : t('payments.continuePayment')}</Button>}<Button startIcon={<Refresh />} disabled={busy === payment.id} onClick={() => refreshStatus(payment.id)}>{t('payments.checkStatus')}</Button>{payment.status === 'paid' && <Button startIcon={<Download />} disabled={busy === payment.id} onClick={() => receipt(payment)}>{t('payments.receipt')}</Button>}{consultation?.id && <Button onClick={() => navigate(`/consultations/${consultation.id}`)}>{t('cabinet.details')}</Button>}</Box>
+            <Box sx={{ flex: 1, minWidth: 0 }}><Typography fontWeight={600} noWrap>{consultation?.lawyer?.name || payment.matter?.lawyer?.name || payment.description || t('payments.consultation')}</Typography><Typography variant="body2" color="text.secondary">{formatDateTime(payment.createdAt, language)}</Typography><Chip size="small" color={STATUS_COLOR[currentStatus] || 'default'} label={t(`payments.status_${currentStatus}`)} sx={{ mt: .7 }} /></Box>
+            <Typography fontWeight={700}>{Number(payment.amount || 0).toLocaleString(language)} {t('payments.sum')}</Typography>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: .5 }}>{['pending', 'failed'].includes(payment.status) && (!payment.refundStatus || payment.refundStatus === 'none') && consultation?.status === 'payment_pending' && <Button disabled={busy === payment.id} onClick={() => pay(payment)}>{payment.status === 'failed' ? t('payments.retryPayment') : t('payments.continuePayment')}</Button>}<Button startIcon={<Refresh />} disabled={busy === payment.id} onClick={() => refreshStatus(payment.id)}>{t('payments.checkStatus')}</Button>{payment.status === 'paid' && <Button startIcon={<Download />} disabled={busy === payment.id} onClick={() => receipt(payment)}>{t('payments.receipt')}</Button>}{payment.invoiceId && <Button onClick={() => navigate(`/invoices/${payment.invoiceId}`)}>{t('matters.invoiceNo', { n: payment.invoiceId })}</Button>}{consultation?.id && <Button onClick={() => navigate(`/consultations/${consultation.id}`)}>{t('cabinet.details')}</Button>}</Box>
           </Box>;
         })}</Box>
         <PagePagination page={page} totalPages={state.totalPages} onChange={(value) => change(tab, value)} label={t('cabinet.pagination')} />

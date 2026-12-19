@@ -3,8 +3,10 @@ import { useSelector } from 'react-redux';
 import { VideocamOutlined } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
+import { useTranslation } from '../../i18n';
 
 const ZoomConnectionSection = () => {
+  const { t } = useTranslation();
   const role = useSelector((state) => state.auth.role);
   const [state, setState] = useState({ loading: true, enabled: false, connected: false, connection: null });
   const [busy, setBusy] = useState(false);
@@ -17,26 +19,26 @@ const ZoomConnectionSection = () => {
     try {
       const { data } = await api.post('/zoom/oauth/authorize');
       window.location.assign(data.authorizationUrl);
-    } catch (error) { toast.error(error.response?.data?.error || 'Не удалось подключить Zoom'); setBusy(false); }
+    } catch (error) { toast.error(error.response?.data?.error || t('zoom.connectErr')); setBusy(false); }
   };
   const disconnect = async () => {
-    if (!window.confirm('Отключить Zoom? Если есть будущие Zoom-консультации, сначала отмените или перенесите их.')) return;
+    if (!window.confirm(t('zoom.confirmOff'))) return;
     setBusy(true);
     try {
       const { data } = await api.delete('/zoom/connection');
       await load();
-      toast.info(data.affectedConsultations ? `Переведено консультаций на WebRTC: ${data.affectedConsultations}` : 'Zoom отключён');
+      toast.info(data.affectedConsultations ? `${t('zoom.moved')}: ${data.affectedConsultations}` : t('zoom.offDone'));
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Не удалось отключить Zoom');
+      toast.error(error.response?.data?.error || t('zoom.offErr'));
     } finally { setBusy(false); }
   };
 
   return (
-    <section className="glass-card" style={{ padding: 22 }}>
-      <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}><VideocamOutlined /> Подключение Zoom</h3>
-      {state.loading ? <p>Проверяем подключение…</p> : !state.enabled ? <p>Zoom OAuth будет доступен после настройки credentials.</p> : state.connected ? (
-        <><p>Подключён{state.connection?.zoomEmail ? `: ${state.connection.zoomEmail}` : ''}</p><button type="button" disabled={busy} onClick={disconnect}>Отключить Zoom</button></>
-      ) : <button type="button" disabled={busy} onClick={connect}>Подключить Zoom</button>}
+    <section style={{ padding: 24, borderTop: '1px solid var(--border)', color: 'var(--text2)', fontSize: 14 }}>
+      <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 8px', fontSize: 15, fontWeight: 600, color: 'var(--text)' }}><VideocamOutlined /> {t('zoom.title')}</h3>
+      {state.loading ? <p>{t('zoom.checking')}</p> : !state.enabled ? <p style={{ margin: 0 }}>{t('zoom.notSet')}</p> : state.connected ? (
+        <><p>{t('zoom.connected')}{state.connection?.zoomEmail ? `: ${state.connection.zoomEmail}` : ''}</p><button type="button" disabled={busy} onClick={disconnect}>{t('zoom.off')}</button></>
+      ) : <button type="button" disabled={busy} onClick={connect}>{t('zoom.on')}</button>}
     </section>
   );
 };

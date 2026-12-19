@@ -15,15 +15,20 @@ import {
   GavelOutlined,
   WarningAmberOutlined,
   PersonSearchOutlined,
+  DeleteOutline,
 } from '@mui/icons-material';
 import clientService from '../../services/clientService';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import AILimitUpsell from '../../components/AILimitUpsell';
 import BookingModal from '../../components/BookingModal';
-import { stripMarkdown } from './aiFormat';
-import MarkdownMessage from '../../components/MarkdownMessage';
+import LawSources from '../../components/LawSources';
+import { calcLink, decisionHint } from '../Tools/calcMath';
+import { caseTitleFrom, looksLikeDispute, stripMarkdown } from './aiFormat';
+import PathLine from '../../components/Thread/PathLine';
+import MarkdownMessage, { lawNumber } from '../../components/MarkdownMessage';
 import { useTranslation } from '../../i18n';
 import api from '../../services/api';
+import { meetLogo } from '../../components/Brand/Logo';
 
 /*
   ─────────────────────────────────────────────────────────────
@@ -71,7 +76,20 @@ const AV_BG = [
 const initialsOf = (name = '') =>
   name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '—';
 
-const AIChatPageGlass = () => {
+// Ярлык «ст. N» в тексте ответа раскрывает эту статью под ответом и переводит на неё фокус.
+const openLaw = (n, index) => {
+  const el = document.querySelector(`[data-msg="${index}"] [data-law="${n}"]`);
+  if (!el) return;
+  el.open = true;
+  el.classList.remove('law-cited');
+  void el.offsetWidth; // перезапуск подсветки при повторном нажатии
+  el.classList.add('law-cited');
+  el.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  el.querySelector('summary')?.focus({ preventScroll: true });
+};
+
+const AIChatPageGlass = ({ role = 'client' }) => {
+  const lawyerMode = role === 'lawyer'; // у юриста тот же ИИ, без записи к юристу и без досье клиента
   const navigate = useNavigate();
   const location = useLocation();
   const autoSentRef = useRef(false);
@@ -96,6 +114,20 @@ const AIChatPageGlass = () => {
   const [matchedLawyers, setMatchedLawyers] = useState([]);
   const [currentCategory, setCurrentCategory] = useState(null);
   const [attachedFiles, setAttachedFiles] = useState([]);
+  // Проводник: ИИ предлагает собрать досье из беседы; дальше разговор идёт по этому делу
+  const [caseTitle, setCaseTitle] = useState(null);
+  const [makingCase, setMakingCase] = useState(false);
+  const makeDossier = async (e, title) => {
+    e.preventDefault();
+    if (!title.trim() || makingCase) return;
+    setMakingCase(true);
+    try {
+      const made = await clientService.cabinet.createCase({ title: title.trim(), conversationId: currentConversationId, status: 'collecting_documents' });
+      setConversations((list) => list.map((c) => (c.id === currentConversationId ? { ...c, clientCase: { id: made.id, title: made.title } } : c)));
+      setCaseTitle(null);
+      toast.success(t('path.made'));
+    } catch (err) { toast.error(err.response?.data?.error || t('common.error')); } finally { setMakingCase(false); }
+  };
   const [copiedMessageIndex, setCopiedMessageIndex] = useState(null);
   const [voiceOn, setVoiceOn] = useState(false);
   const [voiceText, setVoiceText] = useState('');
@@ -144,10 +176,13 @@ const AIChatPageGlass = () => {
         if (!alive) return;
         const list = Array.isArray(data) ? data : [];
         setConversations(list);
-        if (list.length > 0) {
+        // Из дела приходим в его диалог; вопрос с другой страницы всегда начинает новый
+        const { conversationId, autoSend } = location.state || {};
+        const openId = conversationId || (!autoSend && list[0]?.id);
+        if (openId) {
           setIsLoadingHistory(true);
-          setCurrentConversationId(list[0].id);
-          const history = await clientService.aiChat.getChatHistory(list[0].id);
+          setCurrentConversationId(openId);
+          const history = await clientService.aiChat.getChatHistory(openId);
           if (!alive) return;
           const messagesList = Array.isArray(history) ? history : [];
           setMessages(messagesList);
@@ -162,7 +197,7 @@ const AIChatPageGlass = () => {
       }
     })();
     return () => { alive = false; };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Авто-отправка вопроса, пришедшего с дашборда (QuickAIChat). Один раз за монтирование;
   // чистим history-state, чтобы обновление страницы не отправляло повторно.
@@ -249,6 +284,16 @@ const AIChatPageGlass = () => {
     }
   };
 
+  const deleteConversation = async (c) => {
+    if (!window.confirm(t('ai.deleteConfirm', { title: c.title ? stripMarkdown(c.title) : t('ai.newChat') }))) return;
+    try {
+      await clientService.aiChat.deleteConversation(c.id);
+      setConversations((list) => list.filter((x) => x.id !== c.id));
+      if (currentConversationId === c.id) startNewConversation();
+      toast.success(t('ai.deleted'));
+    } catch (err) { toast.error(err.response?.data?.error || t('common.error')); }
+  };
+
   const startNewConversation = () => {
     setCurrentConversationId(null);
     setMessages([]);
@@ -310,11 +355,11 @@ const AIChatPageGlass = () => {
         isUser: false,
         timestamp: new Date().toISOString(),
         category: response.category,
-        fallback: response.fallback === true,
         sources: Array.isArray(response.sources) ? response.sources : [],
       };
 
       setMessages((prev) => [...prev, aiMessage]);
+      meetLogo(); // ответ пришёл — половины X в логотипе сходятся
 
       if (response.category) {
         setCurrentCategory(response.category);
@@ -334,10 +379,11 @@ const AIChatPageGlass = () => {
         setShowLimitUpsell(true);
       } else {
         setMessages((prev) => [...prev, {
-          text: t('ai.errorMsg'),
+          text: error?.response?.data?.error || t('ai.errorMsg'),
           isUser: false,
           timestamp: new Date().toISOString(),
           isError: true,
+          sources: error?.response?.data?.sources, // ИИ недоступен — сервер отдаёт близкие статьи
         }]);
       }
     } finally {
@@ -358,16 +404,9 @@ const AIChatPageGlass = () => {
     if (!category || bookingLoadingCat) return;
     setBookingLoadingCat(category);
     try {
-      let { lawyers } = await clientService.lawyers.searchLawyers({ specialization: category, sortBy: 'rating' });
-      if (!lawyers || lawyers.length === 0) {
-        const all = await clientService.lawyers.searchLawyers({ sortBy: 'rating' });
-        lawyers = all.lawyers || [];
-      }
-      if (lawyers.length > 0) {
-        setBookingLawyer(lawyers[0]);
-      } else {
-        navigate('/lawyers');
-      }
+      const best = await clientService.lawyers.bestFor(category);
+      if (best) setBookingLawyer(best);
+      else navigate('/lawyers');
     } catch (e) {
       navigate('/lawyers');
     } finally {
@@ -447,8 +486,8 @@ const AIChatPageGlass = () => {
           onClick={startNewConversation}
           style={{
             width: '100%', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
-            color: '#FFFFFF', border: 'none', fontSize: 13, fontWeight: 500, letterSpacing: '0.06em',
-            textTransform: 'uppercase', padding: 13, borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit',
+            color: '#FFFFFF', border: 'none', fontSize: 13, fontWeight: 500, letterSpacing: 0,
+            textTransform: 'none', padding: 13, borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit',
           }}
         >
           + {t('ai.newChat')}
@@ -485,11 +524,11 @@ const AIChatPageGlass = () => {
             return filtered.map((c) => {
             const active = currentConversationId === c.id;
             return (
+              <div key={c.id} className="ai-conv" style={{ display: 'flex', alignItems: 'center', marginBottom: 4 }}>
               <button type="button"
-                key={c.id}
                 onClick={() => loadConversationHistory(c.id)}
                 style={{
-                  width: '100%', minHeight: 44, padding: '10px 12px', marginBottom: 4, borderRadius: 'var(--radius)', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
+                  flex: 1, minWidth: 0, minHeight: 44, padding: '10px 12px', borderRadius: 'var(--radius)', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
                   background: active ? 'var(--canvas)' : 'transparent',
                   border: 0, borderLeft: active ? '3px solid var(--accent)' : '3px solid transparent',
                   transition: 'background 0.2s',
@@ -502,6 +541,11 @@ const AIChatPageGlass = () => {
                   {new Date(c.updatedAt || c.createdAt).toLocaleDateString('ru-RU')}
                 </div>
               </button>
+              <button type="button" className="ai-conv-del" onClick={() => deleteConversation(c)} aria-label={t('ai.deleteChat')} title={t('ai.deleteChat')}
+                style={{ flex: '0 0 44px', height: 44, border: 0, background: 'transparent', color: 'var(--text3)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--radius)' }}>
+                <DeleteOutline sx={{ fontSize: 18 }} />
+              </button>
+              </div>
             );
             });
           })()
@@ -516,7 +560,7 @@ const AIChatPageGlass = () => {
       {!isDesktop && <button type="button" aria-expanded={showMobileLawyers} onClick={() => setShowMobileLawyers((v) => !v)} style={{ minHeight: 52, padding: '0 16px', border: 0, background: 'transparent', color: 'var(--text)', textAlign: 'left', fontWeight: 600 }}>{t('ai.matchedLawyers')} ({matchedLawyers.length})</button>}
       {(isDesktop || showMobileLawyers) && <>
       <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border)' }}>
-        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text)' }}>
+        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: 'var(--text)' }}>
           {t('ai.matchedLawyers')}
         </div>
         <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3 }}>
@@ -538,7 +582,7 @@ const AIChatPageGlass = () => {
               }}
             >
               {m.isExactMatch && (
-                <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#7A9A6B', marginBottom: 8 }}>
+                <div style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none', color: '#7A9A6B', marginBottom: 8 }}>
                   ✦ {t('ai.recommended')}
                 </div>
               )}
@@ -562,7 +606,7 @@ const AIChatPageGlass = () => {
                 onClick={() => navigate(`/lawyers/${m.id}`)}
                 style={{
                   width: '100%', marginTop: 12, background: 'var(--canvas)', border: '1px solid var(--accent)',
-                  color: 'var(--text)', fontSize: 12, fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase',
+                  color: 'var(--text)', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none',
                   padding: 9, borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit',
                 }}
               >
@@ -647,12 +691,11 @@ const AIChatPageGlass = () => {
               </div>
             </div>
           ) : (
-            <div key={index} className="ai-msg" style={{ alignSelf: 'flex-start', maxWidth: '82%', display: 'flex', gap: 10 }}>
+            <div key={index} data-msg={index} className="ai-msg" style={{ alignSelf: 'flex-start', maxWidth: '82%', display: 'flex', gap: 10 }}>
               <div className="ai-av" style={{
                 width: 30, height: 30, flexShrink: 0, borderRadius: '50%',
-                background: 'linear-gradient(140deg, var(--accent), var(--accent-dark))',
+                background: 'var(--accent)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF',
-                boxShadow: '0 2px 8px rgba(184,149,110,0.35)',
               }}>
                 <AutoAwesomeOutlined sx={{ fontSize: 17 }} />
               </div>
@@ -668,7 +711,7 @@ const AIChatPageGlass = () => {
                 {m.category && (
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'color-mix(in srgb, var(--accent) 14%, transparent)', borderRadius: 20, padding: '4px 11px', marginBottom: 11 }}>
                     <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--accent)' }} />
-                    <span style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--accent-dark)', fontWeight: 600 }}>{m.category}</span>
+                    <span style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none', color: 'var(--accent-dark)', fontWeight: 600 }}>{m.category}</span>
                   </div>
                 )}
                 {m.isError ? (
@@ -676,41 +719,32 @@ const AIChatPageGlass = () => {
                     {m.text}
                   </div>
                 ) : (
-                  <div style={{ fontSize: 14, color: '#2D2D2D', wordBreak: 'break-word' }}>
-                    <MarkdownMessage text={m.text} />
+                  <div className="ai-answer" style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
+                    <MarkdownMessage text={m.text} cites={sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean)} onCite={(n) => openLaw(n, index)} />
                   </div>
                 )}
 
-                {/* Только проверенные сервером источники, реально процитированные AI. */}
                 {sources.length > 0 && (
-                  <div style={{ marginTop: 13, padding: '12px 14px', background: 'rgba(184,149,110,0.07)', border: '1px solid rgba(184,149,110,0.22)', borderRadius: 12 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 9 }}>
-                      <GavelOutlined sx={{ fontSize: 16, color: 'var(--accent-dark)' }} />
-                      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent-dark)' }}>{t('ai.sourcesTitle')}</span>
+                  <div style={{ marginTop: 14 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 9, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
+                      <GavelOutlined sx={{ fontSize: 16, color: 'var(--accent-dark)' }} /> {t(m.isError ? 'cases.lawsNear' : 'ai.lawsTitle')}
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                      {sources.map((source) => (
-                        <a key={source.citation || source.chunkId} href={source.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: 'var(--accent-dark)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, padding: '7px 10px', textDecoration: 'none' }}>
-                          [{source.citation}] {source.title}{source.article ? `, ${t('ai.article')} ${source.article}` : ''}
-                        </a>
-                      ))}
-                    </div>
+                    <LawSources sources={sources} />
                   </div>
                 )}
 
-                {/* Карточка «Важно» — предупреждение, что AI-ответ не заменяет юриста.
-                    Для fallback (шаблонного) ответа — отдельная пометка, что это демо-режим. */}
+                {/* Карточка «Важно» — предупреждение, что AI-ответ не заменяет юриста. */}
                 {!m.isError && m.category && (
                   <div style={{ marginTop: 10, padding: '11px 14px', background: 'rgba(196,163,90,0.10)', border: '1px solid rgba(196,163,90,0.3)', borderRadius: 12, display: 'flex', gap: 9 }}>
                     <WarningAmberOutlined sx={{ fontSize: 17, color: '#B08A3A', flexShrink: 0, mt: '1px' }} />
                     <div style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--text2)' }}>
-                      {m.fallback ? t('ai.cautionFallback') : t('ai.cautionText')}
+                      {t('ai.cautionText')}
                     </div>
                   </div>
                 )}
                 {!m.isError && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14, paddingTop: 13, borderTop: '1px dashed var(--border)' }}>
-                    {m.category && (
+                    {m.category && !lawyerMode && (
                       <button
                         onClick={() => handleBookByTopic(m.category)}
                         disabled={bookingLoadingCat !== null}
@@ -720,12 +754,20 @@ const AIChatPageGlass = () => {
                         {bookingLoadingCat === m.category ? t('ai.searching') : t('ai.bookByTopic')}
                       </button>
                     )}
-                    <button
+                    {decisionHint(messages[index - 1]?.isUser ? messages[index - 1].text : '') && (
+                      <button
+                        onClick={() => navigate(calcLink(decisionHint(messages[index - 1].text)))}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: 20, padding: '6px 13px', cursor: 'pointer' }}
+                      >
+                        {t('calc.fromCase')}
+                      </button>
+                    )}
+                    {!lawyerMode && <button
                       onClick={() => navigate('/portfolio')}
                       style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: 12, color: 'var(--text2)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, padding: '6px 13px', cursor: 'pointer' }}
                     >
                       <BookmarkBorderOutlined sx={{ fontSize: 15 }} /> {t('ai.saveToPortfolio')}
-                    </button>
+                    </button>}
                     <button
                       onClick={() => handleCopyMessage(m.text, index)}
                       style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: 12, color: copiedMessageIndex === index ? '#7A9A6B' : 'var(--accent-dark)', background: 'rgba(184,149,110,0.1)', border: '1px solid rgba(184,149,110,0.28)', borderRadius: 20, padding: '6px 13px', cursor: 'pointer' }}
@@ -735,6 +777,30 @@ const AIChatPageGlass = () => {
                     </button>
                   </div>
                 )}
+                {!m.isError && !lawyerMode && index === messages.length - 1 && currentConversationId && (() => {
+                  const dossier = conversations.find((c) => c.id === currentConversationId)?.clientCase;
+                  const asked = messages.filter((x) => x.isUser).map((x) => x.text);
+                  if (!dossier && !looksLikeDispute(asked)) return null;
+                  const title = caseTitle ?? caseTitleFrom(asked[0]);
+                  return (
+                    <div className="ai-guide">
+                      <PathLine step={dossier ? 1 : 0} />
+                      {dossier ? <>
+                        <p>{t('path.dossierOn', { title: dossier.title })}</p>
+                        <button type="button" className="console-btn primary" onClick={() => navigate(`/cases/${dossier.id}`)}>{t('path.openDossier')}</button>
+                        <button type="button" className="thread-action" style={{ marginLeft: 20 }} onClick={() => (m.category ? handleBookByTopic(m.category) : navigate('/lawyers'))}>{t('path.hour')}</button>
+                      </> : (
+                        <form onSubmit={(e) => makeDossier(e, title)}>
+                          <p>{t('path.offer')}</p>
+                          <div className="thread-ask" style={{ marginTop: 10 }}>
+                            <input aria-label={t('path.caseName')} value={title} maxLength={200} onChange={(e) => setCaseTitle(e.target.value)} placeholder={t('path.caseName')} />
+                            <button type="submit" className="console-btn primary" disabled={makingCase || !title.trim()} style={{ minHeight: 40 }}>{t('path.make')}</button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           )
@@ -746,6 +812,7 @@ const AIChatPageGlass = () => {
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)', animation: 'pulse 1s infinite' }} />
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)', animation: 'pulse 1s infinite .2s' }} />
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)', animation: 'pulse 1s infinite .4s' }} />
+            <span role="status" style={{ marginLeft: 8, fontSize: 13, lineHeight: '7px', color: 'var(--text2)' }}>{t('ai.searchingLaws')}</span>
           </div>
         )}
 
@@ -758,7 +825,7 @@ const AIChatPageGlass = () => {
           ref={fileInputRef}
           type="file"
           multiple
-          accept="image/*,.pdf,.doc,.docx"
+          accept=".jpg,.jpeg,.png,.pdf,.docx,.txt"
           style={{ display: 'none' }}
           onChange={handleFileSelect}
         />
@@ -809,7 +876,7 @@ const AIChatPageGlass = () => {
             </div>
             <button
               onClick={stopVoice}
-              style={{ background: 'var(--accent)', border: 'none', color: '#FFFFFF', fontSize: 13, fontWeight: 500, letterSpacing: '0.05em', padding: '11px 26px', borderRadius: 22, cursor: 'pointer', fontFamily: 'inherit' }}
+              style={{ background: 'var(--accent)', border: 'none', color: '#FFFFFF', fontSize: 13, fontWeight: 500, letterSpacing: 0, padding: '11px 26px', borderRadius: 22, cursor: 'pointer', fontFamily: 'inherit' }}
             >
               {t('ai.stop')}
             </button>
@@ -861,16 +928,18 @@ const AIChatPageGlass = () => {
             <SendOutlined sx={{ fontSize: 18 }} />
           </button>
         </div>
+        {/* Честно о хранении: что остаётся у нас и как это стереть */}
+        <p style={{ margin: '8px 4px 0', fontSize: 12, lineHeight: 1.45, color: 'var(--text3)' }}>{t('ai.storeNote')}</p>
       </div>
     </div>
   );
 
   return (
-    <GlassShell active="/ai-chat" title={t('ai.title')} subtitle={t('ai.subtitle')} role="client">
+    <GlassShell active={lawyerMode ? '/lawyer/ai' : '/ai-chat'} title={t('ai.title')} subtitle={t(lawyerMode ? 'ai.subtitleLawyer' : 'ai.subtitle')} role={role}>
       <div style={containerStyle}>
         {conversationsPanel}
         {chatPanel}
-        {lawyersPanel}
+        {!lawyerMode && lawyersPanel}
       </div>
       <AILimitUpsell
         open={showLimitUpsell}
@@ -882,7 +951,7 @@ const AIChatPageGlass = () => {
         onClose={() => setBookingLawyer(null)}
         lawyer={bookingLawyer || {}}
       />
-      <style>{`@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}}`}</style>
+      <style>{`.ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}}`}</style>
     </GlassShell>
   );
 };

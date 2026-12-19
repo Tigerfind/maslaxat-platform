@@ -29,7 +29,8 @@ const emptyForm = {
   consultationType: 'webrtc',
 };
 
-const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => {
+// problemText — готовое описание (например, из разбора дела): человек видит и правит его до отправки
+const BookingModal = ({ open, onClose, lawyer, initialConsultation = null, problemText = '' }) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { specializations } = useSelector((state) => state.specializations);
@@ -94,6 +95,7 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => 
     setPaymentConsent(false);
     setUseSubFree(false);
     setSubLeft(0);
+    if (problemText) setFormData((prev) => ({ ...prev, problems: prev.problems.map((p, i) => (i === 0 && !p.text ? { ...p, text: problemText } : p)) }));
     // Память брони: подставляем последний выбор клиента (тип/длительность/оплата),
     // чтобы постоянному клиенту не переклиивать одно и то же.
     try {
@@ -123,7 +125,7 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => 
       } catch { /* нет подписки */ }
     })();
     return () => { alive = false; };
-  }, [open, initialConsultation]);
+  }, [open, initialConsultation, problemText]);
 
   useEffect(() => {
     if (!open) return;
@@ -460,8 +462,8 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => 
   // ---- Shared style recipes ----
   const label = {
     fontSize: 12,
-    letterSpacing: '0.05em',
-    textTransform: 'uppercase',
+    letterSpacing: 0,
+    textTransform: 'none',
     color: 'var(--text3)',
     marginBottom: 10,
   };
@@ -544,8 +546,8 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => 
     border: '1px solid var(--border)',
     color: 'var(--text2)',
     fontSize: 13,
-    letterSpacing: '0.05em',
-    textTransform: 'uppercase',
+    letterSpacing: 0,
+    textTransform: 'none',
     padding: '15px 20px',
     borderRadius: 'var(--radius)',
     cursor: 'pointer',
@@ -559,8 +561,8 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => 
     border: 'none',
     fontSize: 13,
     fontWeight: 500,
-    letterSpacing: '0.07em',
-    textTransform: 'uppercase',
+    letterSpacing: 0,
+    textTransform: 'none',
     padding: 15,
     borderRadius: 'var(--radius)',
     cursor: 'pointer',
@@ -620,8 +622,8 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => 
             style={{
               fontSize: 18,
               fontWeight: 400,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
+              letterSpacing: 0,
+              textTransform: 'none',
               color: 'var(--text)',
             }}
           >
@@ -758,7 +760,7 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => 
               {formData.problems.map((p, i) => (
                 <div key={i} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 12, background: 'var(--surface)' }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
-                    <div style={{ fontSize: 11.5, color: 'var(--text3)', letterSpacing: '0.03em' }}>{t('booking.categoriesHint')}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text3)', letterSpacing: 0 }}>{t('booking.categoriesHint')}</div>
                     {formData.problems.length > 1 && (
                       <button
                         type="button"
@@ -1018,7 +1020,7 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => 
                 value={promo}
                 onChange={(e) => setPromo(e.target.value)}
                 placeholder={t('booking.promoPlaceholder')}
-                style={{ ...inputBase, flex: 1, padding: '12px 14px', textTransform: 'uppercase' }}
+                style={{ ...inputBase, flex: 1, padding: '12px 14px', textTransform: 'none' }}
               />
               <button
                 onClick={applyPromo}
@@ -1029,8 +1031,8 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => 
                   border: '1px solid var(--border)',
                   color: 'var(--text)',
                   fontSize: 13,
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
+                  letterSpacing: 0,
+                  textTransform: 'none',
                   padding: '0 18px',
                   borderRadius: 'var(--radius)',
                   cursor: promoLoading ? 'default' : 'pointer',
@@ -1136,7 +1138,7 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => 
                       <span style={{ display: 'block', fontSize: 12, color: 'var(--text3)' }}>{m.d}</span>
                     </span>
                     {m.soon && (
-                      <span style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text3)', border: '1px solid var(--border)', borderRadius: 20, padding: '3px 9px', flexShrink: 0 }}>
+                      <span style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: 'var(--text3)', border: '1px solid var(--border)', borderRadius: 20, padding: '3px 9px', flexShrink: 0 }}>
                         {t('booking.soon')}
                       </span>
                     )}
@@ -1229,8 +1231,8 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => 
                 border: '1px solid var(--border)',
                 color: 'var(--text)',
                 fontSize: 13,
-                letterSpacing: '0.05em',
-                textTransform: 'uppercase',
+                letterSpacing: 0,
+                textTransform: 'none',
                 padding: 14,
                 borderRadius: 'var(--radius)',
                 cursor: 'pointer',
@@ -1254,8 +1256,8 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null }) => 
                 border: 'none',
                 fontSize: 13,
                 fontWeight: 500,
-                letterSpacing: '0.07em',
-                textTransform: 'uppercase',
+                letterSpacing: 0,
+                textTransform: 'none',
                 padding: 15,
                 borderRadius: 'var(--radius)',
                 cursor: 'pointer',

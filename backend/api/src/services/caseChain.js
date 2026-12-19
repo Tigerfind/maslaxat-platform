@@ -1,0 +1,97 @@
+const fs = require('fs');
+const path = require('path');
+const logger = require('../config/logger');
+
+/**
+ * Цепочка дела: что случилось, откуда это известно и что из чего следует (порт «Анализа досье» Farmonix).
+ * Модель называет источник и цитату, но верим мы не ей: цитату, страницу и дату ищет в документе код.
+ */
+const squeeze = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]/gu, '');
+
+/** Текст документа по страницам; у фото и сканов — пустой список: сверить цитату не с чем. */
+const pagesOf = async ({ path: filePath, name }) => {
+  const ext = path.extname(name || filePath).toLowerCase();
+  try {
+    if (ext === '.txt') return [{ text: fs.readFileSync(filePath, 'utf8') }];
+    if (ext === '.docx') return [{ text: (await require('mammoth').extractRawText({ path: filePath })).value }];
+    if (ext === '.pdf') {
+      const { PDFParse } = require('pdf-parse');
+      const parser = new PDFParse({ data: fs.readFileSync(filePath) });
+      try {
+        return (await parser.getText()).pages.map((p) => ({ page: p.num, text: p.text }));
+      } finally {
+        await parser.destroy();
+      }
+    }
+  } catch (err) {
+    logger.warn('Document text for quote check unavailable', { message: err.message });
+  }
+  return [];
+};
+
+// Русские, узбекские (кириллица и латиница) основы месяцев
+const MONTHS = ['янв|yan', 'фев|fev', 'мар|mar', 'апр|apr', 'ма[йя]|may', 'июн|iyun', 'июл|iyul', 'авг|avg', 'сен|sen', 'окт|okt', 'ноя|noy', 'дек|dek'];
+
+/** Стоит ли дата ДД.ММ.ГГГГ в тексте хоть в каком-то виде: 05.03.2026, 2026-03-05, «5» марта 2026, 2026 yil 5-mart. */
+const hasDate = (date, text) => {
+  const [, d, m, y] = date.match(/^(\d{2})\.(\d{2})\.(\d{4})$/) || [];
+  if (!y || !MONTHS[m - 1]) return false;
+  const day = `0?${Number(d)}`;
+  const month = `(?:${MONTHS[m - 1]})`;
+  return new RegExp(`(?<!\\d)(?:${day}\\W{0,3}0?${Number(m)}\\W{1,2}${y}|${y}\\W0?${Number(m)}\\W${day}|${day}\\W{0,4}${month}\\p{L}*\\W{0,3}${y}|${y}\\P{N}{0,8}${day}\\W{0,3}${month})`, 'iu').test(text);
+};
+
+const keyOf = (date) => ((date || '').match(/^\d{2}\.\d{2}\.\d{4}$/) ? date.split('.').reverse().join('') : null);
+
+/** По датам; событие без даты остаётся сразу за тем, после которого его назвала модель. */
+const inOrder = (events) => {
+  let last = '';
+  return events.map((e) => { last = keyOf(e.date) || last; return { e, key: last }; })
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)).map(({ e }) => e);
+};
+
+/**
+ * Сверяет разбор с материалами дела. У события появляется proof:
+ * document — цитата найдена в документе; scan — источник без текстового слоя, сверить может только человек;
+ * words — известно со слов; missing — бумаги нет; check — источник назван, но подтверждения в нём нет.
+ */
+const prove = async (result, { files, description = '' }) => {
+  const docs = await Promise.all(files.map(async (f) => ({
+    name: f.name, pages: (await pagesOf(f)).filter((p) => squeeze(p.text)).map((p) => ({ ...p, flat: squeeze(p.text) })),
+  })));
+  const find = (quote, among = docs) => {
+    const q = squeeze(quote);
+    if (q.length < 8) return null;
+    for (const doc of among) {
+      const page = doc.pages.find((p) => p.flat.includes(q));
+      if (page) return { name: doc.name, page: page.page };
+      if (doc.pages.map((p) => p.flat).join('').includes(q)) return { name: doc.name }; // цитата на стыке страниц
+    }
+    return null;
+  };
+  const scans = docs.some((d) => !d.pages.length);
+
+  const ids = new Map(result.chain.map((e) => [e.id, e.title]));
+  const chain = inOrder(result.chain).map(({ source, quote, kind, from, ...event }) => {
+    const base = { ...event, from: from.filter((f) => ids.has(f.id) && f.id !== event.id) };
+    if (kind === 'missing') return { ...base, proof: 'missing' };
+    const named = docs.filter((d) => d.name === source);
+    if (named.length && !named[0].pages.length) return { ...base, proof: 'scan', quote, source: { name: source } };
+    const found = find(quote, named.length ? named : docs);
+    if (found) {
+      const text = docs.find((d) => d.name === found.name).pages.map((p) => p.text).join(' ');
+      return { ...base, proof: !keyOf(event.date) || hasDate(event.date, text) ? 'document' : 'check', quote, source: found };
+    }
+    return named.length ? { ...base, proof: 'check', source: { name: source } } : { ...base, proof: 'words' };
+  });
+
+  const risks = result.risks.map((r) => {
+    const found = find(r.quote);
+    if (found) return { ...r, source: found };
+    // Выдуманную цитату не показываем; с фото сверить не можем, поэтому оставляем без источника
+    return scans || (r.quote && squeeze(description).includes(squeeze(r.quote))) ? r : { ...r, quote: '' };
+  });
+  return { ...result, chain, risks };
+};
+
+module.exports = { hasDate, inOrder, pagesOf, prove };

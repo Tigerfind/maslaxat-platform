@@ -45,3 +45,13 @@ describe('chat message idempotency helpers', () => {
     expect(api.post).not.toHaveBeenCalled();
   });
 });
+
+describe('firstReply', () => {
+  test('true only for the first message from the other side', async () => {
+    const { firstReply } = await import('./chatMessages');
+    expect(firstReply([{ senderId: 'me' }], { senderId: 'lawyer' }, 'me')).toBe(true);
+    expect(firstReply([{ senderId: 'lawyer' }], { senderId: 'lawyer' }, 'me')).toBe(false);
+    expect(firstReply([], { senderId: 'me' }, 'me')).toBe(false);
+    expect(firstReply([{ sender: { id: 'lawyer' } }], { sender: { id: 'lawyer' } }, 'me')).toBe(false);
+  });
+});

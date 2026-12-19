@@ -38,6 +38,7 @@ import {
 } from '@mui/icons-material';
 import adminService from '../../services/adminService';
 import { useTranslation } from '../../i18n';
+import MonthBars from '../../components/UI/MonthBars';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import { axelionColors } from '../../theme/axelionTheme';
 import ResponsiveDataView, { MobileDataField } from '../../components/UI/ResponsiveDataView';
@@ -157,7 +158,7 @@ const AdminDashboardGlass = () => {
   const getActivityColor = (type) => {
     switch (type) {
       case 'user_registration':
-        return axelionColors.gold;
+        return 'var(--accent)';
       case 'consultation_completed':
         return axelionColors.success;
       case 'consultation_pending':
@@ -177,7 +178,7 @@ const AdminDashboardGlass = () => {
     return (
       <GlassShell active="/admin/dashboard" title={t('admin.title')} subtitle={`${user?.name || t('admin.adminFallback')} ${t('admin.fullAccess')}`} role="admin">
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
-          <CircularProgress sx={{ color: axelionColors.gold }} size={60} />
+          <CircularProgress sx={{ color: 'var(--accent)' }} size={60} />
         </Box>
       </GlassShell>
     );
@@ -207,25 +208,25 @@ const AdminDashboardGlass = () => {
         <Grid container spacing={3} sx={{ mb: 4 }}>
           {[
             {
-              icon: <People sx={{ fontSize: 40 }} />,
+              icon: <People sx={{ fontSize: 22 }} />,
               label: t('admin.totalUsers'),
               value: stats ? (stats.totalUsers ?? 0).toLocaleString() : '—',
-              color: axelionColors.gold,
+              color: 'var(--accent)',
             },
             {
-              icon: <Gavel sx={{ fontSize: 40 }} />,
+              icon: <Gavel sx={{ fontSize: 22 }} />,
               label: t('admin.lawyers'),
               value: stats ? (stats.totalLawyers ?? 0).toLocaleString() : '—',
               color: axelionColors.warning,
             },
             {
-              icon: <People sx={{ fontSize: 40 }} />,
+              icon: <People sx={{ fontSize: 22 }} />,
               label: t('admin.clients'),
               value: stats ? (stats.totalClients ?? 0).toLocaleString() : '—',
               color: axelionColors.bronze,
             },
             {
-              icon: <CheckCircle sx={{ fontSize: 40 }} />,
+              icon: <CheckCircle sx={{ fontSize: 22 }} />,
               label: t('admin.activeConsultations'),
               value: stats ? (stats.activeConsultations ?? 0).toLocaleString() : '—',
               color: axelionColors.success,
@@ -245,26 +246,25 @@ const AdminDashboardGlass = () => {
             >
               <Card
                 sx={{
-                  background: axelionColors.bgLight,
-                  border: `1px solid ${axelionColors.borderLight}`,
+                  background: 'var(--card-glass)',
+                  border: `1px solid ${'var(--border)'}`,
                   borderRadius: '8px',
                   boxShadow: '0 2px 6px rgba(26, 26, 26, 0.06)',
                   p: 3,
-                  transition: 'all 0.3s ease',
+                  transition: 'box-shadow 0.15s',
                   '&:hover': {
                     boxShadow: '0 4px 12px rgba(26, 26, 26, 0.1)',
-                    transform: 'translateY(-2px)',
-                  },
+                    },
                 }}
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                   <Box
                     sx={{
-                      width: 64,
-                      height: 64,
+                      width: 40,
+                      height: 40,
                       borderRadius: '8px',
-                      background: stat.color,
-                      color: '#FFFFFF',
+                      background: 'var(--nav-active)',
+                      color: 'var(--accent-dark)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -273,10 +273,10 @@ const AdminDashboardGlass = () => {
                     {stat.icon}
                   </Box>
                   <Box>
-                    <Typography variant="body2" sx={{ color: axelionColors.textMuted }} gutterBottom>
+                    <Typography variant="body2" sx={{ color: 'var(--text3)' }} gutterBottom>
                       {stat.label}
                     </Typography>
-                    <Typography variant="h5" fontWeight="bold" sx={{ color: axelionColors.textDark }}>
+                    <Typography variant="h5" fontWeight="bold" sx={{ color: 'var(--text)' }}>
                       {stat.value}
                     </Typography>
                   </Box>
@@ -291,38 +291,37 @@ const AdminDashboardGlass = () => {
           <Grid item xs={12} sm={6}>
             <Card
               sx={{
-                background: axelionColors.bgLight,
-                border: `1px solid ${axelionColors.borderLight}`,
+                background: 'var(--card-glass)',
+                border: `1px solid ${'var(--border)'}`,
                 borderRadius: '8px',
                 boxShadow: '0 2px 6px rgba(26, 26, 26, 0.06)',
                 p: 3,
-                transition: 'all 0.3s ease',
+                transition: 'box-shadow 0.15s',
                 '&:hover': {
                   boxShadow: '0 4px 12px rgba(26, 26, 26, 0.1)',
-                  transform: 'translateY(-2px)',
                 },
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Box
                   sx={{
-                    width: 64,
-                    height: 64,
+                    width: 40,
+                    height: 40,
                     borderRadius: '8px',
-                    background: axelionColors.success,
-                    color: '#FFFFFF',
+                    background: 'var(--nav-active)',
+                    color: 'var(--accent-dark)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <AttachMoney sx={{ fontSize: 40 }} />
+                  <AttachMoney sx={{ fontSize: 22 }} />
                 </Box>
                 <Box>
-                  <Typography variant="body2" sx={{ color: axelionColors.textMuted }} gutterBottom>
+                  <Typography variant="body2" sx={{ color: 'var(--text3)' }} gutterBottom>
                     {t('admin.monthRevenue')}
                   </Typography>
-                  <Typography variant="h5" fontWeight="bold" sx={{ color: axelionColors.textDark }}>
+                  <Typography variant="h5" fontWeight="bold" sx={{ color: 'var(--text)' }}>
                     {stats ? formatCurrency(stats.monthlyRevenue || 0) : '—'}
                   </Typography>
                 </Box>
@@ -333,38 +332,37 @@ const AdminDashboardGlass = () => {
           <Grid item xs={12} sm={6}>
             <Card
               sx={{
-                background: axelionColors.bgLight,
-                border: `1px solid ${axelionColors.borderLight}`,
+                background: 'var(--card-glass)',
+                border: `1px solid ${'var(--border)'}`,
                 borderRadius: '8px',
                 boxShadow: '0 2px 6px rgba(26, 26, 26, 0.06)',
                 p: 3,
-                transition: 'all 0.3s ease',
+                transition: 'box-shadow 0.15s',
                 '&:hover': {
                   boxShadow: '0 4px 12px rgba(26, 26, 26, 0.1)',
-                  transform: 'translateY(-2px)',
                 },
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Box
                   sx={{
-                    width: 64,
-                    height: 64,
+                    width: 40,
+                    height: 40,
                     borderRadius: '8px',
-                    background: axelionColors.warning,
-                    color: '#FFFFFF',
+                    background: 'var(--nav-active)',
+                    color: 'var(--accent-dark)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <TrendingUp sx={{ fontSize: 40 }} />
+                  <TrendingUp sx={{ fontSize: 22 }} />
                 </Box>
                 <Box>
-                  <Typography variant="body2" sx={{ color: axelionColors.textMuted }} gutterBottom>
+                  <Typography variant="body2" sx={{ color: 'var(--text3)' }} gutterBottom>
                     {t('admin.totalRevenue')}
                   </Typography>
-                  <Typography variant="h5" fontWeight="bold" sx={{ color: axelionColors.textDark }}>
+                  <Typography variant="h5" fontWeight="bold" sx={{ color: 'var(--text)' }}>
                     {stats ? formatCurrency(stats.totalRevenue || 0) : '—'}
                   </Typography>
                 </Box>
@@ -377,46 +375,27 @@ const AdminDashboardGlass = () => {
         {reports && (
           <Card
             sx={{
-              background: axelionColors.bgLight,
-              border: `1px solid ${axelionColors.borderLight}`,
+              background: 'var(--card-glass)',
+              border: `1px solid ${'var(--border)'}`,
               borderRadius: '8px',
               boxShadow: '0 2px 6px rgba(26, 26, 26, 0.06)',
               p: { xs: 2, sm: 3 },
               mb: 4,
             }}
           >
-            <Typography variant="h6" fontWeight="bold" sx={{ color: axelionColors.textDark }} gutterBottom>
+            <Typography variant="h6" fontWeight="bold" sx={{ color: 'var(--text)' }} gutterBottom>
               {t('admin.repTitle')}
             </Typography>
             <Grid container spacing={3} sx={{ mt: 0.5 }}>
               {/* Revenue by month */}
               <Grid item xs={12} md={7}>
-                <Typography variant="subtitle2" sx={{ color: axelionColors.textMuted, mb: 2 }}>{t('admin.repRevenueByMonth')}</Typography>
-                <Box role="region" aria-label={t('admin.repRevenueByMonth')} tabIndex={0} sx={{ overflowX: 'auto', pb: 1 }}>
-                <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1.5, height: 150, minWidth: { xs: 420, sm: 0 } }}>
-                  {(() => {
-                    const max = Math.max(1, ...reports.monthlyRevenue.map((m) => m.revenue));
-                    // Короткие названия месяцев берём у Intl по текущему языку:
-                    // прежний массив давал узбекскому админу русские месяцы.
-                    const mLocale = language === 'en' ? 'en-US' : language === 'uz' ? 'uz-UZ' : 'ru-RU';
-                    const ML = Array.from({ length: 12 }, (_, i) =>
-                      new Date(2000, i, 1).toLocaleDateString(mLocale, { month: 'short' }));
-                    return reports.monthlyRevenue.map((m) => {
-                      const h = Math.round((m.revenue / max) * 120);
-                      return (
-                        <Box key={m.month} sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, justifyContent: 'flex-end', height: '100%' }}>
-                          <Box title={formatCurrency(m.revenue)} sx={{ width: '100%', maxWidth: 44, height: Math.max(h, 4), borderRadius: '6px 6px 3px 3px', background: m.revenue > 0 ? `linear-gradient(180deg, ${axelionColors.gold}, ${axelionColors.bronze})` : axelionColors.borderLight }} />
-                          <Typography variant="caption" sx={{ color: axelionColors.textMuted }}>{ML[parseInt(m.month.split('-')[1], 10) - 1]}</Typography>
-                        </Box>
-                      );
-                    });
-                  })()}
-                </Box>
-                </Box>
+                <Typography variant="subtitle2" sx={{ color: 'var(--text3)', mb: 2 }}>{t('admin.repRevenueByMonth')}</Typography>
+                <MonthBars rows={reports.monthlyRevenue.map((m) => ({ month: m.month, value: m.revenue }))} format={formatCurrency}
+                  emptyText={t('admin.repRevenueEmpty')} language={language} label={t('admin.repRevenueByMonth')} />
               </Grid>
               {/* Top lawyers */}
               <Grid item xs={12} md={5}>
-                <Typography variant="subtitle2" sx={{ color: axelionColors.textMuted, mb: 0.5 }}>{t('admin.repTopLawyers')}</Typography>
+                <Typography variant="subtitle2" sx={{ color: 'var(--text3)', mb: 0.5 }}>{t('admin.repTopLawyers')}</Typography>
                 {/* Рейтинг строится по LawyerProfile.completedCases, который на этой
                     базе засеян демо-значениями. Пока реальных завершённых консультаций
                     нет — честно помечаем, чтобы цифры не читались как факт. */}
@@ -426,59 +405,29 @@ const AdminDashboardGlass = () => {
                   </Typography>
                 )}
                 {reports.topLawyers && reports.topLawyers.length ? reports.topLawyers.map((l, i) => (
-                  <Box key={i} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', py: 1, borderBottom: `1px solid ${axelionColors.borderLight}` }}>
+                  <Box key={i} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', py: 1, borderBottom: `1px solid ${'var(--border)'}` }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                      <Typography sx={{ color: axelionColors.gold, fontWeight: 'bold', width: 18, flexShrink: 0 }}>{i + 1}</Typography>
-                      <Typography variant="body2" noWrap sx={{ color: axelionColors.textDark }}>{l.name}</Typography>
+                      <Typography sx={{ color: 'var(--accent)', fontWeight: 'bold', width: 18, flexShrink: 0 }}>{i + 1}</Typography>
+                      <Typography variant="body2" noWrap sx={{ color: 'var(--text)' }}>{l.name}</Typography>
                     </Box>
-                    <Typography variant="caption" sx={{ color: axelionColors.textMuted, whiteSpace: 'nowrap', pl: 1 }}>{l.completedCases} {t('admin.repCases')} · ★{l.rating}</Typography>
+                    <Typography variant="caption" sx={{ color: 'var(--text3)', whiteSpace: 'nowrap', pl: 1 }}>{l.completedCases} {t('admin.repCases')} · ★ {l.rating}</Typography>
                   </Box>
-                )) : <Typography variant="body2" sx={{ color: axelionColors.textMuted }}>—</Typography>}
+                )) : <Typography variant="body2" sx={{ color: 'var(--text3)' }}>—</Typography>}
               </Grid>
               {/* Рост пользователей: бэкенд считал usersGrowth (запрос + цикл по месяцам)
                   и никто это не выводил — работа впустую. Теперь показываем. */}
               <Grid item xs={12} md={7}>
-                <Typography variant="subtitle2" sx={{ color: axelionColors.textMuted, mb: 2 }}>{t('admin.repUsersGrowth')}</Typography>
-                <Box role="region" aria-label={t('admin.repUsersGrowth')} tabIndex={0} sx={{ overflowX: 'auto', pb: 1 }}>
-                <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1.5, height: 130, minWidth: { xs: 420, sm: 0 } }}>
-                  {(() => {
-                    const rows = reports.usersGrowth || [];
-                    const max = Math.max(1, ...rows.map((m) => m.clients + m.lawyers));
-                    const mLocale = language === 'en' ? 'en-US' : language === 'uz' ? 'uz-UZ' : 'ru-RU';
-                    const ML = Array.from({ length: 12 }, (_, i) =>
-                      new Date(2000, i, 1).toLocaleDateString(mLocale, { month: 'short' }));
-                    return rows.map((m) => {
-                      const hc = Math.round((m.clients / max) * 96);
-                      const hl = Math.round((m.lawyers / max) * 96);
-                      return (
-                        <Box key={m.month} sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, justifyContent: 'flex-end', height: '100%' }}>
-                          <Box sx={{ width: '100%', maxWidth: 44, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-                            <Box title={`${t('admin.repLawyers')}: ${m.lawyers}`} sx={{ height: Math.max(hl, m.lawyers ? 3 : 0), background: axelionColors.warning, borderRadius: '4px 4px 0 0' }} />
-                            <Box title={`${t('admin.repClients')}: ${m.clients}`} sx={{ height: Math.max(hc, m.clients ? 3 : 2), background: axelionColors.bronze }} />
-                          </Box>
-                          <Typography variant="caption" sx={{ color: axelionColors.textMuted }}>{ML[parseInt(m.month.split('-')[1], 10) - 1]}</Typography>
-                        </Box>
-                      );
-                    });
-                  })()}
-                </Box>
-                </Box>
-                <Box sx={{ display: 'flex', gap: 2, mt: 1 }}>
-                  <Typography variant="caption" sx={{ color: axelionColors.textMuted }}>
-                    <span style={{ display: 'inline-block', width: 8, height: 8, background: axelionColors.bronze, marginRight: 5 }} />{t('admin.repClients')}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: axelionColors.textMuted }}>
-                    <span style={{ display: 'inline-block', width: 8, height: 8, background: axelionColors.warning, marginRight: 5 }} />{t('admin.repLawyers')}
-                  </Typography>
-                </Box>
+                <Typography variant="subtitle2" sx={{ color: 'var(--text3)', mb: 2 }}>{t('admin.repUsersGrowth')}</Typography>
+                <MonthBars rows={(reports.usersGrowth || []).map((m) => ({ month: m.month, value: m.clients + m.lawyers, note: `${t('admin.repClients')} ${m.clients} · ${t('admin.repLawyers')} ${m.lawyers}` }))}
+                  emptyText={t('admin.repUsersEmpty')} language={language} label={t('admin.repUsersGrowth')} height={120} />
               </Grid>
 
               {/* Consultations by status */}
               <Grid item xs={12}>
-                <Typography variant="subtitle2" sx={{ color: axelionColors.textMuted, mb: 1.5 }}>{t('admin.repByStatus')}</Typography>
+                <Typography variant="subtitle2" sx={{ color: 'var(--text3)', mb: 1.5 }}>{t('admin.repByStatus')}</Typography>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                   {Object.entries(reports.consultationsByStatus).map(([st, cnt]) => (
-                    <Chip key={st} label={`${t('admin.st_' + st)}: ${cnt}`} size="small" sx={{ background: axelionColors.bgCream, color: axelionColors.textDark, border: `1px solid ${axelionColors.borderLight}` }} />
+                    <Chip key={st} label={`${t('admin.st_' + st)}: ${cnt}`} size="small" sx={{ background: 'var(--canvas)', color: 'var(--text)', border: `1px solid ${'var(--border)'}` }} />
                   ))}
                 </Box>
               </Grid>
@@ -489,15 +438,15 @@ const AdminDashboardGlass = () => {
         {/* Quick Actions */}
         <Card
           sx={{
-            background: axelionColors.bgLight,
-            border: `1px solid ${axelionColors.borderLight}`,
+            background: 'var(--card-glass)',
+            border: `1px solid ${'var(--border)'}`,
             borderRadius: '8px',
             boxShadow: '0 2px 6px rgba(26, 26, 26, 0.06)',
                   p: { xs: 2, sm: 3 },
             mb: 4,
           }}
         >
-          <Typography variant="h6" fontWeight="bold" sx={{ color: axelionColors.textDark }} gutterBottom>
+          <Typography variant="h6" fontWeight="bold" sx={{ color: 'var(--text)' }} gutterBottom>
             {t('admin.quickActions')}
           </Typography>
           <Grid container spacing={2} sx={{ mt: 1 }}>
@@ -506,7 +455,7 @@ const AdminDashboardGlass = () => {
                 icon: <People />,
                 label: t('admin.manageUsers'),
                 path: '/admin/users',
-                color: axelionColors.gold,
+                color: 'var(--accent)',
               },
               {
                 icon: <Gavel />,
@@ -530,7 +479,7 @@ const AdminDashboardGlass = () => {
                 icon: <SupportAgent />,
                 label: t('admin.support'),
                 path: '/admin/support',
-                color: axelionColors.info || axelionColors.gold,
+                color: axelionColors.info || 'var(--accent)',
               },
               {
                 icon: <RateReview />,
@@ -548,8 +497,8 @@ const AdminDashboardGlass = () => {
                   sx={{
                     py: 2,
                     justifyContent: 'flex-start',
-                    color: axelionColors.textDark,
-                    borderColor: axelionColors.borderLight,
+                    color: 'var(--text)',
+                    borderColor: 'var(--border)',
                     borderRadius: '8px',
                     textTransform: 'none',
                     fontWeight: 600,
@@ -557,9 +506,8 @@ const AdminDashboardGlass = () => {
                       background: action.color,
                       borderColor: action.color,
                       color: '#FFFFFF',
-                      transform: 'translateY(-2px)',
-                    },
-                    transition: 'all 0.3s ease',
+                        },
+                    transition: 'box-shadow 0.15s',
                   }}
                 >
                   {action.label}
@@ -574,24 +522,24 @@ const AdminDashboardGlass = () => {
           <Grid item xs={12} lg={8}>
             <Card
               sx={{
-                background: axelionColors.bgLight,
-                border: `1px solid ${axelionColors.borderLight}`,
+                background: 'var(--card-glass)',
+                border: `1px solid ${'var(--border)'}`,
                 borderRadius: '8px',
                 boxShadow: '0 2px 6px rgba(26, 26, 26, 0.06)',
                 p: 3,
               }}
             >
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-                <Typography variant="h6" fontWeight="bold" sx={{ color: axelionColors.textDark }}>
+                <Typography variant="h6" fontWeight="bold" sx={{ color: 'var(--text)' }}>
                   {t('admin.recentActivity')}
                 </Typography>
                 <Chip
                   label={`${recentActivity.length} ${t('admin.records')}`}
                   sx={{
-                    background: axelionColors.bgCream,
-                    color: axelionColors.textDark,
+                    background: 'var(--canvas)',
+                    color: 'var(--text)',
                     fontWeight: 'bold',
-                    border: `1px solid ${axelionColors.borderLight}`,
+                    border: `1px solid ${'var(--border)'}`,
                   }}
                 />
               </Box>
@@ -615,16 +563,16 @@ const AdminDashboardGlass = () => {
                       <Table>
                     <TableHead>
                       <TableRow>
-                        <TableCell sx={{ color: axelionColors.textMuted, fontWeight: 'bold', borderBottom: `1px solid ${axelionColors.borderLight}` }}>
+                        <TableCell sx={{ color: 'var(--text3)', fontWeight: 'bold', borderBottom: `1px solid ${'var(--border)'}` }}>
                           {t('admin.colType')}
                         </TableCell>
-                        <TableCell sx={{ color: axelionColors.textMuted, fontWeight: 'bold', borderBottom: `1px solid ${axelionColors.borderLight}` }}>
+                        <TableCell sx={{ color: 'var(--text3)', fontWeight: 'bold', borderBottom: `1px solid ${'var(--border)'}` }}>
                           {t('admin.colDesc')}
                         </TableCell>
-                        <TableCell sx={{ color: axelionColors.textMuted, fontWeight: 'bold', borderBottom: `1px solid ${axelionColors.borderLight}` }}>
+                        <TableCell sx={{ color: 'var(--text3)', fontWeight: 'bold', borderBottom: `1px solid ${'var(--border)'}` }}>
                           {t('admin.colUser')}
                         </TableCell>
-                        <TableCell sx={{ color: axelionColors.textMuted, fontWeight: 'bold', borderBottom: `1px solid ${axelionColors.borderLight}` }}>
+                        <TableCell sx={{ color: 'var(--text3)', fontWeight: 'bold', borderBottom: `1px solid ${'var(--border)'}` }}>
                           {t('admin.colDate')}
                         </TableCell>
                       </TableRow>
@@ -636,11 +584,11 @@ const AdminDashboardGlass = () => {
                           hover
                           sx={{
                             '&:hover': {
-                              background: axelionColors.bgCream,
+                              background: 'var(--canvas)',
                             },
                           }}
                         >
-                          <TableCell sx={{ borderBottom: `1px solid ${axelionColors.borderLight}` }}>
+                          <TableCell sx={{ borderBottom: `1px solid ${'var(--border)'}` }}>
                             <Box
                               sx={{
                                 width: 40,
@@ -656,23 +604,23 @@ const AdminDashboardGlass = () => {
                               {getActivityIcon(activity.type)}
                             </Box>
                           </TableCell>
-                          <TableCell sx={{ borderBottom: `1px solid ${axelionColors.borderLight}` }}>
-                            <Typography variant="body2" sx={{ color: axelionColors.textDark }}>
+                          <TableCell sx={{ borderBottom: `1px solid ${'var(--border)'}` }}>
+                            <Typography variant="body2" sx={{ color: 'var(--text)' }}>
                               {activityText(activity)}
                             </Typography>
                           </TableCell>
-                          <TableCell sx={{ borderBottom: `1px solid ${axelionColors.borderLight}` }}>
+                          <TableCell sx={{ borderBottom: `1px solid ${'var(--border)'}` }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                              <Avatar sx={{ width: 32, height: 32, bgcolor: axelionColors.gold }}>
+                              <Avatar sx={{ width: 32, height: 32, bgcolor: 'var(--accent)' }}>
                                 {activity.userName?.charAt(0) || 'U'}
                               </Avatar>
-                              <Typography variant="body2" sx={{ color: axelionColors.textDark }}>
+                              <Typography variant="body2" sx={{ color: 'var(--text)' }}>
                                 {activity.userName || t('admin.userUnknown')}
                               </Typography>
                             </Box>
                           </TableCell>
-                          <TableCell sx={{ borderBottom: `1px solid ${axelionColors.borderLight}` }}>
-                            <Typography variant="body2" sx={{ color: axelionColors.textMuted }}>
+                          <TableCell sx={{ borderBottom: `1px solid ${'var(--border)'}` }}>
+                            <Typography variant="body2" sx={{ color: 'var(--text3)' }}>
                               {fmtActivityDate(activity.createdAt)}
                             </Typography>
                           </TableCell>
@@ -685,7 +633,7 @@ const AdminDashboardGlass = () => {
                 />
               ) : (
                 <Box sx={{ textAlign: 'center', py: 4 }}>
-                  <Typography variant="body1" sx={{ color: axelionColors.textMuted }}>
+                  <Typography variant="body1" sx={{ color: 'var(--text3)' }}>
                     {t('admin.noActivity')}
                   </Typography>
                 </Box>
@@ -697,25 +645,25 @@ const AdminDashboardGlass = () => {
           <Grid item xs={12} lg={4}>
             <Card
               sx={{
-                background: axelionColors.bgLight,
-                border: `1px solid ${axelionColors.borderLight}`,
+                background: 'var(--card-glass)',
+                border: `1px solid ${'var(--border)'}`,
                 borderRadius: '8px',
                 boxShadow: '0 2px 6px rgba(26, 26, 26, 0.06)',
                   p: { xs: 2, sm: 3 },
                 mb: 3,
               }}
             >
-              <Typography variant="h6" fontWeight="bold" sx={{ color: axelionColors.textDark }} gutterBottom>
+              <Typography variant="h6" fontWeight="bold" sx={{ color: 'var(--text)' }} gutterBottom>
                 {t('admin.systemOverview')}
               </Typography>
 
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 3 }}>
                 <Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography variant="body2" sx={{ color: axelionColors.textMuted }}>
+                    <Typography variant="body2" sx={{ color: 'var(--text3)' }}>
                       {t('admin.totalUsers')}
                     </Typography>
-                    <Typography variant="body2" fontWeight="bold" sx={{ color: axelionColors.textDark }}>
+                    <Typography variant="body2" fontWeight="bold" sx={{ color: 'var(--text)' }}>
                       {stats ? (stats.totalUsers ?? 0).toLocaleString() : '—'}
                     </Typography>
                   </Box>
@@ -725,10 +673,10 @@ const AdminDashboardGlass = () => {
 
                 <Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography variant="body2" sx={{ color: axelionColors.textMuted }}>
+                    <Typography variant="body2" sx={{ color: 'var(--text3)' }}>
                       {t('admin.activeLawyers')}
                     </Typography>
-                    <Typography variant="body2" fontWeight="bold" sx={{ color: axelionColors.textDark }}>
+                    <Typography variant="body2" fontWeight="bold" sx={{ color: 'var(--text)' }}>
                       {stats?.totalLawyers?.toLocaleString() || '0'}
                     </Typography>
                   </Box>
@@ -736,7 +684,7 @@ const AdminDashboardGlass = () => {
                     sx={{
                       height: 4,
                       borderRadius: 2,
-                      background: axelionColors.bgCream,
+                      background: 'var(--canvas)',
                       overflow: 'hidden',
                     }}
                   >
@@ -752,10 +700,10 @@ const AdminDashboardGlass = () => {
 
                 <Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography variant="body2" sx={{ color: axelionColors.textMuted }}>
+                    <Typography variant="body2" sx={{ color: 'var(--text3)' }}>
                       {t('admin.consultations')}
                     </Typography>
-                    <Typography variant="body2" fontWeight="bold" sx={{ color: axelionColors.textDark }}>
+                    <Typography variant="body2" fontWeight="bold" sx={{ color: 'var(--text)' }}>
                       {stats?.activeConsultations?.toLocaleString() || '0'}
                     </Typography>
                   </Box>
@@ -763,7 +711,7 @@ const AdminDashboardGlass = () => {
                     sx={{
                       height: 4,
                       borderRadius: 2,
-                      background: axelionColors.bgCream,
+                      background: 'var(--canvas)',
                       overflow: 'hidden',
                     }}
                   >
@@ -782,14 +730,14 @@ const AdminDashboardGlass = () => {
             {/* System Health */}
             <Card
               sx={{
-                background: axelionColors.bgLight,
-                border: `1px solid ${axelionColors.borderLight}`,
+                background: 'var(--card-glass)',
+                border: `1px solid ${'var(--border)'}`,
                 borderRadius: '8px',
                 boxShadow: '0 2px 6px rgba(26, 26, 26, 0.06)',
                   p: { xs: 2, sm: 3 },
               }}
             >
-              <Typography variant="h6" fontWeight="bold" sx={{ color: axelionColors.textDark }} gutterBottom>
+              <Typography variant="h6" fontWeight="bold" sx={{ color: 'var(--text)' }} gutterBottom>
                 {t('admin.systemHealth')}
               </Typography>
 
@@ -806,8 +754,8 @@ const AdminDashboardGlass = () => {
                     sx={{
                       p: 2,
                       borderRadius: '8px',
-                      background: axelionColors.bgCream,
-                      border: `1px solid ${axelionColors.borderLight}`,
+                      background: 'var(--canvas)',
+                      border: `1px solid ${'var(--border)'}`,
                     }}
                   >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
@@ -819,7 +767,7 @@ const AdminDashboardGlass = () => {
                           bgcolor: system.ok ? axelionColors.success : axelionColors.error,
                         }}
                       />
-                      <Typography variant="body2" fontWeight="bold" sx={{ color: axelionColors.textDark }}>
+                      <Typography variant="body2" fontWeight="bold" sx={{ color: 'var(--text)' }}>
                         {system.label}
                       </Typography>
                     </Box>

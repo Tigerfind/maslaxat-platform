@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const { decodeUploadFilename } = require('../utils/uploadFilename');
-const logger = require('../config/logger');
+const legalAi = require('../services/legalAi');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -21,17 +21,6 @@ const aiCheckLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
-
-// Claude AI for document analysis
-let anthropic = null;
-try {
-  if (process.env.ANTHROPIC_API_KEY) {
-    const Anthropic = require('@anthropic-ai/sdk');
-    anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  }
-} catch (e) {
-  logger.warn('Anthropic SDK not available for document analysis');
-}
 
 // Ensure uploads directory exists (не крашим старт, если ФС read-only —
 // в проде путь задаётся UPLOAD_DIR и указывает на записываемый volume).
@@ -78,8 +67,26 @@ router.get('/', authenticate, async (req, res, next) => {
       order: [['createdAt', 'DESC']],
     };
     if (paged) Object.assign(query, { limit, offset: (page - 1) * limit });
-    const { rows, count } = await Document.findAndCountAll(query);
-    res.json(paged ? { documents: rows, page, limit, total: count, totalPages: Math.ceil(count / limit) } : rows);
+    // Файл пришёл от юриста (отчёт или лист по его шаблону): помечаем именем. shortcut: источник берётся из уведомления об отчёте и из запроса листа; появится третий вид — завести поле у документа
+    const { Notification, User, SheetRequest } = require('../models');
+    const notes = await Notification.findAll({ where: { userId: req.userId, type: 'client_report' }, attributes: ['metadata'], order: [['createdAt', 'DESC']], limit: 200 });
+    const by = new Map(notes.filter((n) => n.metadata?.documentId && n.metadata.by).map((n) => [n.metadata.documentId, n.metadata.by]));
+    const reports = new Set(by.keys());
+    const chats = new Map(notes.filter((n) => n.metadata?.documentId && n.metadata.chatId).map((n) => [n.metadata.documentId, n.metadata.chatId]));
+    for (const s of await SheetRequest.findAll({ where: { clientId: req.userId, status: 'filled', clientDocumentId: { [Op.ne]: null } }, attributes: ['clientDocumentId', 'lawyerId'], limit: 200 })) by.set(s.clientDocumentId, s.lawyerId);
+    const fromLawyerCount = by.size ? await Document.count({ where: { userId: req.userId, archivedAt: null, id: [...by.keys()] } }) : 0;
+    // счётчики папок по всем документам под текущим поиском, а не по открытой странице
+    const { category: _category, ...countWhere } = where;
+    const categoryCounts = {};
+    for (const r of await Document.findAll({ where: countWhere, attributes: ['category', [sequelize.fn('COUNT', sequelize.col('id')), 'n']], group: ['category'], raw: true })) {
+      const key = (r.category && r.category.trim()) || 'Другое';
+      categoryCounts[key] = (categoryCounts[key] || 0) + Number(r.n);
+    }
+    if (req.query.fromLawyer === 'true') where.id = [...by.keys()];
+    const { rows: found, count } = await Document.findAndCountAll(query);
+    const names = new Map((by.size ? await User.findAll({ where: { id: [...new Set(by.values())] }, attributes: ['id', 'name'] }) : []).map((u) => [u.id, u.name]));
+    const rows = found.map((d) => ({ ...d.toJSON(), fromLawyer: names.get(by.get(d.id)) || null, lawyerReport: reports.has(d.id), chatId: chats.get(d.id) || null }));
+    res.json(paged ? { documents: rows, fromLawyerCount, categoryCounts, page, limit, total: count, totalPages: Math.ceil(count / limit) } : rows);
   } catch (err) {
     next(err);
   }
@@ -174,6 +181,46 @@ router.post('/upload', authenticate, upload.single('file'), validateUploadSignat
   }
 });
 
+// POST /api/documents/compare — две версии договора (поля before и after), файлы не сохраняются
+const compareLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 30, keyGenerator: (req) => req.userId || req.ip, message: { error: 'Слишком много сравнений, попробуйте позже' }, standardHeaders: true, legacyHeaders: false });
+const COMPARE_EXTENSIONS = ['.docx', '.pdf', '.txt'];
+router.post('/compare', authenticate, compareLimiter, upload.fields([{ name: 'before', maxCount: 1 }, { name: 'after', maxCount: 1 }]), validateUploadSignatures(COMPARE_EXTENSIONS), async (req, res, next) => {
+  try {
+    const files = ['before', 'after'].map((field) => req.files?.[field]?.[0]);
+    if (files.some((f) => !f)) return res.status(400).json({ error: 'Загрузите две версии договора' });
+    res.json(await require('../services/contractCompare').compareFiles(files.map((f) => ({ path: f.path, name: decodeUploadFilename(f.originalname) }))));
+  } catch (err) {
+    if (err.status === 400) return res.status(400).json({ error: err.message });
+    next(err);
+  } finally {
+    cleanupUploadedFiles(req);
+  }
+});
+
+// POST /api/documents/:id/template — свой DOCX из «Документов» становится листом с пробелами (без ИИ)
+router.post('/:id/template', authenticate, async (req, res, next) => {
+  try {
+    const { title, body, blanks } = await require('../services/docxTemplate').loadTemplate(req.userId, req.params.id);
+    res.json({ title, body, blanks });
+  } catch (err) {
+    if (err.status < 500) return res.status(err.status).json({ error: err.message });
+    next(err);
+  }
+});
+
+// POST /api/documents/:id/template/fill — значения с листа подставляются в исходный файл, оформление сохраняется
+router.post('/:id/template/fill', authenticate, async (req, res, next) => {
+  try {
+    const { loadTemplate, fillDocx, storeDocx } = require('../services/docxTemplate');
+    const { document, title } = await loadTemplate(req.userId, req.params.id);
+    const file = await fillDocx(await fs.promises.readFile(document.path), req.body.values);
+    res.status(201).json(await storeDocx(req.userId, req.body.title || title, file, 'Другое'));
+  } catch (err) {
+    if (err.status < 500) return res.status(err.status).json({ error: err.message });
+    next(err);
+  }
+});
+
 // DELETE /api/documents/:id — delete a document
 router.delete('/:id', authenticate, async (req, res, next) => {
   try {
@@ -223,9 +270,6 @@ router.get('/:id/download', authenticate, async (req, res, next) => {
 // POST /api/documents/:id/ai-check — AI analysis of document via Claude
 router.post('/:id/ai-check', authenticate, aiCheckLimiter, async (req, res, next) => {
   try {
-    if (!anthropic) {
-      return res.status(503).json({ error: 'AI-анализ временно недоступен', code: 'AI_UNAVAILABLE' });
-    }
     const document = await Document.findOne({
       where: { id: req.params.id, userId: req.userId },
     });
@@ -240,115 +284,10 @@ router.post('/:id/ai-check', authenticate, aiCheckLimiter, async (req, res, next
       return res.status(400).json({ error: 'Файл не найден на диске' });
     }
 
-    const ext = path.extname(filePath).toLowerCase();
-    let documentContent = null;
-    let contentBlocks = [];
-
-    // Extract text depending on file type
-    if (ext === '.pdf') {
-      const pdfParse = require('pdf-parse');
-      const pdfBuffer = fs.readFileSync(filePath);
-      const pdfData = await pdfParse(pdfBuffer);
-      documentContent = pdfData.text.substring(0, 15000);
-      contentBlocks = [{ type: 'text', text: `Содержимое PDF документа "${document.name}":\n\n${documentContent}` }];
-    } else if (['.jpg', '.jpeg', '.png'].includes(ext)) {
-      const imageBuffer = fs.readFileSync(filePath);
-      const base64 = imageBuffer.toString('base64');
-      const mediaType = ext === '.png' ? 'image/png' : 'image/jpeg';
-      contentBlocks = [
-        { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } },
-        { type: 'text', text: `Проанализируй этот документ-изображение "${document.name}".` },
-      ];
-    } else if (ext === '.docx' || ext === '.doc') {
-      // .docx (и по возможности .doc) — извлекаем текст через mammoth,
-      // а не читаем бинарь как utf-8 (раньше в AI шёл мусор).
-      try {
-        const mammoth = require('mammoth');
-        const { value } = await mammoth.extractRawText({ path: filePath });
-        documentContent = (value || '').substring(0, 15000);
-      } catch (e) {
-        documentContent = '';
-      }
-      if (!documentContent || !documentContent.trim()) {
-        return res.status(400).json({
-          error: ext === '.doc'
-            ? 'Старый формат .doc не удалось прочитать. Пожалуйста, загрузите файл в формате .docx или PDF.'
-            : 'Не удалось извлечь текст из документа. Попробуйте формат .docx или PDF.',
-        });
-      }
-      contentBlocks = [{ type: 'text', text: `Содержимое документа "${document.name}":\n\n${documentContent}` }];
-    } else if (ext === '.txt') {
-      documentContent = fs.readFileSync(filePath, 'utf-8').substring(0, 15000);
-      contentBlocks = [{ type: 'text', text: `Содержимое документа "${document.name}":\n\n${documentContent}` }];
-    } else {
-      return res.status(400).json({ error: 'Неподдерживаемый формат для AI анализа' });
-    }
-
-    const systemPrompt = `Ты юридический эксперт по законодательству Узбекистана.
-Проанализируй документ и верни ТОЛЬКО валидный JSON (без markdown, без \`\`\`):
-{
-  "documentType": "тип документа (договор, доверенность, заявление и т.д.)",
-  "summary": "краткое содержание документа в 2-3 предложениях",
-  "risks": ["описание риска 1", "описание риска 2"],
-  "recommendations": ["рекомендация 1", "рекомендация 2"],
-  "relevantLaws": ["ГК РУз ст.XXX", "ТК РУз ст.YYY"],
-  "score": число от 0 до 100 (качество и юридическая корректность документа),
-  "language": "ru" или "uz",
-  "issues": ["проблема 1", "проблема 2"],
-  "risk": "Низкий" или "Средний" или "Высокий"
-}
-Если документ пустой или нечитаемый, установи score: 0 и укажи это в summary.
-Отвечай на том же языке, что и документ.`;
-
-    let result;
-
-    if (anthropic) {
-      const response = await anthropic.messages.create({
-        model: 'claude-sonnet-4-5-20250929',
-        max_tokens: 2048,
-        system: systemPrompt,
-        messages: [{ role: 'user', content: contentBlocks }],
-      });
-
-      const responseText = response.content[0]?.text || '';
-
-      // Parse JSON from response (handle potential markdown wrapping)
-      let jsonStr = responseText;
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-      if (jsonMatch) jsonStr = jsonMatch[0];
-
-      try {
-        result = JSON.parse(jsonStr);
-      } catch {
-        result = {
-          documentType: 'Неизвестный',
-          summary: responseText.substring(0, 500),
-          risks: [],
-          recommendations: [],
-          relevantLaws: [],
-          score: 50,
-          language: 'ru',
-          issues: ['Не удалось структурировать ответ AI'],
-          risk: 'Средний',
-        };
-      }
-    } else {
-      // Fallback when no API key
-      result = {
-        documentType: 'Документ',
-        summary: `Документ "${document.name}" загружен. AI анализ временно недоступен — API ключ не настроен.`,
-        risks: [],
-        recommendations: ['Настройте ANTHROPIC_API_KEY для полного AI анализа'],
-        relevantLaws: [],
-        score: 50,
-        language: 'ru',
-        issues: ['AI анализ недоступен'],
-        risk: 'Неизвестно',
-      };
-    }
-
-    // Ensure score is a number
-    result.score = parseInt(result.score) || 50;
+    // Сторона договора — только буквы и пробелы: текст уходит в задание модели
+    const side = String(req.body?.side || '').replace(/[^\p{L}\s-]/gu, '').trim().slice(0, 60);
+    const result = await legalAi.analyzeDocument({ path: filePath, name: document.name }, side);
+    if (side) result.side = side;
 
     document.aiAnalysis = result;
     document.status = result.score >= 80 ? 'verified' : result.score >= 50 ? 'issues' : 'rejected';

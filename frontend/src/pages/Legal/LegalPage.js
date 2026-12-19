@@ -1,10 +1,10 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Button, Container, Typography } from '@mui/material';
-import { ArrowBack } from '@mui/icons-material';
-import AmbientBackground from '../../components/GlassKit/AmbientBackground';
+import { Box, Container, Typography } from '@mui/material';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
-import { axelionColors as C } from '../../theme/axelionTheme';
+import { tokenColors as C } from '../../theme/tokenColors';
+import useCabinetLook from '../../hooks/useCabinetLook';
+import Logo from '../../components/Brand/Logo';
 import { useTranslation } from '../../i18n';
 
 const DOCUMENTS = {
@@ -67,22 +67,22 @@ const DOCUMENTS = {
 const LegalPage = ({ documentType }) => {
   const navigate = useNavigate();
   const { language } = useTranslation();
+  useCabinetLook();
   const locale = DOCUMENTS[language] || DOCUMENTS.ru;
   const document = locale[documentType] || locale.terms;
 
   return (
-    <Box sx={{ minHeight: '100vh', bgcolor: C.bgCream, position: 'relative', overflowX: 'hidden' }}>
-      <AmbientBackground />
+    <Box sx={{ minHeight: '100vh', background: 'var(--shell-bg, var(--canvas))', position: 'relative', overflowX: 'hidden' }}>
       <Box sx={{ position: 'relative', zIndex: 2 }}>
-        <Box component="header" sx={{ position: 'sticky', top: 0, zIndex: 5, backdropFilter: 'blur(18px)', bgcolor: 'rgba(245,241,235,.85)', borderBottom: `1px solid ${C.borderLight}` }}>
+        <Box component="header" sx={{ position: 'sticky', top: 0, zIndex: 5, backdropFilter: 'blur(18px)', bgcolor: 'color-mix(in srgb, var(--canvas) 72%, transparent)', borderBottom: `1px solid ${C.borderLight}` }}>
           <Container maxWidth="md" sx={{ py: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Button startIcon={<ArrowBack />} onClick={() => navigate('/')} sx={{ color: C.textDark, textTransform: 'none' }}>eMaslaXat</Button>
+            <Box component="a" href="/" aria-label="eMaslaXat" onClick={(e) => { e.preventDefault(); navigate('/'); }} sx={{ display: 'flex' }}><Logo height={30} /></Box>
             <LanguageSwitcher variant="dropdown" />
           </Container>
         </Box>
         <Container maxWidth="md" sx={{ py: { xs: 5, md: 8 } }}>
-          <Box sx={{ bgcolor: 'rgba(255,255,255,.78)', border: `1px solid ${C.borderLight}`, borderRadius: 3, p: { xs: 3, md: 6 }, boxShadow: '0 18px 60px rgba(61,48,35,.08)' }}>
-            <Typography variant="h3" sx={{ fontSize: { xs: 26, md: 38 }, fontWeight: 300, color: C.textDark, mb: 2 }}>{document.title}</Typography>
+          <Box className="auth-sheet" sx={{ p: { xs: 3, md: 6 } }}>
+            <Typography variant="h3" sx={{ fontSize: { xs: 26, md: 38 }, fontWeight: 600, color: C.textDark, mb: 2 }}>{document.title}</Typography>
             <Typography sx={{ color: C.textMuted, fontSize: 13 }}>{locale.updated}</Typography>
             <Typography sx={{ color: C.textMuted, fontSize: 13 }}>{locale.operator} · {locale.contact}</Typography>
             <Typography sx={{ color: C.textSecondary, lineHeight: 1.75, mt: 3, mb: 4 }}>{document.intro}</Typography>

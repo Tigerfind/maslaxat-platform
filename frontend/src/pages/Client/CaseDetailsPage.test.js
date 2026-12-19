@@ -11,6 +11,8 @@ vi.mock('../../services/clientService', () => ({ default: {
   consultations: { getConsultations: vi.fn() }, documents: { getDocuments: vi.fn() }, lawyers: { getBookableLawyerDetails: vi.fn() },
 } }));
 vi.mock('../../components/GlassKit/GlassShell', () => ({ default: ({ children, subtitle }) => <main><span>{subtitle}</span>{children}</main> }));
+vi.mock('../../components/Matters/ClientMatters', () => ({ default: () => null }));
+vi.mock('../../components/Client/CaseAnalysis', () => ({ default: () => null }));
 vi.mock('../../components/BookingModal', () => ({ default: () => null }));
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
 

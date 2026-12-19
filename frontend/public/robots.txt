@@ -10,3 +10,5 @@ Disallow: /portfolio
 Disallow: /payments
 Disallow: /profile
 Disallow: /settings
+Disallow: /compare
+Sitemap: https://emaslaxat.com/sitemap.xml

@@ -1,4 +1,6 @@
 const router = require('express').Router();
+const studio = require('../services/studio');
+const lawBase = require('../services/lawBase');
 
 const configured = (value) => Boolean(value && !String(value).includes('CHANGE_ME'));
 
@@ -8,7 +10,8 @@ router.get('/capabilities', (req, res) => {
     || (process.env.TURN_ALLOW_STATIC === '1' && process.env.TURN_USERNAME && process.env.TURN_CREDENTIAL);
   res.set('Cache-Control', 'public, max-age=60');
   res.json({
-    ai: configured(process.env.ANTHROPIC_API_KEY),
+    ai: studio.aiReady() || configured(process.env.ANTHROPIC_API_KEY),
+    laws: lawBase.available(),
     email: configured(process.env.SMTP_HOST),
     payments: configured(process.env.PAYME_KEY) && configured(process.env.PAYME_MERCHANT_ID),
     consultationExtensions: process.env.NODE_ENV !== 'production' && !process.env.PAYME_KEY,

@@ -46,7 +46,8 @@ const createWithinUploadQuota = async ({ Model, where, values, maxFiles, maxByte
   });
 };
 
-const uploadedFiles = (req) => [req.file, ...(Array.isArray(req.files) ? req.files : [])].filter(Boolean);
+// upload.fields кладёт файлы объектом { поле: [файлы] }
+const uploadedFiles = (req) => [req.file, ...Object.values(req.files || {}).flat()].filter(Boolean);
 
 const cleanupUploadedFiles = (req) => {
   for (const file of uploadedFiles(req)) {

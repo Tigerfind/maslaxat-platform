@@ -40,7 +40,7 @@ const ErrorState = ({ error, onRetry, title, subtitle }) => {
         <ErrorOutline sx={{ fontSize: 36 }} />
       </Box>
 
-      <Typography variant="h6" sx={{ fontWeight: 400, color: axelionColors.textDark, mb: 1, letterSpacing: '0.02em' }}>
+      <Typography variant="h6" sx={{ fontWeight: 400, color: axelionColors.textDark, mb: 1, letterSpacing: 0 }}>
         {title || t('common.loadFailed')}
       </Typography>
 

@@ -2,13 +2,16 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Typography, TextField, Button, Container, Alert } from '@mui/material';
 import { ArrowBack, Email } from '@mui/icons-material';
-import { axelionColors } from '../../theme/axelionTheme';
+import { tokenColors as axelionColors } from '../../theme/tokenColors';
+import useCabinetLook from '../../hooks/useCabinetLook';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
+import Logo from '../../components/Brand/Logo';
 
 const ForgotPasswordPage = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  useCabinetLook();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -31,14 +34,12 @@ const ForgotPasswordPage = () => {
   };
 
   return (
-    <Box sx={{ minHeight: '100vh', bgcolor: axelionColors.bgCream, display: 'flex', alignItems: 'center' }}>
+    <Box sx={{ minHeight: '100vh', background: 'var(--shell-bg, var(--canvas))', display: 'flex', alignItems: 'center' }}>
       <Container maxWidth="sm">
-        <Box sx={{ bgcolor: axelionColors.bgLight, borderRadius: '8px', border: `1px solid ${axelionColors.borderLight}`, p: { xs: 3, md: 5 } }}>
+        <Box className="auth-sheet" sx={{ p: { xs: 3, md: 5 } }}>
           <Box sx={{ textAlign: 'center', mb: 4 }}>
-            <Typography sx={{ fontWeight: 300, fontSize: '1.5rem', letterSpacing: '0.2em', color: axelionColors.gold, textTransform: 'uppercase', mb: 1 }}>
-              MaslaXat
-            </Typography>
-            <Typography sx={{ fontWeight: 300, fontSize: '1.1rem', letterSpacing: '0.1em', color: axelionColors.textDark, textTransform: 'uppercase' }}>
+            <Logo height={36} light style={{ margin: '0 auto 12px' }} />
+            <Typography sx={{ fontWeight: 400, fontSize: '1.1rem', letterSpacing: 0, color: axelionColors.textDark, textTransform: 'none' }}>
               {t('authFlow.forgotTitle')}
             </Typography>
           </Box>
@@ -87,8 +88,8 @@ const ForgotPasswordPage = () => {
                   color: 'white',
                   py: 1.5,
                   borderRadius: '8px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.1em',
+                  textTransform: 'none',
+                  letterSpacing: 0,
                   fontWeight: 500,
                   boxShadow: 'none',
                   mb: 2,

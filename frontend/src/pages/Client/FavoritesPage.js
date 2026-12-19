@@ -173,7 +173,7 @@ const FavoritesPage = () => {
                           border: `3px solid ${axelionColors.gold}`,
                           bgcolor: axelionColors.bgBeige,
                           fontSize: '2rem',
-                          fontWeight: 300,
+                          fontWeight: 400,
                           color: axelionColors.gold,
                         }}
                       >
@@ -224,7 +224,7 @@ const FavoritesPage = () => {
                             color: axelionColors.gold,
                             fontWeight: 500,
                             fontSize: '0.7rem',
-                            letterSpacing: '0.05em',
+                            letterSpacing: 0,
                             borderRadius: '8px',
                           }}
                         />
@@ -281,8 +281,8 @@ const FavoritesPage = () => {
                         bgcolor: axelionColors.gold,
                         color: '#FFFFFF',
                         fontWeight: 500,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.1em',
+                        textTransform: 'none',
+                        letterSpacing: 0,
                         fontSize: '0.75rem',
                         borderRadius: '8px',
                         py: 1.5,

@@ -15,7 +15,7 @@ const emptyCertificate = { title: '', organization: '', issuedAt: '', credential
 const field = { width: '100%', minHeight: 44, padding: '11px 13px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 16 };
 const btnPrimary = { minHeight: 44, padding: '0 22px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, color: '#fff', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))' };
 const btnGhost = { minHeight: 44, padding: '0 18px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text2)' };
-const card = { background: 'var(--card-glass)', border: '1px solid var(--card-brd)', borderRadius: 'var(--radius)', padding: 18 };
+const card = { background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0, padding: 18 };
 
 // Поле с подписью. Раньше подписи не было вовсе: имя поля подставлялось как
 // placeholder, и юрист видел в интерфейсе служебные слова вроде credentialUrl

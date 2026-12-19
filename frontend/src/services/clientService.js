@@ -70,6 +70,12 @@ export const clientDashboardService = {
 // Client Lawyer Search Service
 export const clientLawyerService = {
   // Search lawyers
+  // Лучший по рейтингу в нужной области, а если там никого — лучший из всех
+  bestFor: async (specialization) => {
+    const find = async (filters) => (await clientService.lawyers.searchLawyers({ ...filters, sortBy: 'rating' })).lawyers?.[0];
+    return (specialization && await find({ specialization })) || find({});
+  },
+
   searchLawyers: async (filters, options = {}) => {
     // priceRange ([min,max]) → плоские minPrice/maxPrice для бэка. Полный UI-диапазон
     // означает отсутствие ограничения; любое выбранное пользователем сужение отправляем.
@@ -335,10 +341,27 @@ export const clientDocumentService = {
     return response.data;
   },
 
+  // Черновик документа пишет ИИ: до пары минут
+  composeDraft: async (payload) => (await api.post('/drafts', payload, { timeout: 300000 })).data,
+  saveDraft: async (payload) => (await api.post('/drafts/docx', payload, { timeout: 30000 })).data,
+  // Свои шаблоны — обычные документы с папкой «Шаблон»; пути без /client, чтобы работали и у юриста
+  templates: async () => (await api.get('/documents', { params: { category: 'Шаблон' } })).data,
+  uploadTemplate: async (file) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('metadata', JSON.stringify({ category: 'Шаблон' }));
+    return (await api.post('/documents/upload', form, { headers: { 'Content-Type': 'multipart/form-data' } })).data;
+  },
+  templateSheet: async (id) => (await api.post(`/documents/${id}/template`)).data,
+  forms: async (payload) => (await api.post('/drafts/forms', payload)).data,
+  facts: async () => (await api.get('/users/doc-facts')).data,
+  saveFacts: async (payload) => (await api.put('/users/doc-facts', payload)).data,
+  fillTemplate: async (id, payload) => (await api.post(`/documents/${id}/template/fill`, payload, { timeout: 30000 })).data,
+
   // AI document check
-  checkDocument: async (documentId) => {
+  checkDocument: async (documentId, side) => {
     try {
-      const response = await api.post(`/client/documents/${documentId}/ai-check`);
+      const response = await api.post(`/client/documents/${documentId}/ai-check`, side ? { side } : null, { timeout: 300000 });
       return response.data;
     } catch (error) {
       console.error('Error checking document:', error);
@@ -369,7 +392,7 @@ export const clientAIChatService = {
         formData.append('files', file);
       }
       const response = await api.post('/client/ai-chat/message', formData, {
-        timeout: 60000,
+        timeout: 300000, // ИИ ищет статьи и сверяет ответ
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       return response.data;
@@ -389,6 +412,10 @@ export const clientAIChatService = {
       return [];
     }
   },
+
+  staleCount: async (days) => (await api.get('/client/ai-chat/stale', { params: { days } })).data.count,
+  deleteAllConversations: async () => (await api.delete('/client/ai-chat/conversations')).data,
+  deleteConversation: async (id) => (await api.delete(`/client/ai-chat/conversations/${id}`)).data,
 
   // Get all conversations
   getConversations: async () => {
@@ -492,6 +519,15 @@ const normalizePage = (data, key) => {
   return { ...data, [key]: data?.[key] || data?.items || [] };
 };
 
+const caseForm = (fields, files = []) => {
+  const data = new FormData();
+  Object.entries(fields).forEach(([key, value]) => data.append(key, value));
+  files.forEach((file) => data.append('files', file));
+  return data;
+};
+// До 100 МБ с телефона грузится дольше обычного таймаута
+const CASE_UPLOAD = { timeout: 300000, headers: { 'Content-Type': 'multipart/form-data' } };
+
 export const clientCabinetService = {
   getLawyerHistory: async (params = {}, options = {}) => normalizePage(
     (await api.get('/client/lawyers/history', { params, signal: options.signal })).data,
@@ -507,6 +543,13 @@ export const clientCabinetService = {
   ),
   getCase: async (caseId, options = {}) => (await api.get(`/client/cases/${caseId}`, { signal: options.signal })).data,
   createCase: async (payload) => (await api.post('/client/cases', payload)).data,
+  // Разбор дела ИИ: рассказ и файлы одним запросом, ответ сразу, разбор идёт в фоне
+  startCase: async (description, files) => (await api.post('/client/cases/analyze', caseForm({ description }, files), CASE_UPLOAD)).data,
+  analyzeCase: async (caseId, extra, files) => (await api.post(`/client/cases/${caseId}/analyze`, caseForm({ extra }, files), CASE_UPLOAD)).data,
+  getCaseAnalysis: async (caseId) => (await api.get(`/client/cases/${caseId}/analysis`)).data,
+  setCaseSteps: async (caseId, doneSteps) => (await api.patch(`/client/cases/${caseId}/steps`, { doneSteps })).data,
+  openCaseChat: async (caseId) => (await api.post(`/client/cases/${caseId}/chat`)).data.conversationId,
+  searchLaws: async (q) => (await api.get('/laws/search', { params: { q } })).data.laws,
   updateCase: async (caseId, payload) => (await api.patch(`/client/cases/${caseId}`, payload)).data,
   archiveCase: async (caseId, archived = true) => (await api.patch(`/client/cases/${caseId}/archive`, { archived })).data,
   linkCaseItem: async (caseId, payload) => {

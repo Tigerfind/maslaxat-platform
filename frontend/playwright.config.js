@@ -3,6 +3,9 @@ const os = require('os');
 const path = require('path');
 
 const backendDir = path.resolve(__dirname, '../backend/api');
+// Порты можно сменить, чтобы e2e шли рядом с запущенным демо (3100/3101)
+const WEB = process.env.E2E_WEB_PORT || '3100';
+const API = process.env.E2E_API_PORT || '3101';
 const uploadDir = path.join(os.tmpdir(), 'emaslaxat-e2e-uploads');
 
 const disabledSecrets = {
@@ -23,7 +26,7 @@ module.exports = defineConfig({
   timeout: 30000,
   expect: { timeout: 10000 },
   use: {
-    baseURL: 'http://127.0.0.1:3100',
+    baseURL: `http://127.0.0.1:${WEB}`,
     trace: 'retain-on-failure', screenshot: 'only-on-failure', video: 'retain-on-failure',
     serviceWorkers: 'block',
   },
@@ -45,29 +48,29 @@ module.exports = defineConfig({
     {
       command: 'node src/scripts/prepareE2E.js && node src/server.js',
       cwd: backendDir,
-      url: 'http://127.0.0.1:3101/api/health',
+      url: `http://127.0.0.1:${API}/api/health`,
       timeout: 600000,
       reuseExistingServer: false,
       env: {
         ...process.env, ...disabledSecrets,
-        E2E_ALLOW_DB_RESET: '1', NODE_ENV: 'test', PORT: '3101',
+        E2E_ALLOW_DB_RESET: '1', NODE_ENV: 'test', PORT: API,
         DB_HOST: '127.0.0.1', DB_PORT: process.env.DB_PORT || '5432', DB_NAME: 'emaslaxat_e2e',
         DB_USER: process.env.E2E_DB_USER || process.env.USER || 'macbook', DB_PASSWORD: process.env.E2E_DB_PASSWORD || '',
-        JWT_SECRET: 'playwright-e2e-local-secret', CORS_ORIGINS: 'http://127.0.0.1:3100',
+        JWT_SECRET: 'playwright-e2e-local-secret', CORS_ORIGINS: `http://127.0.0.1:${WEB}`,
         OAUTH_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 4).toString('base64'),
-        FRONTEND_URL: 'http://127.0.0.1:3100', UPLOAD_DIR: uploadDir,
+        FRONTEND_URL: `http://127.0.0.1:${WEB}`, UPLOAD_DIR: uploadDir,
         REDIS_URL: 'redis://127.0.0.1:1', SMTP_HOST: '127.0.0.1', SMTP_PORT: '1',
       },
     },
     {
-      command: 'npm run build:prod && npm run preview -- --host 127.0.0.1 --port 3100',
+      command: 'npm run build:prod && npm run preview -- --host 127.0.0.1 --port ' + WEB,
       cwd: __dirname,
-      url: 'http://127.0.0.1:3100',
+      url: `http://127.0.0.1:${WEB}`,
       timeout: 600000,
       reuseExistingServer: false,
       env: {
         ...process.env, CI: 'true',
-        VITE_API_URL: 'http://127.0.0.1:3101/api', VITE_SENTRY_DSN: '',
+        VITE_API_URL: `http://127.0.0.1:${API}/api`, VITE_SENTRY_DSN: '',
       },
     },
   ],

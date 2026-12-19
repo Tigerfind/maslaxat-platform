@@ -2,7 +2,7 @@ const router = require('express').Router();
 const { Op } = require('sequelize');
 const { DateTime } = require('luxon');
 const sequelize = require('../config/database');
-const { Consultation, User, LawyerProfile, Document, Review, Specialization, Notification, AIConversation, Payment } = require('../models');
+const { Consultation, User, LawyerProfile, Document, Review, Specialization, Notification, AIConversation, Payment, Invoice, Matter } = require('../models');
 
 // Последние N месяцев: [{ key:'YYYY-MM', year, month }] от старого к новому
 function lastMonths(n) {
@@ -169,6 +169,13 @@ router.get('/lawyer/analytics', authenticate, authorize('lawyer'), async (req, r
     for (const r of completedRows) {
       const k = monthKey(r.updatedAt);
       if (k in incomeByMonth) { incomeByMonth[k] += Number(r.price) || 0; countByMonth[k] += 1; }
+    }
+    const paidInvoices = await Invoice.findAll({
+      where: { status: 'paid', paidAt: { [Op.gte]: sixMonthsAgo } }, attributes: ['amount', 'paidAt'],
+      include: [{ model: Matter, as: 'matter', attributes: [], where: { lawyerId: req.userId } }], raw: true,
+    });
+    for (const i of paidInvoices) {
+      if (monthKey(i.paidAt) in incomeByMonth) incomeByMonth[monthKey(i.paidAt)] += i.amount;
     }
     const monthlyIncome = months.map((m) => ({ month: m.key, income: incomeByMonth[m.key], count: countByMonth[m.key] }));
 

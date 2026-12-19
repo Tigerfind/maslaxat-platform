@@ -20,6 +20,7 @@ import lawyerService from '../../services/lawyerService';
 import { launchConsultation } from '../../services/meetingLauncher';
 import OnboardingWizard from '../../components/Lawyer/OnboardingWizard';
 import DashboardExtras from '../../components/Lawyer/DashboardExtras';
+import DayConsole from '../../components/Lawyer/DayConsole';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import { useTranslation } from '../../i18n';
 
@@ -43,12 +44,9 @@ import { useTranslation } from '../../i18n';
 */
 
 const glassCard = {
-  background: 'var(--card-glass)',
-  backdropFilter: 'blur(24px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-  border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)',
-  borderRadius: 'var(--radius)',
+  background: 'transparent',
+  borderTop: '1px solid var(--border)',
+  borderRadius: 0,
 };
 
 const AV_BG = [
@@ -153,7 +151,7 @@ const LawyerDashboardGlass = () => {
   };
 
   const formatCurrency = (amount) =>
-    new Intl.NumberFormat('uz-UZ', { style: 'decimal', minimumFractionDigits: 0 }).format(amount || 0);
+    new Intl.NumberFormat('ru-RU', { style: 'decimal', minimumFractionDigits: 0 }).format(amount || 0);
 
   const formatWhen = (dateVal) => {
     if (!dateVal) return '';
@@ -208,12 +206,12 @@ const LawyerDashboardGlass = () => {
     <GlassShell active="/lawyer/dashboard" title={t('lawyerPanel.title')} subtitle={subtitle} role="lawyer">
       <div className="lawyer-dashboard" style={{ maxWidth: 1180, minWidth: 0, margin: '0 auto' }}>
         {stats?.scheduleComplete === false && (
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 18, padding: '16px 18px', borderRadius: 'var(--radius)', background: 'rgba(192,73,47,0.10)', border: '1px solid rgba(192,73,47,0.30)' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 18, padding: '16px 18px', borderRadius: 'var(--radius)', background: 'var(--nav-active)', border: '1px solid var(--accent)' }}>
             <div>
               <div style={{ fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>{t('lawyerPanel.scheduleRequiredTitle')}</div>
               <div style={{ fontSize: 13, color: 'var(--text2)' }}>{t('lawyerPanel.scheduleRequiredText', { count: stats.scheduleSlots || 0, required: stats.requiredScheduleSlots || 3 })}</div>
             </div>
-            <button type="button" onClick={() => navigate('/lawyer/schedule')} style={{ minHeight: 44, padding: '9px 16px', borderRadius: 10, border: '1px solid rgba(192,73,47,0.4)', background: 'rgba(192,73,47,0.14)', color: '#B23D28', fontWeight: 600, cursor: 'pointer' }}>{t('lawyerPanel.scheduleRequiredCta')}</button>
+            <button type="button" onClick={() => navigate('/lawyer/schedule')} style={{ minHeight: 44, padding: '9px 16px', borderRadius: 10, border: 0, background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 600, cursor: 'pointer' }}>{t('lawyerPanel.scheduleRequiredCta')}</button>
           </div>
         )}
         {/* Баннер модерации: на проверке / отклонён. Одобрен — баннера нет. */}
@@ -273,24 +271,27 @@ const LawyerDashboardGlass = () => {
           </button>
         </div>
 
-        {/* Stat cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 20, marginBottom: 24 }}>
-          {statCards.map((s, i) => (
-            <div
-              key={i}
-              onClick={() => navigate('/lawyer/analytics')}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate('/lawyer/analytics'); } }}
-              title={t('lawyerPanel.viewAnalytics')}
-              style={{ ...glassCard, padding: 24, cursor: 'pointer', transition: 'transform .18s ease, box-shadow .18s ease' }}
-              onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.boxShadow = '0 14px 30px rgba(26,26,26,0.12)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'var(--card-shadow)'; }}
-            >
-              <div style={{ width: 44, height: 44, borderRadius: 'var(--radius)', background: s.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: s.color, marginBottom: 18 }}>{s.icon}</div>
-              <div style={{ fontSize: 26, fontWeight: 300, color: 'var(--text)', letterSpacing: '0.01em' }}>{loading ? '—' : s.value}</div>
-              <div style={{ fontSize: 12, color: 'var(--text3)', letterSpacing: '0.05em', textTransform: 'uppercase', marginTop: 4 }}>{s.label}</div>
-            </div>
+        {/* Первый вход: заявок, встреч и клиентов ещё нет — вместо пустого пульта говорим, что будет и что сделать */}
+        {!loading && stats && !Number(stats.activeClients) && !Number(stats.completedConsultations) && !consultations.length && !consultationRequests.length && (
+          <section className="first-console">
+            <h2>{t('lawyerPanel.firstTitle')}</h2>
+            <p>{t('lawyerPanel.firstNote')}</p>
+            <ol>{(Array.isArray(t('lawyerPanel.firstSteps')) ? t('lawyerPanel.firstSteps') : []).map(([title, note, path]) => (
+              <li key={path}><button type="button" onClick={() => navigate(path)}><b>{title}</b><span>{note}</span></button></li>
+            ))}</ol>
+          </section>
+        )}
+
+        <DayConsole />
+
+        {/* Цифры месяца: строкой без рамок, подробности в аналитике */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px 40px', marginBottom: 28, paddingTop: 20, borderTop: '1px solid var(--border)' }}>
+          {statCards.map((s) => (
+            <button key={s.label} type="button" onClick={() => navigate('/lawyer/analytics')} title={t('lawyerPanel.viewAnalytics')}
+              style={{ minHeight: 44, padding: 0, border: 0, background: 'none', font: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
+              <span style={{ display: 'block', fontSize: 24, lineHeight: 1.2, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: 'var(--text)' }}>{loading ? '—' : s.value}</span>
+              <span style={{ display: 'block', fontSize: 13, color: 'var(--text2)' }}>{s.label}</span>
+            </button>
           ))}
         </div>
 
@@ -302,8 +303,8 @@ const LawyerDashboardGlass = () => {
           {/* Incoming requests */}
           <div style={{ ...glassCard, overflow: 'hidden' }}>
             <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ fontSize: 15, fontWeight: 500, letterSpacing: '0.02em', color: 'var(--text)' }}>{t('lawyerPanel.incomingRequests')}</div>
-              <span style={{ fontSize: 12, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--accent)', background: 'rgba(184,149,110,0.12)', padding: '5px 11px', borderRadius: 'var(--radius)' }}>{consultationRequests.length} {t('lawyerPanel.newCount')}</span>
+              <div style={{ fontSize: 15, fontWeight: 500, letterSpacing: 0, color: 'var(--text)' }}>{t('lawyerPanel.incomingRequests')}</div>
+              <span style={{ fontSize: 12, letterSpacing: 0, textTransform: 'none', color: 'var(--accent)', background: 'rgba(184,149,110,0.12)', padding: '5px 11px', borderRadius: 'var(--radius)' }}>{consultationRequests.length} {t('lawyerPanel.newCount')}</span>
             </div>
 
             {consultationRequests.length > 0 ? (
@@ -318,7 +319,7 @@ const LawyerDashboardGlass = () => {
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                             <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)' }}>{name}</div>
-                            <span style={{ fontSize: 11, letterSpacing: '0.05em', textTransform: 'uppercase', color: chip.color, background: chip.bg, padding: '3px 9px', borderRadius: 'var(--radius)' }}>{chip.label}</span>
+                            <span style={{ fontSize: 11, letterSpacing: 0, textTransform: 'none', color: chip.color, background: chip.bg, padding: '3px 9px', borderRadius: 'var(--radius)' }}>{chip.label}</span>
                           </div>
                           {Array.isArray(r.problems) && r.problems.length > 1 ? (
                             <ol style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.5, margin: '8px 0', paddingLeft: 20 }}>
@@ -343,8 +344,8 @@ const LawyerDashboardGlass = () => {
                         </div>
                       </div>
                       <div className="ld-request-actions" style={{ display: 'flex', gap: 10, marginTop: 14, paddingLeft: 58, flexWrap: 'wrap' }}>
-                        <button onClick={() => handleAcceptRequest(r.id)} style={{ minHeight: 44, background: '#1A1A1A', color: '#FFFFFF', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '10px 20px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit' }}>{t('lawyerPanel.accept')}</button>
-                        <button onClick={() => handleRejectRequest(r.id)} style={{ minHeight: 44, background: 'transparent', color: 'var(--text2)', border: '1px solid var(--border)', fontSize: 12, fontWeight: 500, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '10px 20px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit' }}>{t('lawyerPanel.reject')}</button>
+                        <button onClick={() => handleAcceptRequest(r.id)} style={{ minHeight: 44, background: '#1A1A1A', color: '#FFFFFF', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: '10px 20px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit' }}>{t('lawyerPanel.accept')}</button>
+                        <button onClick={() => handleRejectRequest(r.id)} style={{ minHeight: 44, background: 'transparent', color: 'var(--text2)', border: '1px solid var(--border)', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: '10px 20px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit' }}>{t('lawyerPanel.reject')}</button>
                       </div>
                     </div>
                   );
@@ -388,12 +389,12 @@ const LawyerDashboardGlass = () => {
             </div>
             <div style={{ display: 'flex', gap: 16, marginTop: 22, paddingTop: 20, borderTop: '1px solid var(--border)' }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 20, fontWeight: 300, color: 'var(--text)' }}>{stats?.responseRate ? `${stats.responseRate}%` : '—'}</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)', letterSpacing: '0.03em' }}>{t('lawyerPanel.responseRate')}</div>
+                <div style={{ fontSize: 20, fontWeight: 400, color: 'var(--text)' }}>{stats?.responseRate ? `${stats.responseRate}%` : '—'}</div>
+                <div style={{ fontSize: 11, color: 'var(--text3)', letterSpacing: 0 }}>{t('lawyerPanel.responseRate')}</div>
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 20, fontWeight: 300, color: 'var(--accent)' }}>{stats?.rating ? `★ ${stats.rating}` : '—'}</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)', letterSpacing: '0.03em' }}>{t('lawyerPanel.rating')}</div>
+                <div style={{ fontSize: 20, fontWeight: 400, color: 'var(--accent)' }}>{stats?.rating ? `★ ${stats.rating}` : '—'}</div>
+                <div style={{ fontSize: 11, color: 'var(--text3)', letterSpacing: 0 }}>{t('lawyerPanel.rating')}</div>
               </div>
             </div>
           </div>
@@ -403,14 +404,14 @@ const LawyerDashboardGlass = () => {
         <div style={{ ...glassCard, marginTop: 20, overflow: 'hidden' }}>
           <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)' }}>{t('lawyerPanel.upcoming')}</div>
-            <button onClick={() => navigate('/lawyer/schedule')} style={{ fontSize: 12, fontWeight: 500, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--accent)', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>{t('lawyerPanel.calendar')} →</button>
+            <button onClick={() => navigate('/lawyer/schedule')} style={{ fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', color: 'var(--accent)', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>{t('lawyerPanel.calendar')} →</button>
           </div>
 
           {loading ? (
             <div style={{ padding: 40, textAlign: 'center', color: 'var(--text3)', fontSize: 13 }}>{t('common.loading')}</div>
           ) : consultations.length === 0 ? (
             <div style={{ padding: '48px 24px', textAlign: 'center' }}>
-              <div style={{ fontSize: 15, fontWeight: 300, color: 'var(--text)', marginBottom: 6 }}>{t('lawyerPanel.noUpcoming')}</div>
+              <div style={{ fontSize: 15, fontWeight: 400, color: 'var(--text)', marginBottom: 6 }}>{t('lawyerPanel.noUpcoming')}</div>
               <div style={{ fontSize: 13, color: 'var(--text3)' }}>{t('lawyerPanel.whenBooked')}</div>
             </div>
           ) : (
@@ -425,10 +426,10 @@ const LawyerDashboardGlass = () => {
                     <div style={{ fontSize: 13, color: 'var(--text3)' }}>{c.topic}</div>
                   </div>
                   <div className="ld-upcoming-date" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{[c.date, c.time].filter(Boolean).join(' · ')}</div>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, letterSpacing: '0.05em', textTransform: 'uppercase', color: chip.color, background: chip.bg, padding: '6px 12px', borderRadius: 'var(--radius)' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, letterSpacing: 0, textTransform: 'none', color: chip.color, background: chip.bg, padding: '6px 12px', borderRadius: 'var(--radius)' }}>
                     {isVideo ? <VideocamOutlined sx={{ fontSize: 15 }} /> : <ChatBubbleOutline sx={{ fontSize: 15 }} />}{chip.label}
                   </span>
-                  <button className="ld-upcoming-action" onClick={() => handleStartConsultation(c)} style={{ minHeight: 44, background: '#1A1A1A', color: '#FFFFFF', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '10px 20px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  <button className="ld-upcoming-action" onClick={() => handleStartConsultation(c)} style={{ minHeight: 44, background: '#1A1A1A', color: '#FFFFFF', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: '10px 20px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                     {isVideo && <CallOutlined sx={{ fontSize: 15 }} />}{isVideo ? t('call.callBtn') : t('lawyerPanel.start')}
                   </button>
                 </div>
@@ -441,7 +442,7 @@ const LawyerDashboardGlass = () => {
         <div style={{ ...glassCard, marginTop: 20, overflow: 'hidden' }}>
           <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)' }}>{t('lawyerPanel.recentReviews')}</div>
-            <button onClick={() => navigate('/lawyer/reviews')} style={{ fontSize: 12, fontWeight: 500, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--accent)', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>{t('lawyerPanel.allReviews')} →</button>
+            <button onClick={() => navigate('/lawyer/reviews')} style={{ fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', color: 'var(--accent)', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>{t('lawyerPanel.allReviews')} →</button>
           </div>
 
           {loading ? (

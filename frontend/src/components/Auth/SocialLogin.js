@@ -107,7 +107,7 @@ const SocialLogin = ({ onSuccess, onError, role = 'client' }) => {
     <div style={{ marginTop: 24 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
         <div style={{ flex: 1, height: 1, background: axelionColors.borderLight }} />
-        <span style={{ fontSize: 12, color: axelionColors.textMuted, letterSpacing: '0.05em' }}>{t('login.social.or')}</span>
+        <span style={{ fontSize: 12, color: axelionColors.textMuted, letterSpacing: 0 }}>{t('login.social.or')}</span>
         <div style={{ flex: 1, height: 1, background: axelionColors.borderLight }} />
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>

@@ -137,7 +137,7 @@ const AdminUsersPage = () => {
                   <Box sx={{ width: 56, height: 56, borderRadius: '8px', background: s.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{s.icon}</Box>
                   <Box>
                     <Typography variant="body2" sx={{ color: axelionColors.textMuted, fontWeight: 500 }} gutterBottom>{s.label}</Typography>
-                    <Typography variant="h5" sx={{ fontWeight: 300, color: axelionColors.textDark }}>{s.value}</Typography>
+                    <Typography variant="h5" sx={{ fontWeight: 400, color: axelionColors.textDark }}>{s.value}</Typography>
                   </Box>
                 </Box>
               </Card>

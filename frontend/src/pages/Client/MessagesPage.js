@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Avatar, Badge, Box, Chip, Typography } from '@mui/material';
+import { Avatar, Badge, Box, Typography } from '@mui/material';
 import { Forum } from '@mui/icons-material';
 import GlassShell from '../../components/GlassKit/GlassShell';
-import { cabinetCardSx, formatDateTime, OfflineAlert, PagePagination, PageState } from '../../components/Client/CabinetUI';
+import { formatDateTime, OfflineAlert, PagePagination, PageState } from '../../components/Client/CabinetUI';
 import clientService from '../../services/clientService';
 import { useTranslation } from '../../i18n';
 import useOnlineStatus from '../../hooks/useOnlineStatus';
@@ -29,14 +29,14 @@ const MessagesPage = () => {
     <Box sx={{ maxWidth: 900, mx: 'auto' }}>
       <OfflineAlert online={online} text={t('cabinet.offline')} />
       <PageState loading={state.loading} error={state.error} onRetry={load} empty={!state.conversations.length} emptyIcon={<Forum />} emptyTitle={t('cabinet.noMessages')} emptySubtitle={t('cabinet.noMessagesHint')}>
-        <Box sx={{ ...cabinetCardSx, p: 0, overflow: 'hidden' }}>
+        <Box className="on-thread">
           {state.conversations.map((conversation) => {
             const lawyer = conversation.partner || conversation.lawyer || conversation.participant || {};
             const status = conversation.consultationStatus || conversation.status;
             return <Box component="button" key={conversation.consultationId || conversation.id} onClick={() => navigate(`/consultations/chat/${conversation.consultationId || conversation.id}`)} sx={{ width: '100%', minHeight: 76, p: 2, display: 'flex', alignItems: 'center', gap: 1.5, textAlign: 'left', border: 0, borderBottom: '1px solid var(--border)', bgcolor: conversation.unreadCount ? 'rgba(184,149,110,.1)' : 'transparent', color: 'var(--text)', cursor: 'pointer' }}>
               <Badge color="primary" badgeContent={conversation.unreadCount || 0}><Avatar src={lawyer.avatar}>{lawyer.name?.[0]}</Avatar></Badge>
               <Box sx={{ flex: 1, minWidth: 0 }}><Typography fontWeight={conversation.unreadCount ? 700 : 500} noWrap>{lawyer.name || conversation.lawyerName}</Typography><Typography variant="body2" color="text.secondary" noWrap>{conversation.lastMessage?.excerpt || conversation.lastMessage?.text || conversation.excerpt || t('cabinet.noMessagePreview')}</Typography></Box>
-              <Box sx={{ textAlign: 'right', flexShrink: 0 }}><Typography variant="caption" color="text.secondary">{formatDateTime(conversation.lastMessage?.createdAt || conversation.updatedAt, language)}</Typography>{status && <Chip size="small" label={t(`consultations.status_${status}`)} sx={{ display: 'flex', mt: .5 }} />}</Box>
+              <Box sx={{ textAlign: 'right', flexShrink: 0 }}><Typography variant="caption" color="text.secondary">{formatDateTime(conversation.lastMessage?.createdAt || conversation.updatedAt, language)}</Typography>{status && <Typography variant="caption" sx={{ display: 'block', color: 'var(--text2)' }}>{t(`consultations.status_${status}`)}</Typography>}</Box>
             </Box>;
           })}
         </Box>

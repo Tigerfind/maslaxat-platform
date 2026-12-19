@@ -31,12 +31,10 @@ import ErrorState from '../../components/UI/ErrorState';
 */
 
 const glassCard = {
-  background: 'var(--card-glass)',
-  backdropFilter: 'blur(24px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-  border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)',
-  borderRadius: 'var(--radius)',
+  border: 'none', // у <button> своя рамка: без сброса разделы выглядели тяжёлыми коробками
+  background: 'transparent',
+  borderTop: '1px solid var(--border)',
+  borderRadius: 0,
 };
 
 const tabBtnStyle = (active) => ({
@@ -48,7 +46,7 @@ const tabBtnStyle = (active) => ({
   fontFamily: 'inherit',
   fontSize: 13,
   fontWeight: 500,
-  letterSpacing: '0.03em',
+  letterSpacing: 0,
   cursor: 'pointer',
   whiteSpace: 'nowrap',
   transition: 'background 0.2s, color 0.2s',
@@ -56,7 +54,7 @@ const tabBtnStyle = (active) => ({
 
 const fmtDate = (d) => {
   try {
-    return new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+    return new Date(d).toLocaleDateString(document.documentElement.lang || 'ru', { day: 'numeric', month: 'long', year: 'numeric' });
   } catch {
     return '';
   }
@@ -173,10 +171,10 @@ const PortfolioPage = () => {
         <div className="dossier-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
           {statCards.map((s, i) => (
             <div key={i} style={{ ...glassCard, padding: '22px 20px' }}>
-              <div style={{ fontSize: 30, fontWeight: 300, color: 'var(--accent-dark)', letterSpacing: '-0.01em' }}>
+              <div style={{ fontSize: 30, fontWeight: 400, color: 'var(--accent-dark)', letterSpacing: 0 }}>
                 {loading ? '—' : s.value}
               </div>
-              <div style={{ fontSize: 12, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--text3)', marginTop: 6 }}>
+              <div style={{ fontSize: 12, letterSpacing: 0, textTransform: 'none', color: 'var(--text3)', marginTop: 6 }}>
                 {s.label}
               </div>
             </div>
@@ -209,24 +207,21 @@ const PortfolioPage = () => {
               onAction={() => navigate('/documents')}
             />
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 14 }}>
+            <div className="on-thread">
               {documents.map((doc) => (
                 <button type="button"
                   key={doc.id}
                   onClick={() => navigate('/documents')}
-                  style={{ ...glassCard, width: '100%', padding: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 14, fontFamily: 'inherit', textAlign: 'left' }}
+                  style={{ width: '100%', minHeight: 44, border: 0, background: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 14, fontFamily: 'inherit', textAlign: 'left' }}
                 >
-                  <div style={{ width: 46, height: 46, flexShrink: 0, borderRadius: 'var(--radius)', background: 'rgba(184,149,110,0.14)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <DescriptionOutlined sx={{ fontSize: 22 }} />
-                  </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)', overflowWrap: 'anywhere' }}>
                       {doc.name}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3 }}>{fmtDate(doc.createdAt)}</div>
                   </div>
                   {doc.aiAnalysis && (
-                    <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 500, color: '#7A9A6B', background: 'rgba(122,154,107,0.14)', padding: '5px 10px', borderRadius: 'var(--radius)' }}>
+                    <span style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 500, color: 'var(--text2)' }}>
                       <CheckCircleOutline sx={{ fontSize: 14 }} /> AI
                     </span>
                   )}
@@ -263,7 +258,7 @@ const PortfolioPage = () => {
                           {t('portfolio.lawyerLabel')}: {m.lawyerName || '—'} · {fmtDate(m.createdAt)}
                         </div>
                       </div>
-                      <span style={{ flexShrink: 0, fontSize: 11, letterSpacing: '0.05em', textTransform: 'uppercase', color: meta.color, background: meta.bg, padding: '5px 12px', borderRadius: 'var(--radius)' }}>
+                      <span style={{ flexShrink: 0, fontSize: 11, letterSpacing: 0, textTransform: 'none', color: meta.color, background: meta.bg, padding: '5px 12px', borderRadius: 'var(--radius)' }}>
                         {t('portfolio.' + meta.key)}
                       </span>
                     </div>
@@ -314,7 +309,7 @@ const PortfolioPage = () => {
                     <div style={{ display: 'flex', gap: 16, marginTop: 14 }}>
                       <button
                         onClick={() => navigate('/ai-chat')}
-                        style={{ background: 'transparent', border: 'none', fontFamily: 'inherit', fontSize: 12, letterSpacing: '0.04em', color: 'var(--accent-dark)', cursor: 'pointer' }}
+                        style={{ background: 'transparent', border: 'none', fontFamily: 'inherit', fontSize: 12, letterSpacing: 0, color: 'var(--accent-dark)', cursor: 'pointer' }}
                       >
                         {t('portfolio.continueInChat')} →
                       </button>

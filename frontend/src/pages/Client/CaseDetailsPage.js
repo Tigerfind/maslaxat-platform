@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from '@mui/material';
-import { Archive, AttachFile, CalendarMonth, Chat, Edit, EventNote, Gavel, Link } from '@mui/icons-material';
+import { Archive, Edit } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import BookingModal from '../../components/BookingModal';
+import CaseAnalysis from '../../components/Client/CaseAnalysis';
+import CaseThread from '../../components/Thread/CaseThread';
+import PathLine from '../../components/Thread/PathLine';
+import ClientMatters from '../../components/Matters/ClientMatters';
+import ShareCase from '../../components/Matters/ShareCase';
 import { cabinetCardSx, formatDateTime, OfflineAlert, PageState, PrimaryButton } from '../../components/Client/CabinetUI';
 import clientService from '../../services/clientService';
 import { useTranslation } from '../../i18n';
@@ -23,9 +28,11 @@ const CaseDetailsPage = () => {
   const [linkId, setLinkId] = useState('');
   const [linkOptions, setLinkOptions] = useState([]);
   const [booking, setBooking] = useState(null);
+  const [shown, setShown] = useState(3); // сколько событий истории видно; остальное вытягивается за конец нити
 
-  const load = async () => {
-    setState((current) => ({ ...current, loading: true, error: null }));
+  // silent — обновить дело, не убирая страницу под скелетон
+  const load = async (silent = false) => {
+    if (!silent) setState((current) => ({ ...current, loading: true, error: null }));
     try {
       const response = await clientService.cabinet.getCase(caseId);
       const item = response.case || response;
@@ -48,6 +55,10 @@ const CaseDetailsPage = () => {
   const unlink = async (type, id) => { try { await clientService.cabinet.unlinkCaseItem(caseId, type, id); await load(); } catch { toast.error(t('common.error')); } };
 
   const item = state.item;
+  // Где человек на пути: досье собрано → говорил с юристом → юрист ведёт дело 
+  const [active, setActive] = useState([]); // активные почасовые дела: сообщает список ниже
+  const led = active.length > 0;
+  const pathStep = led ? 3 : (item?.consultations || []).length ? 2 : 1;
   const primaryLawyer = item?.lawyer || item?.lawyers?.[0] || null;
   const otherLawyers = (item?.lawyers || []).filter((lawyer) => lawyer.id !== primaryLawyer?.id);
   const timeline = item?.timeline || item?.events || [];
@@ -64,20 +75,48 @@ const CaseDetailsPage = () => {
   };
 
   const sections = item ? [
-    { key: 'consultations', icon: CalendarMonth, items: item.consultations || [], open: (entry) => navigate(`/consultations/${entry.id}`), unlink: true },
-    { key: 'messages', icon: Chat, items: conversations, open: (entry) => navigate(`/consultations/chat/${entry.consultationId}`) },
-    { key: 'documents', icon: AttachFile, items: item.documents || [], open: () => navigate('/documents'), unlink: true },
-    { key: 'deadlines', icon: EventNote, items: item.deadlines || [], open: () => navigate('/deadlines') },
+    { key: 'consultations', items: item.consultations || [], open: (entry) => navigate(`/consultations/${entry.id}`), unlink: true },
+    { key: 'messages', items: conversations, open: (entry) => navigate(`/consultations/chat/${entry.consultationId}`), title: `${t('cabinet.messages')}: ${messageCount} · ${t('cabinetDetail.conversations')}: ${item.conversationsCount ?? conversations.length}` },
+    { key: 'documents', items: item.documents || [], open: () => navigate('/documents'), unlink: true, extra: { label: t('draft.title'), onClick: () => navigate(`/draft?case=${caseId}`) } },
+    { key: 'deadlines', items: item.deadlines || [], open: () => navigate('/deadlines'), extra: { label: t('calc.fromCase'), onClick: () => navigate(`/calc?case=${caseId}`) } },
+  ] : [];
+  // Всё дело одной нитью: юрист, разделы (раскрываются на месте) и история, которая вытягивается дальше
+  const nodes = item ? [
+    ...(primaryLawyer ? [{ id: 'lawyer', when: t('cabinet.assignedLawyer'), title: primaryLawyer.name, actions: [
+      { label: t('cabinet.profile'), onClick: () => navigate(`/lawyers/${primaryLawyer.id}`) },
+      { label: t('cabinet.bookAgain'), onClick: rebook },
+      ...otherLawyers.map((lawyer) => ({ label: lawyer.name, onClick: () => navigate(`/lawyers/${lawyer.id}`) })),
+    ] }] : []),
+    ...sections.map(({ key, items, open, unlink: canUnlink, extra, title }) => ({
+      id: key, title: title || t(`cabinet.${key}`), count: title ? undefined : items.length,
+      text: items.length ? undefined : t('cabinet.sectionEmpty'),
+      body: items.map((entry) => <div key={entry.id || entry.consultationId} className="thread-item">
+        <span><b>{entry.title || entry.name || entry.question || t(`cabinet.${key}`)}</b><small>{formatDateTime(entry.dueAt || entry.scheduledStartAt || entry.createdAt, language)}</small></span>
+        <button type="button" className="thread-action" onClick={() => open(entry)}>{t('cabinet.open')}</button>
+        {canUnlink && <button type="button" className="thread-action danger" onClick={() => unlink(key.slice(0, -1), entry.id)}>{t('cabinetDetail.unlink')}</button>}
+      </div>),
+      actions: [...(extra ? [extra] : []), ...(canUnlink ? [{ label: t('cabinet.linkExisting'), onClick: () => openLink(key.slice(0, -1)) }] : [])],
+    })),
+    ...timeline.slice(0, shown).map((event) => ({ id: `e-${event.id}`, when: formatDateTime(event.createdAt, language), title: event.title || t(`caseEvents.${event.eventType || event.type}`) })),
   ] : [];
 
   return <GlassShell active="/cases" title={item?.title || t('cabinet.caseDetails')} subtitle={item ? t(`caseStatus.${item.status || 'draft'}`) : ''}>
-    <Box sx={{ maxWidth: 1050, mx: 'auto' }}><OfflineAlert online={online} text={t('cabinet.offline')} /><PageState loading={state.loading} error={state.error} onRetry={load}>{item && <>
-      <Box sx={{ ...cabinetCardSx, mb: 2 }}><Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}><Box><Typography variant="h5">{item.title}</Typography><Typography color="text.secondary" sx={{ mt: 1, whiteSpace: 'pre-wrap' }}>{item.description || t('cabinet.noDescription')}</Typography></Box><Box sx={{ display: 'flex', gap: 1 }}><Button startIcon={<Edit />} onClick={() => setEditOpen(true)}>{t('common.edit')}</Button><Button color="warning" startIcon={<Archive />} onClick={archive}>{t('cabinet.archive')}</Button></Box></Box></Box>
-      {!!otherLawyers.length && <Box sx={{ ...cabinetCardSx, mb: 2 }}><Typography variant="overline">{t('cabinetDetail.caseLawyers')}</Typography>{otherLawyers.map((lawyer) => <Button key={lawyer.id} onClick={() => navigate(`/lawyers/${lawyer.id}`)}>{lawyer.name}</Button>)}</Box>}
-      {primaryLawyer && <Box sx={{ ...cabinetCardSx, mb: 2, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}><Gavel color="primary" /><Box sx={{ flex: 1 }}><Typography variant="overline">{t('cabinet.assignedLawyer')}</Typography><Typography variant="h6">{primaryLawyer.name}</Typography></Box><Button onClick={() => navigate(`/lawyers/${primaryLawyer.id}`)}>{t('cabinet.profile')}</Button><PrimaryButton onClick={rebook}>{t('cabinet.bookAgain')}</PrimaryButton></Box>}
-      <Box sx={{ ...cabinetCardSx, mb: 2 }}><Typography>{t('cabinet.messages')}: {messageCount} · {t('cabinetDetail.conversations')}: {item.conversationsCount ?? conversations.length}</Typography></Box>
-      {!!timeline.length && <Box component="section" sx={{ ...cabinetCardSx, mb: 2 }}><Typography variant="h6">{t('cabinetDetail.timeline')}</Typography>{timeline.map((event) => <Box key={event.id} sx={{ borderLeft: '2px solid var(--accent)', pl: 2, py: 1 }}><Typography>{event.title || t(`caseEvents.${event.eventType || event.type}`)}</Typography><Typography variant="caption" color="text.secondary">{formatDateTime(event.createdAt, language)}</Typography></Box>)}</Box>}
-      {sections.map(({ key, icon: Icon, items, open, unlink: canUnlink }) => <Box component="section" key={key} sx={{ ...cabinetCardSx, mb: 2 }}><Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}><Icon color="primary" /><Typography variant="h6">{t(`cabinet.${key}`)}</Typography>{canUnlink && <Button startIcon={<Link />} sx={{ ml: 'auto' }} onClick={() => openLink(key.slice(0, -1))}>{t('cabinet.linkExisting')}</Button>}</Box>{!items.length ? <Typography color="text.secondary">{t('cabinet.sectionEmpty')}</Typography> : items.map((entry) => <Box key={entry.id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', py: 1, borderTop: '1px solid var(--border)', gap: 1 }}><Box><Typography>{entry.title || entry.name || entry.question || t(`cabinet.${key}`)}</Typography><Typography variant="caption" color="text.secondary">{formatDateTime(entry.dueAt || entry.scheduledStartAt || entry.createdAt, language)}</Typography></Box><Box><Button onClick={() => open(entry)}>{t('cabinet.open')}</Button>{canUnlink && <Button color="error" onClick={() => unlink(key.slice(0, -1), entry.id)}>{t('cabinetDetail.unlink')}</Button>}</Box></Box>)}</Box>)}
+    <Box sx={{ maxWidth: 1050, mx: 'auto' }}><OfflineAlert online={online} text={t('cabinet.offline')} /><PageState loading={state.loading} error={state.error} onRetry={() => load()}>{item && <>
+      <Box sx={{ ...cabinetCardSx, mb: 2 }}><Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}><Box><Typography variant="h5">{item.title}</Typography>{item.analysisStatus
+        ? item.description && <details style={{ marginTop: 8, color: 'var(--text2)' }}><summary style={{ cursor: 'pointer', fontSize: 14, minHeight: 28 }}>{t('cases.yourStory')}</summary><Typography sx={{ mt: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.description}</Typography></details>
+        : <Typography color="text.secondary" sx={{ mt: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.description || t('cabinet.noDescription')}</Typography>}</Box><Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}><Button startIcon={<Edit />} onClick={() => setEditOpen(true)}>{t('common.edit')}</Button><Button color="warning" startIcon={<Archive />} onClick={archive}>{t('cabinet.archive')}</Button></Box></Box></Box>
+      {!item.archivedAt && <Box sx={{ mb: 3 }}>
+        <PathLine step={pathStep} />
+        <p className="thread-stage-hint">{t(`path.next${pathStep}`)}</p>
+        {pathStep < 3 && <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 20px', mt: 1 }}>
+          <button type="button" className="console-btn primary" onClick={() => (primaryLawyer ? rebook() : navigate('/lawyers'))}>{t('path.hour')}</button>
+          <button type="button" className="thread-action" onClick={() => navigate('/ai-chat', { state: item.conversationId ? { conversationId: item.conversationId } : undefined })}>{t('path.askAi')}</button>
+        </Box>}
+        {active.map((m) => <ShareCase key={m.id} matter={m} />)}
+      </Box>}
+      <ClientMatters caseId={caseId} onList={(list) => setActive(list.filter((m) => m.status === 'active'))} />
+      {!item.archivedAt && <CaseAnalysis caseId={caseId} description={item.description || ''} documents={item.documents} onChanged={() => load(true)} />}
+      <CaseThread defaultOpen={sections.find((s) => s.items.length)?.key} nodes={nodes} onPull={shown < timeline.length ? () => setShown(shown + 10) : undefined} pullLabel={t('cabinet.threadPull')} />
     </>}</PageState></Box>
     <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth><DialogTitle>{t('cabinet.editCase')}</DialogTitle><DialogContent sx={{ display: 'grid', gap: 2, pt: '12px !important' }}><TextField required label={t('cabinet.caseTitle')} value={form.title || ''} onChange={(event) => setForm({ ...form, title: event.target.value })} /><TextField multiline minRows={4} label={t('cabinet.description')} value={form.description || ''} onChange={(event) => setForm({ ...form, description: event.target.value })} /><TextField select label={t('cabinet.status')} value={form.status || 'draft'} onChange={(event) => setForm({ ...form, status: event.target.value })}>{CASE_EDITABLE_STATUSES.map((status) => <MenuItem key={status} value={status}>{t(`caseStatus.${status}`)}</MenuItem>)}</TextField></DialogContent><DialogActions><Button onClick={() => setEditOpen(false)}>{t('common.cancel')}</Button><PrimaryButton onClick={save}>{t('common.save')}</PrimaryButton></DialogActions></Dialog>
     <Dialog open={!!linkType} onClose={() => setLinkType(null)} fullWidth maxWidth="xs"><DialogTitle>{t('cabinet.linkExisting')}</DialogTitle><DialogContent><TextField select autoFocus fullWidth label={t('cabinet.linkExisting')} value={linkId} onChange={(event) => setLinkId(event.target.value)} sx={{ mt: 1 }}>{linkOptions.map((option) => <MenuItem key={option.id} value={option.id}>{option.title || option.name || option.question || formatDateTime(option.scheduledStartAt || option.createdAt, language)}</MenuItem>)}</TextField></DialogContent><DialogActions><Button onClick={() => setLinkType(null)}>{t('common.cancel')}</Button><PrimaryButton disabled={!linkId} onClick={link}>{t('cabinet.link')}</PrimaryButton></DialogActions></Dialog>

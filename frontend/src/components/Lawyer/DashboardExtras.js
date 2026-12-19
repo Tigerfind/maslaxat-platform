@@ -11,9 +11,7 @@ import lawyerService from '../../services/lawyerService';
 import { useTranslation } from '../../i18n';
 
 const card = {
-  background: 'var(--card-glass)', backdropFilter: 'blur(24px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(180%)', border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)', borderRadius: 'var(--radius)', padding: 22,
+  background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0, padding: 22,
 };
 const head = { fontSize: 14, fontWeight: 600, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 9, marginBottom: 4 };
 const sub = { fontSize: 12, color: 'var(--text3)' };

@@ -11,12 +11,11 @@ import { useTranslation } from '../../i18n';
 // Самодостаточный блок: статус + мастер включения (QR → код → резервные коды) + отключение.
 
 const card = {
-  background: 'var(--surface)', border: '1px solid var(--card-brd, var(--border))',
-  borderRadius: 'var(--radius, 14px)', padding: 22,
+  background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0, padding: 24,
 };
 const goldBtn = {
   background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: '#FFFFFF', border: 'none',
-  minHeight: 44, fontSize: 13, fontWeight: 600, letterSpacing: '0.04em', padding: '10px 20px', borderRadius: 10,
+  minHeight: 44, fontSize: 13, fontWeight: 600, letterSpacing: 0, padding: '10px 20px', borderRadius: 10,
   cursor: 'pointer', fontFamily: 'inherit',
 };
 const outlineBtn = {
@@ -102,7 +101,7 @@ const TwoFactorSection = () => {
   if (status.loading || !status.available) return null;
 
   const inputStyle = {
-    width: '100%', padding: '12px 14px', fontSize: 16, letterSpacing: '0.1em', textAlign: 'center',
+    width: '100%', padding: '12px 14px', fontSize: 16, letterSpacing: 0, textAlign: 'center',
     borderRadius: 10, border: '1px solid var(--border)', background: 'var(--canvas)', color: 'var(--text)',
     fontFamily: 'inherit', boxSizing: 'border-box',
   };
@@ -149,7 +148,7 @@ const TwoFactorSection = () => {
           )}
           {setupData?.secret && (
             <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--text3)', marginBottom: 16 }}>
-              {t('twofa.manualKey')}: <code style={{ color: 'var(--text2)', fontSize: 13, letterSpacing: '0.06em' }}>{setupData.secret}</code>
+              {t('twofa.manualKey')}: <code style={{ color: 'var(--text2)', fontSize: 13, letterSpacing: 0 }}>{setupData.secret}</code>
             </div>
           )}
           <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 8 }}>{t('twofa.setupStep2')}</div>
@@ -170,7 +169,7 @@ const TwoFactorSection = () => {
           <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 16 }}>{t('twofa.backupIntro')}</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 16 }}>
             {backupCodes.map((c) => (
-              <div key={c} style={{ padding: '9px 6px', textAlign: 'center', fontFamily: 'monospace', fontSize: 14, letterSpacing: '0.06em', background: 'var(--canvas)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text2)' }}>{c}</div>
+              <div key={c} style={{ padding: '9px 6px', textAlign: 'center', fontFamily: 'monospace', fontSize: 14, letterSpacing: 0, background: 'var(--canvas)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text2)' }}>{c}</div>
             ))}
           </div>
           <button style={{ ...outlineBtn, width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10 }} onClick={copyBackup}>

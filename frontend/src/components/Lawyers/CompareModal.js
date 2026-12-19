@@ -30,7 +30,7 @@ const CompareModal = ({ open, onClose, lawyers = [], onBook, onViewProfile, t })
   const bestPrice = best((l) => l.priceFrom || 0, 'min');
 
   const cellBase = { padding: '13px 14px', fontSize: 14, color: 'var(--text)', textAlign: 'center', borderBottom: '1px solid var(--border)' };
-  const labelCell = { ...cellBase, textAlign: 'left', fontSize: 12, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' };
+  const labelCell = { ...cellBase, textAlign: 'left', fontSize: 12, color: 'var(--text3)', textTransform: 'none', letterSpacing: 0, whiteSpace: 'nowrap' };
   const hl = (on) => (on ? { background: 'rgba(184,149,110,0.14)', fontWeight: 700, color: 'var(--accent-dark)' } : {});
 
   const Row = ({ label, render, bestSet }) => (
@@ -116,7 +116,7 @@ const CompareModal = ({ open, onClose, lawyers = [], onBook, onViewProfile, t })
                     onClick={() => { onBook(l); onClose(); }}
                     style={{
                       width: '100%', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: '#FFF',
-                      border: 'none', fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase',
+                      border: 'none', fontSize: 11, fontWeight: 600, letterSpacing: 0, textTransform: 'none',
                       padding: '11px 12px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit',
                     }}
                   >

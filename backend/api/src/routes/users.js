@@ -178,6 +178,35 @@ router.put('/email', authenticate, emailChangeLimiter, async (req, res, next) =>
   }
 });
 
+// Анкета для документов: человек один раз вписывает паспорт и адрес, дальше они подставляются в пустые места его листов.
+// Никому другому не отдаётся; без ключа шифрования не хранится вовсе.
+const secretBox = require('../services/secretBox');
+const FACTS = ['fullName', 'passport', 'passportIssued', 'pinfl', 'birth', 'address', 'license', 'firm', 'firmAddress', 'inn', 'account', 'bank']; // вторая половина — реквизиты юриста
+const readFacts = (user) => {
+  try { return JSON.parse(secretBox.decrypt(user.docFacts, `doc-facts:${user.id}`) || '{}'); } catch { return {}; } // ключ сменили — анкета пустая
+};
+router.get('/doc-facts', authenticate, async (req, res, next) => {
+  try {
+    if (!secretBox.isConfigured()) return res.json({ available: false, facts: {} });
+    const user = await User.findByPk(req.userId, { attributes: ['id', 'docFacts'] });
+    if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
+    // Лицензию юрист уже вписывал в профиль: предложим её в форме, чтобы не набирать второй раз
+    const profile = req.user?.role === 'lawyer' && await require('../models').LawyerProfile.findOne({ where: { userId: req.userId }, attributes: ['licenseNumber', 'licenseIssuer', 'licenseIssuedAt'] });
+    const license = profile?.licenseNumber && [`№ ${profile.licenseNumber}`, profile.licenseIssuedAt && `от ${new Date(profile.licenseIssuedAt).toLocaleDateString('ru-RU')}`, profile.licenseIssuer].filter(Boolean).join(', ');
+    res.json({ available: true, facts: readFacts(user), suggest: license ? { license } : {} });
+  } catch (err) { next(err); }
+});
+router.put('/doc-facts', authenticate, async (req, res, next) => {
+  try {
+    if (!secretBox.isConfigured()) return res.status(503).json({ error: 'Хранение анкеты не настроено на сервере' });
+    const facts = Object.fromEntries(FACTS.map((key) => [key, String(req.body?.[key] ?? '').replace(/\p{Cc}/gu, ' ').trim().slice(0, 200)]).filter(([, value]) => value));
+    if (facts.pinfl && !/^\d{14}$/.test(facts.pinfl)) return res.status(400).json({ error: 'ПИНФЛ — это 14 цифр' });
+    const empty = !Object.keys(facts).length;
+    await User.update({ docFacts: empty ? null : secretBox.encrypt(JSON.stringify(facts), `doc-facts:${req.userId}`) }, { where: { id: req.userId } });
+    res.json({ available: true, facts });
+  } catch (err) { next(err); }
+});
+
 // GET /api/users/settings — get user preferences
 router.get('/settings', authenticate, async (req, res, next) => {
   try {
@@ -202,9 +231,11 @@ router.put('/settings', authenticate, async (req, res, next) => {
     // попадал произвольный мусор из тела запроса.
     const ALLOWED = [
       'emailNotifications', 'pushNotifications', 'profileVisibility',
-      'dataSharing', 'showEmail', 'showPhone', 'fontSize', 'compactMode', 'language', 'theme',
+      'dataSharing', 'showEmail', 'showPhone', 'fontSize', 'compactMode', 'language', 'theme', 'aiRetentionDays',
     ];
     const incoming = req.body.settings || req.body || {};
+    // Срок хранения бесед с ИИ: 0 — пока не удалю сам
+    if (incoming.aiRetentionDays !== undefined && ![0, 30, 90].includes(incoming.aiRetentionDays)) return res.status(400).json({ error: 'Срок хранения: 30 или 90 дней, либо без срока' });
     const clean = {};
     for (const key of ALLOWED) {
       if (incoming[key] !== undefined) clean[key] = incoming[key];

@@ -74,11 +74,11 @@ const SupportFAB = () => {
             lg: 'calc(24px + env(safe-area-inset-bottom))',
           },
           right: 'max(16px, env(safe-area-inset-right))',
-          background: axelionColors.gold,
-          color: 'white',
+          background: 'var(--accent)',
+          color: 'var(--on-accent)',
           zIndex: 1100,
           boxShadow: '0 4px 16px rgba(26, 26, 26, 0.15)',
-          '&:hover': { background: axelionColors.bronze },
+          '&:hover': { background: 'var(--accent-dark)' },
         }}
       >
         <HelpOutline />

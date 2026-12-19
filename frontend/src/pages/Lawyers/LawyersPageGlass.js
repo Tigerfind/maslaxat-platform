@@ -25,18 +25,6 @@ import {
   CheckRounded,
   CloseRounded,
   CardGiftcardOutlined,
-  GridViewOutlined,
-  BalanceOutlined,
-  PeopleAltOutlined,
-  BusinessOutlined,
-  ShieldOutlined,
-  HomeOutlined,
-  WorkOutline,
-  PercentOutlined,
-  LightbulbOutlined,
-  AccountBalanceOutlined,
-  DescriptionOutlined,
-  PublicOutlined,
   ArrowUpwardRounded,
   ArrowDownwardRounded,
   AccessTimeRounded,
@@ -48,6 +36,7 @@ import {
 import clientService from '../../services/clientService';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
+import { specLabel } from '../../utils/specLabel';
 import BookingModal from '../../components/BookingModal';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
@@ -68,12 +57,9 @@ import { LAWYER_MAX_PRICE } from '../../services/clientService';
 */
 
 const glassCard = {
-  background: 'var(--card-glass)',
-  backdropFilter: 'blur(24px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-  border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)',
-  borderRadius: 'var(--radius)',
+  background: 'transparent',
+  borderTop: '1px solid var(--border)',
+  borderRadius: 0,
 };
 
 const AV_BG = [
@@ -85,26 +71,6 @@ const AV_BG = [
 
 const initialsOf = (name = '') =>
   name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '—';
-
-// Иконка категории по названию специализации
-const specIcon = (name = '', id) => {
-  const s = { fontSize: 18 };
-  if (!id) return <GridViewOutlined sx={s} />;
-  const n = name.toLowerCase();
-  if (n.includes('граждан')) return <BalanceOutlined sx={s} />;
-  if (n.includes('семей')) return <PeopleAltOutlined sx={s} />;
-  if (n.includes('корпоратив')) return <BusinessOutlined sx={s} />;
-  if (n.includes('уголов')) return <ShieldOutlined sx={s} />;
-  if (n.includes('недвиж') || n.includes('земел') || n.includes('жилищ')) return <HomeOutlined sx={s} />;
-  if (n.includes('труд')) return <WorkOutline sx={s} />;
-  if (n.includes('налог')) return <PercentOutlined sx={s} />;
-  if (n.includes('интеллект')) return <LightbulbOutlined sx={s} />;
-  if (n.includes('админ')) return <AccountBalanceOutlined sx={s} />;
-  if (n.includes('договор')) return <DescriptionOutlined sx={s} />;
-  if (n.includes('миграц')) return <PublicOutlined sx={s} />;
-  if (n.includes('страхов')) return <ShieldOutlined sx={s} />;
-  return <BalanceOutlined sx={s} />;
-};
 
 // Потолок фильтра цены (сум). Разовая консультация у топ-адвоката реально доходит до ~2–4 млн;
 // 10 млн даёт запас под премиум-сегмент. Дефолт диапазона = [0, MAX_PRICE] (показывать всех).
@@ -127,8 +93,8 @@ const SORT_OPTS = [
 
 const labelStyle = {
   fontSize: 12,
-  letterSpacing: '0.05em',
-  textTransform: 'uppercase',
+  letterSpacing: 0,
+  textTransform: 'none',
   color: 'var(--text3)',
   marginBottom: 10,
 };
@@ -438,7 +404,7 @@ const LawyersPageGlass = () => {
   const filtersPanel = (
     <div className="lawyer-filter-panel">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text)' }}>
+        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: 'var(--text)' }}>
           {t('lawyers.filters')}
         </div>
         {isMobile && (
@@ -478,15 +444,7 @@ const LawyersPageGlass = () => {
               }}
               aria-pressed={checked}
             >
-              <span style={{
-                width: 34, height: 34, flexShrink: 0, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: checked ? 'linear-gradient(135deg, var(--accent), var(--accent-dark))' : 'color-mix(in srgb, var(--accent) 12%, transparent)',
-                color: checked ? '#FFFFFF' : 'var(--accent-dark)',
-                transition: 'all 0.15s ease',
-              }}>
-                {specIcon(sp.name, sp.id)}
-              </span>
-              {sp.name}
+              {specLabel(t, sp.name)}
             </button>
           );
         })}
@@ -554,7 +512,7 @@ const LawyersPageGlass = () => {
           }}
         />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text3)', letterSpacing: '0.04em', marginTop: 4, marginBottom: 24 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text3)', letterSpacing: 0, marginTop: 4, marginBottom: 24 }}>
           <span>0 {t('lawyers.sum')}</span>
           <span>{MAX_PRICE.toLocaleString()} {t('lawyers.sum')}</span>
       </div>
@@ -668,8 +626,8 @@ const LawyersPageGlass = () => {
         style={{
           width: '100%', minHeight: 44, marginTop: 6, padding: '11px 16px', background: 'transparent',
           border: '1px solid var(--border)', borderRadius: 'var(--radius)', cursor: 'pointer',
-          fontFamily: 'inherit', fontSize: 12, fontWeight: 500, letterSpacing: '0.08em',
-          textTransform: 'uppercase', color: 'var(--text2)',
+          fontFamily: 'inherit', fontSize: 12, fontWeight: 500, letterSpacing: 0,
+          textTransform: 'none', color: 'var(--text2)',
         }}
       >
         {t('lawyers.resetFilters')}
@@ -807,8 +765,8 @@ const LawyersPageGlass = () => {
                 выбрал «Топ-юристы» — на карточках должен стоять «Топ». */}
             {lawyer.status && lawyer.status !== 'practitioner' && (
               <span style={{
-                flexShrink: 0, fontSize: 10.5, fontWeight: 700, letterSpacing: '0.05em',
-                textTransform: 'uppercase', padding: '3px 8px', borderRadius: 999,
+                flexShrink: 0, fontSize: 10.5, fontWeight: 700, letterSpacing: 0,
+                textTransform: 'none', padding: '3px 8px', borderRadius: 999,
                 border: `1px solid ${lawyer.status === 'top' ? 'var(--accent)' : 'var(--border-strong)'}`,
                 background: lawyer.status === 'top' ? 'linear-gradient(135deg,var(--accent),var(--accent-dark))' : 'transparent',
                 color: lawyer.status === 'top' ? '#fff' : 'var(--text3)',
@@ -1079,7 +1037,7 @@ const LawyersPageGlass = () => {
       >
         {/* Sidebar filters (desktop) */}
         {!isMobile && (
-          <div style={{ ...glassCard, padding: 22, alignSelf: 'start', position: 'sticky', top: 0 }}>
+          <div style={{ ...glassCard, padding: 22, alignSelf: 'start', position: 'sticky', top: 0, background: 'var(--canvas)' }}>
             {filtersPanel}
           </div>
         )}
@@ -1298,7 +1256,7 @@ const LawyersPageGlass = () => {
               не был вслепую. */}
           {(facets?.priceSegments?.length > 0 || facets?.statusSegments?.length > 0) && (
             <div style={{ ...glassCard, padding: 18, marginBottom: 18 }}>
-              <div style={{ fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 14 }}>
+              <div style={{ fontSize: 12, letterSpacing: 0, textTransform: 'none', color: 'var(--text3)', marginBottom: 14 }}>
                 {t('lawyers.pickTitle')}
               </div>
 
@@ -1334,7 +1292,7 @@ const LawyersPageGlass = () => {
                       return { v: seg.key, count: seg.count, title: t('lawyers.' + titleKey), hint };
                     }),
                   },
-                ].map((group) => (
+                ].filter((group) => group.options.length > 0).map((group) => (
                   <div key={group.field}>
                     <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 9 }}>{group.label}</div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -1381,7 +1339,7 @@ const LawyersPageGlass = () => {
               по отдельности — раньше был только «сбросить всё». */}
           {activeChips.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-              <span style={{ fontSize: 12, color: 'var(--text3)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: 12, color: 'var(--text3)', letterSpacing: 0, textTransform: 'none' }}>
                 {t('lawyers.activeFilters')}
               </span>
               {activeChips.map((c) => (
@@ -1471,7 +1429,7 @@ const LawyersPageGlass = () => {
             </>
           ) : (
             <div style={{ ...glassCard, padding: '64px 24px', textAlign: 'center' }}>
-              <div style={{ fontSize: 18, fontWeight: 300, letterSpacing: '0.05em', color: 'var(--text)', marginBottom: 10 }}>
+              <div style={{ fontSize: 18, fontWeight: 400, letterSpacing: 0, color: 'var(--text)', marginBottom: 10 }}>
                 {t('lawyers.emptyTitle')}
               </div>
               <div style={{ fontSize: 14, color: 'var(--text3)', marginBottom: 22 }}>
@@ -1508,7 +1466,7 @@ const LawyersPageGlass = () => {
                 onClick={handleClearFilters}
                 style={{
                   background: 'var(--accent)', color: '#FFFFFF', border: 'none', fontSize: 12, fontWeight: 500,
-                  minHeight: 44, letterSpacing: '0.08em', textTransform: 'uppercase', padding: '12px 26px',
+                  minHeight: 44, letterSpacing: 0, textTransform: 'none', padding: '12px 26px',
                   borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit',
                 }}
               >

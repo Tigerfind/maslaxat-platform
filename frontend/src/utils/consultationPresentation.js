@@ -10,7 +10,7 @@ export const STATUS_PRESENTATION = Object.freeze({
   accepted: { labelKey: 'status_accepted', color: '#7A9A6B', background: 'rgba(122,154,107,0.14)', icon: 'accepted', step: 1 },
   rejected: { labelKey: 'status_rejected', color: '#B07070', background: 'rgba(176,112,112,0.14)', icon: 'cancel', terminal: true },
   in_progress: { labelKey: 'status_in_progress', color: '#B8956E', background: 'rgba(184,149,110,0.16)', icon: 'live', step: 2 },
-  completed: { labelKey: 'status_completed', color: '#6A8A9A', background: 'rgba(106,138,154,0.14)', icon: 'completed', step: 3 },
+  completed: { labelKey: 'status_completed', color: '#77736D', background: 'rgba(119,115,109,0.14)', icon: 'completed', step: 3 },
   cancelled: { labelKey: 'status_cancelled', color: '#B07070', background: 'rgba(176,112,112,0.14)', icon: 'cancel', terminal: true },
 });
 

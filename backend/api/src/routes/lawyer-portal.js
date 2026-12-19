@@ -966,6 +966,8 @@ router.put('/profile', upload.single('avatar'), validateUploadSignatures(AVATAR_
       specializations,
       description,
       greeting,
+      showOutcomes,
+      autoReports,
       experience,
       price,
       location,
@@ -1003,6 +1005,8 @@ router.put('/profile', upload.single('avatar'), validateUploadSignatures(AVATAR_
       const g = typeof greeting === 'string' ? greeting.trim() : '';
       profile.greeting = g ? g.slice(0, 1000) : null;
     }
+    if (showOutcomes !== undefined) profile.showOutcomes = showOutcomes === true || showOutcomes === 'true';
+    if (autoReports !== undefined) profile.autoReports = autoReports === true || autoReports === 'true';
     if (experience !== undefined) profile.experience = parseInt(experience, 10) || 0;
     let parsedConsultationDurations;
     if (rawConsultationDurations !== undefined) {

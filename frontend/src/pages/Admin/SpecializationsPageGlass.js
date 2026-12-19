@@ -211,7 +211,7 @@ const SpecializationsPageGlass = () => {
               py: 1.5,
               borderRadius: '8px',
               textTransform: 'none',
-              letterSpacing: '0.05em',
+              letterSpacing: 0,
               boxShadow: '0 2px 6px rgba(184, 149, 110, 0.25)',
               '&:hover': {
                 background: `linear-gradient(135deg, ${axelionColors.goldDark} 0%, ${axelionColors.bronze} 100%)`,
@@ -281,7 +281,7 @@ const SpecializationsPageGlass = () => {
                     <Typography variant="body2" sx={{ color: axelionColors.textMuted, fontWeight: 500 }} gutterBottom>
                       {stat.label}
                     </Typography>
-                    <Typography variant="h5" sx={{ fontWeight: 300, color: axelionColors.textDark }}>
+                    <Typography variant="h5" sx={{ fontWeight: 400, color: axelionColors.textDark }}>
                       {stat.value}
                     </Typography>
                   </Box>
@@ -305,9 +305,9 @@ const SpecializationsPageGlass = () => {
             <Typography
               variant="h6"
               sx={{
-                fontWeight: 300,
+                fontWeight: 400,
                 color: axelionColors.textDark,
-                letterSpacing: '0.05em',
+                letterSpacing: 0,
               }}
             >
               {t('specPage.specializations')}
@@ -526,7 +526,7 @@ const SpecializationsPageGlass = () => {
           },
         }}
       >
-        <DialogTitle sx={{ fontWeight: 300, color: axelionColors.textDark, borderBottom: `1px solid ${axelionColors.borderLight}`, letterSpacing: '0.05em' }}>
+        <DialogTitle sx={{ fontWeight: 400, color: axelionColors.textDark, borderBottom: `1px solid ${axelionColors.borderLight}`, letterSpacing: 0 }}>
           {editMode ? t('specPage.editSpec') : t('specPage.addNewSpec')}
         </DialogTitle>
         <DialogContent sx={{ pt: 3 }}>
@@ -678,7 +678,7 @@ const SpecializationsPageGlass = () => {
           },
         }}
       >
-        <DialogTitle sx={{ fontWeight: 300, color: axelionColors.textDark, borderBottom: `1px solid ${axelionColors.borderLight}`, letterSpacing: '0.05em' }}>
+        <DialogTitle sx={{ fontWeight: 400, color: axelionColors.textDark, borderBottom: `1px solid ${axelionColors.borderLight}`, letterSpacing: 0 }}>
           {t('specPage.deleteConfirmTitle')}
         </DialogTitle>
         <DialogContent sx={{ pt: 3 }}>

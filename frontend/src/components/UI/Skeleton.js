@@ -32,10 +32,9 @@ export const SkeletonLine = ({ width = '100%', height = 12, style = {} }) => {
 };
 
 const glassCard = {
-  background: 'var(--card-glass)',
-  border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)',
-  borderRadius: 'var(--radius)',
+  background: 'transparent',
+  borderTop: '1px solid var(--border)',
+  borderRadius: 0,
 };
 
 // Карточка-заглушка каталога/списка

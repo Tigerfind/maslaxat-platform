@@ -13,17 +13,14 @@ import { useTranslation } from '../../i18n';
 import DocumentPreviewDialog from '../UI/DocumentPreviewDialog';
 
 const glassCard = {
-  background: 'var(--card-glass)',
-  backdropFilter: 'blur(24px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-  border: '1px solid var(--card-brd)',
-  boxShadow: 'var(--card-shadow)',
-  borderRadius: 'var(--radius)',
+  background: 'transparent',
+  borderTop: '1px solid var(--border)',
+  borderRadius: 0,
 };
 
 const cardHeading = {
-  fontSize: 14, fontWeight: 600, letterSpacing: '0.06em',
-  textTransform: 'uppercase', color: 'var(--text)', marginBottom: 8,
+  fontSize: 14, fontWeight: 600, letterSpacing: 0,
+  textTransform: 'none', color: 'var(--text)', marginBottom: 8,
 };
 
 const fmtSize = (b) => {
@@ -216,7 +213,7 @@ const VerificationDocuments = ({ initialStatus = 'pending' }) => {
       {/* Чек-лист полноты профиля — что нужно, чтобы отправить на проверку */}
       {status !== 'approved' && checklist && (
         <div style={{ marginTop: 20, padding: 16, borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--card-brd)' }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)', marginBottom: 12, letterSpacing: '0.03em' }}>
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)', marginBottom: 12, letterSpacing: 0 }}>
             {checklist.complete ? t('verification.chkReady') : t('verification.chkTitle')}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -248,7 +245,7 @@ const VerificationDocuments = ({ initialStatus = 'pending' }) => {
             style={{
               marginTop: 16, display: 'inline-flex', alignItems: 'center', gap: 9,
               background: blocked ? 'var(--border-strong)' : 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
-              color: '#FFFFFF', border: 'none', fontSize: 13, fontWeight: 500, letterSpacing: '0.06em', textTransform: 'uppercase',
+              color: '#FFFFFF', border: 'none', fontSize: 13, fontWeight: 500, letterSpacing: 0, textTransform: 'none',
               padding: '13px 26px', borderRadius: 'var(--radius)', fontFamily: 'inherit',
               cursor: disabled ? 'default' : 'pointer', opacity: submitting ? 0.7 : 1,
             }}
