@@ -434,6 +434,96 @@ const LawyersPageGlass = () => {
     </div>
   );
 
+  /* ПОДБОР ПОД СЕБЯ.
+              Сортировка отвечает только на «в каком порядке показать» — список
+              при этом остаётся тем же. Здесь клиент сужает каталог до тех, кто
+              ему подходит: по бюджету и по уровню юриста. Границы цен и критерии
+              ступеней приходят с сервера и показаны прямо на кнопках, чтобы выбор
+              не был вслепую. */
+  // На телефоне блок живёт в панели «Все фильтры»: на первом экране остаются поиск, подборы и юристы.
+  const pickBlock = (facets?.priceSegments?.length > 0 || facets?.statusSegments?.length > 0) && (
+            <div style={{ marginBottom: 18 }}>
+              <button type="button" className="thread-action" disabled={isMobile} aria-expanded={isMobile ? undefined : pickOpen || !!(filters.budget || filters.status)} onClick={() => setPickOpen((v) => !v)} style={{ marginBottom: 8, color: isMobile ? 'var(--text)' : undefined, cursor: isMobile ? 'default' : undefined }}>
+                {t('lawyers.pickTitle')}: {t('lawyers.pickWhat')}{!isMobile && `\u00A0${pickOpen || filters.budget || filters.status ? '−' : '+'}`}
+              </button>
+              {(isMobile || pickOpen || filters.budget || filters.status) && (
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
+                {[
+                  {
+                    field: 'budget',
+                    label: t('lawyers.pickBudget'),
+                    options: (facets.priceSegments || []).map((seg) => ({
+                      v: seg.key,
+                      count: seg.count,
+                      title: t('lawyers.seg' + seg.key.charAt(0).toUpperCase() + seg.key.slice(1)),
+                      hint: seg.key === 'economy'
+                        ? t('lawyers.segEconomyHint').replace('{n}', Number(seg.to || 0).toLocaleString())
+                        : seg.key === 'premium'
+                          ? t('lawyers.segPremiumHint').replace('{n}', Number(seg.from || 0).toLocaleString())
+                          : t('lawyers.segStandardHint')
+                            .replace('{a}', Number(seg.from || 0).toLocaleString())
+                            .replace('{b}', Number(seg.to || 0).toLocaleString()),
+                    })),
+                  },
+                  {
+                    field: 'status',
+                    label: t('lawyers.pickStatus'),
+                    options: (facets.statusSegments || []).map((seg) => {
+                      const r = facets.statusRules || {};
+                      const titleKey = { top: 'stTop', expert: 'stExpert', practitioner: 'stPractitioner' }[seg.key];
+                      const hint = seg.key === 'top'
+                        ? t('lawyers.stTopHint').replace('{r}', r.TOP_RATING ?? 4.8).replace('{n}', r.TOP_REVIEWS ?? 30)
+                        : seg.key === 'expert'
+                          ? t('lawyers.stExpertHint').replace('{y}', r.EXPERT_EXPERIENCE ?? 10).replace('{n}', r.EXPERT_REVIEWS ?? 20)
+                          : t('lawyers.stPractitionerHint');
+                      return { v: seg.key, count: seg.count, title: t('lawyers.' + titleKey), hint };
+                    }),
+                  },
+                ].filter((group) => group.options.length > 0).map((group) => (
+                  <div key={group.field}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 9 }}>{group.label}</div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                      {group.options.map((o) => {
+                        const active = filters[group.field] === o.v;
+                        // Пустой сегмент выбирать незачем — он гарантированно
+                        // приведёт на экран «никого не найдено».
+                        const empty = o.count === 0;
+                        return (
+                          <button
+                            key={o.v}
+                            disabled={empty}
+                            aria-pressed={active}
+                            onClick={() => handleFilterChange(group.field, active ? '' : o.v)}
+                            style={{
+                              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+                              minHeight: 44, textAlign: 'left', width: '100%', padding: '10px 13px', borderRadius: 12,
+                              cursor: empty ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
+                              border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
+                              background: active ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : 'transparent',
+                              opacity: empty ? 0.45 : 1, transition: 'all .15s',
+                            }}
+                          >
+                            <span style={{ minWidth: 0 }}>
+                              <span style={{ display: 'block', fontSize: 13.5, fontWeight: active ? 600 : 500, color: 'var(--text)' }}>{o.title}</span>
+                              <span style={{ display: 'block', fontSize: 11.5, color: 'var(--text3)', marginTop: 2 }}>{o.hint}</span>
+                            </span>
+                            <span style={{
+                              flexShrink: 0, fontSize: 11.5, fontWeight: 700, padding: '3px 8px', borderRadius: 999,
+                              background: active ? 'var(--accent)' : 'var(--border)',
+                              color: active ? '#fff' : 'var(--text3)',
+                            }}>{o.count}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              )}
+            </div>
+          );
+
   // ---- Filters panel: выезжает по кнопке «Все фильтры» (сбоку на большом экране, снизу на телефоне) ----
   const filtersPanel = (
     <div className="lawyer-filter-panel">
@@ -445,6 +535,8 @@ const LawyersPageGlass = () => {
           <Close fontSize="small" sx={{ color: 'var(--text2)' }} />
         </IconButton>
       </div>
+
+      {isMobile && pickBlock}
 
       {/* Min rating */}
       <div style={labelStyle}>{t('lawyers.minRating')}</div>
@@ -1218,94 +1310,7 @@ const LawyersPageGlass = () => {
 
           {specRow}
 
-          {/* ПОДБОР ПОД СЕБЯ.
-              Сортировка отвечает только на «в каком порядке показать» — список
-              при этом остаётся тем же. Здесь клиент сужает каталог до тех, кто
-              ему подходит: по бюджету и по уровню юриста. Границы цен и критерии
-              ступеней приходят с сервера и показаны прямо на кнопках, чтобы выбор
-              не был вслепую. */}
-          {(facets?.priceSegments?.length > 0 || facets?.statusSegments?.length > 0) && (
-            <div style={{ marginBottom: 18 }}>
-              <button type="button" className="thread-action" aria-expanded={pickOpen || !!(filters.budget || filters.status)} onClick={() => setPickOpen((v) => !v)} style={{ marginBottom: 8 }}>
-                {t('lawyers.pickTitle')}: {t('lawyers.pickWhat')}{'\u00A0'}{pickOpen || filters.budget || filters.status ? '−' : '+'}
-              </button>
-              {(pickOpen || filters.budget || filters.status) && (
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
-                {[
-                  {
-                    field: 'budget',
-                    label: t('lawyers.pickBudget'),
-                    options: (facets.priceSegments || []).map((seg) => ({
-                      v: seg.key,
-                      count: seg.count,
-                      title: t('lawyers.seg' + seg.key.charAt(0).toUpperCase() + seg.key.slice(1)),
-                      hint: seg.key === 'economy'
-                        ? t('lawyers.segEconomyHint').replace('{n}', Number(seg.to || 0).toLocaleString())
-                        : seg.key === 'premium'
-                          ? t('lawyers.segPremiumHint').replace('{n}', Number(seg.from || 0).toLocaleString())
-                          : t('lawyers.segStandardHint')
-                            .replace('{a}', Number(seg.from || 0).toLocaleString())
-                            .replace('{b}', Number(seg.to || 0).toLocaleString()),
-                    })),
-                  },
-                  {
-                    field: 'status',
-                    label: t('lawyers.pickStatus'),
-                    options: (facets.statusSegments || []).map((seg) => {
-                      const r = facets.statusRules || {};
-                      const titleKey = { top: 'stTop', expert: 'stExpert', practitioner: 'stPractitioner' }[seg.key];
-                      const hint = seg.key === 'top'
-                        ? t('lawyers.stTopHint').replace('{r}', r.TOP_RATING ?? 4.8).replace('{n}', r.TOP_REVIEWS ?? 30)
-                        : seg.key === 'expert'
-                          ? t('lawyers.stExpertHint').replace('{y}', r.EXPERT_EXPERIENCE ?? 10).replace('{n}', r.EXPERT_REVIEWS ?? 20)
-                          : t('lawyers.stPractitionerHint');
-                      return { v: seg.key, count: seg.count, title: t('lawyers.' + titleKey), hint };
-                    }),
-                  },
-                ].filter((group) => group.options.length > 0).map((group) => (
-                  <div key={group.field}>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 9 }}>{group.label}</div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                      {group.options.map((o) => {
-                        const active = filters[group.field] === o.v;
-                        // Пустой сегмент выбирать незачем — он гарантированно
-                        // приведёт на экран «никого не найдено».
-                        const empty = o.count === 0;
-                        return (
-                          <button
-                            key={o.v}
-                            disabled={empty}
-                            aria-pressed={active}
-                            onClick={() => handleFilterChange(group.field, active ? '' : o.v)}
-                            style={{
-                              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-                              minHeight: 44, textAlign: 'left', width: '100%', padding: '10px 13px', borderRadius: 12,
-                              cursor: empty ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
-                              border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                              background: active ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : 'transparent',
-                              opacity: empty ? 0.45 : 1, transition: 'all .15s',
-                            }}
-                          >
-                            <span style={{ minWidth: 0 }}>
-                              <span style={{ display: 'block', fontSize: 13.5, fontWeight: active ? 600 : 500, color: 'var(--text)' }}>{o.title}</span>
-                              <span style={{ display: 'block', fontSize: 11.5, color: 'var(--text3)', marginTop: 2 }}>{o.hint}</span>
-                            </span>
-                            <span style={{
-                              flexShrink: 0, fontSize: 11.5, fontWeight: 700, padding: '3px 8px', borderRadius: 999,
-                              background: active ? 'var(--accent)' : 'var(--border)',
-                              color: active ? '#fff' : 'var(--text3)',
-                            }}>{o.count}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              )}
-            </div>
-          )}
+          {!isMobile && pickBlock}
 
           {/* Активные фильтры: видно, что именно сужает выдачу, и каждый снимается
               по отдельности — раньше был только «сбросить всё». */}
