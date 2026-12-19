@@ -1271,7 +1271,7 @@ const translations = {
       improve: 'Дополнить дело', missing: 'Чего не хватает:', questions: 'Ответы на эти вопросы могут изменить вывод:', inCase: 'В деле',
       extraLabel: 'Новые факты или ответы', extraPlaceholder: 'Например: договор был, вот его фото', reanalyze: 'Разобрать заново',
       laws: 'На что опирается разбор', lawsNear: 'Близкие статьи',
-      lawMissing: 'такой статьи нет в нашей базе. Не полагайтесь на неё без юриста.', lawInactive: 'исключена', openLex: 'Открыть на lex.uz',
+      lawInRussian: 'Текст закона приведён на русском языке.', lawMissing: 'такой статьи нет в нашей базе. Не полагайтесь на неё без юриста.', lawInactive: 'исключена', openLex: 'Открыть на lex.uz',
       
       dashboardCta: 'Разобрать моё дело',
       askLabel: 'Опишите, что случилось', askTry: 'Например:', askSubmit: 'Найти мои статьи', askLoading: 'Ищем…', askFree: 'Бесплатно и без регистрации',
@@ -1309,7 +1309,7 @@ const translations = {
       improve: 'Ишни тўлдириш', missing: 'Нима етишмаяпти:', questions: 'Бу саволларга жавоблар хулосани ўзгартириши мумкин:', inCase: 'Ишдаги ҳужжатлар',
       extraLabel: 'Янги далиллар ёки жавоблар', extraPlaceholder: 'Масалан: шартнома бор эди, мана расми', reanalyze: 'Қайтадан таҳлил қилиш',
       laws: 'Таҳлил нимага асосланган', lawsNear: 'Яқин моддалар',
-      lawMissing: 'бундай модда базамизда йўқ. Юристсиз унга таянманг.', lawInactive: 'чиқариб ташланган', openLex: 'lex.uz сайтида очиш',
+      lawInRussian: 'Қонун матни рус тилида берилган.', lawMissing: 'бундай модда базамизда йўқ. Юристсиз унга таянманг.', lawInactive: 'чиқариб ташланган', openLex: 'lex.uz сайтида очиш',
       
       dashboardCta: 'Ишимни таҳлил қилиш',
       askLabel: 'Нима бўлганини ёзинг', askTry: 'Масалан:', askSubmit: 'Моддаларни топиш', askLoading: 'Қидиряпмиз…', askFree: 'Бепул ва рўйхатдан ўтмасдан',
@@ -1347,7 +1347,7 @@ const translations = {
       improve: 'Add to the case', missing: 'What is missing:', questions: 'Answers to these questions may change the conclusion:', inCase: 'In this case',
       extraLabel: 'New facts or answers', extraPlaceholder: 'For example: there was a contract, here is a photo', reanalyze: 'Analyse again',
       laws: 'What this is based on', lawsNear: 'Related articles',
-      lawMissing: 'this article is not in our law base. Do not rely on it without a lawyer.', lawInactive: 'repealed', openLex: 'Open on lex.uz',
+      lawInRussian: 'The law text is given in Russian.', lawMissing: 'this article is not in our law base. Do not rely on it without a lawyer.', lawInactive: 'repealed', openLex: 'Open on lex.uz',
       
       dashboardCta: 'Analyse my case',
       askLabel: 'Describe what happened', askTry: 'For example:', askSubmit: 'Find my articles', askLoading: 'Searching…', askFree: 'Free, no sign-up',

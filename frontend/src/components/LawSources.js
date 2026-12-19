@@ -4,8 +4,10 @@ import { useTranslation } from '../i18n';
 import { lawNumber } from './MarkdownMessage';
 
 /** Статьи закона с полным текстом и ссылкой на lex.uz. Чего нет в базе — так и помечаем. */
-const LawSources = ({ sources = [] }) => {
-  const { t } = useTranslation();
+// lang — язык ответа, под которым стоят статьи: подписи на нём, а о русском тексте закона сказано прямо
+const LawSources = ({ sources = [], lang }) => {
+  const { t: tr } = useTranslation();
+  const t = (key) => tr(key, {}, lang);
   if (!sources.length) return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, textAlign: 'left' }}>
@@ -23,6 +25,7 @@ const LawSources = ({ sources = [] }) => {
             <ExpandMoreOutlined className="law-src-arrow" sx={{ fontSize: 20, color: 'var(--text3)' }} />
           </summary>
           <div style={{ padding: '2px 14px 14px' }}>
+            {lang && lang !== 'ru' && <p style={{ margin: '0 0 8px', fontSize: 12.5, color: 'var(--text3)' }}>{t('cases.lawInRussian')}</p>}
             <div style={{ maxHeight: 280, overflowY: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 14, lineHeight: 1.65, color: 'var(--text)' }}>{s.text}</div>
             <a href={s.url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 12, fontSize: 13, color: 'var(--accent-dark)' }}>
               {t('cases.openLex')} <OpenInNewOutlined sx={{ fontSize: 15 }} />

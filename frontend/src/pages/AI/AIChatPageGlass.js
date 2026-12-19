@@ -22,7 +22,7 @@ import AILimitUpsell from '../../components/AILimitUpsell';
 import BookingModal from '../../components/BookingModal';
 import LawSources from '../../components/LawSources';
 import { calcLink, decisionHint } from '../Tools/calcMath';
-import { askPoints, radarWords, sentencesOf, wantsFiles, caseTitleFrom, looksLikeDispute, shapeAnswer, stripMarkdown } from './aiFormat';
+import { askPoints, langOf, radarWords, sentencesOf, wantsFiles, caseTitleFrom, looksLikeDispute, shapeAnswer, stripMarkdown } from './aiFormat';
 import { specLabel } from '../../utils/specLabel';
 import { openStage } from '../../utils/clientStage';
 import PathLine from '../../components/Thread/PathLine';
@@ -778,15 +778,15 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 {!m.live && sources.length > 0 && (
                   <div style={{ marginTop: 14 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 9, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
-                      <GavelOutlined sx={{ fontSize: 16, color: 'var(--accent-dark)' }} /> {t(m.isError ? 'cases.lawsNear' : 'ai.lawsTitle')}
+                      <GavelOutlined sx={{ fontSize: 16, color: 'var(--accent-dark)' }} /> {t(m.isError ? 'cases.lawsNear' : 'ai.lawsTitle', {}, m.isError ? undefined : langOf(m.text))}
                     </div>
-                    <LawSources sources={sources} />
+                    <LawSources sources={sources} lang={m.isError ? undefined : langOf(m.text)} />
                   </div>
                 )}
 
                 {/* Карточка «Важно» — предупреждение, что AI-ответ не заменяет юриста. */}
-                {!m.live && m.savedFiles > 0 && <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--text2)' }}>{t('ai.filesSaved', { n: m.savedFiles })}</p>}
-                {!m.isError && !m.live && m.category && <p style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.5, color: 'var(--text3)' }}>{t('ai.cautionText')}</p>}
+                {!m.live && m.savedFiles > 0 && <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--text2)' }}>{t('ai.filesSaved', { n: m.savedFiles }, langOf(m.text))}</p>}
+                {!m.isError && !m.live && m.category && <p style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.5, color: 'var(--text3)' }}>{t('ai.cautionText', {}, langOf(m.text))}</p>}
                 {!m.isError && !m.live && (
                   <div className="ai-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14, paddingTop: 13, borderTop: '1px dashed var(--border)' }}>
                     {m.category && !lawyerMode && (
@@ -847,7 +847,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                   const dossier = conversations.find((c) => c.id === currentConversationId)?.clientCase;
                   const asked = messages.filter((x) => x.isUser).map((x) => x.text);
                   if (!dossier && !looksLikeDispute(asked)) return null;
-                  const title = caseTitle ?? caseTitleFrom(asked[0]);
+                  const title = caseTitle ?? caseTitleFrom(asked[asked.length - 1]); // название — из вопроса, на который ответили
                   return (
                     <div className="ai-guide">
                       <PathLine step={dossier ? 1 : 0} />

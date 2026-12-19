@@ -66,7 +66,8 @@ export const LanguageProvider = ({ children }) => {
    * @param {object} params - Параметры для замены в строке
    * @returns {string} Переведенная строка
    */
-  const t = (key, params = {}) => {
+  // as — показать строку на другом языке, чем интерфейс ('ru' | 'uz' | 'uzl' | 'en'): подписи под ответом ИИ на языке ответа
+  const t = (key, params = {}, as) => {
     const [section, ...rest] = key.split('.');
     const translationKey = rest.join('.');
 
@@ -77,7 +78,7 @@ export const LanguageProvider = ({ children }) => {
       return key;
     }
 
-    const languageTranslations = sectionTranslations[language];
+    const languageTranslations = sectionTranslations[as === 'uzl' ? 'uz' : (as || language)];
     if (!languageTranslations) {
       console.warn(`Language not found in section ${section}: ${language}`);
       return key;
@@ -111,7 +112,7 @@ export const LanguageProvider = ({ children }) => {
       });
     }
 
-    return latin ? latinize(translation) : translation;
+    return (as ? as === 'uzl' : latin) ? latinize(translation) : translation;
   };
 
   /**

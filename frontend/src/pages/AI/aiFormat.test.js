@@ -1,4 +1,4 @@
-import { askPoints, radarWords, wantsFiles, stripMarkdown } from './aiFormat';
+import { askPoints, langOf, radarWords, wantsFiles, stripMarkdown } from './aiFormat';
 import { caseTitleFrom, looksLikeDispute, sentencesOf, shapeAnswer, quoteFor } from './aiFormat';
 
 test('stripMarkdown сохраняет текст и удаляет разметку', () => {
@@ -9,6 +9,8 @@ test('досье предлагается для спора, а не для об
   expect(looksLikeDispute(['Какой срок исковой давности?'])).toBe(false);
   expect(looksLikeDispute(['Меня уволили 12 декабря и не платят зарплату 3 000 000 сум'])).toBe(true);
   expect(looksLikeDispute(['Посмотрите файл\n\n📎 Прикреплено: договор.pdf'])).toBe(true);
+  // длинная беседа из несвязанных общих вопросов — не спор: судим по последнему
+  expect(looksLikeDispute(['Как развестись с женой, если она против и есть двое детей и общая квартира в ипотеке на 300 000 000 сум?', 'what shall I do first when I hit another car?'])).toBe(false);
   expect(caseTitleFrom('Уволили без приказа. Что делать?')).toBe('Уволили без приказа');
   expect(caseTitleFrom('а'.repeat(90)).length).toBe(58);
 });
@@ -65,5 +67,12 @@ describe('оформление ответа ИИ', () => {
   it('радар рисков: кружок становится словом, текст пункта цел', () => {
     const text = '**Радар:**\n- 🔴 Нет доверенности → спор о полномочиях\n- 🟢 Договор письменный';
     expect(radarWords(text, ['Опасно', 'Исправимо', 'В порядке'])).toBe('**Радар:**\n- **Опасно.** Нет доверенности → спор о полномочиях\n- **В порядке.** Договор письменный');
+  });
+
+  it('язык ответа узнаётся по тексту', () => {
+    expect(langOf('Срок подачи декларации — 15 дней (ст. 261 ТамК РУз).')).toBe('ru');
+    expect(langOf('Декларация топшириш муддати 15 кун, бунинг учун божхонага мурожаат қилинг.')).toBe('uz');
+    expect(langOf('Deklaratsiya topshirish muddati 15 kun, buning uchun bojxonaga murojaat qiling.')).toBe('uzl');
+    expect(langOf('First, stop the car and call the traffic police (ст. 12 КоАО РУз).')).toBe('en');
   });
 });

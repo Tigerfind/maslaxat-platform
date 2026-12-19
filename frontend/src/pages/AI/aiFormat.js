@@ -18,12 +18,13 @@ export const stripMarkdown = (raw) => {
 // Похоже ли на настоящий спор, а не на общий вопрос: есть файл, или человек рассказывает подробно,
 // или названы предмет спора и цифра (сумма, дата). Считает код, без модели: это только повод предложить досье.
 const DISPUTE = /(договор|суд|иск|претензи|уволи|увольнен|долг|штраф|расписк|аренд|развод|алимент|наследств|зарплат|шартнома|даъво|ишдан|қарз|contract|court|lawsuit|fired|debt|salary)/i;
+// Судим по вопросу, на который сейчас ответили: длинная беседа из несвязанных вопросов спором не становится.
 export const looksLikeDispute = (userTexts = []) => {
-  const all = userTexts.join(' ');
-  return all.includes('📎') || (userTexts.length >= 2 && all.length >= 200) || (DISPUTE.test(all) && /\d{2,}/.test(all));
+  const last = userTexts[userTexts.length - 1] || '';
+  return last.includes('📎') || last.length >= 200 || (DISPUTE.test(last) && /\d{2,}/.test(last));
 };
 
-// Название дела из первого вопроса: первая фраза, не длиннее 60 знаков
+// Название дела из вопроса: первая фраза, не длиннее 60 знаков
 export const caseTitleFrom = (text = '') => {
   const first = stripMarkdown(text).split(/[.!?\n]/)[0].trim();
   return first.length > 60 ? `${first.slice(0, 57).trim()}…` : first;
@@ -125,3 +126,17 @@ export const wantsFiles = (raw) => (String(raw || '').trim().split('\n').pop().m
  */
 export const radarWords = (raw, [danger, fixable, fine]) => String(raw || '')
   .replace(/^(\s*[-*]\s*)(🔴|🟡|🟢)\s*/gmu, (_, lead, sign) => `${lead}**${{ '🔴': danger, '🟡': fixable, '🟢': fine }[sign]}.** `);
+
+/**
+ * Язык ответа ИИ по его тексту: 'ru' | 'uz' (кириллица) | 'uzl' (латиница) | 'en'.
+ * Нужен подписям вокруг ответа: человек с русским интерфейсом может спросить по-узбекски или по-английски.
+ */
+const UZ_CYR = /[ўқғҳ]|(?:^|\s)(учун|билан|керак|эмас|бўйича|мумкин|ҳам|лекин|агар)(?=\s|[.,])/i;
+const UZ_LAT = /[oOgG][ʻ‘'`’]|(?:^|\s)(uchun|bilan|kerak|emas|mumkin|lekin|agar|yoki|qonun)(?=\s|[.,])/;
+export const langOf = (raw) => {
+  const text = stripMarkdown(String(raw || '')).replace(/«[^»]*»/g, ' '); // цитаты закона всегда русские
+  const cyr = (text.match(/[а-яёўқғҳ]/gi) || []).length;
+  const lat = (text.match(/[a-z]/gi) || []).length;
+  if (lat > cyr) return UZ_LAT.test(text) ? 'uzl' : 'en';
+  return UZ_CYR.test(text) ? 'uz' : 'ru';
+};
