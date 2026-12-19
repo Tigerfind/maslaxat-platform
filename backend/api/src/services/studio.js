@@ -46,14 +46,21 @@ const WARM_CHARS = 20000; // ≈ 35 с чтения: с запасом до 100 
 const chat = async (params) => {
   const last = params.messages[params.messages.length - 1];
   for (let end = WARM_CHARS; last.content.length - end > WARM_CHARS / 2; end += WARM_CHARS) {
-    await stream({ ...params, maxTokens: 1, messages: [...params.messages.slice(0, -1), { ...last, content: last.content.slice(0, end) }] });
+    await stream({ ...params, onText: undefined, maxTokens: 1, messages: [...params.messages.slice(0, -1), { ...last, content: last.content.slice(0, end) }] });
   }
   const { text, finish } = await stream(params);
   if (!text || finish !== 'stop') throw new Error(`Studio answer unusable: ${finish || 'cut'}`);
   return text;
 };
 
-const stream = async ({ system, messages, maxTokens = 2000, priority = 'inline', temperature = 0.2 }) => {
+/**
+ * Что из недописанного ответа уже можно показать человеку: без размышлений модели (<think>), без оборванного тега
+ * и без служебных строк в конце — «[КАТЕГОРИЯ: …]» и «Уточните: … | …» уходят на экран своими ячейками.
+ */
+const visibleDraft = (raw) => raw.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<think>[\s\S]*$/, '')
+  .replace(/\n[ \t]*\**Уточните[\s\S]*$/, '').replace(/\[КАТЕГОРИЯ[\s\S]*$/, '').replace(/<[a-z/]*$/, '').trimStart();
+
+const stream = async ({ system, messages, maxTokens = 2000, priority = 'inline', temperature = 0.2, onText }) => {
   const response = await request(`${base(process.env.AI_BASE_URL)}/chat/completions`, process.env.AI_API_KEY, {
     model: process.env.AI_MODEL || 'qirol-main', temperature, max_tokens: maxTokens, stream: true,
     messages: [{ role: 'system', content: system }, ...messages],
@@ -61,6 +68,7 @@ const stream = async ({ system, messages, maxTokens = 2000, priority = 'inline',
   let text = '';
   let tail = '';
   let finish = null;
+  let sent = 0; // сколько знаков черновика уже отдано в onText
   const decoder = new TextDecoder();
   for await (const chunk of response.body) {
     const lines = (tail + decoder.decode(chunk, { stream: true })).split('\n');
@@ -72,7 +80,13 @@ const stream = async ({ system, messages, maxTokens = 2000, priority = 'inline',
         finish = choice?.finish_reason || finish;
       }
     }
+    if (onText) {
+      // отдаём порциями по готовой строке или от 60 знаков: по букве слать незачем
+      const draft = visibleDraft(text);
+      if (draft.length - sent >= 60 || (draft.length > sent && draft.endsWith('\n'))) { onText(draft.slice(sent)); sent = draft.length; }
+    }
   }
+  if (onText && visibleDraft(text).length > sent) onText(visibleDraft(text).slice(sent));
   return { text: text.replace(/<think>[\s\S]*?<\/think>/g, '').trim(), finish };
 };
 
@@ -160,4 +174,4 @@ const readScan = async (filePath, name) => {
 
 const law = async (pathname, body) => (await request(`${base(process.env.LEXBASE_URL)}${pathname}`, process.env.LEXBASE_API_KEY, body, { timeout: 15000 })).json();
 
-module.exports = { aiReady, chat, fit, json, law, lawsReady, readScan, sketch };
+module.exports = { aiReady, chat, fit, json, law, lawsReady, readScan, sketch, visibleDraft };

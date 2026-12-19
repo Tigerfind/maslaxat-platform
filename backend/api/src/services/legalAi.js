@@ -334,12 +334,15 @@ const converseStudio = async ({ brief, instructions, messages, schema, steps, ab
     if (!schema) {
       // «ст. 13 ЗоЗПП» человек не поймёт, и статья по сокращению не найдётся
       const full = (s) => s.replace(/(?:Закона\s+)?ЗоЗПП(?:\s+РУз)?/g, 'Закона «О защите прав потребителей»');
-      let text = full(await studio.chat({ ...thread, maxTokens }));
+      // Черновик идёт на экран по мере написания: человек видит вывод, не дожидаясь шагов и сверки
+      const onText = (delta) => onStage('write', { delta });
+      let text = full(await studio.chat({ ...thread, maxTokens, onText }));
       const material = thread.messages.map((m) => m.content).join('\n');
       const wrong = inventedTerms(text, material);
       if (wrong.length && !about) { // в документе не переписываем: вместе с лишним пропадают верные даты
         logger.warn('Invented terms, asking again', { wrong });
-        text = full(await studio.chat({ ...thread, maxTokens, messages: [...thread.messages, { role: 'assistant', content: text },
+        onStage('write', { reset: true }); // ответ пишется заново: прежний черновик с экрана убрать
+        text = full(await studio.chat({ ...thread, maxTokens, onText, messages: [...thread.messages, { role: 'assistant', content: text },
           { role: 'user', content: `Этого нет ни в нормах, ни в рассказе: «${wrong.join('», «')}». Напиши весь ответ заново без этих сроков и дат или с верными из норм. Только сам ответ.` }] }));
       }
       return { ...result, text, unproven: inventedTerms(text, material) };
