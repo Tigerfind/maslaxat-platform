@@ -27,8 +27,6 @@ import {
   LightbulbOutlined,
   VisibilityOutlined,
   FolderOutlined,
-  ArchiveOutlined,
-  LinkOutlined,
 } from '@mui/icons-material';
 import clientService from '../../services/clientService';
 import GlassShell from '../../components/GlassKit/GlassShell';
@@ -509,16 +507,7 @@ const DocumentsPageGlass = () => {
                 <Grid item xs={12} sm={6} lg={4} key={doc.id}>
                   <div style={{ ...glassCard, padding: 22, height: '100%', display: 'flex', flexDirection: 'column' }}>
                     {/* Header row */}
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16 }}>
-                      <div
-                        style={{
-                          width: 44, height: 44, borderRadius: 'var(--radius)',
-                          background: 'var(--accent-tint, rgba(184,149,110,0.16))',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent)',
-                        }}
-                      >
-                        <DescriptionOutlined sx={{ fontSize: 24 }} />
-                      </div>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: doc.lawyerReport ? 0 : 12 }}>
                       {!doc.lawyerReport && <span
                         style={{
                           fontSize: 11, letterSpacing: 0, textTransform: 'none',
@@ -567,7 +556,7 @@ const DocumentsPageGlass = () => {
                     )}
 
                     {/* Actions */}
-                    <div className="document-card-actions" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: score !== null ? 18 : 'auto', paddingTop: score !== null ? 0 : 18 }}>
+                    <div className="document-card-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: score !== null ? 18 : 'auto', paddingTop: score !== null ? 0 : 18 }}>
                       {/* отчёт юриста проверять нечем и незачем */}
                       {!doc.lawyerReport && <button
                         onClick={() => handleAICheck(doc)}
@@ -588,45 +577,17 @@ const DocumentsPageGlass = () => {
                         <AutoAwesomeOutlined sx={{ fontSize: 16, flexShrink: 0 }} />
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('documents.aiAnalysisShort')}</span>
                       </button>}
-                      <Tooltip title={t('documents.preview')}>
-                        <button
-                          type="button"
-                          aria-label={`${t('documents.preview')}: ${doc.name}`}
-                          onClick={() => handlePreview(doc)}
-                          style={{ width: 44, height: 44, flexShrink: 0, background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--radius)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                        >
-                          <VisibilityOutlined sx={{ fontSize: 18 }} />
-                        </button>
-                      </Tooltip>
-                      <Tooltip title={t('documents.download')}>
-                        <button
-                          type="button"
-                          aria-label={`${t('documents.download')}: ${doc.name}`}
-                          onClick={() => handleDownload(doc)}
-                          style={{ width: 44, height: 44, flexShrink: 0, background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--radius)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                        >
-                          <DownloadOutlined sx={{ fontSize: 18 }} />
-                        </button>
-                      </Tooltip>
-                      <Tooltip title={t('documents.delete')}>
-                        <button
-                          type="button"
-                          aria-label={`${t('documents.delete')}: ${doc.name}`}
-                          onClick={() => {
-                            setSelectedDocument(doc);
-                            setDeleteDialogOpen(true);
-                          }}
-                          style={{ width: 44, height: 44, flexShrink: 0, background: 'transparent', border: '1px solid var(--border)', color: 'var(--error)', borderRadius: 'var(--radius)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                        >
-                          <DeleteOutlined sx={{ fontSize: 18 }} />
-                        </button>
-                      </Tooltip>
-                      <Tooltip title={t('cabinet.archive')}>
-                        <button type="button" aria-label={`${t('cabinet.archive')}: ${doc.name}`} onClick={() => handleArchive(doc)} style={{ width: 44, height: 44, flexShrink: 0, background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--radius)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ArchiveOutlined sx={{ fontSize: 18 }} /></button>
-                      </Tooltip>
-                      <Tooltip title={t('cabinet.linkExisting')}>
-                        <button type="button" aria-label={`${t('cabinet.linkExisting')}: ${doc.name}`} onClick={() => openCaseDialog(doc)} style={{ width: 44, height: 44, flexShrink: 0, background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--radius)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><LinkOutlined sx={{ fontSize: 18 }} /></button>
-                      </Tooltip>
+                      <span style={{ display: 'flex', flexWrap: 'wrap', gap: '0 18px', flex: '1 1 100%' }}>
+                        {[
+                          ['documents.openDoc', () => handlePreview(doc)],
+                          ['documents.download', () => handleDownload(doc)],
+                          ['documents.toCase', () => openCaseDialog(doc)],
+                          ['cabinet.archive', () => handleArchive(doc)],
+                          ['documents.delete', () => { setSelectedDocument(doc); setDeleteDialogOpen(true); }, 'var(--error)'],
+                        ].map(([key, run, color]) => (
+                          <button key={key} type="button" className="thread-action" aria-label={`${t(key)}: ${doc.name}`} onClick={run} style={{ margin: 0, fontSize: 14, color }}>{t(key)}</button>
+                        ))}
+                      </span>
                     </div>
                   </div>
                 </Grid>

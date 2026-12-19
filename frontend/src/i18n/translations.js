@@ -2406,7 +2406,7 @@ const translations = {
       status: 'Статус',
 
       // AI анализ
-      aiAnalysis: 'AI Анализ документа', aiAnalysisShort: 'AI-анализ',
+      aiAnalysis: 'AI Анализ документа', aiAnalysisShort: 'AI-анализ', openDoc: 'Открыть', toCase: 'К делу',
       analyzing: 'Анализируем документ...',
       analysisComplete: 'Анализ завершен',
       riskLevel: 'Уровень риска',
@@ -2480,7 +2480,7 @@ const translations = {
       status: 'Ҳолат',
 
       // AI анализ
-      aiAnalysis: 'AI Ҳужжат таҳлили', aiAnalysisShort: 'AI-таҳлил',
+      aiAnalysis: 'AI Ҳужжат таҳлили', aiAnalysisShort: 'AI-таҳлил', openDoc: 'Очиш', toCase: 'Ишга боғлаш',
       analyzing: 'Ҳужжат таҳлил қилинмоқда...',
       analysisComplete: 'Таҳлил тугалланди',
       riskLevel: 'Хавф даражаси',
@@ -2554,7 +2554,7 @@ const translations = {
       status: 'Status',
 
       // AI анализ
-      aiAnalysis: 'AI Document Analysis', aiAnalysisShort: 'AI analysis',
+      aiAnalysis: 'AI Document Analysis', aiAnalysisShort: 'AI analysis', openDoc: 'Open', toCase: 'Add to case',
       analyzing: 'Analyzing document...',
       analysisComplete: 'Analysis complete',
       riskLevel: 'Risk level',
