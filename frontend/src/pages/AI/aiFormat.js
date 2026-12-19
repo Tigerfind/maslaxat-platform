@@ -47,7 +47,8 @@ export const sentencesOf = (text) => {
 
 const CAUTION = /^(часто упускают|нередко упускают|обычно упускают|часто забывают|важно|обратите внимание|учтите|имейте в виду|следует учитывать)/i;
 const RISK = /^(если|при нарушении|в случае|иначе|в противном случае)(?![а-яё])[\s\S]*(штраф|пен[яи]|отказ|ответственност|взыскан|неустойк|конфискац|пропущен|пропуск|утрат|потеря)/i;
-const ASK = /^(уточните|сообщите|напишите|расскажите|подскажите|загрузите)(?![а-яё])/i;
+// узбекские и английские слова — для переведённых ответов: форма уточнений должна работать на всех трёх языках
+const ASK = /^(уточните|сообщите|напишите|расскажите|подскажите|загрузите|aniqlashtiring|ayting|yozing|аниқлаштиринг|айтинг|ёзинг|please clarify|clarify|please specify|specify)(?![\p{L}])/iu;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // «…нужно: 1) подать, 2) оплатить, 3) получить.» → вступление и пункты; только при нумерации подряд с единицы
@@ -112,7 +113,7 @@ export const askPoints = (raw) => {
   const last = sentencesOf(String(raw || '')).slice(-2).find((s) => ASK.test(s.trim()) && !/^загрузите/i.test(s.trim()));
   const cut = last ? last.indexOf(':') : -1;
   if (cut < 0) return [];
-  return last.slice(cut + 1).replace(/[.?!\s]+$/, '').split(/\s*[,;]\s*|\s+и\s+/)
+  return last.slice(cut + 1).replace(/[.?!\s]+$/, '').split(/\s*[,;]\s*|\s+(?:и|va|ва|and)\s+/i)
     .map((x) => x.trim()).filter((x) => x.length > 2)
     .map((x) => x[0].toUpperCase() + x.slice(1));
 };

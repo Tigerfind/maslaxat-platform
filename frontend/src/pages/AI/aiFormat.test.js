@@ -76,3 +76,8 @@ describe('оформление ответа ИИ', () => {
     expect(langOf('First, stop the car and call the traffic police (ст. 12 КоАО РУз).')).toBe('en');
   });
 });
+
+test('уточнения достаются и из узбекского, и из английского ответа', () => {
+  expect(askPoints('Maʼlumot yetarli emas. Aniqlashtiring: ishdan boʻshatilgan sana va qarz miqdori.')).toEqual(['Ishdan boʻshatilgan sana', 'Qarz miqdori']);
+  expect(askPoints('Not enough details. Please clarify: the dismissal date and the amount owed.')).toEqual(['The dismissal date', 'The amount owed']);
+});

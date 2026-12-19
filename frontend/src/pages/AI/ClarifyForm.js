@@ -6,8 +6,8 @@ import { useTranslation } from '../../i18n';
  * Только когда в пункте прямо стоит «или» и части короткие; иначе вариантов нет и человек пишет сам.
  */
 export const choicesOf = (point) => {
-  const parts = String(point || '').split(/\s*,\s*|\s+или\s+/i).map((x) => x.trim()).filter(Boolean);
-  if (!/\sили\s/i.test(point) || parts.length < 2 || parts.length > 4 || parts.some((x) => x.length > 32)) return [];
+  const parts = String(point || '').split(/\s*,\s*|\s+(?:или|yoki|ёки|or)\s+/i).map((x) => x.trim()).filter(Boolean);
+  if (!/\s(?:или|yoki|ёки|or)\s/i.test(point) || parts.length < 2 || parts.length > 4 || parts.some((x) => x.length > 32)) return [];
   // общее слово в конце («срочный или бессрочный договор») остаётся у последнего варианта — так написал ИИ, не переставляем
   return parts.map((x) => x[0].toUpperCase() + x.slice(1));
 };

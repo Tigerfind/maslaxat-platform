@@ -40,6 +40,10 @@ test('mock: ячейки приходят в ответе и остаются в
   expect((await ask('уточни')).body.blocks.clarify.options).toHaveLength(4);
   const history = await request(app).get(`/api/ai/chat/history/${full.body.conversationId}`).set('Authorization', `Bearer ${tokenFor(client)}`);
   expect(history.body.find((m) => !m.isUser).blocks.lawyer.specialization).toBe('Трудовое право');
+  // ход работы остаётся в истории: этапы с отметками времени, первый — чтение вопроса
+  const { trace } = history.body.find((m) => !m.isUser).blocks;
+  expect(trace.log[0]).toEqual({ stage: 'read', t: 0 });
+  expect(trace.end).toBeGreaterThanOrEqual(0);
   process.env.AI_ENGINE = 'elex';
   const elex = await ask('Вопрос');
   expect(elex.status).toBe(503);

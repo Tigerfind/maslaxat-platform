@@ -792,7 +792,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                   </div>
                 ) : (
                   <div className={m.fresh ? 'ai-answer ai-fresh' : 'ai-answer'} style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
-                    {m.trace && <Trace trace={m.trace} />}
+                    {/* у свежего ответа ход работы свой, у ответа из истории — сохранённый сервером */}
+                    {(m.trace || m.blocks?.trace) && <Trace trace={m.trace || m.blocks.trace} />}
                     {(() => {
                       const shaped = shapeAnswer(m.text, sources);
                       const props = { text: radarWords(shaped, t('ai.radar')), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => openLaw(n, index) };

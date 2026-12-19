@@ -72,9 +72,15 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
 
     const attachments = uploaded.map((f) => ({ path: f.path, name: decodeUploadFilename(f.originalname) }));
     const legalCase = conversation && await ClientCase.findOne({ where: { conversationId: conversation.id, clientId: req.userId } });
+    // Ход работы хранится вместе с ответом: когда начался каждый этап (мс от начала) и сколько статей найдено
+    const run = { t0: Date.now(), log: [{ stage: 'read', t: 0 }] };
     if (live) line({ stage: 'read' }); // первый байт сразу: шлюз не рвёт долгий ответ
     const aiResponse = await aiEngine.ask({
-      onStage: (stage, data) => { if (live) line({ stage, ...data }); },
+      onStage: (stage, data) => {
+        if (run.log[run.log.length - 1].stage !== stage) run.log.push({ stage, t: Date.now() - run.t0 });
+        if (data?.found != null) run.found = data.found;
+        if (live) line({ stage, ...data });
+      },
       question: message,
       history: conversation ? await historyOf(conversation.id) : [],
       files: attachments,
@@ -100,7 +106,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       isUser: false,
       category: aiResponse.category,
       sources: aiResponse.sources,
-      blocks: aiResponse.blocks,
+      blocks: { ...aiResponse.blocks, trace: { t0: 0, end: Date.now() - run.t0, log: run.log, ...(run.found != null ? { found: run.found } : {}) } },
     });
 
     // Беседа по делу: приложенные файлы остаются в досье, чтобы их видели ИИ в следующих ответах и юрист
