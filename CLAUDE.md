@@ -761,6 +761,12 @@ MuiIconButton: { styleOverrides: { root: { minWidth: 44, minHeight: 44 } } }
   Графики практики юриста (19.12.2026, по мотивам панелей FarmonX, только то, что нужно одному юристу): `GET /matters/practice?days=7|30|90`
   (`practiceOf` в `matterService`, чистая функция, тест `tests/practice.test.js`) — время по дням (в отчёт / снято), долг по возрасту счетов, клиенты по выручке,
   деньги по неделям (выставлено / оплачено, 8 недель). Страница «Аналитика»: `components/Lawyer/PracticeCharts.js`, классы `.practice-*` в конце `glass.css`.
+  Выкатка 19.12.2026: backup `~/emaslaxat-backups/emaslaxat-prod-before-practice-20261219.dump`, бэкенд на Railway (`railway up -s backend` из `backend/api`,
+  коммиты `1e70e39`…`f14d734`), миграции `20260920…`–`20261219000000` применены; фронт на Cloudflare Workers `emaslaxat-site` (emaslaxat.com) собирается с
+  `VITE_DEMO_LOGIN=1`: на входе кнопки «Быстрый демо-вход: Клиент · Юрист» (`cdemo@t.uz`, `ldemo@t.uz`, пароль в коде; админа нет). Демо-юрист в статусе
+  `pending_review` — в каталоге не виден, НЕ одобрять в админке. `data/laws.jsonl.gz` исключён через `.gitignore` и `.dockerignore`.
+  В боевой базе есть CHECK-ограничения из миграций, которых нет в базах из `sync` (тесты их не ловят): новое значение в поле со списком — сверять с `pg_constraint`.
+  `GET /api/laws/stats` — объём базы законов (в бою `fragments` из lexbase `/health`, локально `articles`). Обзор клиента считает долгом и счета по делам.
   Локальное демо: API `PORT=3101 DB_NAME=emaslaxat_demo CORS_ORIGINS=http://localhost:3100`, фронт `VITE_API_URL=http://localhost:3101/api npx vite --port 3100`;
   вход `cdemo@t.uz` и `ldemo@t.uz`, пароль `Passw0rd1`. Ключей ИИ там нет.
 - Layout: страницы кабинета монтировались дважды при переходе и теряли введённый текст (useOutlet, Layout.test.js).
