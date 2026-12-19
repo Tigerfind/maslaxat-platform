@@ -112,6 +112,16 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, reminders: [{ intervalMinutes: 1440, channel: 'in_app' }],
   }).then(() => { toast.success(t('ai.remindSet', { title: dossier.title })); }, (e) => { toast.error(e?.response?.data?.error || t('ai.errorMsg')); throw e; });
 
+  // печать одного ответа вместе с его вопросом: метим пару, остальное прячет @media print
+  const printOne = (index) => {
+    const root = document.documentElement;
+    const clean = () => { delete root.dataset.printMsg; document.querySelectorAll('[data-print]').forEach((el) => el.removeAttribute('data-print')); };
+    root.dataset.printMsg = '1';
+    [messages[index - 1]?.isUser ? index - 1 : index, index].forEach((i) => document.querySelector(`[data-msg="${i}"]`)?.setAttribute('data-print', ''));
+    window.addEventListener('afterprint', clean, { once: true });
+    window.print();
+  };
+
   const draft = (text) => {
     setInputMessage(text);
     requestAnimationFrame(() => { const el = inputRef.current; if (!el) return; el.focus(); el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 168)}px`; el.setSelectionRange(text.length, text.length); });
@@ -514,7 +524,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           + {t('ai.newChat')}
         </button>
         {messages.length > 0 && (
-          <button type="button" className="thread-action" style={{ display: 'block', margin: '10px auto 0' }} onClick={() => window.print()}>{t('ai.savePdf')}</button>
+          <button type="button" className="thread-action" style={{ display: 'block', margin: '10px auto 0' }} onClick={() => { delete document.documentElement.dataset.printMsg; window.print(); }}>{t('ai.savePdf')}</button>
         )}
         {conversations.length > 3 && (
           <input
@@ -843,6 +853,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     >
                       {copiedMessageIndex === index ? t('ai.copied') : t('ai.copy')}
                     </button>
+                    <button onClick={() => printOne(index)} className="ai-act">{t('ai.printOne')}</button>
                     {currentConversationId && (
                       <span className="ai-rate">
                         <button type="button" aria-pressed={Boolean(m.pinned)} onClick={() => rate(m, !m.pinned, 'pinned')}>{t(m.pinned ? 'ai.pinned' : 'ai.pin')}</button>
@@ -856,6 +867,12 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       </span>
                     )}
                   </div>
+                )}
+                {m.helpful === false && !lawyerMode && ( // кнопка записи по теме уже стоит выше, когда тема известна
+                  <p className="ai-alldone" role="status">
+                    <span>{t('ai.notHelpedOffer')}</span>
+                    {!m.category && !m.blocks?.lawyer && <button type="button" className="ai-pill" onClick={() => navigate('/lawyers')}>{t('nav.findLawyer')}</button>}
+                  </p>
                 )}
                 {!m.isError && !m.live && !lawyerMode && index === messages.length - 1 && currentConversationId && (() => {
                   const dossier = conversations.find((c) => c.id === currentConversationId)?.clientCase;
@@ -1053,6 +1070,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-message-region{display:block !important;overflow:visible !important;padding:0 !important}
 .ai-composer,.ai-pins,.ai-guide,.ai-actions,.ai-thinking,.ai-msg button:not(.law-cite):not(.ai-num){display:none !important}
 .ai-msg{max-width:100% !important;margin:0 0 14px;break-inside:avoid}
+:root[data-print-msg] [data-msg]:not([data-print]),.ai-msg p.ai-alldone{display:none !important}
 /* лист длиннее страницы: рвём между ячейками, а не уносим весь ответ на новую страницу; номер шага печатаем контуром (фон в печати не идёт) */
 .ai-msg:has(.ai-sheet){break-inside:auto}
 .ai-risk,.ai-answer ol.ai-steps>li,.ai-deadline,.ai-fold{break-inside:avoid}
