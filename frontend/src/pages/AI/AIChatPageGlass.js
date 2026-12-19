@@ -1051,8 +1051,14 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-page>*:not(.ai-chat){display:none !important}
 .ai-chat{display:block !important;height:auto !important;overflow:visible !important;border:0 !important;background:none !important;box-shadow:none !important}
 .ai-message-region{display:block !important;overflow:visible !important;padding:0 !important}
-.ai-composer,.ai-pins,.ai-guide,.ai-actions,.ai-thinking,.ai-msg button:not(.law-cite){display:none !important}
+.ai-composer,.ai-pins,.ai-guide,.ai-actions,.ai-thinking,.ai-msg button:not(.law-cite):not(.ai-num){display:none !important}
 .ai-msg{max-width:100% !important;margin:0 0 14px;break-inside:avoid}
+/* лист длиннее страницы: рвём между ячейками, а не уносим весь ответ на новую страницу; номер шага печатаем контуром (фон в печати не идёт) */
+.ai-msg:has(.ai-sheet){break-inside:auto}
+.ai-risk,.ai-answer ol.ai-steps>li,.ai-deadline,.ai-fold{break-inside:avoid}
+.ai-cell h3{break-after:avoid}
+.ai-num{color:var(--text) !important}
+.ai-num::before{background:none !important;box-shadow:none !important;border:1px solid var(--text2)}
 }
 .ai-pins{position:sticky;top:-28px;margin:-28px -28px 0;z-index:2;display:grid;gap:2px;padding:8px 28px;background:var(--surface);border-bottom:1px solid var(--border)}
 .ai-pins label{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text3)}
@@ -1116,6 +1122,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-steps>li.done>div,.ai-steps>li.done>dl{opacity:.55;transition:opacity .25s}
 .ai-steps .ai-pill{margin-top:4px}
 .ai-deadline{flex-wrap:wrap}
+.ai-alldone{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:14px;color:var(--text2);animation:aiIn .35s ease both}
+.ai-alldone span{flex:1 1 220px}
 .ai-num::before{content:"";position:absolute;inset:3px;background:var(--accent);transform:rotate(45deg);z-index:-1}
 .ai-steps dl{margin:6px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;font-size:13.5px}
 .ai-steps dt{color:var(--text3)}.ai-steps dd{margin:0}
@@ -1143,7 +1151,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-answer ol li::marker{color:var(--accent-dark);font-weight:600}
 textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.ai-pins{top:-14px;margin:-14px -10px 0;padding:6px 10px}.ai-thinking{max-width:100%}}
-@media(prefers-reduced-motion:reduce){.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
+@media(prefers-reduced-motion:reduce){.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-alldone,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
 .ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}.ai-pill,.ai-act,.ai-rate button{min-height:44px}}`}</style>
     </GlassShell>
   );

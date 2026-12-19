@@ -86,6 +86,13 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
               );
             })}
           </ol>
+          {done.length === b.steps.length && (
+            <div className="ai-alldone" role="status">
+              <span>{t('ai.allDone')}</span>
+              {onOption && <button type="button" className="ai-pill" onClick={() => onOption(t('ai.allDoneAsk'))}>{t('ai.allDoneNext')}</button>}
+              {onBook && !b.lawyer && <button type="button" className="ai-pill" onClick={() => onBook()}>{t('ai.bookByTopic')}</button>}
+            </div>
+          )}
         </section>
       )}
       {b.deadlines && (
