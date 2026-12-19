@@ -952,6 +952,12 @@ const LawyersPageGlass = () => {
     return chips;
   })();
 
+  const filtersButton = (
+    <button type="button" className="console-btn" aria-label={t('lawyers.openFilters')} onClick={() => setFilterDrawerOpen(true)} style={{ flexShrink: 0, marginBottom: isMobile ? 0 : 6 }}>
+      <TuneOutlined sx={{ fontSize: 18 }} /> {t('lawyers.allFilters')}{activeChips.length > 0 && ` · ${activeChips.length}`}
+    </button>
+  );
+
   return (
     <GlassShell active="/lawyers" title={t('lawyers.title')} subtitle={t('lawyers.subtitle')}>
       {/* Mobile filter drawer */}
@@ -1065,6 +1071,7 @@ const LawyersPageGlass = () => {
             />
 
 
+            {isMobile && filtersButton}
             <FormControl size="small" sx={{ minWidth: 200 }}>
               <Select
                 inputProps={{ 'aria-label': t('lawyers.sortLabel') }}
@@ -1076,7 +1083,7 @@ const LawyersPageGlass = () => {
                   return (
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ color: 'var(--accent)', display: 'flex' }}>{o.icon}</span>
-                      {t('lawyers.' + o.k)}
+                      <span><span style={{ color: 'var(--text3)' }}>{t('lawyers.sortShort')}:</span> {t('lawyers.' + o.k)}</span>
                     </span>
                   );
                 }}
@@ -1181,8 +1188,8 @@ const LawyersPageGlass = () => {
             const none = !presets.some((p) => p.active);
             return (
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginBottom: 16, borderBottom: '1px solid var(--border)' }}>
-                <div className="console-tabs" style={{ flex: 1, minWidth: 0, margin: 0 }}>
-                  <button type="button" className="console-tab" aria-pressed={none} onClick={() => presets.filter((p) => p.active).forEach((p) => p.apply())}>{t('lawyers.sortRecommended')}</button>
+                <div className="console-tabs lawyer-presets" style={{ flex: 1, minWidth: 0, margin: 0 }}>
+                  <button type="button" className="console-tab" aria-pressed={none} onClick={() => presets.filter((p) => p.active).forEach((p) => p.apply())}>{t('lawyers.presetAll')}</button>
                   {presets.map((p) => {
                     // Подбор без единого подходящего юриста бесполезен: гасим, чтобы клиент не получал пустой экран.
                     const empty = p.disabled || p.count === 0;
@@ -1195,9 +1202,7 @@ const LawyersPageGlass = () => {
                     );
                   })}
                 </div>
-                <button type="button" className="console-btn" aria-label={t('lawyers.openFilters')} onClick={() => setFilterDrawerOpen(true)} style={{ flexShrink: 0, marginBottom: 6 }}>
-                  <TuneOutlined sx={{ fontSize: 18 }} />{!isMobile && ` ${t('lawyers.allFilters')}`}{activeChips.length > 0 && ` · ${activeChips.length}`}
-                </button>
+                {!isMobile && filtersButton}
               </div>
             );
           })()}
@@ -1213,7 +1218,7 @@ const LawyersPageGlass = () => {
           {(facets?.priceSegments?.length > 0 || facets?.statusSegments?.length > 0) && (
             <div style={{ marginBottom: 18 }}>
               <button type="button" className="thread-action" aria-expanded={pickOpen || !!(filters.budget || filters.status)} onClick={() => setPickOpen((v) => !v)} style={{ marginBottom: 8 }}>
-                {t('lawyers.pickTitle')}: {t('lawyers.pickWhat')} {pickOpen || filters.budget || filters.status ? '−' : '+'}
+                {t('lawyers.pickTitle')}: {t('lawyers.pickWhat')}{'\u00A0'}{pickOpen || filters.budget || filters.status ? '−' : '+'}
               </button>
               {(pickOpen || filters.budget || filters.status) && (
 
@@ -1438,6 +1443,8 @@ const LawyersPageGlass = () => {
       <BookingModal open={bookingModalOpen} onClose={handleCloseBookingModal} lawyer={selectedLawyer} />
 
       <style>{`
+        /* ряд подборов шире телефона: правый край затухает — видно, что его можно листать */
+        @media (max-width: 900px){ .lawyer-presets { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); padding-right: 28px; scrollbar-width: none; } }
         /* макет «Готовые подборы»: юристы строками — цену и рейтинг сравнивают глазами сверху вниз */
         .lawyers-rows .lawyer-card { background: none !important; border: 0 !important; border-top: 1px solid var(--border) !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important; backdrop-filter: none !important; padding: 20px 4px !important; }
         @media (min-width: 901px){

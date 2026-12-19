@@ -40,7 +40,7 @@ export function Found({ sources }) {
             {s.text && open === n && (
               <div className="ai-found-text">
                 <p>{s.text}</p>
-                {typeof s.edition === 'string' && s.edition && <small>{s.edition}</small>}
+                {typeof s.edition === 'string' && s.edition && <small>{/^[\d.\-/ ]+$/.test(s.edition) ? t('ai.edition', { date: s.edition }) : s.edition}</small>}
                 {lexUrl(s.url) && <a href={lexUrl(s.url)} target="_blank" rel="noopener noreferrer">{t('cases.openLex')}</a>}
               </div>
             )}
