@@ -8,12 +8,8 @@ import {
   AttachFileOutlined,
   MicNoneOutlined,
   DescriptionOutlined,
-  ContentCopyOutlined,
-  CheckOutlined,
-  BookmarkBorderOutlined,
   CloseOutlined,
   GavelOutlined,
-  PersonSearchOutlined,
   DeleteOutline,
 } from '@mui/icons-material';
 import clientService from '../../services/clientService';
@@ -61,16 +57,6 @@ const glassPanel = {
   flexDirection: 'column',
   overflow: 'hidden',
 };
-
-// Empty-state legal category chips. Метка → t('ai.'+k), клик → t('aiPrompts.'+k).
-const LAW_CATS = [
-  { k: 'catCivil' },
-  { k: 'catFamily' },
-  { k: 'catLabor' },
-  { k: 'catCriminal' },
-  { k: 'catCorporate' },
-  { k: 'catLand' },
-];
 
 const AV_BG = [
   'linear-gradient(135deg,#B8956E,#8B7355)',
@@ -317,11 +303,6 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     setInputMessage('');
     setCurrentCategory(null);
     setMatchedLawyers([]);
-  };
-
-  // Быстрый вопрос по категории — текст берём из i18n (язык интерфейса)
-  const handleCategoryClick = (catKey) => {
-    setInputMessage(t('aiPrompts.' + catKey));
   };
 
   const handleFileSelect = (event) => {
@@ -675,20 +656,12 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             <div style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.5 }}>
               {t('ai.welcomeSub')}
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 18 }}>
-              {LAW_CATS.map((cat) => (
-                <button
-                  key={cat.k}
-                  onClick={() => handleCategoryClick(cat.k)}
-                  style={{
-                    background: 'var(--canvas)', border: '1px solid var(--border)', borderRadius: 20,
-                    padding: '8px 14px', fontSize: 13, color: 'var(--text2)', cursor: 'pointer', fontFamily: 'inherit',
-                  }}
-                >
-                  {t('ai.' + cat.k)}
-                </button>
+            {/* примеры простыми словами: нажатие кладёт вопрос в поле, его можно поправить под себя — попытка не тратится */}
+            <ul className="ai-examples">
+              {t(lawyerMode ? 'ai.examplesLawyer' : 'ai.examples').map((q) => (
+                <li key={q}><button type="button" onClick={() => draft(q)}>{q}</button></li>
               ))}
-            </div>
+            </ul>
           </div>
         )}
 
@@ -765,8 +738,15 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                   </div>
                 )}
                 {m.isError ? (
-                  <div style={{ fontSize: 14, lineHeight: 1.6, color: '#B07070', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                  <div style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--error)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                     {m.text}
+                    {index === messages.length - 1 && messages[index - 1]?.isUser && !isLoading && (
+                      <button
+                        type="button" className="console-btn" style={{ display: 'flex', marginTop: 12 }}
+                        // вопрос не пропал: убираем неудачную пару и отправляем его заново
+                        onClick={() => { const q = messages[index - 1].text.split('\n\n📎')[0]; setMessages((list) => list.slice(0, -2)); handleSendMessage(q); }}
+                      >{t('common.retry')}</button>
+                    )}
                   </div>
                 ) : (
                   <div className="ai-answer" style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
@@ -796,8 +776,13 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       <LawSources sources={sources} />
                     </div>
                   ) : (
-                    <details className="ai-fold" style={{ marginTop: 14 }}>
-                      <summary>{t('ai.lawsCount', { n: sources.length }, langOf(m.text))}</summary>
+                    <details className="ai-fold" style={{ marginTop: 14 }} open={sources.some((x) => x.active === false)}>
+                      <summary>
+                        <span>
+                          {t('ai.lawsCount', { n: sources.length }, langOf(m.text))}
+                          {sources.some((x) => x.active === false) && <b style={{ color: 'var(--error)', fontWeight: 600 }}> · {t('cases.lawInactive', {}, langOf(m.text))}</b>}
+                        </span>
+                      </summary>
                       <LawSources sources={sources} lang={langOf(m.text)} />
                     </details>
                   )
@@ -807,21 +792,20 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 {!m.live && m.savedFiles > 0 && <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--text2)' }}>{t('ai.filesSaved', { n: m.savedFiles }, langOf(m.text))}</p>}
                 {!m.isError && !m.live && m.category && <p style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.5, color: 'var(--text3)' }}>{t('ai.cautionText', {}, langOf(m.text))}</p>}
                 {!m.isError && !m.live && (
-                  <div className="ai-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14, paddingTop: 13, borderTop: '1px dashed var(--border)' }}>
+                  <div className="ai-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 20px', marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
                     {m.category && !lawyerMode && !m.blocks?.lawyer && ( // причину и кнопку уже показал лист ответа
                       <button
                         onClick={() => handleBookByTopic(m.category)}
                         disabled={bookingLoadingCat !== null}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: 12, fontWeight: 600, color: '#FFFFFF', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', border: 'none', borderRadius: 20, padding: '6px 14px', cursor: bookingLoadingCat ? 'default' : 'pointer', boxShadow: '0 3px 10px rgba(184,149,110,0.32)' }}
+                        className="console-btn primary" style={{ minHeight: 40 }}
                       >
-                        <PersonSearchOutlined sx={{ fontSize: 16 }} />
                         {bookingLoadingCat === m.category ? t('ai.searching') : t('ai.bookByTopic')}
                       </button>
                     )}
                     {decisionHint(messages[index - 1]?.isUser ? messages[index - 1].text : '') && (
                       <button
                         onClick={() => navigate(calcLink(decisionHint(messages[index - 1].text)))}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--text)', background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: 20, padding: '6px 13px', cursor: 'pointer' }}
+                        className="ai-pill"
                       >
                         {t('calc.fromCase')}
                       </button>
@@ -837,15 +821,14 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     )}
                     {!lawyerMode && <button
                       onClick={() => navigate('/portfolio')}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: 12, color: 'var(--text2)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, padding: '6px 13px', cursor: 'pointer' }}
+                      className="ai-act"
                     >
-                      <BookmarkBorderOutlined sx={{ fontSize: 15 }} /> {t('ai.saveToPortfolio')}
+                      {t('ai.saveToPortfolio')}
                     </button>}
                     <button
                       onClick={() => handleCopyMessage(m.text, index)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: 12, color: copiedMessageIndex === index ? '#7A9A6B' : 'var(--accent-dark)', background: 'rgba(184,149,110,0.1)', border: '1px solid rgba(184,149,110,0.28)', borderRadius: 20, padding: '6px 13px', cursor: 'pointer' }}
+                      className="ai-act" style={copiedMessageIndex === index ? { color: 'var(--success)' } : undefined}
                     >
-                      {copiedMessageIndex === index ? <CheckOutlined sx={{ fontSize: 15 }} /> : <ContentCopyOutlined sx={{ fontSize: 15 }} />}
                       {copiedMessageIndex === index ? t('ai.copied') : t('ai.copy')}
                     </button>
                     {currentConversationId && (
@@ -1042,7 +1025,15 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       />
       <style>{`
 :root:root .glass-shell-sheet textarea.ai-input{border-radius:0;padding:8px 2px !important;background:none !important;border:0 !important;box-shadow:none !important}
-.ai-pill{display:inline-flex;align-items:center;font:inherit;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:20px;padding:6px 13px;cursor:pointer}
+.ai-pill,.ai-act{font:inherit;font-size:13px;min-height:36px;padding:0;background:none;border:0;border-bottom:1px solid transparent;color:var(--text2);cursor:pointer}
+.ai-pill{color:var(--accent-dark);font-weight:600}
+.ai-pill:hover,.ai-act:hover{color:var(--text);border-bottom-color:var(--border-strong)}
+.ai-examples{list-style:none;margin:20px auto 0;padding:0;max-width:460px;text-align:left;border-top:1px solid var(--border)}
+.ai-examples button{position:relative;display:block;width:100%;min-height:44px;padding:11px 8px 11px 26px;font:inherit;font-size:14px;line-height:1.4;text-align:left;color:var(--text);background:none;border:0;border-bottom:1px solid var(--border);cursor:pointer;transition:padding-left .2s,background-color .2s}
+.ai-examples button::before{content:"";position:absolute;left:6px;top:17px;width:8px;height:8px;box-sizing:border-box;border:1.5px solid var(--accent);transform:rotate(45deg);transition:background-color .2s}
+.ai-examples button:hover,.ai-examples button:focus-visible{background:var(--nav-hover);padding-left:32px;outline:none}
+.ai-examples button:hover::before,.ai-examples button:focus-visible::before{background:var(--accent)}
+.ai-examples li{animation:aiIn .4s ease both}.ai-examples li:nth-child(2){animation-delay:.07s}.ai-examples li:nth-child(3){animation-delay:.14s}.ai-examples li:nth-child(4){animation-delay:.21s}
 @media print{
 .ai-page{display:block !important;height:auto !important}
 .ai-page>*:not(.ai-chat){display:none !important}
@@ -1057,7 +1048,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 :root:root .glass-shell-sheet .ai-pins input:focus{border-bottom-color:var(--accent) !important}
 .ai-pins button{font:inherit;font-size:12.5px;text-align:left;color:var(--text2);background:none;border:0;border-left:2px solid var(--accent);padding:3px 0 3px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ai-pins button:hover{color:var(--text)}
-.ai-rate{display:inline-flex;gap:14px;margin-left:auto}
+.ai-rate{display:inline-flex;flex-wrap:wrap;gap:0 14px;margin-left:auto}.ai-rate button{white-space:nowrap}
 .ai-rate button{font:inherit;font-size:12px;color:var(--text3);background:none;border:0;padding:6px 0;cursor:pointer;border-bottom:1px solid transparent}
 .ai-rate button:hover{color:var(--text)}
 .ai-rate button[aria-pressed="true"]{color:var(--accent-dark);font-weight:600;border-bottom-color:var(--accent)}
@@ -1095,20 +1086,21 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-sheet .ai-fold ul{margin-top:0;padding-left:18px}
 .ai-risk{display:flex;gap:14px;--lv:var(--error)}.ai-risk+.ai-risk{margin-top:14px}
 .ai-risk[data-level=medium]{--lv:var(--warning)}.ai-risk[data-level=low]{--lv:var(--success)}
-.ai-risk::before{content:"";flex:none;width:3px;background:var(--lv)}
+.ai-risk::before{content:"";flex:none;width:3px;background:var(--lv);transform-origin:top;animation:aiDraw .45s ease both;animation-delay:calc(.15s + var(--i,0)*.1s)}
 .ai-risk b{display:block;font-weight:600}
 .ai-risk b:first-child{font-size:13px;color:color-mix(in srgb,var(--lv) 70%,var(--text))}
 .ai-risk span,.ai-deadline span{display:block;color:var(--text2)}
 .ai-answer ol.ai-steps{list-style:none;margin:0;padding:0}
-.ai-answer ol.ai-steps>li{position:relative;isolation:isolate;margin:0;padding:0 0 18px 40px}
+.ai-answer ol.ai-steps>li{position:relative;isolation:isolate;margin:0;padding:0 0 18px 40px;animation:aiIn .45s ease both;animation-delay:calc(.2s + var(--i,0)*.14s)}
 .ai-answer ol.ai-steps>li:last-child{padding-bottom:0}
-.ai-steps>li:not(:last-child)::before{content:"";position:absolute;left:11px;top:26px;bottom:0;border-left:1.5px solid var(--accent)}
+.ai-steps>li:not(:last-child)::before{content:"";position:absolute;left:11px;top:26px;bottom:0;border-left:1.5px solid var(--accent);transform-origin:top;animation:aiDraw .5s ease both;animation-delay:calc(.4s + var(--i,0)*.14s)}
+@keyframes aiDraw{from{transform:scaleY(0)}}
 .ai-num{position:absolute;left:0;top:0;width:24px;height:24px;display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--on-accent)}
 .ai-num::before{content:"";position:absolute;inset:3px;background:var(--accent);transform:rotate(45deg);z-index:-1}
 .ai-steps dl{margin:6px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;font-size:13.5px}
 .ai-steps dt{color:var(--text3)}.ai-steps dd{margin:0}
 .ai-deadline{display:flex;gap:14px}.ai-deadline+.ai-deadline{margin-top:12px}
-.ai-deadline>i{flex:none;width:26px;height:26px;margin-top:1px;border:1.5px solid var(--accent);border-radius:50%;display:grid;place-items:center}
+.ai-deadline>i{animation:stageLoop .7s cubic-bezier(.34,1.4,.64,1) .3s both;flex:none;width:26px;height:26px;margin-top:1px;border:1.5px solid var(--accent);border-radius:50%;display:grid;place-items:center}
 .ai-deadline>i::before{content:"";width:9px;height:9px;background:var(--accent);transform:rotate(45deg)}
 .ai-deadline b{display:block;font-size:18px;line-height:1.3;font-weight:600}
 .ai-sheet .ai-ask{font-size:16px;font-weight:600;margin-bottom:12px}
@@ -1131,8 +1123,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-answer ol li::marker{color:var(--accent-dark);font-weight:600}
 textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.ai-pins{top:-14px;margin:-14px -10px 0;padding:6px 10px}.ai-thinking{max-width:100%}}
-@media(prefers-reduced-motion:reduce){.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*{animation:none}}
-.ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}}`}</style>
+@media(prefers-reduced-motion:reduce){.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
+.ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}.ai-pill,.ai-act,.ai-rate button{min-height:44px}}`}</style>
     </GlassShell>
   );
 };

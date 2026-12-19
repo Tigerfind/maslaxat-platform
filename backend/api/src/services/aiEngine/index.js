@@ -1,0 +1,51 @@
+/**
+ * Один вход для всех движков ИИ-чата. Какой отвечает — решает AI_ENGINE:
+ * current (по умолчанию) — нынешний legalAi; elex — адаптер FarmonX (пока не подключён); mock — готовые ответы, только вне production.
+ * Любой движок возвращает { reply, category, sources, blocks? }; blocks — ячейки ответа, проверяются здесь.
+ */
+const ENGINES = { current: () => require('./current'), elex: () => require('./elex'), mock: () => require('./mock') };
+
+const engineName = () => {
+  const name = process.env.AI_ENGINE || 'current';
+  if (!ENGINES[name] || (name === 'mock' && process.env.NODE_ENV === 'production')) return 'current';
+  return name;
+};
+
+const str = (v, max = 2000) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+// объект только из известных строковых полей; пустой — выбрасываем
+const pick = (o, keys) => {
+  if (!o || typeof o !== 'object') return undefined;
+  const out = {};
+  keys.forEach((k) => { const v = str(o[k]); if (v) out[k] = v; });
+  return Object.keys(out).length ? out : undefined;
+};
+const rows = (list, make) => {
+  const out = Array.isArray(list) ? list.slice(0, 12).map(make).filter(Boolean) : [];
+  return out.length ? out : undefined;
+};
+
+/** Ячейки ответа от движка: неизвестные поля отбрасываем, битый блок убираем, ответ не роняем. */
+const cleanBlocks = (b) => {
+  if (!b || typeof b !== 'object') return null;
+  const out = {
+    verdict: str(b.verdict, 600),
+    why: str(b.why, 6000),
+    example: str(b.example),
+    risks: rows(b.risks, (r) => { const x = pick(r, ['what', 'threat', 'fix']); return x && x.what ? { level: ['high', 'medium', 'low'].includes(r.level) ? r.level : 'medium', ...x } : null; }),
+    steps: rows(b.steps, (s) => { const x = pick(s, ['title', 'where', 'docs', 'term', 'payment', 'basis']); return x && x.title ? x : null; }),
+    deadlines: rows(b.deadlines, (d) => { const x = pick(d, ['date', 'what', 'ifMissed']); return x && /^\d{4}-\d{2}-\d{2}$/.test(x.date || '') ? x : null; }),
+    unverified: rows(b.unverified, (u) => str(u, 500)),
+    clarify: (() => { const options = rows(b.clarify && b.clarify.options, (o) => str(o, 120)); const question = str(b.clarify && b.clarify.question, 300); return question && options && options.length >= 2 ? { question, options: options.slice(0, 5) } : undefined; })(),
+    lawyer: pick(b.lawyer, ['reason', 'specialization']),
+  };
+  Object.keys(out).forEach((k) => out[k] === undefined && delete out[k]);
+  return Object.keys(out).length ? out : null;
+};
+
+const ask = async (input) => {
+  const engine = engineName();
+  const answer = await ENGINES[engine]().ask(input);
+  return { ...answer, engine, blocks: cleanBlocks(answer.blocks) };
+};
+
+module.exports = { ask, cleanBlocks, engineName };

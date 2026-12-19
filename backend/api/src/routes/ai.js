@@ -6,6 +6,7 @@ const { authenticate } = require('../middleware/auth');
 const { AIConversation, AIMessage, ClientCase } = require('../models');
 const { checkAIRateLimit } = require('../middleware/aiLimit');
 const legalAi = require('../services/legalAi');
+const aiEngine = require('../services/aiEngine');
 const logger = require('../config/logger');
 const lawBase = require('../services/lawBase');
 const { caseBlocks } = require('../services/caseAnalysisService');
@@ -72,7 +73,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     const attachments = uploaded.map((f) => ({ path: f.path, name: decodeUploadFilename(f.originalname) }));
     const legalCase = conversation && await ClientCase.findOne({ where: { conversationId: conversation.id, clientId: req.userId } });
     if (live) line({ stage: 'read' }); // первый байт сразу: шлюз не рвёт долгий ответ
-    const aiResponse = await legalAi.ask({
+    const aiResponse = await aiEngine.ask({
       onStage: (stage, data) => { if (live) line({ stage, ...data }); },
       question: message,
       history: conversation ? await historyOf(conversation.id) : [],
@@ -99,6 +100,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       isUser: false,
       category: aiResponse.category,
       sources: aiResponse.sources,
+      blocks: aiResponse.blocks,
     });
 
     // Беседа по делу: приложенные файлы остаются в досье, чтобы их видели ИИ в следующих ответах и юрист
@@ -130,6 +132,8 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       category: aiResponse.category,
       conversationId: conversation.id,
       sources: aiResponse.sources,
+      blocks: aiResponse.blocks,
+      engine: aiResponse.engine,
       savedFiles,
     });
   } catch (err) {

@@ -45,7 +45,7 @@ export default function AnswerSheet({ blocks: b, md, lang, onOption, onBook }) {
         <section className="ai-cell">
           <h3>{t('ai.cellRisks')}</h3>
           {b.risks.map((r, i) => (
-            <div key={i} className="ai-risk" data-level={LEVELS.includes(r.level) ? r.level : 'medium'}>
+            <div key={i} className="ai-risk" style={{ '--i': i }} data-level={LEVELS.includes(r.level) ? r.level : 'medium'}>
               <div>
                 <b>{levels[LEVELS.indexOf(r.level)] ?? levels[1]}</b>
                 <b>{r.what}</b>
@@ -63,7 +63,7 @@ export default function AnswerSheet({ blocks: b, md, lang, onOption, onBook }) {
             {b.steps.map((s, i) => {
               const rows = FIELDS.map((k, n) => [fields[n], s[k]]).filter(([, v]) => v);
               return (
-                <li key={i}>
+                <li key={i} style={{ '--i': i }}>
                   <span className="ai-num" aria-hidden="true">{i + 1}</span>
                   <div style={rows.length ? { fontWeight: 600 } : undefined}>{text(s.title)}</div>
                   {rows.length > 0 && <dl>{rows.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{text(v)}</dd></React.Fragment>)}</dl>}
