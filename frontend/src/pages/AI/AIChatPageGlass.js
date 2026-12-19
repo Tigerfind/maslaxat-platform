@@ -1043,17 +1043,24 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-rate button:hover{color:var(--text)}
 .ai-rate button[aria-pressed="true"]{color:var(--accent-dark);font-weight:600;border-bottom-color:var(--accent)}
 .ai-field:focus-within{border-color:var(--accent) !important}
-.ai-thinking{align-self:flex-start;display:flex;gap:12px;max-width:82%;padding:4px 0}
+.ai-thinking{align-self:flex-start;display:flex;gap:12px;width:min(580px,100%);padding:4px 0}
 .ai-thinking p{margin:0;font-size:14px;color:var(--text)}
 .ai-thinking p span{color:var(--text2)}
 .ai-thinking time{margin-left:10px;font-variant-numeric:tabular-nums;color:var(--text3);font-size:13px}
-.ai-thinking ol{display:flex;flex-wrap:wrap;gap:4px 0;margin:8px 0 6px;padding:0;list-style:none;font-size:12.5px;color:var(--text3)}
-.ai-thinking li+li::before{content:'→';margin:0 8px;color:var(--border-strong)}
-.ai-thinking li.done{color:var(--text2)}
-.ai-thinking li.now{color:var(--accent-dark);font-weight:600}
+.ai-thinking>div{flex:1;min-width:0}
+.ai-thinking p b{display:inline-block;animation:aiIn .35s ease both}
+.ai-thinking .thread-stages{margin:10px 0 8px;max-width:520px}
+.ai-thinking .thread-stages>li{font-size:12.5px}
+.ai-thinking .thread-stages>.now:not(:last-child)::after{border-top-color:transparent}
+.ai-thinking .thread-stages>.now:not(:last-child){background:linear-gradient(var(--accent),var(--accent)) no-repeat 26px 12px/0 1.5px,repeating-linear-gradient(90deg,var(--border-strong) 0 4px,transparent 4px 8px) no-repeat 26px 12px/calc(100% - 26px) 1.5px;animation:aiPull 1.8s cubic-bezier(.6,0,.3,1) infinite}
+@keyframes aiPull{0%{background-size:0 1.5px,calc(100% - 26px) 1.5px}75%,100%{background-size:calc(100% - 26px) 1.5px,calc(100% - 26px) 1.5px}}
+@keyframes aiIn{from{opacity:0;transform:translateY(5px)}}
+.ai-actions,.ai-guide,.ai-msg .law-src{animation:aiIn .4s ease both}
 .ai-thinking small{font-size:12px;color:var(--text3)}
-.ai-knot{display:block;flex:none;align-self:flex-start;width:24px;height:24px;margin-top:-2px;animation:aiKnot 2.4s ease-in-out infinite}
-@keyframes aiKnot{0%,100%{transform:rotate(0)}50%{transform:rotate(45deg)}}
+.ai-knot{display:block;flex:none;align-self:flex-start;width:24px;height:24px;margin-top:-2px}
+.ai-knot svg{overflow:visible}
+.ai-knot .logo-lawyer path{stroke-dasharray:100;animation:aiWeave 2.4s cubic-bezier(.6,0,.3,1) infinite}
+@keyframes aiWeave{0%{stroke-dashoffset:100}45%,60%{stroke-dashoffset:0}100%{stroke-dashoffset:-100}}
 .ai-caret{display:inline-block;width:7px;height:7px;margin-left:2px;background:var(--accent);transform:rotate(45deg);animation:pulse 1s infinite}
 .ai-answer blockquote{margin:10px 0;padding:2px 0 2px 14px;border-left:2px solid var(--accent);color:var(--text2);font-size:13.5px;line-height:1.55}
 .ai-answer blockquote p{margin:0}
@@ -1062,8 +1069,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-answer ol li{margin:4px 0;padding-left:2px}
 .ai-answer ol li::marker{color:var(--accent-dark);font-weight:600}
 textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:600px){.ai-pins{top:-14px;margin:-14px -10px 0;padding:6px 10px}.ai-thinking{max-width:100%}.ai-thinking ol{flex-direction:column}.ai-thinking li+li::before{content:none}}
-@media(prefers-reduced-motion:reduce){.ai-knot,.ai-caret{animation:none}}
+@media(max-width:600px){.ai-pins{top:-14px;margin:-14px -10px 0;padding:6px 10px}.ai-thinking{max-width:100%}}
+@media(prefers-reduced-motion:reduce){.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src{animation:none}}
 .ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}}`}</style>
     </GlassShell>
   );

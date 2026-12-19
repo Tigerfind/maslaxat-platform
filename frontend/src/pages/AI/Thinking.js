@@ -20,11 +20,20 @@ export default function Thinking({ stage, found, files }) {
       <span className="ai-knot" aria-hidden="true"><Logo markOnly height={24} /></span>
       <div>
         <p>
-          <b role="status">{at >= 0 ? labels[at] : t('ai.working')}</b>
+          {/* key: подпись сменилась — мягко проявляется, а не подменяется рывком */}
+          <b key={at} role="status">{at >= 0 ? labels[at] : t('ai.working')}</b>
           {found > 0 && <span> · {t('ai.foundLaws', { n: found })}</span>}
           <time aria-hidden="true">{clock(sec)}</time>
         </p>
-        <ol>{STAGES.map((k, i) => <li key={k} className={at < 0 ? undefined : i < at ? 'done' : i === at ? 'now' : undefined}>{labels[i]}</li>)}</ol>
+        {/* та же нить стадий, что у консультаций: пройденное сплошной, вокруг текущего петля, дальше пунктир */}
+        <ol className="thread-stages">
+          {STAGES.map((k, i) => (
+            <li key={k} className={at < 0 ? undefined : i < at ? 'done' : i === at ? 'now' : undefined}>
+              {i === at && <i aria-hidden="true" />}
+              <span>{labels[i]}</span>
+            </li>
+          ))}
+        </ol>
         <small>{sec >= 60 ? t('ai.longer') : t(files ? 'ai.usualFiles' : 'ai.usual')}</small>
       </div>
     </div>

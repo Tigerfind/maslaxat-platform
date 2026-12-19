@@ -47,7 +47,7 @@ export default function Logo({ height = 30, markOnly = false, light = false, til
       >
         <path d={p.shape} stroke={tile ? 'var(--surface)' : 'var(--text)'} mask={`url(#${id}g)`} />
         <g mask={`url(#${id}b)`}>
-          <g className="logo-lawyer"><path d={p.shape} transform={p.turn} stroke={tile ? 'var(--logo-on-tile)' : 'var(--accent)'} /></g>
+          <g className="logo-lawyer"><path d={p.shape} pathLength="100" transform={p.turn} stroke={tile ? 'var(--logo-on-tile)' : 'var(--accent)'} /></g>
         </g>
       </g>
       {!markOnly && <path transform={`translate(${p.wordX + shift} 0)`} fill="var(--text)" d={p.word} />}
