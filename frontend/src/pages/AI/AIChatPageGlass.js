@@ -22,7 +22,7 @@ import AILimitUpsell from '../../components/AILimitUpsell';
 import BookingModal from '../../components/BookingModal';
 import LawSources from '../../components/LawSources';
 import { calcLink, decisionHint } from '../Tools/calcMath';
-import { askPoints, wantsFiles, caseTitleFrom, looksLikeDispute, shapeAnswer, stripMarkdown } from './aiFormat';
+import { askPoints, radarWords, sentencesOf, wantsFiles, caseTitleFrom, looksLikeDispute, shapeAnswer, stripMarkdown } from './aiFormat';
 import { specLabel } from '../../utils/specLabel';
 import { openStage } from '../../utils/clientStage';
 import PathLine from '../../components/Thread/PathLine';
@@ -437,10 +437,11 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 
   // --- Voice input (Web Speech API when available; graceful fallback) ---
   // «Помогло / Не помогло»: отметка видна сразу; не сохранилась — тихо снимается
-  const rate = async (m, helpful) => {
-    const mark = (value) => setMessages((list) => list.map((x) => (x.text === m.text && !x.isUser ? { ...x, helpful: value } : x)));
-    mark(helpful);
-    try { await clientService.aiChat.rate(currentConversationId, m.text, helpful); } catch (e) { mark(m.helpful); }
+  // то же для «Закрепить» (key: 'pinned')
+  const rate = async (m, value, key = 'helpful') => {
+    const mark = (v) => setMessages((list) => list.map((x) => (x.text === m.text && !x.isUser ? { ...x, [key]: v } : x)));
+    mark(value);
+    try { await clientService.aiChat.rate(currentConversationId, m.text, { [key]: value }); } catch (e) { mark(m[key]); }
   };
 
   const VOICE_LOCALE = { ru: 'ru-RU', uz: 'uz-UZ', en: 'en-US' };
@@ -687,6 +688,16 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           <div role="alert" style={{ margin: 'auto', textAlign: 'center', color: 'var(--error)', fontSize: 13 }}>{t('ai.historyError')}<button type="button" onClick={() => loadConversationHistory(currentConversationId)} style={{ display: 'block', margin: '12px auto 0', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface)', padding: '8px 14px' }}>{t('common.retry')}</button></div>
         )}
 
+        {/* Закреплённые ответы: строка сверху ведёт к ответу, чтобы не искать его в длинной беседе */}
+        {messages.some((m) => m.pinned) && (
+          <div className="ai-pins">
+            {messages.map((m, index) => m.pinned && (
+              <button key={index} type="button" onClick={() => document.querySelector(`[data-msg="${index}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })}>
+                {sentencesOf(stripMarkdown(m.text))[0]}
+              </button>
+            ))}
+          </div>
+        )}
         {messages.map((m, index) => {
           const sources = Array.isArray(m.sources) ? m.sources : [];
           return (
@@ -733,7 +744,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 ) : (
                   <div className="ai-answer" style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
                     {(() => {
-                      const props = { text: shapeAnswer(m.text, sources), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => openLaw(n, index) };
+                      const props = { text: radarWords(shapeAnswer(m.text, sources), t('ai.radar')), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => openLaw(n, index) };
                       return m.live
                         ? <LiveText {...props} onDone={() => setMessages((list) => list.map((x) => (x === m ? { ...x, live: false } : x)))} />
                         : <MarkdownMessage {...props} />;
@@ -797,6 +808,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     </button>
                     {currentConversationId && (
                       <span className="ai-rate">
+                        <button type="button" aria-pressed={Boolean(m.pinned)} onClick={() => rate(m, !m.pinned, 'pinned')}>{t(m.pinned ? 'ai.pinned' : 'ai.pin')}</button>
                         <button type="button" aria-pressed={m.helpful === true} onClick={() => rate(m, true)}>{t('ai.helped')}</button>
                         <button
                           type="button"
@@ -980,11 +992,18 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         onClose={() => setBookingLawyer(null)}
         lawyer={bookingLawyer || {}}
         // юрист получает вопрос словами человека — пересказывать его в записи не нужно
-        problemText={([...messages].reverse().find((x) => x.isUser)?.text || '').split('\n\n📎')[0].slice(0, 500)}
+        problemText={(() => {
+          const asked = ([...messages].reverse().find((x) => x.isUser)?.text || '').split('\n\n📎')[0].slice(0, 400);
+          const said = sentencesOf(stripMarkdown([...messages].reverse().find((x) => !x.isUser && !x.isError)?.text || ''))[0];
+          return asked && said ? `${asked}\n\n${t('ai.aiSaid')}: ${said.slice(0, 300)}` : asked;
+        })()}
       />
       <style>{`
 :root:root .glass-shell-sheet textarea.ai-input{border-radius:0;padding:8px 2px !important;background:none !important;border:0 !important;box-shadow:none !important}
 .ai-pill{display:inline-flex;align-items:center;font:inherit;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:20px;padding:6px 13px;cursor:pointer}
+.ai-pins{position:sticky;top:0;z-index:2;display:grid;gap:2px;padding:6px 0 8px;background:var(--surface);border-bottom:1px solid var(--border)}
+.ai-pins button{font:inherit;font-size:12.5px;text-align:left;color:var(--text2);background:none;border:0;border-left:2px solid var(--accent);padding:3px 0 3px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-pins button:hover{color:var(--text)}
 .ai-rate{display:inline-flex;gap:14px;margin-left:auto}
 .ai-rate button{font:inherit;font-size:12px;color:var(--text3);background:none;border:0;padding:6px 0;cursor:pointer;border-bottom:1px solid transparent}
 .ai-rate button:hover{color:var(--text)}

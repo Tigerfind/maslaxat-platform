@@ -14,15 +14,16 @@ import { INVOICE_COLOR, errorText, field, linkBtn, matterFormat, text2 } from '.
 const row = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 };
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-/** Часы, прошедшие на таймере: 0:07:31 */
-export const useElapsed = (startedAt) => {
+/** Часы, прошедшие на таймере: 0:07:31. Паузы не считаются; на паузе часы стоят. */
+export const useElapsed = (running) => {
+  const { startedAt, pausedAt, pausedSeconds = 0 } = running || {};
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!startedAt) return undefined;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [startedAt]);
-  const seconds = startedAt ? Math.max(0, Math.floor((now - new Date(startedAt)) / 1000)) : 0;
+  const seconds = startedAt ? Math.max(0, Math.floor(((pausedAt ? new Date(pausedAt) : now) - new Date(startedAt)) / 1000) - pausedSeconds) : 0;
   const pad = (n) => String(n).padStart(2, '0');
   return { minutes: Math.max(1, Math.ceil(seconds / 60)), clock: `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}` };
 };
@@ -112,7 +113,7 @@ const MatterCard = ({ matter: m, role, fold, share }) => {
   const f = matterFormat(t, language);
   const [form, setForm] = useState(null); // stop | manual | limit | outcome
   const lawyer = role === 'lawyer';
-  const { clock, minutes: ticking } = useElapsed(m.running?.startedAt);
+  const { clock, minutes: ticking } = useElapsed(m.running);
   const { mutate: act, isLoading: busy } = useMutation(({ action, body, entryId }) => (entryId ? matterService.removeEntry(m.id, entryId) : matterService.act(m.id, action, body)), {
     onSuccess: () => { setForm(null); cache.invalidateQueries('matters'); cache.invalidateQueries('cost-forecast'); },
     onError: (err) => { toast.error(errorText(err, t)); cache.invalidateQueries('matters'); },
@@ -187,12 +188,13 @@ const MatterCard = ({ matter: m, role, fold, share }) => {
             </div>
           )}
 
-          {m.running && !lawyer && <p style={{ ...text2, marginTop: 12, color: 'var(--success)' }}>{t('matters.workingNow', { clock })}</p>}
+          {m.running && !m.running.pausedAt && !lawyer && <p style={{ ...text2, marginTop: 12, color: 'var(--success)' }}>{t('matters.workingNow', { clock })}</p>}
           {lawyer && !form && (
             <div style={{ ...row, marginTop: 16 }}>
               {m.status === 'active' && (m.running
                 ? <button type="button" onClick={() => setForm('stop')} style={{ ...goldBtn, fontVariantNumeric: 'tabular-nums' }}><StopRounded sx={{ fontSize: 20 }} /> {t('matters.stop')} {clock}</button>
                 : <button type="button" disabled={busy} onClick={() => act({ action: 'start' })} style={goldBtn}><PlayArrowRounded sx={{ fontSize: 20 }} /> {t('matters.start')}</button>)}
+              {m.status === 'active' && m.running && <button type="button" disabled={busy} onClick={() => act({ action: m.running.pausedAt ? 'resume' : 'pause' })} style={ghostBtn}>{t(m.running.pausedAt ? 'matters.resume' : 'matters.pause')}</button>}
               {m.status === 'active' && <button type="button" onClick={() => setForm('manual')} style={ghostBtn}>{t('matters.manual')}</button>}
               {/* Счёт виден всегда: без записанного времени кнопка объясняет, почему она неактивна */}
               {(m.unbilledMinutes > 0 || m.status === 'active') && <button type="button" disabled={busy || !m.unbilledMinutes} title={m.unbilledMinutes ? undefined : t('matters.billNoneHint')} onClick={() => act({ action: 'invoices' })} style={{ ...ghostBtn, ...(m.unbilledMinutes ? {} : { opacity: 0.55, cursor: 'not-allowed' }) }}>{m.unbilledMinutes ? t('matters.bill', { sum: sumOf(m.unbilledMinutes) }) : t('matters.billNone')}</button>}

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from 'react-query';
-import { PlayArrowRounded, StopRounded } from '@mui/icons-material';
+import { PauseRounded, PlayArrowRounded, StopRounded } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import matterService from '../../services/matterService';
 import { useElapsed } from '../Matters/MatterCard';
@@ -25,6 +25,13 @@ export const dialHour = (dx, dy) => {
 const hhmm = (hour) => `${String(Math.floor(hour)).padStart(2, '0')}:${hour % 1 ? '30' : '00'}`;
 const hourOf = (value) => { const d = new Date(value); return d.getHours() + d.getMinutes() / 60; };
 const isToday = (value) => new Date(value).toDateString() === new Date().toDateString();
+// Записанные минуты за сегодня и с понедельника: по всем делам, закрытые тоже считаются
+export const workedOf = (list, now = Date.now()) => {
+  const day = new Date(now); day.setHours(0, 0, 0, 0);
+  const week = new Date(day); week.setDate(day.getDate() - ((day.getDay() + 6) % 7));
+  const since = (from) => (list || []).flatMap((m) => m.entries).filter((e) => new Date(e.startedAt) >= from).reduce((sum, e) => sum + e.minutes, 0);
+  return { today: since(day), week: since(week) };
+};
 
 /** Пульт юриста: дуга рабочего дня со встречами и сроками, таймер в центре, дела строками со шкалой часов. */
 const DayConsole = () => {
@@ -40,7 +47,11 @@ const DayConsole = () => {
   const running = active.find((m) => m.running);
   const [pickedId, setPickedId] = useState(null);
   const current = running || active.find((m) => m.id === pickedId) || active[0];
-  const { clock, minutes: ticking } = useElapsed(running?.running.startedAt);
+  const { clock, minutes: ticking } = useElapsed(running?.running);
+  const paused = Boolean(running?.running.pausedAt);
+  // идущий таймер входит в итоги, только если начат сегодня: вчерашний забытый день не раздувает
+  const worked = workedOf(list, now), live = running ? ticking : 0;
+  const pause = useMutation(() => matterService.act(running.id, paused ? 'resume' : 'pause'), { onSuccess: () => cache.invalidateQueries('matters'), onError: (err) => toast.error(errorText(err, t)) });
   const start = useMutation(() => matterService.act(current.id, 'start'), { onSuccess: () => cache.invalidateQueries('matters'), onError: (err) => toast.error(errorText(err, t)) });
 
   const time = (value) => new Date(value).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' });
@@ -84,11 +95,11 @@ const DayConsole = () => {
           <button key={e.id} type="button" className={`console-mark ${e.kind}${shown?.id === e.id ? ' picked' : ''}`} style={dialPoint(e.hour)} aria-label={e.text} aria-pressed={shown?.id === e.id} onClick={() => setEventId(e.id)} {...dragProps(e)}><i /></button>
         ))}
         <div className="console-center">
-          <p className="console-label">{running ? t('matters.dialRunning') : t('matters.dialIdle')}</p>
-          <p className={`console-clock${running ? ' on' : ''}`}>{running ? clock : '0:00:00'}</p>
+          <p className="console-label">{paused ? t('matters.dialPaused') : running ? t('matters.dialRunning') : t('matters.dialIdle')}</p>
+          <p className={`console-clock${running && !paused ? ' on' : ''}`}>{running ? clock : '0:00:00'}</p>
           <p className="console-matter">{current ? current.title : t('matters.dialNoMatters')}</p>
           {running
-            ? <button type="button" className="console-go" aria-label={t('matters.dialStop', { n: ticking })} title={t('matters.dialStop', { n: ticking })} onClick={() => navigate('/lawyer/matters')}><StopRounded /></button>
+            ? <span className="console-pair"><button type="button" className="console-go ghost" aria-label={t(paused ? 'matters.resume' : 'matters.pause')} title={t(paused ? 'matters.resume' : 'matters.pause')} disabled={pause.isLoading} onClick={() => pause.mutate()}>{paused ? <PlayArrowRounded /> : <PauseRounded />}</button><button type="button" className="console-go" aria-label={t('matters.dialStop', { n: ticking })} title={t('matters.dialStop', { n: ticking })} onClick={() => navigate('/lawyer/matters')}><StopRounded /></button></span>
             : <button type="button" className="console-go" aria-label={t('matters.start')} title={t('matters.start')} disabled={!current || start.isLoading} onClick={() => start.mutate()}><PlayArrowRounded /></button>}
         </div>
       </div>
@@ -102,6 +113,7 @@ const DayConsole = () => {
           </> : shown ? <Link to={shown.to}>{shown.text}</Link> : t('matters.dialNoEvents')}
           {!move && shown?.kind === 'call' && <small className="console-tip">{t('matters.dialDragTip')}</small>}
         </p>
+        {list && <p className="console-worked">{t('matters.workedToday')} <b>{f.time(worked.today + (running && isToday(running.running.startedAt) ? live : 0))}</b><span aria-hidden="true"> · </span>{t('matters.workedWeek')} <b>{f.time(worked.week + live)}</b></p>}
         <h2 className="console-h">{t('matters.dialMatters')}</h2>
         {list && !active.length && <p className="console-empty">{t('matters.dialNoMatters')} <Link to="/lawyer/matters">{t('matters.dialOpen')}</Link></p>}
         {/* клиент открыл материалы, юрист ещё не смотрел: строка-ссылка над делами, а не внутри кнопки дела */}

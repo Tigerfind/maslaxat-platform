@@ -1089,6 +1089,8 @@ const TimeEntry = sequelize.define('TimeEntry', {
   lawyerId: { type: DataTypes.UUID, allowNull: false },
   startedAt: { type: DataTypes.DATE, allowNull: false },
   minutes: { type: DataTypes.INTEGER }, // null — таймер ещё идёт
+  pausedAt: { type: DataTypes.DATE }, // таймер стоит на паузе с этого момента
+  pausedSeconds: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }, // сколько уже простоял на паузах
   note: { type: DataTypes.STRING(500), allowNull: false, defaultValue: '' },
   manual: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   invoiceId: { type: DataTypes.INTEGER }, // вошло в счёт — больше не меняется

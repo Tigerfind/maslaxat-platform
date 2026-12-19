@@ -73,3 +73,16 @@
 
 /* На узком телефоне шапке не хватает места: тема там остаётся как в системе */
 @media (max-width: 480px) { .lx-theme { display: none; } }
+
+/* ── Главная частями (19.12.2026, владелец: «идёт как монолит») ──
+   Общий лист .land > main из glass.css снят: первый экран и каждый раздел — свой лист стекла,
+   между ними виден фон. Тёмный блок юристов остаётся отдельной частью без листа. */
+.land > main.land-wrap { display: grid; gap: clamp(14px, 2vw, 24px); margin-top: 20px; padding: 0 12px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.land > main.land-wrap > :is(.land-hero, .land-sec) { padding: clamp(24px, 4vw, 48px); border: 1px solid var(--card-brd, var(--border)); border-radius: 24px; background: color-mix(in srgb, var(--surface) 66%, transparent); box-shadow: 0 8px 28px rgba(26, 26, 26, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.land > main.land-wrap > .land-hero { max-width: none; padding-top: clamp(32px, 6vw, 72px); padding-bottom: clamp(28px, 4vw, 48px); }
+.land > main.land-wrap > .land-hero > :is(h1, p) { max-width: 720px; }
+.land > main.land-wrap > .land-console { margin: 0; }
+@media (min-width: 1024px) {
+  .land > main.land-wrap > :is(.land-hero, .land-sec) { -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
+}
+[data-theme="dark"] .land > main.land-wrap > :is(.land-hero, .land-sec) { box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05); }

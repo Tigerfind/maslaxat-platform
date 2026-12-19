@@ -1,4 +1,4 @@
-import { dialHour, dialPoint } from './DayConsole';
+import { dialHour, dialPoint, workedOf } from './DayConsole';
 
 // Точка метки и обратный расчёт часа должны сходиться, иначе метка «прыгает» при перетаскивании
 test('час под указателем совпадает с часом метки', () => {
@@ -11,4 +11,10 @@ test('час под указателем совпадает с часом мет
 test('ниже разрыва дуги берётся ближайший край дня', () => {
   expect(dialHour(-20, 150)).toBe(8);
   expect(dialHour(20, 150)).toBe(20);
+});
+
+test('итоги: сегодня и с понедельника, прошлая неделя не входит', () => {
+  const now = new Date(2026, 11, 17, 15).getTime(); // четверг
+  const at = (d, h = 10) => new Date(2026, 11, d, h).toISOString();
+  expect(workedOf([{ entries: [{ startedAt: at(17), minutes: 30 }, { startedAt: at(14, 0), minutes: 60 }] }, { entries: [{ startedAt: at(13, 23), minutes: 500 }] }], now)).toEqual({ today: 30, week: 90 });
 });

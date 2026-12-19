@@ -291,6 +291,9 @@
 .console-go { width: 60px; height: 60px; margin-top: 12px; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .15s; }
 .console-go:active { transform: scale(.94); } .console-go:disabled { opacity: .45; cursor: default; }
 .console-go svg { font-size: 30px; }
+.console-pair { display: inline-flex; align-items: center; gap: 12px; }
+.console-go.ghost { width: 48px; height: 48px; margin-top: 12px; background: transparent; border: 1px solid var(--border-strong); color: var(--text); } .console-go.ghost svg { font-size: 24px; }
+.console-worked { margin: 0 0 18px; font-size: 14px; color: var(--text2); font-variant-numeric: tabular-nums; } .console-worked b { font-weight: 600; color: var(--text); }
 .console-side { flex: 999 1 420px; min-width: 0; }
 .console-event { margin: 0 0 22px; min-height: 26px; font-size: 17px; line-height: 1.45; color: var(--text); }
 .console-event a, .console-foot a, .console-empty a { color: var(--accent-dark); text-underline-offset: 3px; }

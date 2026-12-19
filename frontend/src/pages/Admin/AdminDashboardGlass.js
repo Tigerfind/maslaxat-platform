@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { specLabel } from '../../utils/specLabel';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -431,6 +432,25 @@ const AdminDashboardGlass = () => {
                   ))}
                 </Box>
               </Grid>
+
+              {/* Оценки ответов ИИ по темам: только числа, тексты вопросов людей админу не показываются */}
+              {reports.aiFeedback?.length > 0 && (
+                <Grid item xs={12}>
+                  <Typography variant="subtitle2" sx={{ color: 'var(--text3)', mb: 1.5 }}>{t('admin.repAi')}</Typography>
+                  {[...reports.aiFeedback].sort((a, b) => b.notHelped - a.notHelped).map((row) => {
+                    const all = row.helped + row.notHelped;
+                    return (
+                      <Box key={row.category || 'none'} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '220px 1fr auto' }, alignItems: 'center', gap: { xs: 0.5, sm: 2 }, py: 0.75, borderTop: '1px solid var(--border)' }}>
+                        <Typography variant="body2" sx={{ color: 'var(--text)' }}>{row.category ? specLabel(t, row.category) : t('admin.repAiNoTopic')}</Typography>
+                        <Box role="img" aria-label={t('admin.repAiRow', { bad: row.notHelped, all })} sx={{ height: 6, background: 'var(--border)' }}>
+                          <Box sx={{ height: '100%', width: `${all ? (row.notHelped / all) * 100 : 0}%`, background: 'var(--accent)' }} />
+                        </Box>
+                        <Typography variant="body2" sx={{ color: 'var(--text2)', fontVariantNumeric: 'tabular-nums' }}>{t('admin.repAiRow', { bad: row.notHelped, all })}</Typography>
+                      </Box>
+                    );
+                  })}
+                </Grid>
+              )}
             </Grid>
           </Card>
         )}

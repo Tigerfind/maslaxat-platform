@@ -1,4 +1,4 @@
-import { askPoints, wantsFiles, stripMarkdown } from './aiFormat';
+import { askPoints, radarWords, wantsFiles, stripMarkdown } from './aiFormat';
 import { caseTitleFrom, looksLikeDispute, sentencesOf, shapeAnswer, quoteFor } from './aiFormat';
 
 test('stripMarkdown сохраняет текст и удаляет разметку', () => {
@@ -60,5 +60,10 @@ describe('оформление ответа ИИ', () => {
     expect(wantsFiles(text)).toBe('приказ об увольнении, трудовой договор');
     expect(askPoints(text)).toEqual([]);
     expect(wantsFiles(ANSWER)).toBe('');
+  });
+
+  it('радар рисков: кружок становится словом, текст пункта цел', () => {
+    const text = '**Радар:**\n- 🔴 Нет доверенности → спор о полномочиях\n- 🟢 Договор письменный';
+    expect(radarWords(text, ['Опасно', 'Исправимо', 'В порядке'])).toBe('**Радар:**\n- **Опасно.** Нет доверенности → спор о полномочиях\n- **В порядке.** Договор письменный');
   });
 });

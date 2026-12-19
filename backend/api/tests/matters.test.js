@@ -44,6 +44,13 @@ test('часы идут только после согласия клиента,
   expect((await as(lawyer).post(`/${id}/start`)).body.code).toBe('TIMER_RUNNING');
   await TimeEntry.update({ startedAt: new Date(Date.now() - 45 * 60000 + 1000) }, { where: { matterId: id } });
   expect((await as(lawyer).post(`/${id}/stop`, { minutes: 60, note: 'x' })).status).toBe(400); // больше, чем прошло
+  // Пауза в работу не входит: 45 минут прошло, из них 3 простояли раньше и 2 стоим сейчас
+  await as(lawyer).post(`/${id}/pause`);
+  expect((await one(lawyer)).running.pausedAt).toBeTruthy();
+  await TimeEntry.update({ pausedAt: new Date(Date.now() - 2 * 60000), pausedSeconds: 180 }, { where: { matterId: id } });
+  expect((await as(lawyer).post(`/${id}/stop`, { minutes: 41, note: 'x' })).status).toBe(400);
+  expect((await as(lawyer).post(`/${id}/resume`)).status).toBe(200);
+  expect((await one(lawyer)).running).toMatchObject({ pausedAt: null, pausedSeconds: 300 });
   expect((await as(lawyer).post(`/${id}/stop`, { minutes: 45 })).status).toBe(400); // без пояснения
   expect((await as(lawyer).post(`/${id}/stop`, { minutes: 40, note: 'Изучил договор' })).status).toBe(200);
   expect((await work(id, 50)).status).toBe(200);

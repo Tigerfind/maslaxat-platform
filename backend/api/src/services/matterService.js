@@ -23,7 +23,8 @@ const int = (value, min, max, message) => {
 };
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
 const noteOf = (value) => text(value, 500) || (() => { throw fail(400, 'Напишите, что сделано: это увидит клиент'); })();
-const elapsed = (entry) => Math.max(1, Math.ceil((Date.now() - new Date(entry.startedAt)) / 60000));
+// Паузы в работу не входят: время считается до начала текущей паузы и без прошлых
+const elapsed = (entry) => Math.max(1, Math.ceil(((entry.pausedAt ? new Date(entry.pausedAt).getTime() : Date.now()) - new Date(entry.startedAt)) / 60000 - entry.pausedSeconds / 60));
 const spaced = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
 
 const people = [
@@ -45,7 +46,7 @@ const view = (matter) => {
     id: m.id, title: m.title, scope: m.scope, category: m.category, rate: m.rate, hoursFrom: m.hoursFrom, hoursTo: m.hoursTo, status: m.status,
     requestedHoursTo: m.requestedHoursTo, limitReason: m.limitReason, caseId: m.clientCaseId, caseShared: Boolean(m.caseSharedAt), stage: m.stage, stageAt: m.stageAt, outcome: m.outcome, outcomeNote: m.outcomeNote, outcomeAnswer: m.outcomeAnswer, lawyer: m.lawyer, client: m.client,
     createdAt: m.createdAt, acceptedAt: m.acceptedAt, closedAt: m.closedAt,
-    running: running ? { id: running.id, startedAt: running.startedAt } : null,
+    running: running ? { id: running.id, startedAt: running.startedAt, pausedAt: running.pausedAt, pausedSeconds: running.pausedSeconds } : null,
     minutes: sum(entries),
     unbilledMinutes: sum(entries.filter((e) => !e.invoiceId)),
     entries: entries.map(({ id, startedAt, minutes, note, manual, invoiceId, offReport, offReason }) => ({ id, startedAt, minutes, note, manual, invoiceId, offReport, offReason })),
@@ -604,6 +605,13 @@ const start = (user, id) => change(user, id, 'lawyer', ['active'], async (matter
   await TimeEntry.create({ matterId: matter.id, lawyerId: user.id, startedAt: new Date() }, { transaction });
 });
 
+const pause = (user, id, on) => change(user, id, 'lawyer', ['active'], async (matter, transaction) => {
+  const entry = await TimeEntry.findOne({ where: { matterId: matter.id, minutes: null }, transaction });
+  if (!entry) throw fail(409, 'Таймер уже остановлен');
+  if (Boolean(entry.pausedAt) === on) return; // повторное нажатие ничего не меняет
+  await entry.update(on ? { pausedAt: new Date() } : { pausedAt: null, pausedSeconds: entry.pausedSeconds + Math.round((Date.now() - entry.pausedAt) / 1000) }, { transaction });
+});
+
 const stop = async (user, id, body) => warnNear(await change(user, id, 'lawyer', ['active'], async (matter, transaction) => {
   const entry = await TimeEntry.findOne({ where: { matterId: matter.id, minutes: null }, transaction });
   if (!entry) throw fail(409, 'Таймер уже остановлен');
@@ -764,5 +772,5 @@ const settlePayment = async (paymentId, performTime = Date.now()) => {
 
 module.exports = {
   OPEN_INVOICE, OUTCOMES, STAGES, addDeadline, answerOutcome, conflicts, publicOutcomes, setOutcome, addEntry, answer, answerLimit, askLimit, bill, cancelInvoice, autoPreview, clientReport, clients, clientsOverview, planCant, planSeen, remindPayment, reportEntry, reportFile, sendReport, close, dispute, getInvoice, list, offer, openPayment, removeEntry,
-  settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, practice, practiceOf, sharedCase, sharedDocument, start, stop,
+  settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, practice, practiceOf, sharedCase, sharedDocument, start, pause, stop,
 };
