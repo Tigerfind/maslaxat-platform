@@ -2,9 +2,16 @@ import React, { useState } from 'react';
 import MarkdownMessage from '../../components/MarkdownMessage';
 import { useTranslation } from '../../i18n';
 import { uzLocale } from '../../utils/uzLatin';
-import { draftKind, onlyAsks } from './answerBlocks';
+import { draftKind, onlyAsks, riskGroups } from './answerBlocks';
 
 const LEVELS = ['high', 'medium', 'low'];
+// Уровень — состояние нити, читается без цвета: рвётся, завязалась узлом, закреплена.
+const SIGNS = {
+  high: <path d="M2 10h5l2-3M7 10l2 3M13 10h5" />,
+  medium: <path d="M2 10h6c4 0 4-5 2-5s-2 5 2 5h6" />,
+  low: <><path d="M2 10h9" /><path d="M14.5 6.5 18 10l-3.5 3.5L11 10z" fill="currentColor" /></>,
+};
+const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
 const FIELDS = ['where', 'docs', 'term', 'payment', 'basis'];
 const wide = () => Boolean(window.matchMedia?.('(min-width: 601px)').matches);
 // дату только показываем на языке ответа; если пришла не дата — оставляем как прислано
@@ -33,6 +40,7 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
   const t = (key, params) => tr(key, params, lang);
   const text = (value) => <MarkdownMessage {...md} text={String(value)} />;
   const levels = t('ai.levels');
+  const risks = riskGroups(b.risks);
   const fields = t('ai.fields');
   const [done, toggle] = useDone(doneKey);
   const [reminded, setReminded] = useState([]);
@@ -46,7 +54,7 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
           <h3>{t('ai.clarifyTitle')}</h3>
           <p className="ai-ask">{b.clarify.question}</p>
           <div className="ai-options">
-            {b.clarify.options.map((o) => <button key={o} type="button" disabled={!onOption} onClick={() => answer(o)}>{o}</button>)}
+            {b.clarify.options.map((o) => <button key={o} type="button" disabled={!onOption} onClick={() => answer(o)}>{cap(o)}</button>)}
           </div>
           {/* свой вариант — тут же, не уходя в нижнее поле */}
           {onOption && (
@@ -64,21 +72,28 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
           <div>{text(b.example)}</div>
         </details>
       )}
-      {b.risks && (
-        <section className="ai-cell">
-          <h3>{t('ai.cellRisks')}</h3>
-          {b.risks.map((r, i) => (
-            <div key={i} className="ai-risk" style={{ '--i': i }} data-level={LEVELS.includes(r.level) ? r.level : 'medium'}>
-              <div>
-                <b>{levels[LEVELS.indexOf(r.level)] ?? levels[1]}</b>
-                <b>{r.what}</b>
-                {r.threat && <span>{r.level === 'low' ? r.threat : `${t('ai.threat')}: ${r.threat}`}</span>}
-                {r.fix && <div>{t('ai.fix')}: {r.fix}</div>}
+      {b.risks && [['cellRisks', risks.threats], ['cellSupport', risks.support]].map(([title, list]) => list.length > 0 && (
+        <section key={title} className="ai-cell">
+          <h3>{t(`ai.${title}`)}</h3>
+          {list.map((r, i) => {
+            const level = LEVELS.includes(r.level) ? r.level : 'medium';
+            const label = levels[LEVELS.indexOf(level)];
+            const low = level === 'low';
+            return (
+              <div key={i} className="ai-risk" style={{ '--i': i }} data-level={level}>
+                {/* в группе «опора» подпись уровня уже в заголовке, поэтому там её читает только знак */}
+                <svg className="ai-risk-sign" viewBox="0 0 20 20" {...(low ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>{SIGNS[level]}</svg>
+                <div>
+                  {!low && <span className="ai-risk-lv">{label}</span>}
+                  <b>{cap(r.what)}</b>
+                  {r.threat && <p><i>{t(low ? 'ai.gives' : 'ai.threat')}</i>{cap(r.threat)}</p>}
+                  {r.fix && <p className="ai-act"><i>{t(low ? 'ai.keep' : 'ai.fix')}</i>{cap(r.fix)}</p>}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </section>
-      )}
+      ))}
       {b.steps && (
         <section className="ai-cell">
           <h3>{t('ai.cellSteps')}{done.length > 0 && ` · ${t('ai.stepsDone', { n: done.length, of: b.steps.length })}`}</h3>

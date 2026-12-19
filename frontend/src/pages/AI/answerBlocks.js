@@ -16,7 +16,7 @@ const FIELDS = [
   ['payment', new RegExp(`^(?:Плат[её]ж|To${AP}lov|Тўлов|Payment)\\s*:\\s*`, 'i')],
   ['basis', /^(?:Основание|Asos|Асос|Basis)\s*:\s*/i],
 ];
-const HEAD = /^\*\*[^*\n]{2,40}(?::\*\*|\*\*:)$/; // «**Радар:**», «**Схема действий:**», «**Harakatlar sxemasi:**»
+const HEAD = /^(?:\*\*[^*\n]{2,40}(?::\*\*|\*\*:)|#{1,4}\s+[^\n]{2,40})$/; // «**Радар:**», «**Схема действий:**», «**Harakatlar sxemasi:**»
 const BULLET = /^\s*[-*•]\s+/;
 const NUMBER = /^\s*\d+[.)]\s+/;
 const EXAMPLE = /^(?:Например|Masalan|Масалан|For example)(?=[\s,:])/i;
@@ -104,6 +104,15 @@ export const parseElexText = (raw) => {
 };
 
 const list = (x) => (Array.isArray(x) ? x.filter((v) => v && (typeof v === 'string' || typeof v === 'object')) : undefined);
+
+/** Радар двумя группами: угрозы (сначала опасные) и опора — сильные стороны человека, это не риск. */
+export const riskGroups = (risks = []) => {
+  const rank = (r) => (r.level === 'high' ? 0 : 1);
+  return {
+    threats: risks.filter((r) => r.level !== 'low').sort((a, b) => rank(a) - rank(b)),
+    support: risks.filter((r) => r.level === 'low'),
+  };
+};
 
 const plain = (x) => String(x || '').trim().toLowerCase().replace(/[\s.?!…:]+$/u, '').replace(/\s+/g, ' ');
 /** Ответ целиком — тот же вопрос, что в ячейке уточнения: показываем его один раз, в ячейке. */

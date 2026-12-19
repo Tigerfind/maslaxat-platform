@@ -1252,12 +1252,20 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-fold>:not(summary){margin-bottom:14px}
 .ai-sheet .ai-fold>:not(summary){color:var(--text2)}
 .ai-sheet .ai-fold ul{margin-top:0;padding-left:18px}
-.ai-risk{display:flex;gap:14px;--lv:var(--error)}.ai-risk+.ai-risk{margin-top:14px}
-.ai-risk[data-level=medium]{--lv:var(--warning)}.ai-risk[data-level=low]{--lv:var(--success)}
-.ai-risk::before{content:"";flex:none;width:3px;background:var(--lv);transform-origin:top;animation:aiDraw .45s ease both;animation-delay:calc(.15s + var(--i,0)*.1s)}
+.ai-risk{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:12px;--lv:var(--error)}.ai-risk+.ai-risk{margin-top:18px}
+.ai-risk[data-level=medium]{--lv:var(--warning)}.ai-risk[data-level=low]{--lv:var(--accent)}
+.ai-risk-sign{width:22px;height:22px;fill:none;color:color-mix(in srgb,var(--lv) 75%,var(--text));stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ai-risk::before{content:"";position:absolute;left:10.5px;top:26px;bottom:4px;width:1px;background:color-mix(in srgb,var(--lv) 45%,var(--border));transform-origin:top;animation:aiDraw .45s ease both;animation-delay:calc(.15s + var(--i,0)*.1s)}
+.ai-risk:not(:has(p))::before{display:none}
 .ai-risk b{display:block;font-weight:600}
-.ai-risk b:first-child{font-size:13px;color:color-mix(in srgb,var(--lv) 70%,var(--text))}
-.ai-risk span,.ai-deadline span{display:block;color:var(--text2)}
+.ai-risk-lv{display:block;font-size:13px;font-weight:600;color:color-mix(in srgb,var(--lv) 70%,var(--text))}
+.ai-risk p{position:relative;margin:6px 0 0;color:var(--text2)}
+.ai-risk p>i{margin-right:8px;font-style:normal;font-size:12.5px;font-weight:400;color:var(--text3)}
+.ai-risk p::before{content:"";position:absolute;left:-25.5px;top:.6em;width:5px;height:5px;border-radius:50%;background:color-mix(in srgb,var(--lv) 60%,var(--text3))}
+.ai-risk p.ai-act{color:var(--text);font-weight:600}
+.ai-risk p.ai-act::before{left:-26.5px;top:.5em;width:7px;height:7px;border-radius:0;background:var(--accent);transform:rotate(45deg)}
+@media(max-width:600px){.ai-risk p>i{display:block;margin:0}}
+.ai-deadline span{display:block;color:var(--text2)}
 .ai-answer ol.ai-steps{list-style:none;margin:0;padding:0}
 .ai-answer ol.ai-steps>li{position:relative;isolation:isolate;margin:0;padding:0 0 18px 40px;animation:aiIn .45s ease both;animation-delay:calc(.2s + var(--i,0)*.14s)}
 .ai-answer ol.ai-steps>li:last-child{padding-bottom:0}

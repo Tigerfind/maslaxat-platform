@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocksOf, draftKind, onlyAsks, parseElexText } from './answerBlocks';
+import { blocksOf, draftKind, onlyAsks, parseElexText, riskGroups } from './answerBlocks';
 
 describe('parseElexText', () => {
   it('русский ответ Elex: вывод, пример, радар со стрелками 2 / 1 / 0, схема действий, «проверьте»', () => {
@@ -60,6 +60,24 @@ describe('длинный первый абзац', () => {
     expect(b.verdict).toBe('По ст. 93 ЖК хозяин не может требовать съезда за неделю.');
     expect(b.why).toContain('Договор расторгается только судом.');
     expect(b.steps).toHaveLength(2);
+  });
+});
+
+describe('riskGroups', () => {
+  it('опасное первым, опора отдельной группой, строка из двух частей остаётся без «как закрыть»', () => {
+    const { risks } = parseElexText(['Вывод по делу.', '', '**Радар**',
+      '- 🟡 Пункт об одностороннем отказе → договор может прекратиться раньше года → проверьте формулировку.',
+      '- 🟢 Нет долгов и нарушений → сильная позиция → продолжайте платить с подтверждением.',
+      '- 🔴 Самовольная смена замков → потеря доступа и имущества → сохраните договор и чеки.',
+      '- 🟡 Довод арендодателя: «я собственник» → право собственности не отменяет действующий договор.'].join('\n'));
+    const g = riskGroups(risks);
+    expect(g.threats.map((r) => r.level)).toEqual(['high', 'medium', 'medium']);
+    expect(g.threats[1].what).toBe('Пункт об одностороннем отказе');
+    expect(g.threats[2].fix).toBeUndefined();
+    expect(g.support).toHaveLength(1);
+    expect(riskGroups()).toEqual({ threats: [], support: [] });
+    // заголовок «## Что сделать» над разобранным списком не остаётся вторым в тексте
+    expect(parseElexText('Вывод.\n\nПочему так.\n\n## Что сделать\n1. Раз.\n2. Два.').why).toBe('Почему так.');
   });
 });
 
