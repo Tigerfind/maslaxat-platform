@@ -58,6 +58,17 @@ test('сокращение закона раскрывается, и стать�
   expect(sources[0].ref).toMatch(/^ст. 13 .*О защите прав потребителей/);
 });
 
+test('новая манера ответа включается переменной, без неё — прежняя', async () => {
+  mockStudio.chat.mockResolvedValue('Да.');
+  const asked = async () => { await legalAi.ask({ question: 'Можно ли уволить в отпуске?' }); return mockStudio.chat.mock.calls.pop()[0]; };
+  expect((await asked()).messages.pop().content).not.toContain('Радар');
+  process.env.AI_ANSWER_VOICE = '1';
+  const on = await asked();
+  delete process.env.AI_ANSWER_VOICE;
+  expect(on.messages.pop().content).toContain('**Радар:**');
+  expect(on.maxTokens).toBe(1300);
+});
+
 test('узбекский ответ: ссылки переживают перевод', async () => {
   mockStudio.chat.mockResolvedValueOnce('Увольнение незаконно (ст. 161 ТК РУз).').mockResolvedValueOnce("Ishdan bo'shatish noqonuniy ([[1]]).");
   const stages = [];
