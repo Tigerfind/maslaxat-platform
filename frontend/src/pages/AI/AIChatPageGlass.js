@@ -112,6 +112,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [stage, setStage] = useState(null); // этап работы ИИ, если сервер его сообщает
   const inputRef = useRef(null);
+  const [find, setFind] = useState(''); // поиск по тексту открытой беседы
+  const found = (m) => messages.length <= 6 || !find.trim() || (m.text || '').toLowerCase().includes(find.trim().toLowerCase());
   const stopRef = useRef(null); // обрыв текущего запроса кнопкой «Стоп»
   // текст в поле ввода + фокус и высота под него: «спросить иначе», заготовка ответа на уточнения
   const draft = (text) => {
@@ -197,7 +199,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           const history = await clientService.aiChat.getChatHistory(openId);
           if (!alive) return;
           const messagesList = Array.isArray(history) ? history : [];
-          setMessages(messagesList);
+          setMessages((sent) => [...messagesList, ...sent]); // вопрос, отправленный раньше истории, остаётся
           const lastAi = [...messagesList].reverse().find((m) => !m.isUser && m.category);
           if (lastAi?.category) setCurrentCategory(lastAi.category);
           setIsLoadingHistory(false);
@@ -694,8 +696,24 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         )}
 
         {/* Закреплённые ответы: строка сверху ведёт к ответу, чтобы не искать его в длинной беседе */}
-        {messages.some((m) => m.pinned) && (
+        {(messages.some((m) => m.pinned) || messages.length > 6) && (
           <div className="ai-pins">
+            {messages.length > 6 && (
+              <label>
+                <input
+                  type="search"
+                  value={find}
+                  placeholder={t('ai.findInChat')}
+                  onChange={(e) => {
+                    setFind(e.target.value);
+                    const q = e.target.value.trim().toLowerCase();
+                    const at = q ? messages.findIndex((m) => (m.text || '').toLowerCase().includes(q)) : -1;
+                    if (at >= 0) document.querySelector(`[data-msg="${at}"]`)?.scrollIntoView({ block: 'center' });
+                  }}
+                />
+                {find.trim() && <span role="status">{t('ai.findCount', { n: messages.filter(found).length })}</span>}
+              </label>
+            )}
             {messages.map((m, index) => m.pinned && (
               <button key={index} type="button" onClick={() => document.querySelector(`[data-msg="${index}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })}>
                 {sentencesOf(stripMarkdown(m.text))[0]}
@@ -707,7 +725,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           const sources = Array.isArray(m.sources) ? m.sources : [];
           return (
           m.isUser ? (
-            <div key={index} style={{ alignSelf: 'flex-end', maxWidth: '70%', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 7 }}>
+            <div key={index} data-msg={index} style={{ alignSelf: 'flex-end', maxWidth: '70%', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 7, opacity: found(m) ? 1 : 0.3 }}>
               {m.files && m.files.length > 0 && m.files.map((fn, fi) => (
                 <div key={fi} style={{
                   display: 'flex', alignItems: 'center', gap: 9,
@@ -725,7 +743,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
               </div>
             </div>
           ) : (
-            <div key={index} data-msg={index} className="ai-msg" style={{ alignSelf: 'flex-start', maxWidth: '82%', display: 'flex', gap: 10 }}>
+            <div key={index} data-msg={index} className="ai-msg" style={{ alignSelf: 'flex-start', maxWidth: '82%', display: 'flex', gap: 10, opacity: found(m) ? 1 : 0.3 }}>
               <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /></span>
               <div
                 className="ai-reveal"
@@ -1015,6 +1033,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-msg{max-width:100% !important;margin:0 0 14px;break-inside:avoid}
 }
 .ai-pins{position:sticky;top:-28px;margin:-28px -28px 0;z-index:2;display:grid;gap:2px;padding:8px 28px;background:var(--surface);border-bottom:1px solid var(--border)}
+.ai-pins label{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text3)}
+:root:root .glass-shell-sheet .ai-pins input{flex:1;min-width:0;font:inherit;font-size:13px;color:var(--text);background:none !important;border:0 !important;border-bottom:1px solid var(--border) !important;border-radius:0;box-shadow:none !important;padding:4px 0;outline:0}
+:root:root .glass-shell-sheet .ai-pins input:focus{border-bottom-color:var(--accent) !important}
 .ai-pins button{font:inherit;font-size:12.5px;text-align:left;color:var(--text2);background:none;border:0;border-left:2px solid var(--accent);padding:3px 0 3px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ai-pins button:hover{color:var(--text)}
 .ai-rate{display:inline-flex;gap:14px;margin-left:auto}
