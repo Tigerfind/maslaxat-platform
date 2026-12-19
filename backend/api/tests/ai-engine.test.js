@@ -49,3 +49,13 @@ test('mock: ячейки приходят в ответе и остаются в
   expect(elex.status).toBe(503);
   expect(elex.body.code).toBe('AI_UNAVAILABLE');
 });
+
+test('уточняющий вопрос из последней строки ответа становится ячейкой, строка не по форме остаётся в тексте', () => {
+  const { clarifyFromText } = require('../src/services/aiEngine');
+  const ok = clarifyFromText('Скорее всего, незаконно.\n\n**Что делать:**\n1. Подайте иск.\n\nУточните: по какому основанию вас уволили? | Сокращение штата | Нарушение дисциплины | Не знаю');
+  expect(ok.clarify).toEqual({ question: 'по какому основанию вас уволили?', options: ['Сокращение штата', 'Нарушение дисциплины', 'Не знаю'] });
+  expect(ok.text.endsWith('1. Подайте иск.')).toBe(true);
+  const one = 'Ответ.\nУточните: когда вас уволили?';
+  expect(clarifyFromText(one)).toEqual({ text: one, clarify: null });
+  expect(clarifyFromText('Ответ без вопроса.').clarify).toBeNull();
+});

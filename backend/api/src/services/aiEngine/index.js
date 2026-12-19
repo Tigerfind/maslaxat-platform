@@ -42,10 +42,21 @@ const cleanBlocks = (b) => {
   return Object.keys(out).length ? out : null;
 };
 
+/**
+ * Уточняющий вопрос из текста ответа: последняя строка «Уточните: вопрос? | вариант | вариант».
+ * Возвращает текст без этой строки и { question, options }; строка не по форме остаётся в тексте как была.
+ */
+const clarifyFromText = (text) => {
+  const m = String(text || '').match(/\n[ \t]*\**Уточните:?\**:?[ \t]*([^\n]+?)[ \t]*$/);
+  const [question, ...options] = m ? m[1].split('|').map((x) => x.replace(/\*\*/g, '').trim()).filter(Boolean) : [];
+  if (!question || options.length < 2 || options.length > 5) return { text, clarify: null };
+  return { text: text.slice(0, m.index).trimEnd(), clarify: { question, options } };
+};
+
 const ask = async (input) => {
   const engine = engineName();
   const answer = await ENGINES[engine]().ask(input);
   return { ...answer, engine, blocks: cleanBlocks(answer.blocks) };
 };
 
-module.exports = { ask, cleanBlocks, engineName };
+module.exports = { ask, cleanBlocks, clarifyFromText, engineName };

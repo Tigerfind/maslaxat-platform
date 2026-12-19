@@ -264,6 +264,7 @@ const VOICE = 'Как отвечать. Слова человека не пер�
   + 'Дальше почему: норма своими словами со ссылкой и что она значит для этой ситуации; исключение, при котором ответ другой, назови обязательно. '
   + 'На вопрос-справку (срок, сумма, «можно ли») радар не нужен. Когда человек описал свою ситуацию или спор, дай «**Радар:**» — 2–4 строки вида «- **Опасно.** что → чем грозит → как закрыть», «- **Исправимо.** …», «- **В порядке.** на что опереться»; только то, что важно здесь. '
   + 'Затем шаги: строка «**Что делать:**» и под ней нумерованный список «1. …», «2. …» — что сделать, куда идти, к какому сроку; шаги одним абзацем не пиши, даже если шаг один. Документы называй словами, без обозначений из методики вроде «Д4». В конце — строка «**Что изменит вывод:**» и под ней маркированным списком до 3 фактов о ситуации человека, которые изменили бы вывод, и только если они правда меняют ответ. '
+  + 'Если главный вывод зависит от одного факта, которого человек не назвал (основание увольнения, вид договора, дата, есть ли письменный документ), самой последней строкой задай один вопрос с 2–4 готовыми короткими ответами в виде «Уточните: вопрос? | ответ | ответ | ответ». Один вопрос и только когда ответ на него меняет вывод; иначе этой строки нет. '
   + 'Объём: короткая справка — до 150 слов, без радара; ситуация — до 300 слов. Абзац — 1–3 предложения, одну мысль дважды не пиши. Без вступлений и линий-разделителей.';
 const voiceOn = () => process.env.AI_ANSWER_VOICE === '1';
 
@@ -573,6 +574,10 @@ const ask = async ({ question, history = [], files = [], caseBlocks = [], onStag
   let reply = text.replace(/\[КАТЕГОРИЯ:\s*.+?\]/g, '').trim();
   reply = reply.replace(/^(\s*)- - /gm, '$1- '); // модель иногда удваивает маркер списка
   if (reply.startsWith(question.trim())) reply = reply.slice(question.trim().length).trim(); // модель иногда переписывает вопрос перед ответом
+  // Уточняющий вопрос уходит из текста в ячейку: на экране это кнопки с вариантами (aiEngine.clarifyFromText)
+  const asked = require('./aiEngine').clarifyFromText(reply);
+  reply = asked.text;
+  let { clarify } = asked;
   onStage('check');
   const refs = await citedNorms(reply, norms);
   for (const i of await findFixes(reply, refs.cited, thread)) reply = reply.replace(i.claim, () => i.fix);
@@ -581,11 +586,18 @@ const ask = async ({ question, history = [], files = [], caseBlocks = [], onStag
     // Перевод не удался — отдаём проверенный русский ответ, а не ошибку
     if (langOf(question) !== 'ru') onStage('translate');
     reply = await translate(reply, langOf(question)).catch((err) => { logger.warn('Translation skipped', { message: err.message }); return reply; });
+    if (clarify && langOf(question) !== 'ru') {
+      // вопрос и варианты переводим отдельно, строка на строку; не сошлось — ячейки нет, ответ цел
+      const lines = [clarify.question, ...clarify.options];
+      const done = (await translate(lines.join('\n'), langOf(question)).catch(() => '')).split('\n').map((x) => x.trim()).filter(Boolean);
+      clarify = done.length === lines.length ? { question: done[0], options: done.slice(1) } : null;
+    }
   }
   return {
     reply: cutNote(attached) + withSums(reply, await currentBrv()),
     category: CATEGORIES.includes(category) ? category : null,
     sources: sourcesOf(refs),
+    ...(clarify ? { blocks: { clarify } } : {}),
   };
 };
 
