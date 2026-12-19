@@ -1,11 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import {
-  PhoneOutlined,
-  EmailOutlined,
-  KeyboardArrowDownOutlined,
-} from '@mui/icons-material';
+import { PhoneOutlined, EmailOutlined, KeyboardArrowDownOutlined } from '../../components/UI/iconSet';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Dialog, IconButton } from '@mui/material';
-import { Close, StarRounded, CheckRounded } from '@mui/icons-material';
+import { Close, StarRounded, CheckRounded } from '../UI/iconSet';
 
 /*
   Модалка сравнения юристов (2–3 в ряд).

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from '@mui/material';
-import { Add, Delete, Edit, EventNote, TaskAlt } from '@mui/icons-material';
+import { Add, Delete, Edit, EventNote, TaskAlt } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import { cabinetCardSx, OfflineAlert, PagePagination, PageState, PrimaryButton } from '../../components/Client/CabinetUI';

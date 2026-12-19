@@ -20,6 +20,8 @@ const HEAD = /^\*\*[^*\n]{2,40}(?::\*\*|\*\*:)$/; // «**Радар:**», «**С
 const BULLET = /^\s*[-*•]\s+/;
 const NUMBER = /^\s*\d+[.)]\s+/;
 const EXAMPLE = /^(?:Например|Masalan|Масалан|For example)(?=[\s,:])/i;
+// «**Факты, которые могли бы изменить вывод:**» + список: своя ячейка, заголовок оставляем как написала модель
+const CHANGES = new RegExp(`измен|o${AP}zgar|ўзгар|chang`, 'i');
 const UNVERIFIED = /по общей практике,?\s*проверьте:\s*([^\n]+)/i;
 
 const riskOf = (line) => {
@@ -46,6 +48,7 @@ export const parseElexText = (raw) => {
   const risks = [];
   let steps = [];
   const rest = [];
+  let changes;
   for (let i = 0; i < lines.length; i += 1) {
     const end = (test) => { let j = i; while (j < lines.length && test.test(lines[j])) j += 1; return j; };
     const head = () => { // заголовок над разобранным списком — уже не нужен
@@ -61,6 +64,12 @@ export const parseElexText = (raw) => {
     if (!steps.length && NUMBER.test(lines[i]) && end(NUMBER) - i >= 2) {
       const j = end(NUMBER);
       head(); steps = lines.slice(i, j).map(stepOf); i = j - 1; continue;
+    }
+    if (!changes && HEAD.test(lines[i].trim()) && CHANGES.test(lines[i]) && BULLET.test(lines[i + 1] || '')) {
+      i += 1;
+      const j = end(BULLET);
+      changes = { title: lines[i - 1].trim().replace(/\*\*|:/g, ''), items: lines.slice(i, j).map((x) => x.replace(BULLET, '').trim()) };
+      i = j - 1; continue;
     }
     rest.push(lines[i]);
   }
@@ -85,6 +94,7 @@ export const parseElexText = (raw) => {
   if (example >= 0) { blocks.example = paragraphs[example]; paragraphs.splice(example, 1); }
   if (risks.length) blocks.risks = risks;
   if (steps.length) blocks.steps = steps;
+  if (changes) blocks.changes = changes;
   if (paragraphs.length) blocks.why = paragraphs.join('\n\n');
   return blocks;
 };

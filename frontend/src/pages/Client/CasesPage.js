@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from '@mui/material';
-import { Add, Archive, FolderShared, Search } from '@mui/icons-material';
+import { Add, Archive, FolderShared, Search } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import NewCase from '../../components/Client/NewCase';

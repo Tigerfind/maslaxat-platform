@@ -15,24 +15,8 @@ import {
   useMediaQuery,
   Tooltip,
 } from '@mui/material';
-import {
-  SearchOutlined,
-  Close,
-  StarRounded,
-  FavoriteBorderOutlined,
-  FavoriteRounded,
-  TuneOutlined,
-  CheckRounded,
-  CloseRounded,
-  CardGiftcardOutlined,
-  ArrowUpwardRounded,
-  ArrowDownwardRounded,
-  AccessTimeRounded,
-  VideocamRounded,
-  CallRounded,
-  ForumRounded,
-  WorkspacePremiumOutlined,
-} from '@mui/icons-material';
+import { WorkspacePremiumOutlined } from '@mui/icons-material';
+import { SearchOutlined, Close, StarRounded, FavoriteBorderOutlined, FavoriteRounded, TuneOutlined, CheckRounded, CloseRounded, CardGiftcardOutlined, ArrowUpwardRounded, ArrowDownwardRounded, AccessTimeRounded, VideocamRounded, CallRounded, ForumRounded } from '../../components/UI/iconSet';
 import clientService from '../../services/clientService';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
@@ -136,6 +120,8 @@ const LawyersPageGlass = () => {
   const isMobile = useMediaQuery('(max-width:900px)');
 
   const [lawyers, setLawyers] = useState([]);
+  const [allSpecs, setAllSpecs] = useState(false); // колонка специализаций: сначала шесть и выбранные
+  const [pickOpen, setPickOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -417,7 +403,7 @@ const LawyersPageGlass = () => {
       {/* Specialization — icons + highlight */}
       <div style={labelStyle}>{t('lawyers.specialization')}</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 24 }}>
-        {[{ id: '', name: t('lawyers.all') }, ...activeSpecs].map((sp) => {
+        {[{ id: '', name: t('lawyers.all') }, ...activeSpecs].filter((sp, i) => allSpecs || i <= 6 || (filters.specializations || []).includes(sp.name)).map((sp) => {
           // Мультивыбор: храним ИМЕНА (так хранит/фильтрует бэкенд). «Все» = пустой список.
           const selected = filters.specializations || [];
           const checked = sp.id ? selected.includes(sp.name) : selected.length === 0;
@@ -448,6 +434,11 @@ const LawyersPageGlass = () => {
             </button>
           );
         })}
+        {activeSpecs.length > 6 && (
+          <button type="button" className="thread-action" aria-expanded={allSpecs} onClick={() => setAllSpecs((v) => !v)} style={{ alignSelf: 'flex-start', marginLeft: 12 }}>
+            {allSpecs ? t('lawyers.specsLess') : t('lawyers.specsMore', { n: activeSpecs.length - 6 })}
+          </button>
+        )}
       </div>
 
       {/* Min rating */}
@@ -1255,10 +1246,11 @@ const LawyersPageGlass = () => {
               ступеней приходят с сервера и показаны прямо на кнопках, чтобы выбор
               не был вслепую. */}
           {(facets?.priceSegments?.length > 0 || facets?.statusSegments?.length > 0) && (
-            <div style={{ ...glassCard, padding: 18, marginBottom: 18 }}>
-              <div style={{ fontSize: 12, letterSpacing: 0, textTransform: 'none', color: 'var(--text3)', marginBottom: 14 }}>
-                {t('lawyers.pickTitle')}
-              </div>
+            <div style={{ marginBottom: 18 }}>
+              <button type="button" className="thread-action" aria-expanded={pickOpen || !!(filters.budget || filters.status)} onClick={() => setPickOpen((v) => !v)} style={{ marginBottom: 8 }}>
+                {t('lawyers.pickTitle')}: {t('lawyers.pickWhat')} {pickOpen || filters.budget || filters.status ? '−' : '+'}
+              </button>
+              {(pickOpen || filters.budget || filters.status) && (
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
                 {[
@@ -1332,6 +1324,7 @@ const LawyersPageGlass = () => {
                   </div>
                 ))}
               </div>
+              )}
             </div>
           )}
 

@@ -2,12 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Slider, Chip, TextField, CircularProgress, MenuItem } from '@mui/material';
-import {
-  PhotoCameraOutlined,
-  GavelOutlined,
-  SaveOutlined,
-  CheckRounded,
-} from '@mui/icons-material';
+import { SaveOutlined } from '@mui/icons-material';
+import { PhotoCameraOutlined, GavelOutlined, CheckRounded } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
 import { updateProfile } from '../../store/slices/authSlice';

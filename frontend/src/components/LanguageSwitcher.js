@@ -6,7 +6,7 @@ import {
   MenuItem,
   Typography,
 } from '@mui/material';
-import { KeyboardArrowDown, LanguageOutlined } from '@mui/icons-material';
+import { KeyboardArrowDown, LanguageOutlined } from './UI/iconSet';
 import { useTranslation } from '../i18n';
 import { axelionColors } from '../theme/axelionTheme';
 

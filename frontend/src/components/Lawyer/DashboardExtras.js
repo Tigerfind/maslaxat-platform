@@ -2,10 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, CircularProgress } from '@mui/material';
-import {
-  PaymentsOutlined, SavingsOutlined, TrendingUpOutlined, ShareOutlined,
-  ContentCopyOutlined, ArrowForwardRounded,
-} from '@mui/icons-material';
+import { PaymentsOutlined, SavingsOutlined, TrendingUpOutlined, ShareOutlined, ArrowForwardRounded } from '@mui/icons-material';
+import { ContentCopyOutlined } from '../UI/iconSet';
 import { toast } from 'react-toastify';
 import lawyerService from '../../services/lawyerService';
 import { useTranslation } from '../../i18n';

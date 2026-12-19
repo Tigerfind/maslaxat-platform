@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, LinearProgress, Typography } from '@mui/material';
-import { DownloadOutlined, EditNote } from '@mui/icons-material';
+import { DownloadOutlined, EditNote } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import AILimitUpsell from '../../components/AILimitUpsell';
@@ -306,7 +306,7 @@ const DraftPage = ({ role = 'client' }) => {
   const restart = () => { setDraft(null); setValues({}); setFile(null); setEditing(false); setUndo(null); };
   const ready = caseId ? !!caseTitle : story.trim().length > 19;
 
-  return <GlassShell active={lawyer ? '/lawyer/templates' : '/documents'} role={role} title={t(lawyer ? 'nav.templates' : 'draft.title')} subtitle={draft ? t('draft.paperHint') : t(lawyer ? 'draft.tplHint' : 'draft.subtitle')}>
+  return <GlassShell active={lawyer ? '/lawyer/templates' : '/draft'} role={role} title={t(lawyer ? 'nav.templates' : 'draft.title')} subtitle={draft ? t('draft.paperHint') : t(lawyer ? 'draft.tplHint' : 'draft.subtitle')}>
     <Box sx={{ maxWidth: 900, mx: 'auto' }}>
       <OfflineAlert online={online} text={t('cabinet.offline')} />
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}

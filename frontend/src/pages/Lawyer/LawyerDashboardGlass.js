@@ -2,20 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import {
-  PaymentsOutlined,
-  PeopleAltOutlined,
-  CheckCircleOutline,
-  SavingsOutlined,
-  VideocamOutlined,
-  CallOutlined,
-  ChatBubbleOutline,
-  StarOutlined,
-  StarBorderOutlined,
-  PowerSettingsNewOutlined,
-  HourglassEmptyOutlined,
-  ErrorOutlineOutlined,
-} from '@mui/icons-material';
+import { PaymentsOutlined, PeopleAltOutlined, SavingsOutlined, StarOutlined, PowerSettingsNewOutlined, HourglassEmptyOutlined, ErrorOutlineOutlined } from '@mui/icons-material';
+import { CheckCircleOutline, VideocamOutlined, CallOutlined, ChatBubbleOutline, StarBorderOutlined } from '../../components/UI/iconSet';
 import lawyerService from '../../services/lawyerService';
 import { launchConsultation } from '../../services/meetingLauncher';
 import OnboardingWizard from '../../components/Lawyer/OnboardingWizard';

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Avatar, Box, Button, IconButton, Typography } from '@mui/material';
-import { Favorite, Gavel, History } from '@mui/icons-material';
+import { Favorite, Gavel, History } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import BookingModal from '../../components/BookingModal';

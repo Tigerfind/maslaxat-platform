@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, LinearProgress, TextField } from '@mui/material';
-import { ArrowBackOutlined, CloseOutlined } from '@mui/icons-material';
+import { ArrowBackOutlined, CloseOutlined } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import ConsultationCard from '../../components/Consultations/ConsultationCard';

@@ -8,7 +8,7 @@ import {
   IconButton,
   Rating,
 } from '@mui/material';
-import { Close, Star } from '@mui/icons-material';
+import { Close, Star } from './iconSet';
 import { axelionColors } from '../../theme/axelionTheme';
 import { useTranslation } from '../../i18n';
 import { consultationDialogPaperSx } from '../../utils/consultationLocale';

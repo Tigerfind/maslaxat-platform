@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
 import io from 'socket.io-client';
-import { CallOutlined, CallEndOutlined, VideocamOutlined } from '@mui/icons-material';
+import { CallOutlined, VideocamOutlined, CallEndOutlined } from '../UI/iconSet';
 import { Button, Dialog, DialogContent } from '@mui/material';
 import { useTranslation } from '../../i18n';
 

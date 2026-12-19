@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Typography, TextField, Button, Container, Alert } from '@mui/material';
-import { ArrowBack, Email } from '@mui/icons-material';
+import { ArrowBack, Email } from '../../components/UI/iconSet';
 import { tokenColors as axelionColors } from '../../theme/tokenColors';
 import useCabinetLook from '../../hooks/useCabinetLook';
 import api from '../../services/api';

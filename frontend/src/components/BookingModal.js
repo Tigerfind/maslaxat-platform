@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { Dialog } from '@mui/material';
-import { CalendarTodayOutlined, MailOutline, CardGiftcardOutlined } from '@mui/icons-material';
+import { CalendarTodayOutlined, MailOutline, CardGiftcardOutlined } from './UI/iconSet';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import clientService from '../services/clientService';

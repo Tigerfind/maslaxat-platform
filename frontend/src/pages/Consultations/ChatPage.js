@@ -8,11 +8,7 @@ import {
   IconButton,
   CircularProgress, Button,
 } from '@mui/material';
-import {
-  ArrowBackOutlined,
-  SendOutlined,
-  FolderOpenOutlined,
-} from '@mui/icons-material';
+import { ArrowBackOutlined, SendOutlined, FolderOpenOutlined } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import io from 'socket.io-client';
 import api from '../../services/api';

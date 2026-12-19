@@ -1,21 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Tooltip } from '@mui/material';
-import {
-  AccessTimeRounded,
-  ArchiveOutlined,
-  CalendarMonthOutlined,
-  ChatBubbleOutline,
-  EventAvailableOutlined,
-  EventRepeatOutlined,
-  FolderOpenOutlined,
-  MicNoneOutlined,
-  PaymentOutlined,
-  ReplayOutlined,
-  StarRounded,
-  UnarchiveOutlined,
-  VideocamOutlined,
-} from '@mui/icons-material';
+import { ArchiveOutlined, EventAvailableOutlined, EventRepeatOutlined, PaymentOutlined, ReplayOutlined, UnarchiveOutlined } from '@mui/icons-material';
+import { AccessTimeRounded, CalendarMonthOutlined, ChatBubbleOutline, FolderOpenOutlined, MicNoneOutlined, StarRounded, VideocamOutlined } from '../UI/iconSet';
 import { useTranslation } from '../../i18n';
 import { resolvePublicAssetUrl } from '../../services/clientService';
 import ConsultationTimeline from './ConsultationTimeline';
@@ -79,7 +66,9 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
   const status = getConsultationStatus(consultation);
   const paymentExpired = isPaymentExpired(consultation, now, serverOffset);
   const format = getConsultationFormat(consultation);
-  const actions = getConsultationActions(consultation).filter((action) => action !== 'reason' && (!detail || action !== 'view_details'));
+  // главное действие (войти, оплатить) стоит первым, отмена — последней: её не нажимают по ошибке
+  const rank = (a) => (a === 'join' || a === 'pay' ? 0 : a === 'cancel' ? 2 : 1);
+  const actions = getConsultationActions(consultation).filter((action) => action !== 'reason' && (!detail || action !== 'view_details')).sort((a, b) => rank(a) - rank(b));
   if (paymentExpired) {
     const paymentAction = actions.indexOf('pay');
     if (paymentAction >= 0) actions.splice(paymentAction, 1, 'rebook');

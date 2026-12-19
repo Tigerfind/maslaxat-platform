@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Avatar, Badge, Box, Typography } from '@mui/material';
-import { Forum } from '@mui/icons-material';
+import { Forum } from '../../components/UI/iconSet';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import { formatDateTime, OfflineAlert, PagePagination, PageState } from '../../components/Client/CabinetUI';
 import clientService from '../../services/clientService';

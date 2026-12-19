@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import { PhotoCameraOutlined, HistoryOutlined } from '@mui/icons-material';
+import { PhotoCameraOutlined, HistoryOutlined } from '../../components/UI/iconSet';
 import { updateProfile, updateToken } from '../../store/slices/authSlice';
 import api from '../../services/api';
 import clientService from '../../services/clientService';

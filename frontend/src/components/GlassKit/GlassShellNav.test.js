@@ -25,7 +25,7 @@ test('убранные из меню страницы стоят вкладка�
   expect(sectionOf('client', '/compare')).toBe('/calc');
   expect(sectionOf('lawyer', '/lawyer/compare')).toBe('/lawyer/compare');
   const tabs = (...args) => tabsFor(...args).map(([key]) => key);
-  expect(tabs('client', {}, '/calc')).toEqual(['/calc', '/compare']);
+  expect(tabs('client', {}, '/calc')).toEqual(['/calc', '/compare', '/draft']);
   expect(tabs('client', {}, '/cases')).toEqual([]); // сроков ещё нет — одна вкладка не рисуется
   expect(tabs('client', { case: true }, '/cases')).toEqual(['/cases', '/deadlines']);
   expect(tabs('client', {}, '/my-lawyers')).toEqual(['/lawyers', '/my-lawyers']); // страница, на которой стоят, не пропадает

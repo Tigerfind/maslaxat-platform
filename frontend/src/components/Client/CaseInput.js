@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { AttachFileOutlined, CloseOutlined } from '@mui/icons-material';
+import { AttachFileOutlined, CloseOutlined } from '../UI/iconSet';
 import { toast } from 'react-toastify';
 import { useTranslation } from '../../i18n';
 import { ghostBtn, goldBtn } from './caseUi';

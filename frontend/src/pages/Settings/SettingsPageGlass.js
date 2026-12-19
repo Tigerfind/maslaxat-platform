@@ -2,19 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Slider, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
-import {
-  NotificationsNoneOutlined,
-  LockOutlined,
-  LanguageOutlined,
-  DarkModeOutlined,
-  TextFieldsOutlined,
-  LogoutOutlined,
-  CheckOutlined,
-  RestartAltOutlined,
-  CloseOutlined,
-  PhoneOutlined,
-  DownloadOutlined,
-} from '@mui/icons-material';
+import { TextFieldsOutlined, LogoutOutlined, RestartAltOutlined } from '@mui/icons-material';
+import { NotificationsNoneOutlined, LockOutlined, LanguageOutlined, DarkModeOutlined, CheckOutlined, CloseOutlined, PhoneOutlined, DownloadOutlined } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import { logout, updateProfile } from '../../store/slices/authSlice';
 import pushService from '../../services/pushService';

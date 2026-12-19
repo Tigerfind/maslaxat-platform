@@ -1,11 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  VideocamOutlined,
-  ChatBubbleOutline,
-  CheckOutlined,
-  CloseOutlined,
-  FolderOpenOutlined,
-} from '@mui/icons-material';
+import { VideocamOutlined, ChatBubbleOutline, CheckOutlined, CloseOutlined, FolderOpenOutlined } from '../../components/UI/iconSet';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import lawyerService from '../../services/lawyerService';

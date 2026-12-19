@@ -1,12 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  AutoAwesomeRounded,
-  CheckRounded,
-  CloseRounded,
-  WorkspacePremiumOutlined,
-  BoltRounded,
-} from '@mui/icons-material';
+import { AutoAwesomeRounded, WorkspacePremiumOutlined, BoltRounded } from '@mui/icons-material';
+import { CheckRounded, CloseRounded } from './UI/iconSet';
 import { toast } from 'react-toastify';
 import clientService from '../services/clientService';
 import { useTranslation } from '../i18n';

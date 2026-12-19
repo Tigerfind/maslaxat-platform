@@ -845,3 +845,4 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
 /* Свои значки (components/UI/Icon.js): ромб — бронзой, на залитой кнопке — цветом её текста */
 .icon-acc { fill: var(--accent); }
 .console-btn.primary .icon-acc, .MuiButton-contained .icon-acc, .Mui-disabled .icon-acc, [data-on-accent] .icon-acc { fill: currentColor; }
+.console-tab i { font-style: normal; font-size: 12px; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: var(--nav-active); color: var(--accent); }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from 'react-query';
-import { PlayArrowRounded, StopRounded } from '@mui/icons-material';
+import { StopRounded, PlayArrowRounded } from '../UI/iconSet';
 import { toast } from 'react-toastify';
 import matterService from '../../services/matterService';
 import { useTranslation } from '../../i18n';

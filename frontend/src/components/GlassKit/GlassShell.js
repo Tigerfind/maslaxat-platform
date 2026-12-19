@@ -130,7 +130,7 @@ const navHoverOut = (e, active) => {
 export const SUBTABS = {
   '/cases': [['/cases', 'nav.cases'], ['/deadlines', 'nav.deadlines', 'case']],
   '/lawyers': [['/lawyers', 'nav.findLawyer'], ['/my-lawyers', 'nav.myLawyers', 'lawyer']],
-  '/calc': [['/calc', 'nav.calc'], ['/compare', 'nav.compare']],
+  '/calc': [['/calc', 'nav.calc'], ['/compare', 'nav.compare'], ['/draft', 'draft.title']],
 };
 export const sectionOf = (role, key) => (role === 'client' && Object.keys(SUBTABS).find((p) => SUBTABS[p].some(([k]) => k === key))) || key;
 export const tabsFor = (role, stage = {}, pageKey) => {
@@ -201,6 +201,14 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
     clientService.dashboard.getDashboard().then((d) => markStage(user.id, stageOf(d))).catch(() => {});
   }, [role, user?.id, activeKey, navItems, stage.case, stage.lawyer]);
   const menuItems = menuFor(role, stage, activeKey);
+  // Число ближайших сроков на вкладке: один лёгкий запрос, только в разделе «Мои дела»
+  const [due, setDue] = useState(0);
+  useEffect(() => {
+    if (role !== 'client' || activeKey !== '/cases') return undefined;
+    const stop = new AbortController();
+    clientService.cabinet.getDeadlines({ status: 'upcoming', limit: 1 }, { signal: stop.signal }).then((d) => setDue(d.total || 0)).catch(() => {});
+    return () => stop.abort();
+  }, [role, activeKey, pageKey]);
 
   // У клиента и юриста меню лежит прямо на фоне, а рабочая область — один лист стекла
   // (переменные --shell-bg/--side-*/--head-bg в конце styles/glass.css); у админа всё сплошное.
@@ -333,7 +341,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
         <main className="screen" aria-label={title} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', padding: '28px 32px 48px' }}>
           {tabsFor(role, stage, pageKey).length > 0 && (
             <div className="console-tabs" role="tablist" style={{ maxWidth: 1180, margin: '0 auto 16px' }}>
-              {tabsFor(role, stage, pageKey).map(([key, tKey]) => <button key={key} type="button" role="tab" className="console-tab" aria-selected={key === pageKey} onClick={() => go(key)}>{t(tKey)}</button>)}
+              {tabsFor(role, stage, pageKey).map(([key, tKey]) => <button key={key} type="button" role="tab" className="console-tab" aria-selected={key === pageKey} onClick={() => go(key)}>{t(tKey)}{key === '/deadlines' && due > 0 && <i>{due}</i>}</button>)}
             </div>
           )}
           {children}

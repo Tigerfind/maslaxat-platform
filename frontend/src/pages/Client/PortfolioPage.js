@@ -1,15 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import {
-  DescriptionOutlined,
-  GavelOutlined,
-  ChatBubbleOutline,
-  FavoriteBorderOutlined,
-  CheckCircleOutline,
-  AutoAwesomeOutlined,
-  StarBorderOutlined,
-} from '@mui/icons-material';
+import { AutoAwesomeOutlined } from '@mui/icons-material';
+import { DescriptionOutlined, GavelOutlined, ChatBubbleOutline, FavoriteBorderOutlined, CheckCircleOutline, StarBorderOutlined } from '../../components/UI/iconSet';
 import clientService from '../../services/clientService';
 import EmptyState from '../../components/UI/EmptyState';
 import GlassShell from '../../components/GlassKit/GlassShell';

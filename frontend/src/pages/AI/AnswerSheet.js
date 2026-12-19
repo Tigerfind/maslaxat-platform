@@ -63,7 +63,7 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
               <div>
                 <b>{levels[LEVELS.indexOf(r.level)] ?? levels[1]}</b>
                 <b>{r.what}</b>
-                {r.threat && <span>{t('ai.threat')}: {r.threat}</span>}
+                {r.threat && <span>{r.level === 'low' ? r.threat : `${t('ai.threat')}: ${r.threat}`}</span>}
                 {r.fix && <div>{t('ai.fix')}: {r.fix}</div>}
               </div>
             </div>
@@ -115,6 +115,12 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
             </div>
           ))}
         </section>
+      )}
+      {b.changes && (
+        <details className="ai-fold" open={wide()}>
+          <summary>{b.changes.title}</summary>
+          <ul>{b.changes.items.map((x) => <li key={x}>{text(x)}</li>)}</ul>
+        </details>
       )}
       {b.unverified && (
         <details className="ai-fold">

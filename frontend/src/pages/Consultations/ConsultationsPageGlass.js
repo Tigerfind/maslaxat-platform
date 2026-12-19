@@ -5,7 +5,7 @@ import {
   Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, InputAdornment, LinearProgress, Pagination, TextField,
 } from '@mui/material';
-import { AddOutlined, CloseOutlined, SearchOutlined } from '@mui/icons-material';
+import { AddOutlined, CloseOutlined, SearchOutlined } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import ConsultationCard from '../../components/Consultations/ConsultationCard';

@@ -12,14 +12,8 @@ import {
   Chip,
   keyframes,
 } from '@mui/material';
-import {
-  Favorite,
-  FavoriteBorder,
-  Star,
-  WorkOutline,
-  AttachMoney,
-  LocationOn,
-} from '@mui/icons-material';
+import { WorkOutline, AttachMoney } from '@mui/icons-material';
+import { Favorite, FavoriteBorder, Star, LocationOn } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import { axelionColors } from '../../theme/axelionTheme';
 import clientService from '../../services/clientService';

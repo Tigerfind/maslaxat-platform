@@ -2,16 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Drawer, useMediaQuery } from '@mui/material';
 import { toast } from 'react-toastify';
-import {
-  SendOutlined,
-  StopOutlined,
-  AttachFileOutlined,
-  MicNoneOutlined,
-  DescriptionOutlined,
-  CloseOutlined,
-  GavelOutlined,
-  DeleteOutline,
-} from '@mui/icons-material';
+import { SendOutlined, StopOutlined, AttachFileOutlined, MicNoneOutlined, DescriptionOutlined, CloseOutlined, GavelOutlined, DeleteOutline } from '../../components/UI/iconSet';
 import clientService from '../../services/clientService';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import AILimitUpsell from '../../components/AILimitUpsell';

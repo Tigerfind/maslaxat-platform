@@ -2,11 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button } from '@mui/material';
-import {
-  VideocamOutlined, ChatBubbleOutline, CheckOutlined, CloseOutlined,
-  FolderOpenOutlined, PlayArrowOutlined, PersonOutline,
-  SearchOutlined, EditNoteOutlined,
-} from '@mui/icons-material';
+import { PersonOutline } from '@mui/icons-material';
+import { VideocamOutlined, ChatBubbleOutline, CheckOutlined, CloseOutlined, FolderOpenOutlined, SearchOutlined, EditNoteOutlined, PlayArrowOutlined } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
 import { launchConsultation } from '../../services/meetingLauncher';

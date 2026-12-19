@@ -12,26 +12,7 @@ import {
   MenuItem,
   keyframes,
 } from '@mui/material';
-import {
-  MicOutlined,
-  MicOffOutlined,
-  VideocamOutlined,
-  VideocamOffOutlined,
-  CallEndOutlined,
-  ScreenShareOutlined,
-  StopScreenShareOutlined,
-  FullscreenExitOutlined,
-  FullscreenOutlined,
-  ChatBubbleOutline,
-  SendOutlined,
-  CloseOutlined,
-  CallOutlined,
-  MoreTimeOutlined,
-  PictureInPictureAltOutlined,
-  KeyboardOutlined,
-  MoreVertOutlined,
-  PlayArrowOutlined,
-} from '@mui/icons-material';
+import { MicOutlined, MicOffOutlined, VideocamOutlined, VideocamOffOutlined, CallEndOutlined, ScreenShareOutlined, StopScreenShareOutlined, FullscreenExitOutlined, FullscreenOutlined, ChatBubbleOutline, SendOutlined, CloseOutlined, CallOutlined, MoreTimeOutlined, PictureInPictureAltOutlined, KeyboardOutlined, MoreVertOutlined, PlayArrowOutlined } from '../../components/UI/iconSet';
 import { io } from 'socket.io-client';
 import Peer from 'simple-peer';
 import { axelionColors } from '../../theme/axelionTheme';
