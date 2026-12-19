@@ -1182,9 +1182,9 @@ const LawyersPageGlass = () => {
                 renderValue={(val) => {
                   const o = SORT_OPTS.find((x) => x.v === val) || SORT_OPTS[0];
                   return (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                       <span style={{ color: 'var(--accent)', display: 'flex' }}>{o.icon}</span>
-                      <span>{!isMobile && <span style={{ color: 'var(--text3)' }}>{t('lawyers.sortShort')}: </span>}{t('lawyers.' + o.k)}</span>
+                      <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{!isMobile && <span style={{ color: 'var(--text3)' }}>{t('lawyers.sortShort')}: </span>}{t('lawyers.' + o.k)}</span>
                     </span>
                   );
                 }}
@@ -1356,9 +1356,10 @@ const LawyersPageGlass = () => {
           )}
 
           {/* Сколько всего нашлось — раньше количество нигде не показывалось */}
-          {!loading && !loadError && (
+          {/* при пустой выдаче об этом говорит блок ниже — второй раз не повторяем */}
+          {!loading && !loadError && totalFound > 0 && (
             <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 14 }}>
-              {totalFound > 0 ? `${t('lawyers.found')}: ${totalFound}` : t('lawyers.foundNone')}
+              {`${t('lawyers.found')}: ${totalFound}`}
             </div>
           )}
 

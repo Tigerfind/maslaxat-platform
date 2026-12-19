@@ -34,6 +34,8 @@ test('поиск debounce, цена, бюджет и сброс передают
   await page.getByRole('button', { name: 'Очистить поиск' }).click();
   await clearRequest;
 
+  // цена живёт в панели «Все фильтры», боковой колонки больше нет
+  await page.getByRole('button', { name: 'Открыть фильтры' }).click();
   const minRequest = page.waitForRequest((req) => new URL(req.url()).searchParams.get('minPrice') === '50000');
   await page.getByRole('slider').first().press('ArrowRight');
   await minRequest;
@@ -49,6 +51,7 @@ test('поиск debounce, цена, бюджет и сброс передают
   });
   await page.getByRole('button', { name: 'Сбросить фильтры' }).first().click();
   await resetRequest;
+  await page.getByRole('button', { name: 'Показать результаты' }).click();
 
   const sortRequest = page.waitForRequest((req) => new URL(req.url()).searchParams.get('sortBy') === 'price_low');
   await page.getByRole('combobox').last().click();
