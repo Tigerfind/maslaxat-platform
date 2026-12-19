@@ -50,7 +50,8 @@ const clarifyFromText = (text) => {
   const m = String(text || '').match(/\n[ \t]*\**Уточните:?\**:?[ \t]*([^\n]+?)[ \t]*$/);
   const [question, ...options] = m ? m[1].split('|').map((x) => x.replace(/\*\*/g, '').trim()).filter(Boolean) : [];
   if (!question || options.length < 2 || options.length > 5) return { text, clarify: null };
-  return { text: text.slice(0, m.index).trimEnd(), clarify: { question, options } };
+  const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1); // модель пишет варианты со строчной
+  return { text: text.slice(0, m.index).trimEnd(), clarify: { question: cap(question), options: options.map(cap) } };
 };
 
 const ask = async (input) => {
