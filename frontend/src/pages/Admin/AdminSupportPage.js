@@ -6,7 +6,7 @@ import {
   Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, Tooltip,
   Pagination, Alert, Stack, useMediaQuery,
 } from '@mui/material';
-import { ReplyOutlined } from '@mui/icons-material';
+import { ReplyOutlined } from '../../components/UI/iconSet';
 import adminService from '../../services/adminService';
 import { axelionColors } from '../../theme/axelionTheme';
 import { useTranslation } from '../../i18n';

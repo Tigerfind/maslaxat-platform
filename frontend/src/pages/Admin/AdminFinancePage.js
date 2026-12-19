@@ -5,7 +5,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableRow, TableContainer, Paper, Pagination, Tabs, Tab,
   Dialog, DialogTitle, DialogContent, DialogActions, TextField, Stack, useMediaQuery,
 } from '@mui/material';
-import { AccountBalanceWallet, CheckCircle, HourglassEmpty, ReceiptLong } from '@mui/icons-material';
+import { AccountBalanceWallet, CheckCircle, HourglassEmpty, ReceiptLong } from '../../components/UI/iconSet';
 import { adminFinanceService } from '../../services/adminService';
 import { axelionColors } from '../../theme/axelionTheme';
 import { useTranslation } from '../../i18n';

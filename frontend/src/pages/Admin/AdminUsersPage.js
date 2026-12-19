@@ -7,7 +7,7 @@ import {
 } from '@mui/material';
 import {
   People, Gavel, Person, Block, LockOpen,
-} from '@mui/icons-material';
+} from '../../components/UI/iconSet';
 import { adminUserService } from '../../services/adminService';
 import { axelionColors } from '../../theme/axelionTheme';
 import { useTranslation } from '../../i18n';

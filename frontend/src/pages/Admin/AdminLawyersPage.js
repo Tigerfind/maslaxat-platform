@@ -9,7 +9,7 @@ import {
 import {
   CheckCircle, Block, Gavel, Verified, HourglassEmpty,
   DescriptionOutlined, DownloadOutlined, FolderOpenOutlined, VisibilityOutlined,
-} from '@mui/icons-material';
+} from '../../components/UI/iconSet';
 import { adminLawyerService } from '../../services/adminService';
 import { axelionColors } from '../../theme/axelionTheme';
 import { useTranslation } from '../../i18n';

@@ -35,7 +35,7 @@ import {
   VisibilityOff,
   CheckCircle,
   Person,
-} from '@mui/icons-material';
+} from '../../components/UI/iconSet';
 import { adminSpecializationService } from '../../services/adminService';
 import { axelionColors } from '../../theme/axelionTheme';
 import { useTranslation } from '../../i18n';

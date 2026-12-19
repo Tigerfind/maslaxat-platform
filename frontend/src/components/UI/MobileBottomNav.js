@@ -18,7 +18,7 @@ import {
   EventNote,
   FolderShared,
   AutoAwesome,
-} from '@mui/icons-material';
+} from './iconSet';
 import { useSelector } from 'react-redux';
 import { useTranslation } from '../../i18n';
 import { getMobileNavItems } from './mobileNavConfig';

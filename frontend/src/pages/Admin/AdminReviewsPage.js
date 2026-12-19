@@ -4,7 +4,7 @@ import {
   Box, Container, CircularProgress, Rating,
   Table, TableBody, TableCell, TableHead, TableRow, TableContainer, Paper, Switch, Chip, Pagination, Stack, FormControlLabel,
 } from '@mui/material';
-import { Star } from '@mui/icons-material';
+import { Star } from '../../components/UI/iconSet';
 import adminService from '../../services/adminService';
 import { axelionColors } from '../../theme/axelionTheme';
 import { useTranslation } from '../../i18n';

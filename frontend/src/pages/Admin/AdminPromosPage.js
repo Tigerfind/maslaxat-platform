@@ -5,7 +5,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableRow, TableContainer, Paper,
   Dialog, DialogTitle, DialogContent, DialogActions, TextField, Chip, Stack, FormControlLabel, useMediaQuery,
 } from '@mui/material';
-import { Add, DeleteOutline, EditOutlined } from '@mui/icons-material';
+import { Add, DeleteOutline, EditOutlined } from '../../components/UI/iconSet';
 import adminService from '../../services/adminService';
 import { axelionColors } from '../../theme/axelionTheme';
 import { useTranslation } from '../../i18n';

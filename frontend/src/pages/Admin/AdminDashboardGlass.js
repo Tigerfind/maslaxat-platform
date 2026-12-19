@@ -36,7 +36,7 @@ import {
   SupportAgent,
   RateReview,
   Refresh,
-} from '@mui/icons-material';
+} from '../../components/UI/iconSet';
 import adminService from '../../services/adminService';
 import { useTranslation } from '../../i18n';
 import MonthBars from '../../components/UI/MonthBars';

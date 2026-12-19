@@ -26,7 +26,7 @@ import {
   AutoAwesomeOutlined,
   PeopleAltOutlined,
   StarBorderOutlined,
-} from '@mui/icons-material';
+} from '../UI/iconSet';
 import { logout } from '../../store/slices/authSlice';
 import { useTranslation } from '../../i18n';
 import LanguageSwitcher from '../LanguageSwitcher';
