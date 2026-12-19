@@ -53,6 +53,21 @@ test('выдуманный срок: модель переспрашивают, 
   expect(sources[0].ref).toBe('ст. 161 ТК РУз');
 });
 
+test('найденные статьи уходят на экран раньше, чем модель составила план', async () => {
+  const seen = [];
+  mockStudio.json.mockImplementation(async ({ schema }) => {
+    if (!schema.properties.practice) return { issues: [] };
+    await new Promise((r) => setTimeout(r, 300)); // модель думает над планом
+    seen.push('plan');
+    return PLAN;
+  });
+  mockStudio.chat.mockResolvedValue('Увольнение без приказа незаконно (ст. 161 ТК РУз).');
+  await legalAi.ask({ question: 'Меня уволили без приказа, что делать?', onStage: (stage, data) => data?.sources && seen.push(data.sources) });
+  expect(seen[0]).not.toBe('plan');
+  expect(seen[0][0]).toEqual({ ref: expect.stringMatching(/^ст\. /), title: expect.any(String) });
+  expect(seen[seen.length - 1]).not.toBe('plan'); // после плана приходит итоговый список
+});
+
 test('сокращение закона раскрывается, и статья попадает в источники', async () => {
   mockStudio.chat.mockResolvedValue('Верните телефон (ст. 13 ЗоЗПП).');
   const { reply, sources } = await legalAi.ask({ question: 'Магазин не возвращает деньги за телефон' });

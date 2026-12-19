@@ -284,11 +284,20 @@ const converseStudio = async ({ brief, instructions, messages, schema, steps, ab
   const question = blocksText(messages[messages.length - 1].content.slice(-1)); // рассказ человека идёт после файлов
   const gist = last.content.length > 4000 ? `${last.content.slice(0, 2500)}\n…\n${question.slice(0, 1500)}` : last.content;
   const before = talk.slice(-4).map((m) => m.content.slice(-600)).join('\n');
+  const cite = (list) => list.map((n) => ({ ref: n.ref, title: n.title }));
+  // По словам человека ищем сразу, не дожидаясь плана: статьи видны на экране, пока модель думает.
+  // Нерусский рассказ ищем после плана, по его запросам на русском.
+  const early = langOf(gist) === 'ru' ? lawBase.searchStory(gist, 4).then((story) => {
+    const live = story.filter((n) => n.active);
+    if (live.length) onStage('search', { found: live.length, sources: cite(live) });
+    return story;
+  }) : null;
+  if (early) early.catch(() => {}); // сбой поиска всплывёт ниже, в общем ожидании
   try {
     const plan = await studio.json({
       system: 'Ты готовишь поиск по законам Узбекистана. Не отвечай на вопрос, только составь план поиска на русском языке. '
-        + 'practice — отрасль, queries — 2–3 запроса по сути словами закона, articles — до 5 нужных статей '
-        + 'строго в виде «ст. 161 ТК», «ст. 735 ГК», category — раздел права.\n'
+        + 'practice — отрасль, queries — 2 запроса по сути словами закона, articles — до 3 статей, в номере которых ты уверен, '
+        + 'строго в виде «ст. 161 ТК», «ст. 735 ГК» (не уверен — пустой список), category — раздел права.\n'
         + 'Человек купил или заказал товар, ремонт, услугу для себя у магазина или предпринимателя — это 20-zashchita-potrebiteley и Закон «О защите прав потребителей», а не поставка.\n'
         + `Отрасли: ${Object.entries(methodBase.PRACTICES).map(([k, v]) => `${k} — ${v}`).join('; ')}`,
       messages: [{ role: 'user', content: `${before ? `Раньше в разговоре:\n${before}\n\n` : ''}${gist}` }],
@@ -299,7 +308,7 @@ const converseStudio = async ({ brief, instructions, messages, schema, steps, ab
     const [, , story, how, core] = await Promise.all([
       searchLaws({ queries: plan.queries }, norms),
       searchLaws({ articles: plan.articles }, guessed),
-      lawBase.searchStory(langOf(gist) === 'ru' ? gist : plan.queries.join('. '), 4),
+      early || lawBase.searchStory(plan.queries.join('. '), 4),
       methodBase.search(plan.practice, `${about || ''} ${plan.queries.join(' ')}`, brief ? 1 : 2),
       methodBase.core(plan.practice),
     ]);
@@ -328,7 +337,7 @@ const converseStudio = async ({ brief, instructions, messages, schema, steps, ab
         ].join('\n\n———\n\n'),
       }],
     };
-    onStage('search', { found: shown.length });
+    onStage('search', { found: shown.length, sources: cite(shown) });
     onStage('write');
     const result = { norms, methods: [methodBase.PRACTICES[plan.practice]], category: plan.category, thread };
     if (!schema) {
