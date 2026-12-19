@@ -384,11 +384,20 @@ const LawyersPageGlass = () => {
   };
 
   const activeSpecs = specializations.filter((s) => s.active);
+  // Выбранная специализация не должна прятаться за краем ряда: при выборе и при загрузке с уже выбранной — подвигаем ряд к ней.
+  const specsRef = useRef(null);
+  const pickedSpecs = (filters.specializations || []).join('|');
+  useEffect(() => {
+    const row = specsRef.current;
+    const el = isMobile && pickedSpecs && row?.querySelector('[aria-pressed="true"]');
+    if (el) row.scrollTo({ left: el.offsetLeft - row.offsetLeft - 16, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [isMobile, pickedSpecs, activeSpecs.length]);
 
-  // Специализации — ряд над списком (макет «Готовые подборы»): главный выбор виден сразу, без панели
+  // Специализации — ряд над списком (макет «Готовые подборы»): главный выбор виден сразу, без панели.
+  // На телефоне — одна строка, которую листают (все специализации, без «Ещё N»): первый юрист остаётся на первом экране.
   const specRow = (
-      <div role="group" aria-label={t('lawyers.specialization')} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 18 }}>
-      {[{ id: '', name: t('lawyers.all') }, ...activeSpecs].filter((sp, i) => allSpecs || i <= 6 || (filters.specializations || []).includes(sp.name)).map((sp) => {
+      <div ref={specsRef} className="lawyer-specs" role="group" aria-label={t('lawyers.specialization')} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 18 }}>
+      {[{ id: '', name: t('lawyers.all') }, ...activeSpecs].filter((sp, i) => isMobile || allSpecs || i <= 6 || (filters.specializations || []).includes(sp.name)).map((sp) => {
         // Мультивыбор: храним ИМЕНА (так хранит/фильтрует бэкенд). «Все» = пустой список.
         const selected = filters.specializations || [];
         const checked = sp.id ? selected.includes(sp.name) : selected.length === 0;
@@ -404,7 +413,7 @@ const LawyersPageGlass = () => {
             type="button"
             onClick={toggle}
             style={{
-              display: 'flex', alignItems: 'center', padding: '0 16px', borderRadius: 'var(--radius)', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap', padding: '0 16px', borderRadius: 'var(--radius)', cursor: 'pointer',
               fontSize: 14, color: checked ? 'var(--text)' : 'var(--text2)', fontWeight: checked ? 500 : 400,
               background: checked ? 'color-mix(in srgb, var(--accent) 13%, transparent)' : 'color-mix(in srgb, var(--surface) 70%, transparent)',
               border: `1px solid ${checked ? 'var(--accent)' : 'var(--sheet-brd, var(--border))'}`, boxShadow: 'inset 0 1px 2px rgba(0,0,0,.06)',
@@ -417,7 +426,7 @@ const LawyersPageGlass = () => {
           </button>
         );
       })}
-      {activeSpecs.length > 6 && (
+      {!isMobile && activeSpecs.length > 6 && (
         <button type="button" className="thread-action" aria-expanded={allSpecs} onClick={() => setAllSpecs((v) => !v)} style={{ margin: 0 }}>
           {allSpecs ? t('lawyers.specsLess') : t('lawyers.specsMore').replace('{n}', activeSpecs.length - 6)}
         </button>
@@ -1072,7 +1081,7 @@ const LawyersPageGlass = () => {
 
 
             {isMobile && filtersButton}
-            <FormControl size="small" sx={{ minWidth: 200 }}>
+            <FormControl size="small" sx={{ minWidth: isMobile ? 0 : 200, flex: isMobile ? 1 : undefined }}>
               <Select
                 inputProps={{ 'aria-label': t('lawyers.sortLabel') }}
                 value={filters.sortBy}
@@ -1083,7 +1092,7 @@ const LawyersPageGlass = () => {
                   return (
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ color: 'var(--accent)', display: 'flex' }}>{o.icon}</span>
-                      <span><span style={{ color: 'var(--text3)' }}>{t('lawyers.sortShort')}:</span> {t('lawyers.' + o.k)}</span>
+                      <span>{!isMobile && <span style={{ color: 'var(--text3)' }}>{t('lawyers.sortShort')}: </span>}{t('lawyers.' + o.k)}</span>
                     </span>
                   );
                 }}
@@ -1444,7 +1453,8 @@ const LawyersPageGlass = () => {
 
       <style>{`
         /* ряд подборов шире телефона: правый край затухает — видно, что его можно листать */
-        @media (max-width: 900px){ .lawyer-presets { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); padding-right: 28px; scrollbar-width: none; } }
+        @media (max-width: 900px){ .lawyer-specs { flex-wrap: nowrap !important; overflow-x: auto; margin-bottom: 12px !important; } .lawyer-specs::-webkit-scrollbar, .lawyer-presets::-webkit-scrollbar { display: none; } }
+        @media (max-width: 900px){ .lawyer-presets, .lawyer-specs { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); padding-right: 28px; scrollbar-width: none; } }
         /* макет «Готовые подборы»: юристы строками — цену и рейтинг сравнивают глазами сверху вниз */
         .lawyers-rows .lawyer-card { background: none !important; border: 0 !important; border-top: 1px solid var(--border) !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important; backdrop-filter: none !important; padding: 20px 4px !important; }
         @media (min-width: 901px){
