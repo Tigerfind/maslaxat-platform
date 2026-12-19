@@ -630,7 +630,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             >
               {m.isExactMatch && (
                 <div style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none', color: '#7A9A6B', marginBottom: 8 }}>
-                  ✦ {t('ai.recommended')}
+                  {t('ai.recommended')}
                 </div>
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
@@ -755,7 +755,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 </div>
               ))}
               <div style={{ background: 'var(--accent)', color: '#FFFFFF', padding: '13px 17px', borderRadius: '12px 12px 4px 12px', fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                {m.text}
+                {m.text.replace('\n\n📎 ', '\n\n')}
               </div>
             </div>
           ) : (
@@ -804,6 +804,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                             key={currentConversationId || 'new'} doneKey={currentConversationId ? `ai-steps:${currentConversationId}:${index}` : undefined}
                             onDraft={lawyerMode ? undefined : (kind) => navigate(`/draft?kind=${kind}`)}
                             onRemind={dossierOf() ? (d) => remind(dossierOf(), d) : undefined}
+                            // в беседе по делу отмеченный шаг уходит в досье событием; сбой отметке в чате не мешает
+                            onStepDone={dossierOf() ? (title) => { clientService.cabinet.stepDone(dossierOf().id, stripMarkdown(title)).catch(() => {}); } : undefined}
                           />;
                         })();
                     })()}

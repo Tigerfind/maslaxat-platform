@@ -28,7 +28,7 @@ const useDone = (key) => {
   })];
 };
 
-export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, onBook, onDraft, onRemind }) {
+export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, onBook, onDraft, onRemind, onStepDone }) {
   const { t: tr } = useTranslation();
   const t = (key, params) => tr(key, params, lang);
   const text = (value) => <MarkdownMessage {...md} text={String(value)} />;
@@ -78,7 +78,7 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
               const rows = FIELDS.map((k, n) => [fields[n], s[k]]).filter(([, v]) => v);
               return (
                 <li key={i} style={{ '--i': i }} className={done.includes(i) ? 'done' : undefined}>
-                  <button type="button" className="ai-num" aria-pressed={done.includes(i)} aria-label={t('ai.stepMark', { n: i + 1 })} title={t('ai.stepMark', { n: i + 1 })} onClick={() => toggle(i)}>{done.includes(i) ? '✓' : i + 1}</button>
+                  <button type="button" className="ai-num" aria-pressed={done.includes(i)} aria-label={t('ai.stepMark', { n: i + 1 })} title={t('ai.stepMark', { n: i + 1 })} onClick={() => { if (!done.includes(i)) onStepDone?.(s.title); toggle(i); }}>{done.includes(i) ? '✓' : i + 1}</button>
                   <div style={rows.length ? { fontWeight: 600 } : undefined}>{text(s.title)}</div>
                   {rows.length > 0 && <dl>{rows.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{text(v)}</dd></React.Fragment>)}</dl>}
                   {onDraft && draftKind(s) && !done.includes(i) && <button type="button" className="ai-pill" onClick={() => onDraft(draftKind(s))}>{t('ai.draftDoc')}</button>}

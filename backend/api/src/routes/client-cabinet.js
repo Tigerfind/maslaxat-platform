@@ -291,6 +291,20 @@ router.delete('/cases/:id/consultations/:consultationId', (req, res, next) => se
 router.put('/cases/:id/documents/:documentId', (req, res, next) => setCaseLink(req, res, next, Document, 'documentId', 'document'));
 router.delete('/cases/:id/documents/:documentId', (req, res, next) => setCaseLink(req, res, next, Document, 'documentId', 'document'));
 
+// Шаг из ответа ИИ, который клиент отметил сделанным: событие дела, юрист видит его в материалах.
+// Повтор того же шага второй записи не даёт; снятая отметка историю не стирает.
+router.post('/cases/:id/steps-done', async (req, res, next) => {
+  try {
+    const title = text(req.body.title, 300);
+    if (!title) return res.status(400).json({ error: 'Не указан шаг' });
+    const clientCase = await ownedCase(req.params.id, req.userId);
+    if (!clientCase) return res.status(404).json({ error: 'Дело не найдено' });
+    const where = { clientCaseId: clientCase.id, eventType: 'ai_step_done', metadata: { title } };
+    const event = (await CaseAuditEvent.findOne({ where })) || await audit(clientCase.id, req.userId, 'ai_step_done', { title });
+    res.status(201).json({ id: event.id });
+  } catch (error) { next(error); }
+});
+
 router.get('/cases/:id/events', async (req, res, next) => {
   try {
     const clientCase = await ownedCase(req.params.id, req.userId);

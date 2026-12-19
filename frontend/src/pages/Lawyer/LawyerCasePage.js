@@ -66,6 +66,17 @@ const LawyerCasePage = () => {
             ))}
           </Section>
 
+          {c.clientDone?.length > 0 && (
+            <Section title={t('matters.clientDone')} note={t('matters.clientDoneNote')}>
+              {c.clientDone.map((d, i) => (
+                <div key={d.id} style={{ ...line, borderTop: i ? '1px solid var(--border)' : 'none' }}>
+                  <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{d.title}</span>
+                  <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: 'var(--text2)' }}>{f.fullDay(d.at)}</span>
+                </div>
+              ))}
+            </Section>
+          )}
+
           {!a.summary && <p style={{ ...text2, padding: '0 4px', marginBottom: 16 }}>{t('matters.caseNoAnalysis')}</p>}
           {a.summary && (
             <>

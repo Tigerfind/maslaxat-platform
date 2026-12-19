@@ -297,7 +297,7 @@ const LawyerConsultationsPage = () => {
 
                   {/* ── Секция: Заметка по делу ── */}
                   <div style={sec}>
-                    <div style={secLabel}>📝 {t('lawyerConsult.noteAdd')}</div>
+                    <div style={secLabel}>{t('lawyerConsult.noteAdd')}</div>
                     {noteFor === c.id ? (
                       <div>
                         <textarea

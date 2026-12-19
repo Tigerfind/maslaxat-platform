@@ -1454,7 +1454,7 @@ const VideoCallPage = () => {
               }}
               title={billingCharged ? t('videoCall.billCharged') : t('videoCall.billPending')}
             >
-              <span style={{ fontSize: 12 }}>{billingCharged ? '✓' : '💳'}</span>
+              {billingCharged && <span style={{ fontSize: 12 }}>✓</span>}
               <Typography sx={{ fontSize: 12, fontWeight: 600, color: billingCharged ? '#8FBF7F' : '#E0C069', letterSpacing: 0 }}>
                 {billingCharged
                   ? t('videoCall.billCharged')

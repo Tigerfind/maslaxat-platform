@@ -33,9 +33,9 @@ const glassCard = {
 
 // Оформление событий ленты активности по типу
 const ACT_META = {
-  consultation: { dot: '⚖', color: 'var(--accent)', bg: 'rgba(184,149,110,0.14)' },
-  document: { dot: '📄', color: '#6A8A9A', bg: 'rgba(106,138,154,0.14)' },
-  review: { dot: '★', color: '#C4A35A', bg: 'rgba(196,163,90,0.16)' },
+  consultation: { color: 'var(--accent)' },
+  document: { color: 'var(--text3)' },
+  review: { color: 'var(--warning)' },
 };
 
 const fmtActDate = (d) => {
@@ -603,7 +603,7 @@ const ProfilePageGlass = () => {
                 if (e.type === 'review' && e.rating) title += ` (${e.rating}★)`;
                 return (
                   <div key={i} style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '14px 0', borderBottom: i < activity.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                    <span style={{ width: 34, height: 34, flexShrink: 0, borderRadius: 10, background: meta.bg, color: meta.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>{meta.dot}</span>
+                    <span aria-hidden="true" style={{ width: 8, height: 8, flexShrink: 0, margin: '0 4px', transform: 'rotate(45deg)', background: meta.color }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 14, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
                       <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{fmtActDate(e.date)}</div>

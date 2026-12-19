@@ -570,6 +570,7 @@ export const clientCabinetService = {
     (await api.get('/client/deadlines', { params, signal: options.signal })).data,
     'deadlines',
   ),
+  stepDone: async (caseId, title) => (await api.post(`/client/cases/${caseId}/steps-done`, { title })).data,
   createDeadline: async (caseId, payload) => (await api.post(`/client/cases/${caseId}/deadlines`, payload)).data,
   updateDeadline: async (caseId, deadlineId, payload) => (await api.patch(`/client/cases/${caseId}/deadlines/${deadlineId}`, payload)).data,
   completeDeadline: async (caseId, deadlineId) => (await api.patch(`/client/cases/${caseId}/deadlines/${deadlineId}/complete`)).data,

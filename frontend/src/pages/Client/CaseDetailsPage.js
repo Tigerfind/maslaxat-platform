@@ -97,7 +97,7 @@ const CaseDetailsPage = () => {
       </div>),
       actions: [...(extra ? [extra] : []), ...(canUnlink ? [{ label: t('cabinet.linkExisting'), onClick: () => openLink(key.slice(0, -1)) }] : [])],
     })),
-    ...timeline.slice(0, shown).map((event) => ({ id: `e-${event.id}`, when: formatDateTime(event.createdAt, language), title: event.title || t(`caseEvents.${event.eventType || event.type}`) })),
+    ...timeline.slice(0, shown).map((event) => ({ id: `e-${event.id}`, when: formatDateTime(event.createdAt, language), title: event.title || t(`caseEvents.${event.eventType || event.type}`), note: event.eventType === 'ai_step_done' ? event.metadata?.title : undefined })),
   ] : [];
 
   return <GlassShell active="/cases" title={item?.title || t('cabinet.caseDetails')} subtitle={item ? t(`caseStatus.${item.status || 'draft'}`) : ''}>

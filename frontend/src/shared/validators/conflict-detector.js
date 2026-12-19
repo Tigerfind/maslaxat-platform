@@ -294,12 +294,12 @@ export const formatConflictMessage = (validationResult) => {
  */
 export const logConflicts = (validationResult) => {
   if (import.meta.env.DEV) {
-    console.group('🔍 Conflict Detection Results');
+    console.group('Conflict Detection Results');
     console.log('Valid:', validationResult.isValid);
     console.log('Can Proceed:', validationResult.canProceed);
 
     if (validationResult.criticalConflicts.length > 0) {
-      console.group('🚨 Critical Conflicts');
+      console.group('Critical Conflicts');
       validationResult.criticalConflicts.forEach((conflict, index) => {
         console.log(`${index + 1}.`, conflict);
       });
@@ -307,7 +307,7 @@ export const logConflicts = (validationResult) => {
     }
 
     if (validationResult.warnings.length > 0) {
-      console.group('⚠️ Warnings');
+      console.group('Warnings');
       validationResult.warnings.forEach((warning, index) => {
         console.log(`${index + 1}.`, warning);
       });

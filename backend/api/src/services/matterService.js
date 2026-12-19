@@ -158,15 +158,16 @@ const sharedMatter = async (user, id) => {
 const sharedCase = async (user, id) => {
   const matter = await sharedMatter(user, id);
   const item = await ClientCase.findByPk(matter.clientCaseId);
-  const [documents, deadlines] = await Promise.all([
+  const [documents, deadlines, done] = await Promise.all([
     Document.findAll({ where: { clientCaseId: item.id, archivedAt: null }, attributes: ['id', 'name', 'type', 'size', 'createdAt'], order: [['createdAt', 'ASC']] }),
     CaseDeadline.findAll({ where: { clientCaseId: item.id }, attributes: ['id', 'title', 'dueAt', 'status', 'priority'], order: [['dueAt', 'ASC']] }),
+    CaseAuditEvent.findAll({ where: { clientCaseId: item.id, eventType: 'ai_step_done' }, attributes: ['id', 'metadata', 'createdAt'], order: [['createdAt', 'ASC']], limit: 50 }),
   ]);
   const first = !(await seenSince(matter));
   await CaseAuditEvent.create({ clientCaseId: item.id, actorUserId: user.id, eventType: 'case_viewed_by_lawyer', metadata: { matterId: matter.id } });
   if (first) await tell(matter.clientId, 'matter_case_seen', 'Юрист открыл материалы вашего дела', matter); // один раз на каждое открытие доступа
   const { status, analysis, doneSteps } = analysisView(item);
-  return { matterId: matter.id, title: item.title, description: item.description, analysisStatus: status, analysis, doneSteps, documents, deadlines };
+  return { matterId: matter.id, title: item.title, description: item.description, analysisStatus: status, analysis, doneSteps, documents, deadlines, clientDone: done.map((e) => ({ id: e.id, title: e.metadata?.title, at: e.createdAt })) };
 };
 const sharedDocument = async (user, id, documentId) => {
   const matter = await sharedMatter(user, id);

@@ -162,3 +162,15 @@ test('досье из беседы с ИИ: дело привязано к св�
   const list = await request(app).get('/api/ai/chat/conversations').set('Authorization', `Bearer ${tokenA}`);
   expect(list.body.find((c) => c.id === talk.id).clientCase).toMatchObject({ id: made.body.id, title: 'Зарплата' });
 });
+
+test('отмеченный шаг из ответа ИИ пишется в досье один раз и только в своё дело', async () => {
+  const own = await ClientCase.create({ clientId: clientA.id, title: 'Steps case', status: 'in_progress' });
+  const send = (token, body) => request(app).post(`/api/client/cases/${own.id}/steps-done`).set('Authorization', `Bearer ${token}`).send(body);
+  const first = await send(tokenA, { title: 'Подайте жалобу в трудовую инспекцию' });
+  expect(first.status).toBe(201);
+  const again = await send(tokenA, { title: 'Подайте жалобу в трудовую инспекцию' });
+  expect(again.body.id).toBe(first.body.id);
+  expect(await CaseAuditEvent.count({ where: { clientCaseId: own.id, eventType: 'ai_step_done' } })).toBe(1);
+  expect((await send(tokenA, {})).status).toBe(400);
+  expect((await send(tokenB, { title: 'Чужой шаг' })).status).toBe(404);
+});

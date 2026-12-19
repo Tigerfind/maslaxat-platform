@@ -814,7 +814,6 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null, probl
             {/* Мягкое предупреждение: выбрана область, которую юрист не ведёт */}
             {lawyerCatIds.length > 0 && formData.problems.some((p) => p.categories.some((cid) => !covers(cid))) && (
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 16, padding: '10px 12px', borderRadius: 11, background: 'rgba(196,163,90,0.12)', border: '1px solid rgba(196,163,90,0.3)' }}>
-                <span style={{ fontSize: 15, lineHeight: 1.3 }}>⚠️</span>
                 <span style={{ fontSize: 12.5, color: 'var(--text2)', lineHeight: 1.45 }}>{t('booking.categoryMismatch')}</span>
               </div>
             )}
