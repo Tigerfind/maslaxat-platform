@@ -1140,7 +1140,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-files button:hover{color:var(--error)}
 .ai-composer.dropping{outline:2px dashed var(--accent);outline-offset:-6px}
 .ai-drop{margin:0 0 10px;font-size:13px;color:var(--accent-dark)}
-.ai-clarify{margin-top:14px;padding-bottom:4px;animation:aiIn .4s ease both}
+.ai-clarify{margin-top:14px;padding-bottom:4px;color:var(--text);animation:aiIn .4s ease both}
 .ai-clarify .ai-num{cursor:default}
 .ai-clarify label{display:grid;gap:8px}
 .ai-clarify label>b{font-weight:600}

@@ -178,10 +178,10 @@ test('API бронирования требует consent и сохраняет 
 test.describe('mobile', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('нижняя навигация доступна и открывает моих юристов', async ({ page }) => {
+  test('мои юристы открываются вкладкой внутри каталога', async ({ page }) => {
     await login(page, 'client');
-    await expect(page.getByRole('button', { name: 'Мои юристы' })).toBeVisible();
-    await page.getByRole('button', { name: 'Мои юристы' }).click();
+    await page.goto('/lawyers');
+    await page.getByRole('tab', { name: 'Мои юристы' }).click();
     await expect(page).toHaveURL(/\/my-lawyers$/);
     await expect(page.getByText('E2E Lawyer').first()).toBeVisible();
   });

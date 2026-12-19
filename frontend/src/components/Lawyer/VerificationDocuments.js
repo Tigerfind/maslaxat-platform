@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
-import { VerifiedOutlined } from '@mui/icons-material';
-import { UploadFileOutlined, DeleteOutline, DescriptionOutlined, VisibilityOutlined } from '../UI/iconSet';
+import { UploadFileOutlined, DeleteOutline, DescriptionOutlined, VisibilityOutlined, VerifiedOutlined } from '../UI/iconSet';
 import { toast } from 'react-toastify';
 import lawyerService from '../../services/lawyerService';
 import { useTranslation } from '../../i18n';

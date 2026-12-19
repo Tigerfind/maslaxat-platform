@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material';
-import {
-  StarOutlineRounded,
-} from '@mui/icons-material';
+import { StarOutlineRounded } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import lawyerService from '../../services/lawyerService';
 import MonthBars from '../../components/UI/MonthBars';

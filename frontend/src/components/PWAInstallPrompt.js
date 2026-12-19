@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { IosShareOutlined } from '@mui/icons-material';
-import { CloseOutlined, DownloadOutlined } from './UI/iconSet';
+import { CloseOutlined, DownloadOutlined, IosShareOutlined } from './UI/iconSet';
 import { useTranslation } from '../i18n';
 import {
   dismissInstallPrompt,

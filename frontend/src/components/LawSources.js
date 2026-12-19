@@ -1,5 +1,5 @@
 import React from 'react';
-import { ExpandMoreOutlined, OpenInNewOutlined } from '@mui/icons-material';
+import { ExpandMoreOutlined, OpenInNewOutlined } from './UI/iconSet';
 import { useTranslation } from '../i18n';
 import { lawNumber } from './MarkdownMessage';
 

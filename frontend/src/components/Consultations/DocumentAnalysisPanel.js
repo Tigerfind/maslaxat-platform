@@ -3,7 +3,7 @@ import {
   Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogTitle, Divider, List, ListItem, ListItemText, Stack, Typography,
 } from '@mui/material';
-import { AutoAwesomeOutlined } from '@mui/icons-material';
+import { AutoAwesomeOutlined } from '../UI/iconSet';
 import { useTranslation } from '../../i18n';
 import { consultationDialogPaperSx, localeForLanguage } from '../../utils/consultationLocale';
 

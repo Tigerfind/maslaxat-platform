@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, Typography, TextField, Button, Container, Alert } from '@mui/material';
-import { CheckCircle } from '@mui/icons-material';
+import { CheckCircle } from '../../components/UI/iconSet';
 import { tokenColors as axelionColors } from '../../theme/tokenColors';
 import useCabinetLook from '../../hooks/useCabinetLook';
 import api from '../../services/api';

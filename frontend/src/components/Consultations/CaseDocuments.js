@@ -3,8 +3,7 @@ import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, Box, Typography,
   List, ListItem, ListItemText, IconButton, CircularProgress, Chip, Alert,
 } from '@mui/material';
-import { AutoAwesomeOutlined } from '@mui/icons-material';
-import { UploadFileOutlined, DownloadOutlined, DeleteOutline, DescriptionOutlined, FolderOpenOutlined, VisibilityOutlined } from '../UI/iconSet';
+import { UploadFileOutlined, DownloadOutlined, DeleteOutline, DescriptionOutlined, FolderOpenOutlined, VisibilityOutlined, AutoAwesomeOutlined } from '../UI/iconSet';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';

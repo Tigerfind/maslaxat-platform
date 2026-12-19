@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogTitle, DialogContent, IconButton, Box, Typography, CircularProgress, Button } from '@mui/material';
-import { InsertDriveFileOutlined } from '@mui/icons-material';
-import { CloseOutlined, DownloadOutlined } from './iconSet';
+import { CloseOutlined, DownloadOutlined, InsertDriveFileOutlined } from './iconSet';
 import { useTranslation } from '../../i18n';
 import { consultationDialogPaperSx } from '../../utils/consultationLocale';
 import { getPreviewKind } from '../../utils/documentFiles';

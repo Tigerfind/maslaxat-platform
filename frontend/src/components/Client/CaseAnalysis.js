@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from 'react-query';
-import { PersonSearchOutlined } from '@mui/icons-material';
-import { ForumOutlined } from '../UI/iconSet';
+import { ForumOutlined, PersonSearchOutlined } from '../UI/iconSet';
 import { toast } from 'react-toastify';
 import AILimitUpsell from '../AILimitUpsell';
 import BookingModal from '../BookingModal';

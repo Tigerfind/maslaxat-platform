@@ -13,8 +13,7 @@ import {
   AccordionSummary,
   AccordionDetails,
 } from '@mui/material';
-import { HelpOutline, ExpandMore, Phone } from '@mui/icons-material';
-import { Close, Email } from './iconSet';
+import { Close, Email, HelpOutline, ExpandMore, Phone } from './iconSet';
 import { toast } from 'react-toastify';
 import { axelionColors } from '../../theme/axelionTheme';
 import api from '../../services/api';

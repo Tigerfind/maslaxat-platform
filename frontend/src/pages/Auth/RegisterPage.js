@@ -6,8 +6,7 @@ import {
   Container, Box, Typography, TextField, Button, Alert, CircularProgress,
   InputAdornment, IconButton, Card, Checkbox,
 } from '@mui/material';
-import { VisibilityOff, Lock, ArrowForward } from '@mui/icons-material';
-import { Visibility, Person, Email, ArrowBack } from '../../components/UI/iconSet';
+import { Visibility, Person, Email, ArrowBack, VisibilityOff, Lock, ArrowForward } from '../../components/UI/iconSet';
 import { motion, AnimatePresence } from 'framer-motion';
 import { loginSuccess } from '../../store/slices/authSlice';
 import SocialLogin from '../../components/Auth/SocialLogin';

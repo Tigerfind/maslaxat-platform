@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight } from '@mui/icons-material';
+import { ChevronLeft, ChevronRight } from './iconSet';
 import { localeForLanguage } from '../../utils/consultationLocale';
 import { useTranslation } from '../../i18n';
 

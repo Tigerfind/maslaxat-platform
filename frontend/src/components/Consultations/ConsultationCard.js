@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Tooltip } from '@mui/material';
-import { ArchiveOutlined, EventAvailableOutlined, EventRepeatOutlined, PaymentOutlined, ReplayOutlined, UnarchiveOutlined } from '@mui/icons-material';
-import { AccessTimeRounded, CalendarMonthOutlined, ChatBubbleOutline, FolderOpenOutlined, MicNoneOutlined, StarRounded, VideocamOutlined } from '../UI/iconSet';
+import { AccessTimeRounded, CalendarMonthOutlined, ChatBubbleOutline, FolderOpenOutlined, MicNoneOutlined, StarRounded, VideocamOutlined, ArchiveOutlined, EventAvailableOutlined, EventRepeatOutlined, PaymentOutlined, ReplayOutlined, UnarchiveOutlined } from '../UI/iconSet';
 import { useTranslation } from '../../i18n';
 import { resolvePublicAssetUrl } from '../../services/clientService';
 import ConsultationTimeline from './ConsultationTimeline';

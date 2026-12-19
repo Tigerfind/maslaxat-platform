@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { HeadsetMicOutlined, OpenInNew, SchoolOutlined, TranslateOutlined, VerifiedOutlined, WorkOutline, WorkspacePremiumOutlined } from '@mui/icons-material';
-import { AccessTimeOutlined, CalendarMonthOutlined, ChatBubbleOutline, CheckCircleOutline, Favorite, FavoriteBorder, LocationOnOutlined, VideocamOutlined } from '../../components/UI/iconSet';
+import { AccessTimeOutlined, CalendarMonthOutlined, ChatBubbleOutline, CheckCircleOutline, Favorite, FavoriteBorder, LocationOnOutlined, VideocamOutlined, HeadsetMicOutlined, OpenInNew, SchoolOutlined, TranslateOutlined, VerifiedOutlined, WorkOutline, WorkspacePremiumOutlined } from '../../components/UI/iconSet';
 import { CircularProgress, Rating } from '@mui/material';
 import clientService, { resolvePublicAssetUrl } from '../../services/clientService';
 import GlassShell from '../../components/GlassKit/GlassShell';

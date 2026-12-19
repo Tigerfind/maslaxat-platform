@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@mui/material';
-import { ShieldOutlined, CheckCircle } from '@mui/icons-material';
-import { ContentCopyOutlined, CloseOutlined } from '../UI/iconSet';
+import { ContentCopyOutlined, CloseOutlined, ShieldOutlined, CheckCircle } from '../UI/iconSet';
 import { toast } from 'react-toastify';
 import { useDispatch } from 'react-redux';
 import api from '../../services/api';

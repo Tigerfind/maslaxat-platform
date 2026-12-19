@@ -15,8 +15,7 @@ import {
   useMediaQuery,
   Tooltip,
 } from '@mui/material';
-import { WorkspacePremiumOutlined } from '@mui/icons-material';
-import { SearchOutlined, Close, StarRounded, FavoriteBorderOutlined, FavoriteRounded, TuneOutlined, CheckRounded, CloseRounded, CardGiftcardOutlined, ArrowUpwardRounded, ArrowDownwardRounded, AccessTimeRounded, VideocamRounded, CallRounded, ForumRounded } from '../../components/UI/iconSet';
+import { SearchOutlined, Close, StarRounded, FavoriteBorderOutlined, FavoriteRounded, TuneOutlined, CheckRounded, CloseRounded, CardGiftcardOutlined, ArrowUpwardRounded, ArrowDownwardRounded, AccessTimeRounded, VideocamRounded, CallRounded, ForumRounded, WorkspacePremiumOutlined } from '../../components/UI/iconSet';
 import clientService from '../../services/clientService';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';

@@ -14,8 +14,7 @@ import {
   DialogActions,
   Button,
 } from '@mui/material';
-import { AutoAwesomeOutlined, LightbulbOutlined } from '@mui/icons-material';
-import { CloudUploadOutlined, DescriptionOutlined, DownloadOutlined, DeleteOutlined, CloseOutlined, EditNote, GavelOutlined, WarningAmberOutlined, VisibilityOutlined, FolderOutlined } from '../../components/UI/iconSet';
+import { CloudUploadOutlined, DescriptionOutlined, DownloadOutlined, DeleteOutlined, CloseOutlined, EditNote, GavelOutlined, WarningAmberOutlined, VisibilityOutlined, FolderOutlined, AutoAwesomeOutlined, LightbulbOutlined } from '../../components/UI/iconSet';
 import clientService from '../../services/clientService';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import { useTranslation } from '../../i18n';
