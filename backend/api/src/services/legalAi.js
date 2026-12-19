@@ -253,7 +253,7 @@ const blocksText = (content) => (typeof content === 'string' ? content : content
  * Studio: вместо свободного вызова инструментов один короткий план, поиск кодом и один ответ.
  * Так запрос остаётся в пределах, которые модель успевает прочитать, и другие продукты на той же машине не ждут.
  */
-const converseStudio = async ({ brief, instructions, messages, schema, steps, about, priority = 'inline', maxTokens = 900 }) => {
+const converseStudio = async ({ brief, instructions, messages, schema, steps, about, priority = 'inline', maxTokens = 900, onStage = () => {} }) => {
   const norms = new Map();
   const talk = messages.map((m) => ({ role: m.role, content: blocksText(m.content) }));
   const last = talk.pop();
@@ -303,6 +303,8 @@ const converseStudio = async ({ brief, instructions, messages, schema, steps, ab
         ].join('\n\n———\n\n'),
       }],
     };
+    onStage('search', { found: shown.length });
+    onStage('write');
     const result = { norms, methods: [methodBase.PRACTICES[plan.practice]], category: plan.category, thread };
     if (!schema) {
       // «ст. 13 ЗоЗПП» человек не поймёт, и статья по сокращению не найдётся
@@ -330,8 +332,8 @@ const converseStudio = async ({ brief, instructions, messages, schema, steps, ab
 };
 
 /** Диалог до готового ответа → { text | data, norms, methods }. */
-const converse = async ({ forStudio, ...params }) => {
-  if (studio.aiReady()) return converseStudio({ ...forStudio, messages: params.messages });
+const converse = async ({ forStudio, onStage, ...params }) => {
+  if (studio.aiReady()) return converseStudio({ ...forStudio, messages: params.messages, onStage });
   const norms = new Map();
   const methods = new Set();
   const messages = [...params.messages];
@@ -530,13 +532,14 @@ const sourcesOf = ({ cited, missing }) => [...cited.values()]
 const cutNote = ({ truncated = [] }) => (truncated.length
   ? `Важно: ${truncated.map((n) => `«${n}»`).join(', ')} — длинный файл, я прочитал только его начало.\n\n` : '');
 
-/** Ответ в чате. history — [{ role, content }] прошлых реплик, caseBlocks — материалы дела. */
-const ask = async ({ question, history = [], files = [], caseBlocks = [] }) => {
+/** Ответ в чате. history — [{ role, content }] прошлых реплик, caseBlocks — материалы дела, onStage(этап, данные) — ход работы для экрана. */
+const ask = async ({ question, history = [], files = [], caseBlocks = [], onStage = () => {} }) => {
   const context = caseBlocks.length
     ? [{ role: 'user', content: caseBlocks }, { role: 'assistant', content: 'Материалы дела прочитал.' }] : [];
   const attached = await filesToBlocks(files);
   const { text, norms, thread, unproven, category: planned } = await converse({
     forStudio: { brief: true, instructions: STUDIO_ANSWER },
+    onStage,
     system: `${rules(await methodBase.core('golden-brain'))}\n\n${ANSWER_FORMAT}`,
     cache_control: { type: 'ephemeral' },
     output_config: { effort: 'medium' },
@@ -544,11 +547,13 @@ const ask = async ({ question, history = [], files = [], caseBlocks = [] }) => {
   });
   const category = planned || (text.match(/\[КАТЕГОРИЯ:\s*(.+?)\]/) || [])[1];
   let reply = text.replace(/\[КАТЕГОРИЯ:\s*.+?\]/g, '').trim();
+  onStage('check');
   const refs = await citedNorms(reply, norms);
   for (const i of await findFixes(reply, refs.cited, thread)) reply = reply.replace(i.claim, () => i.fix);
   if (thread) {
     if (unproven.length) reply += `\n\n«${unproven.join('», «')}» в статьях не подтвердилось: уточните у юриста.`;
     // Перевод не удался — отдаём проверенный русский ответ, а не ошибку
+    if (langOf(question) !== 'ru') onStage('translate');
     reply = await translate(reply, langOf(question)).catch((err) => { logger.warn('Translation skipped', { message: err.message }); return reply; });
   }
   return {

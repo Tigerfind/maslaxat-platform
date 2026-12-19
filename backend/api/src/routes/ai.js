@@ -6,6 +6,7 @@ const { authenticate } = require('../middleware/auth');
 const { AIConversation, AIMessage, ClientCase } = require('../models');
 const { checkAIRateLimit } = require('../middleware/aiLimit');
 const legalAi = require('../services/legalAi');
+const logger = require('../config/logger');
 const lawBase = require('../services/lawBase');
 const { caseBlocks } = require('../services/caseAnalysisService');
 const { decodeUploadFilename } = require('../utils/uploadFilename');
@@ -37,11 +38,22 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       try { fs.unlinkSync(att.path); } catch (e) { /* ignore */ }
     }
   };
+  // Поток этапов (Accept: application/x-ndjson): строка на этап, последней — итог со своим статусом.
+  // HTTP к этому моменту уже 200, поэтому слот лимита при неуспехе возвращаем сами.
+  const live = /application\/x-ndjson/.test(req.headers.accept || '');
+  const line = (data) => res.write(`${JSON.stringify(data)}\n`);
+  if (live) res.status(200).set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
+  const send = (status, body) => {
+    if (!live) return res.status(status).json(body);
+    if (status >= 400 && req.refundAI) req.refundAI();
+    line({ done: true, status, body });
+    return res.end();
+  };
   try {
     const { message, conversationId } = req.body;
     if (!message || !message.trim()) {
       // файлы почистит finally
-      return res.status(400).json({ error: 'Сообщение не может быть пустым' });
+      return send(400, { error: 'Сообщение не может быть пустым' });
     }
 
     // Find or create conversation
@@ -50,13 +62,15 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       conversation = await AIConversation.findByPk(conversationId);
       // БЕЗОПАСНОСТЬ: нельзя писать в чужой диалог (IDOR)
       if (conversation && conversation.userId !== req.userId) {
-        return res.status(403).json({ error: 'Нет доступа к этому диалогу' });
+        return send(403, { error: 'Нет доступа к этому диалогу' });
       }
     }
 
     const attachments = uploaded.map((f) => ({ path: f.path, name: decodeUploadFilename(f.originalname) }));
     const legalCase = conversation && await ClientCase.findOne({ where: { conversationId: conversation.id, clientId: req.userId } });
+    if (live) line({ stage: 'read' }); // первый байт сразу: шлюз не рвёт долгий ответ
     const aiResponse = await legalAi.ask({
+      onStage: (stage, data) => { if (live) line({ stage, ...data }); },
       question: message,
       history: conversation ? await historyOf(conversation.id) : [],
       files: attachments,
@@ -91,17 +105,21 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
 
     // Free-лимит уже захвачен в checkAIRateLimit (reserve). Успешный ответ (2xx)
     // слот потрачивает; возврат на неуспехе делает res.on('finish') в гейте.
-    res.json({
+    send(200, {
       message: aiResponse.reply,
       category: aiResponse.category,
       conversationId: conversation.id,
       sources: aiResponse.sources,
     });
   } catch (err) {
-    if (!(err instanceof legalAi.AiUnavailableError)) return next(err);
+    if (!(err instanceof legalAi.AiUnavailableError)) {
+      if (!live) return next(err);
+      logger.error('AI chat failed mid-stream', { message: err.message });
+      return send(500, { error: 'Не удалось получить ответ. Попробуйте ещё раз.' });
+    }
     // ИИ нет (ключ, баланс, сбой), но база законов работает: отдаём ближайшие статьи вместо пустой ошибки.
     const sources = await lawBase.searchStory(req.body.message).catch(() => []);
-    res.status(err.status).json({ error: err.message, code: err.code, sources });
+    send(err.status, { error: err.message, code: err.code, sources });
   } finally {
     cleanupFiles(); // файлы удаляются на ЛЮБОМ исходе (успех/ошибка)
   }

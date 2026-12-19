@@ -60,7 +60,9 @@ test('сокращение закона раскрывается, и стать�
 
 test('узбекский ответ: ссылки переживают перевод', async () => {
   mockStudio.chat.mockResolvedValueOnce('Увольнение незаконно (ст. 161 ТК РУз).').mockResolvedValueOnce("Ishdan bo'shatish noqonuniy ([[1]]).");
-  expect((await legalAi.ask({ question: "Meni ishdan haydashdi, nima qilaman?" })).reply).toBe("Ishdan bo'shatish noqonuniy (ст. 161 ТК РУз).");
+  const stages = [];
+  expect((await legalAi.ask({ question: "Meni ishdan haydashdi, nima qilaman?", onStage: (stage) => stages.push(stage) })).reply).toBe("Ishdan bo'shatish noqonuniy (ст. 161 ТК РУз).");
+  expect(stages).toEqual(['search', 'write', 'check', 'translate']);
 });
 
 test('черновик → правка человека → файл Word в документах; чужое дело — 404', async () => {
