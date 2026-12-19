@@ -951,7 +951,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           );
         })()}
 
-        {isLoading && <Thinking stage={stage?.stage} found={stage?.found} log={stage?.log} files={messages[messages.length - 1]?.files?.length > 0} />}
+        {isLoading && <Thinking stage={stage?.stage} found={stage?.found} sources={stage?.sources} log={stage?.log} files={messages[messages.length - 1]?.files?.length > 0} />}
 
         <div ref={messagesEndRef} />
       </div>
@@ -1142,6 +1142,12 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-trace-steps>li::before{content:'';flex:none;width:7px;height:7px;align-self:center;transform:rotate(45deg);border:1px solid var(--border-strong)}
 .ai-trace-steps>li.done{color:var(--text2)}.ai-trace-steps>li.done::before{background:var(--accent);border-color:var(--accent)}
 .ai-trace-steps>li.now{color:var(--text);font-weight:600}.ai-trace-steps>li.now::before{border-color:var(--accent);animation:aiBeat 1.2s ease-in-out infinite}
+.ai-trace-steps>li:has(.ai-found){flex-wrap:wrap}
+.ai-found{flex:0 0 100%;list-style:none;margin:2px 0 4px;padding:0 0 0 17px;display:grid;gap:3px;font-size:13px;font-weight:400;color:var(--text2)}
+.ai-found li{animation:aiIn .35s ease both;overflow-wrap:anywhere}.ai-found b{font-weight:600;color:var(--text)}
+.ai-found-more{display:none;color:var(--text3)}
+@media(max-width:600px){.ai-found li:nth-child(n+5):not(.ai-found-more){display:none}.ai-found-more{display:block}}
+@media(prefers-reduced-motion:reduce){.ai-found li{animation:none}}
 .ai-trace-steps time{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--text3);font-weight:400}
 @keyframes aiBeat{50%{background:var(--accent);transform:rotate(45deg) scale(1.35)}}
 .ai-trace{margin:0 0 12px;max-width:340px;font-size:12.5px;color:var(--text3)}

@@ -20,7 +20,7 @@ export const stageTimes = (log = [], end) => {
 };
 
 /** Список этапов: пройденный — с галочкой и временем, текущий — с ромбом, остальные приглушены. */
-function Steps({ times, at, found, all }) {
+function Steps({ times, at, found, all, sources }) {
   const { t } = useTranslation();
   const labels = t('ai.steps');
   return (
@@ -29,6 +29,13 @@ function Steps({ times, at, found, all }) {
         <li key={k} className={at < 0 ? undefined : i < at ? 'done' : i === at ? 'now' : undefined}>
           <span>{labels[i]}{k === 'search' && found > 0 && ` · ${t('ai.foundLaws', { n: found })}`}</span>
           {i < at && time?.sec != null && <time>{clock(time.sec)}</time>}
+          {/* что именно нашёл — текстом (в потоке нет id статьи); на телефоне четыре строки и «ещё N» */}
+          {k === 'search' && sources?.length > 0 && (
+            <ul className="ai-found">
+              {sources.map((s, n) => <li key={s.ref + n} style={{ animationDelay: `${n * 0.12}s` }}>{s.title ? <><b>{s.ref}</b> — {s.title}</> : s.ref}</li>)}
+              {sources.length > 4 && <li className="ai-found-more">{t('ai.foundMore', { n: sources.length - 4 })}</li>}
+            </ul>
+          )}
         </li>
       ))}
     </ol>
@@ -39,7 +46,7 @@ function Steps({ times, at, found, all }) {
  * Пока ИИ работает: что уже сделано, что идёт сейчас и что дальше — чтобы ожидание не выглядело зависанием.
  * stage и log приходят с сервера (utils/aiStream); пока сервер этапы не сообщает, шаги показаны без «текущего».
  */
-export default function Thinking({ stage, found, files, log }) {
+export default function Thinking({ stage, found, files, log, sources }) {
   const { t } = useTranslation();
   const [sec, setSec] = useState(0);
   useEffect(() => { const id = setInterval(() => setSec((s) => s + 1), 1000); return () => clearInterval(id); }, []);
@@ -48,7 +55,7 @@ export default function Thinking({ stage, found, files, log }) {
       <span className="ai-knot" aria-hidden="true"><Logo markOnly height={24} /></span>
       <div>
         <p><b role="status">{t('ai.working')}</b><time aria-hidden="true">{clock(sec)}</time></p>
-        <Steps all times={stageTimes(log, Date.now())} at={indexOf(stage)} found={found} />
+        <Steps all times={stageTimes(log, Date.now())} at={indexOf(stage)} found={found} sources={sources} />
         <small>{sec >= 60 ? t('ai.longer') : t(files ? 'ai.usualFiles' : 'ai.usual')}</small>
       </div>
     </div>

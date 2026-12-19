@@ -8,7 +8,9 @@ export const lastStage = (text) => {
   const stages = linesOf(text).filter((x) => x.stage);
   if (!stages.length) return null;
   const found = stages.filter((x) => x.found != null).pop()?.found;
-  return found == null ? stages[stages.length - 1] : { ...stages[stages.length - 1], found };
+  // список найденных статей живёт так же: последний непустой, пустая строка этапа его не стирает
+  const sources = stages.filter((x) => Array.isArray(x.sources) && x.sources.length).pop()?.sources;
+  return { ...stages[stages.length - 1], ...(found != null && { found }), ...(sources && { sources }) };
 };
 
 // Черновик ответа: порции {delta} подряд; {reset} — модель начала ответ заново, накопленное стираем.

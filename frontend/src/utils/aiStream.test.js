@@ -30,3 +30,9 @@ it('копит черновик из порций и стирает его, ко
   expect(draftOf('{"stage":"write"}\n')).toBe('');
   expect(lastStage(s).stage).toBe('check');
 });
+
+it('держит последний непустой список найденных статей', () => {
+  const s = '{"stage":"search","found":1,"sources":[{"ref":"ст. 1"}]}\n{"stage":"search"}\n{"stage":"search","found":2,"sources":[{"ref":"ст. 2"},{"ref":"ст. 3","title":"Сроки"}]}\n{"stage":"write"}\n';
+  expect(lastStage(s)).toEqual({ stage: 'write', found: 2, sources: [{ ref: 'ст. 2' }, { ref: 'ст. 3', title: 'Сроки' }] });
+  expect(lastStage('{"stage":"search","found":1,"sources":[{"ref":"ст. 1"}]}\n{"stage":"search"}\n').sources).toEqual([{ ref: 'ст. 1' }]);
+});
