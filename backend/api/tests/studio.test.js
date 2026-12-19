@@ -69,7 +69,7 @@ test('новая манера ответа включается переменн
   const on = await asked();
   delete process.env.AI_ANSWER_VOICE;
   expect(on.messages.pop().content).toContain('**Радар:**');
-  expect(on.maxTokens).toBe(1300);
+  expect(on.maxTokens).toBe(2000);
 });
 
 test('язык вопроса: узбекский русскими буквами узнаётся, русский — нет', () => {

@@ -240,7 +240,7 @@ const translate = async (text, lang) => {
   const viaClaude = key && !/CHANGE_ME/.test(key)
     ? await create({ ...request, max_tokens: 4000 }).then(textOf).catch((err) => { logger.warn('Claude translation failed, using Studio', { message: err.message }); return ''; })
     : '';
-  const done = viaClaude || await studio.chat({ ...request, maxTokens: 1500 });
+  const done = viaClaude || await studio.chat({ ...request, maxTokens: 2300 });
   if (kept.some((_, i) => !done.includes(`[[${i + 1}]]`))) logger.warn('Translation lost a reference', { lang });
   return done.replace(/\[\[(\d+)\]\]/g, (_, i) => kept[i - 1] || '');
 };
@@ -562,7 +562,7 @@ const ask = async ({ question, history = [], files = [], caseBlocks = [], onStag
     ? [{ role: 'user', content: caseBlocks }, { role: 'assistant', content: 'Материалы дела прочитал.' }] : [];
   const attached = await filesToBlocks(files);
   const { text, norms, thread, unproven, category: planned } = await converse({
-    forStudio: { brief: true, instructions: (voiceOn() ? VOICE : STUDIO_ANSWER) + (caseBlocks.length ? ` ${ASK_DOCS}` : ''), ...(voiceOn() ? { maxTokens: 1300 } : {}) },
+    forStudio: { brief: true, instructions: (voiceOn() ? VOICE : STUDIO_ANSWER) + (caseBlocks.length ? ` ${ASK_DOCS}` : ''), ...(voiceOn() ? { maxTokens: 2000 } : {}) },
     onStage,
     system: `${rules(await methodBase.core('golden-brain'))}\n\n${voiceOn() ? ANSWER_FORMAT.replace(/^Формат:.*$/m, VOICE) : ANSWER_FORMAT}${caseBlocks.length ? `\n${ASK_DOCS}` : ''}`,
     cache_control: { type: 'ephemeral' },
