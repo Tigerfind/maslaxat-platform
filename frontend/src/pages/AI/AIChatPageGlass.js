@@ -935,7 +935,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 
         {/* короткий режим: черновик растёт тем же листом — вывод первым, риски и шаги следом; до сверки он помечен */}
         {isLoading && stage?.draft && (() => {
-          const shaped = shapeAnswer(stage.draft, []);
+          // порция может оборваться посреди слова («ГК Р») — недописанное слово придерживаем до следующей порции
+          const shaped = shapeAnswer(stage.draft.replace(/[\p{L}\p{N}]+$/u, ''), []);
           const blocks = blocksOf(shaped);
           return (
             <div className="ai-msg ai-draft" aria-live="off" style={{ alignSelf: 'flex-start', maxWidth: '82%', display: 'flex', gap: 10 }}>
@@ -1249,6 +1250,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.ai-pins{top:-14px;margin:-14px -10px 0;padding:6px 10px}.ai-thinking{max-width:100%}}
 @media(prefers-reduced-motion:reduce){.ai-clarify,.ai-trace-steps>li,.ai-trace-steps>li.now::before,.ai-files li,.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-alldone,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
+/* пока написан один вывод — ромб в конце строки: текст ещё идёт */
+.ai-draft .ai-verdict:only-child::after{content:'';display:inline-block;width:7px;height:7px;margin-left:6px;background:var(--accent);transform:rotate(45deg);animation:pulse 1s infinite}@media(prefers-reduced-motion:reduce){.ai-draft .ai-verdict:only-child::after{animation:none}}
 .ai-draft-note{margin:14px 0 0;font-size:12.5px;color:var(--text3)}.ai-draft button{pointer-events:none}
 .ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}.ai-pill,.ai-act,.ai-rate button{min-height:44px}}`}</style>
     </GlassShell>
