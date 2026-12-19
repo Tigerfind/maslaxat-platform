@@ -2,7 +2,14 @@
 // Сервер, который отвечает по-старому одним JSON, тоже годится: этапов просто не будет.
 export const linesOf = (text) => String(text || '').split('\n').map((line) => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean);
 
-export const lastStage = (text) => linesOf(text).filter((x) => x.stage).pop() || null;
+// Число найденных статей приходит строкой {stage:'search', found}, а следом в той же порции уже идёт {stage:'write'}:
+// берём последний этап и последнее названное found, иначе число терялось.
+export const lastStage = (text) => {
+  const stages = linesOf(text).filter((x) => x.stage);
+  if (!stages.length) return null;
+  const found = stages.filter((x) => x.found != null).pop()?.found;
+  return found == null ? stages[stages.length - 1] : { ...stages[stages.length - 1], found };
+};
 
 export const resultOf = (data) => {
   if (typeof data !== 'string') return data;

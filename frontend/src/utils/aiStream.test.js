@@ -18,3 +18,8 @@ test('ошибка в потоке похожа на отказ сервера, 
   }
   expect(() => resultOf('{"stage":"write"}\n')).toThrow();
 });
+
+test('число найденных статей не теряется, когда следом в той же порции пришёл следующий этап', () => {
+  const stream = [{ stage: 'read' }, { stage: 'search' }, { stage: 'search', found: 5 }, { stage: 'write' }].map((x) => JSON.stringify(x)).join('\n');
+  expect(lastStage(stream)).toEqual({ stage: 'write', found: 5 });
+});

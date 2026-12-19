@@ -22,6 +22,7 @@ const NUMBER = /^\s*\d+[.)]\s+/;
 const EXAMPLE = /^(?:Например|Masalan|Масалан|For example)(?=[\s,:])/i;
 // «**Факты, которые могли бы изменить вывод:**» + список: своя ячейка, заголовок оставляем как написала модель
 const CHANGES = new RegExp(`измен|o${AP}zgar|ўзгар|chang`, 'i');
+const INLINE_HEAD = /^\*{0,2}([^*\n:]{5,60}):\*{0,2}\s+(\S[\s\S]*)$/;
 const UNVERIFIED = /по общей практике,?\s*проверьте:\s*([^\n]+)/i;
 
 const riskOf = (line) => {
@@ -90,6 +91,9 @@ export const parseElexText = (raw) => {
     blocks.verdict = first.replace(/^\*\*([^*]+)\*\*$/, '$1');
     paragraphs = paragraphs.slice(1);
   }
+  // то же «что изменит вывод», но абзацем без списка: «**Факты, которые…:** текст»
+  const inline = changes ? -1 : paragraphs.findIndex((p) => { const m = p.match(INLINE_HEAD); return m && CHANGES.test(m[1]); });
+  if (inline >= 0) { const m = paragraphs[inline].match(INLINE_HEAD); changes = { title: m[1].trim(), items: [m[2].trim()] }; paragraphs.splice(inline, 1); }
   const example = paragraphs.findIndex((p) => EXAMPLE.test(p));
   if (example >= 0) { blocks.example = paragraphs[example]; paragraphs.splice(example, 1); }
   if (risks.length) blocks.risks = risks;
