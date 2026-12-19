@@ -32,23 +32,26 @@ import LanguageSwitcher from '../LanguageSwitcher';
 import NotificationCenter from '../UI/NotificationCenter';
 import MobileBottomNav from '../UI/MobileBottomNav';
 import CommandBar from '../UI/CommandBar';
+import clientService from '../../services/clientService';
+import { readStage, markStage, stageOf } from '../../utils/clientStage';
 import SupportFAB from '../UI/SupportFAB';
 import Logo from '../Brand/Logo';
 import RunningTimer from '../Matters/RunningTimer';
 
 /** Nav config per role. key = route, matched against location for active state. */
 export const NAV = {
+  // after: пункт появляется, когда он нужен — 'case' с первым досье, 'lawyer' с первой записью к юристу (utils/clientStage)
   client: [
     { key: '/dashboard', tKey: 'nav.overview', icon: <GridViewOutlined sx={{ fontSize: 20 }} /> },
     { key: '/ai-chat', tKey: 'nav.aiChat', icon: <AutoAwesomeOutlined sx={{ fontSize: 20 }} /> },
     { key: '/lawyers', tKey: 'nav.findLawyer', icon: <GavelOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/cases', group: 'nav.groupCase', tKey: 'nav.cases', icon: <FolderSharedOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/deadlines', tKey: 'nav.deadlines', icon: <EventNoteOutlined sx={{ fontSize: 20 }} /> },
+    { key: '/cases', after: 'case', group: 'nav.groupCase', tKey: 'nav.cases', icon: <FolderSharedOutlined sx={{ fontSize: 20 }} /> },
+    { key: '/deadlines', after: 'case', tKey: 'nav.deadlines', icon: <EventNoteOutlined sx={{ fontSize: 20 }} /> },
     { key: '/documents', tKey: 'nav.documents', icon: <DescriptionOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/payments', tKey: 'nav.payments', icon: <ReceiptLongOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/consultations', group: 'nav.groupLawyer', tKey: 'nav.consultations', icon: <CalendarMonthOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/messages', tKey: 'nav.messages', icon: <ForumOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/my-lawyers', tKey: 'nav.myLawyers', icon: <GavelOutlined sx={{ fontSize: 20 }} /> },
+    { key: '/payments', after: 'lawyer', tKey: 'nav.payments', icon: <ReceiptLongOutlined sx={{ fontSize: 20 }} /> },
+    { key: '/consultations', after: 'lawyer', group: 'nav.groupLawyer', tKey: 'nav.consultations', icon: <CalendarMonthOutlined sx={{ fontSize: 20 }} /> },
+    { key: '/messages', after: 'lawyer', tKey: 'nav.messages', icon: <ForumOutlined sx={{ fontSize: 20 }} /> },
+    { key: '/my-lawyers', after: 'lawyer', tKey: 'nav.myLawyers', icon: <GavelOutlined sx={{ fontSize: 20 }} /> },
     { key: '/calc', group: 'nav.groupTools', tKey: 'nav.calc', icon: <CalculateOutlined sx={{ fontSize: 20 }} /> },
     { key: '/compare', tKey: 'nav.compare', icon: <DifferenceOutlined sx={{ fontSize: 20 }} /> },
   ],
@@ -124,6 +127,12 @@ const navHoverOut = (e, active) => {
   if (!active) e.currentTarget.style.background = 'transparent';
 };
 
+// Что видно в меню: у клиента пункты с after скрыты, пока ступень не открыта; страница, на которой человек стоит, видна всегда
+export const menuFor = (role, stage = {}, activeKey) => {
+  const items = NAV[role] || NAV.client;
+  return role === 'client' ? items.filter((n) => !n.after || stage[n.after] || n.key === activeKey) : items;
+};
+
 /**
  * GlassShell — persistent sidebar + topbar chrome from the ClaudeDesign mockups.
  * Every migrated client page renders its content inside <GlassShell>.
@@ -156,6 +165,27 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', childr
   useEffect(() => { document.documentElement.setAttribute('data-role', role); }, [role]);
   const activeKey = active || location.pathname;
 
+  // Клиент начинает с короткого меню: вопрос ИИ, документы, инструменты. Разделы дела и юриста появляются по мере надобности.
+  const [stage, setStage] = useState(() => readStage(user?.id));
+  useEffect(() => {
+    const sync = () => setStage(readStage(user?.id));
+    sync();
+    const open = (e) => markStage(user?.id, { [e.detail]: true });
+    window.addEventListener('client-stage', sync);
+    window.addEventListener('client-stage-open', open);
+    return () => { window.removeEventListener('client-stage', sync); window.removeEventListener('client-stage-open', open); };
+  }, [user?.id]);
+  useEffect(() => {
+    if (role !== 'client' || !user?.id) return;
+    const here = navItems.find((n) => n.key === activeKey);
+    if (here?.after) { markStage(user.id, { [here.after]: true }); return; } // человек уже здесь — значит, раздел ему нужен
+    // Обзор отмечает ступени сам; с других страниц спрашиваем сервер, но не чаще раза в минуту
+    if ((stage.case && stage.lawyer) || activeKey === '/dashboard' || Date.now() - Number(sessionStorage.getItem('client-stage-at')) < 60000) return;
+    sessionStorage.setItem('client-stage-at', Date.now());
+    clientService.dashboard.getDashboard().then((d) => markStage(user.id, stageOf(d))).catch(() => {});
+  }, [role, user?.id, activeKey, navItems, stage.case, stage.lawyer]);
+  const menuItems = menuFor(role, stage, activeKey);
+
   // У клиента и юриста меню лежит прямо на фоне, а рабочая область — один лист стекла
   // (переменные --shell-bg/--side-*/--head-bg в конце styles/glass.css); у админа всё сплошное.
   const auroraBg = 'var(--side-bg, var(--canvas))';
@@ -179,7 +209,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', childr
         <Logo height={30} tile={role === 'lawyer'} />
       </div>
       <nav aria-label={t('nav.mainNavigation')} style={{ flex: 1, minHeight: 0, padding: '12px 12px 16px', display: 'flex', flexDirection: 'column', gap: 4, overflowY: 'auto' }}>
-        {navItems.map((n) => {
+        {menuItems.map((n) => {
           const isActive = activeKey === n.key;
           return (
             <React.Fragment key={n.key}>

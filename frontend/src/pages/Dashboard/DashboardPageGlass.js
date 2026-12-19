@@ -12,6 +12,7 @@ import clientService from '../../services/clientService';
 import { launchConsultation } from '../../services/meetingLauncher';
 import { useTranslation } from '../../i18n';
 import ScriptHint from '../../components/ScriptHint';
+import { markStage, stageOf } from '../../utils/clientStage';
 import useOnlineStatus from '../../hooks/useOnlineStatus';
 
 const DAY = 86400000;
@@ -29,6 +30,7 @@ const DashboardPageGlass = () => {
   const navigate = useNavigate();
   const online = useOnlineStatus();
   const userName = useSelector((s) => s.auth.user?.name)?.split(' ')[0];
+  const userId = useSelector((s) => s.auth.user?.id);
   const [state, setState] = useState({ loading: true, data: null, error: null, refreshing: false });
   const [tying, setTying] = useState(false);
   const [, setClock] = useState(0);
@@ -42,6 +44,7 @@ const DashboardPageGlass = () => {
   useEffect(() => { const timer = setInterval(() => setClock((value) => value + 1), 30000); return () => clearInterval(timer); }, []);
 
   const d = state.data || {};
+  useEffect(() => { if (state.data) markStage(userId, stageOf(state.data)); }, [state.data, userId]); // меню открывает разделы дела и юриста
   const [question, setQuestion] = useState('');
   const ask = (e) => { e.preventDefault(); if (question.trim()) navigate('/ai-chat', { state: { autoSend: question.trim() } }); };
   const today = new Intl.DateTimeFormat(language, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());

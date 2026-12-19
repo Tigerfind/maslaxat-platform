@@ -3,8 +3,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useMediaQuery } from '@mui/material';
 import { toast } from 'react-toastify';
 import {
-  AutoAwesomeOutlined,
   SendOutlined,
+  StopOutlined,
   AttachFileOutlined,
   MicNoneOutlined,
   DescriptionOutlined,
@@ -13,7 +13,6 @@ import {
   BookmarkBorderOutlined,
   CloseOutlined,
   GavelOutlined,
-  WarningAmberOutlined,
   PersonSearchOutlined,
   DeleteOutline,
 } from '@mui/icons-material';
@@ -23,12 +22,16 @@ import AILimitUpsell from '../../components/AILimitUpsell';
 import BookingModal from '../../components/BookingModal';
 import LawSources from '../../components/LawSources';
 import { calcLink, decisionHint } from '../Tools/calcMath';
-import { caseTitleFrom, looksLikeDispute, stripMarkdown } from './aiFormat';
+import { askPoints, caseTitleFrom, looksLikeDispute, shapeAnswer, stripMarkdown } from './aiFormat';
+import { specLabel } from '../../utils/specLabel';
+import { openStage } from '../../utils/clientStage';
 import PathLine from '../../components/Thread/PathLine';
 import MarkdownMessage, { lawNumber } from '../../components/MarkdownMessage';
 import { useTranslation } from '../../i18n';
 import api from '../../services/api';
-import { meetLogo } from '../../components/Brand/Logo';
+import Logo, { meetLogo } from '../../components/Brand/Logo';
+import Thinking from './Thinking';
+import LiveText from './LiveText';
 
 /*
   ─────────────────────────────────────────────────────────────
@@ -107,6 +110,14 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const [convSearch, setConvSearch] = useState('');
   const [currentConversationId, setCurrentConversationId] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [stage, setStage] = useState(null); // этап работы ИИ, если сервер его сообщает
+  const inputRef = useRef(null);
+  const stopRef = useRef(null); // обрыв текущего запроса кнопкой «Стоп»
+  // текст в поле ввода + фокус и высота под него: «спросить иначе», заготовка ответа на уточнения
+  const draft = (text) => {
+    setInputMessage(text);
+    requestAnimationFrame(() => { const el = inputRef.current; if (!el) return; el.focus(); el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 168)}px`; el.setSelectionRange(text.length, text.length); });
+  };
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [showLimitUpsell, setShowLimitUpsell] = useState(false);
   const [bookingLawyer, setBookingLawyer] = useState(null);
@@ -125,6 +136,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       const made = await clientService.cabinet.createCase({ title: title.trim(), conversationId: currentConversationId, status: 'collecting_documents' });
       setConversations((list) => list.map((c) => (c.id === currentConversationId ? { ...c, clientCase: { id: made.id, title: made.title } } : c)));
       setCaseTitle(null);
+      openStage('case'); // в меню появляется «Моё дело»
       toast.success(t('path.made'));
     } catch (err) { toast.error(err.response?.data?.error || t('common.error')); } finally { setMakingCase(false); }
   };
@@ -346,9 +358,12 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     setInputMessage('');
     setAttachedFiles([]);
     setIsLoading(true);
+    setStage(null);
+    if (inputRef.current) inputRef.current.style.height = 'auto';
 
+    stopRef.current = new AbortController();
     try {
-      const response = await clientService.aiChat.sendMessage(sentMessage, currentConversationId, filesToSend);
+      const response = await clientService.aiChat.sendMessage(sentMessage, currentConversationId, filesToSend, setStage, stopRef.current.signal);
 
       const aiMessage = {
         text: response.message || response.reply,
@@ -356,6 +371,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         timestamp: new Date().toISOString(),
         category: response.category,
         sources: Array.isArray(response.sources) ? response.sources : [],
+        live: true, // только что пришёл: текст появляется словами, остальное — следом
       };
 
       setMessages((prev) => [...prev, aiMessage]);
@@ -373,7 +389,11 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       console.error('Error sending message:', error);
       // Дневной лимит бесплатных AI-запросов исчерпан → показываем красивый апселл,
       // а не сообщение об ошибке. Возвращаем текст в поле ввода, чтобы не потерялся.
-      if (error?.response?.status === 429) {
+      if (error?.code === 'ERR_CANCELED') {
+        // «Стоп»: вопрос возвращается в поле — его можно поправить и отправить снова
+        setMessages((prev) => prev.filter((m) => m !== userMessage));
+        draft(sentMessage);
+      } else if (error?.response?.status === 429) {
         setMessages((prev) => prev.filter((m) => m !== userMessage));
         setInputMessage(sentMessage);
         setShowLimitUpsell(true);
@@ -484,11 +504,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       {(isDesktop || showMobileHistory) && <div style={{ padding: 18 }}>
         <button
           onClick={startNewConversation}
-          style={{
-            width: '100%', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
-            color: '#FFFFFF', border: 'none', fontSize: 13, fontWeight: 500, letterSpacing: 0,
-            textTransform: 'none', padding: 13, borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit',
-          }}
+          className="console-btn"
+          style={{ width: '100%', minHeight: 40, justifyContent: 'center' }}
         >
           + {t('ai.newChat')}
         </button>
@@ -538,7 +555,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                   {c.title ? stripMarkdown(c.title) : t('ai.newChat')}
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3 }}>
-                  {new Date(c.updatedAt || c.createdAt).toLocaleDateString('ru-RU')}
+                  {c.clientCase ? `${t('path.dossierShort')} · ` : ''}{new Date(c.updatedAt || c.createdAt).toLocaleDateString(document.documentElement.lang || 'ru', { day: 'numeric', month: 'long' })}
                 </div>
               </button>
               <button type="button" className="ai-conv-del" onClick={() => deleteConversation(c)} aria-label={t('ai.deleteChat')} title={t('ai.deleteChat')}
@@ -564,7 +581,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           {t('ai.matchedLawyers')}
         </div>
         <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3 }}>
-          {currentCategory ? `${t('ai.topicPrefix')} «${currentCategory}»` : t('ai.askToMatch')}
+          {currentCategory ? `${t('ai.topicPrefix')} «${specLabel(t, currentCategory)}»` : t('ai.askToMatch')}
         </div>
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: 14 }}>
@@ -633,14 +650,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {!online && <div role="status" style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(176,112,112,0.10)', color: 'var(--error)', fontSize: 13 }}>{t('ai.offline')}</div>}
         {isEmpty && (
           <div style={{ textAlign: 'center', marginBottom: 6, marginTop: 'auto' }}>
-            <div style={{
-              width: 56, height: 56, margin: '0 auto 14px', borderRadius: '50%',
-              background: 'linear-gradient(140deg, var(--accent), var(--accent-dark))',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF',
-              boxShadow: '0 6px 18px rgba(184,149,110,0.4)',
-            }}>
-              <AutoAwesomeOutlined sx={{ fontSize: 26 }} />
-            </div>
+            <Logo markOnly height={40} style={{ margin: '0 auto 14px' }} />
             <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>{t('ai.assistantTitle')}</div>
             <div style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.5 }}>
               {t('ai.welcomeSub')}
@@ -692,13 +702,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             </div>
           ) : (
             <div key={index} data-msg={index} className="ai-msg" style={{ alignSelf: 'flex-start', maxWidth: '82%', display: 'flex', gap: 10 }}>
-              <div className="ai-av" style={{
-                width: 30, height: 30, flexShrink: 0, borderRadius: '50%',
-                background: 'var(--accent)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF',
-              }}>
-                <AutoAwesomeOutlined sx={{ fontSize: 17 }} />
-              </div>
+              <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /></span>
               <div
                 className="ai-reveal"
                 style={{
@@ -711,7 +715,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 {m.category && (
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'color-mix(in srgb, var(--accent) 14%, transparent)', borderRadius: 20, padding: '4px 11px', marginBottom: 11 }}>
                     <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--accent)' }} />
-                    <span style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none', color: 'var(--accent-dark)', fontWeight: 600 }}>{m.category}</span>
+                    <span style={{ fontSize: 10, letterSpacing: 0, textTransform: 'none', color: 'var(--accent-dark)', fontWeight: 600 }}>{specLabel(t, m.category)}</span>
                   </div>
                 )}
                 {m.isError ? (
@@ -720,11 +724,16 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                   </div>
                 ) : (
                   <div className="ai-answer" style={{ fontSize: 14, color: 'var(--text)', wordBreak: 'break-word' }}>
-                    <MarkdownMessage text={m.text} cites={sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean)} onCite={(n) => openLaw(n, index)} />
+                    {(() => {
+                      const props = { text: shapeAnswer(m.text, sources), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => openLaw(n, index) };
+                      return m.live
+                        ? <LiveText {...props} onDone={() => setMessages((list) => list.map((x) => (x === m ? { ...x, live: false } : x)))} />
+                        : <MarkdownMessage {...props} />;
+                    })()}
                   </div>
                 )}
 
-                {sources.length > 0 && (
+                {!m.live && sources.length > 0 && (
                   <div style={{ marginTop: 14 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 9, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
                       <GavelOutlined sx={{ fontSize: 16, color: 'var(--accent-dark)' }} /> {t(m.isError ? 'cases.lawsNear' : 'ai.lawsTitle')}
@@ -734,15 +743,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 )}
 
                 {/* Карточка «Важно» — предупреждение, что AI-ответ не заменяет юриста. */}
-                {!m.isError && m.category && (
-                  <div style={{ marginTop: 10, padding: '11px 14px', background: 'rgba(196,163,90,0.10)', border: '1px solid rgba(196,163,90,0.3)', borderRadius: 12, display: 'flex', gap: 9 }}>
-                    <WarningAmberOutlined sx={{ fontSize: 17, color: '#B08A3A', flexShrink: 0, mt: '1px' }} />
-                    <div style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--text2)' }}>
-                      {t('ai.cautionText')}
-                    </div>
-                  </div>
-                )}
-                {!m.isError && (
+                {!m.isError && !m.live && m.category && <p style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.5, color: 'var(--text3)' }}>{t('ai.cautionText')}</p>}
+                {!m.isError && !m.live && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14, paddingTop: 13, borderTop: '1px dashed var(--border)' }}>
                     {m.category && !lawyerMode && (
                       <button
@@ -762,6 +764,12 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                         {t('calc.fromCase')}
                       </button>
                     )}
+                    {index === messages.length - 1 && askPoints(m.text).length > 0 && (
+                      <button className="ai-pill" onClick={() => draft(askPoints(m.text).map((x) => `${x}: `).join('\n'))}>{t('ai.answerAsks')}</button>
+                    )}
+                    {index === messages.length - 1 && messages[index - 1]?.isUser && (
+                      <button className="ai-pill" onClick={() => draft(messages[index - 1].text.split('\n\n📎')[0])}>{t('ai.askAgain')}</button>
+                    )}
                     {!lawyerMode && <button
                       onClick={() => navigate('/portfolio')}
                       style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: 12, color: 'var(--text2)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, padding: '6px 13px', cursor: 'pointer' }}
@@ -777,7 +785,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     </button>
                   </div>
                 )}
-                {!m.isError && !lawyerMode && index === messages.length - 1 && currentConversationId && (() => {
+                {!m.isError && !m.live && !lawyerMode && index === messages.length - 1 && currentConversationId && (() => {
                   const dossier = conversations.find((c) => c.id === currentConversationId)?.clientCase;
                   const asked = messages.filter((x) => x.isUser).map((x) => x.text);
                   if (!dossier && !looksLikeDispute(asked)) return null;
@@ -807,14 +815,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           );
         })}
 
-        {isLoading && (
-          <div style={{ alignSelf: 'flex-start', display: 'flex', gap: 5, background: 'var(--canvas)', padding: '15px 18px', borderRadius: '12px 12px 12px 4px' }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)', animation: 'pulse 1s infinite' }} />
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)', animation: 'pulse 1s infinite .2s' }} />
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)', animation: 'pulse 1s infinite .4s' }} />
-            <span role="status" style={{ marginLeft: 8, fontSize: 13, lineHeight: '7px', color: 'var(--text2)' }}>{t('ai.searchingLaws')}</span>
-          </div>
-        )}
+        {isLoading && <Thinking stage={stage?.stage} found={stage?.found} files={messages[messages.length - 1]?.files?.length > 0} />}
 
         <div ref={messagesEndRef} />
       </div>
@@ -884,23 +885,27 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         )}
 
         {/* Input row */}
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, background: 'var(--canvas)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '10px 14px' }}>
+        <div className="ai-field" style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: 'var(--canvas)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: '8px 10px 8px 12px' }}>
           <button
             onClick={() => fileInputRef.current?.click()}
             aria-label={t('ai.attachFile')}
             disabled={capabilities?.ai === false}
-            style={{ background: 'transparent', border: 'none', color: 'var(--text3)', cursor: 'pointer', display: 'flex', padding: 4 }}
+            title={t('ai.attachFile')}
+            style={{ background: 'transparent', border: 'none', color: 'var(--text3)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 38, height: 38, borderRadius: 'var(--radius)' }}
           >
             <AttachFileOutlined sx={{ fontSize: 20 }} />
           </button>
           <textarea
+            ref={inputRef}
+            className="ai-input"
             value={inputMessage}
-            onChange={(e) => setInputMessage(e.target.value)}
+            // поле растёт вместе с текстом; пока ИИ отвечает, следующий вопрос уже можно набирать
+            onChange={(e) => { setInputMessage(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 168)}px`; }}
             onKeyDown={handleKeyDown}
-            placeholder={t('ai.placeholder')}
+            placeholder={t(isLoading ? 'ai.placeholderBusy' : 'ai.placeholder')}
             rows={1}
-            disabled={isLoading || capabilities?.ai === false || !online}
-            style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', resize: 'none', fontFamily: 'inherit', fontSize: 14, color: 'var(--text)', padding: '8px 0', lineHeight: 1.4, maxHeight: 120 }}
+            disabled={capabilities?.ai === false || !online}
+            style={{ flex: 1, border: 'none', outline: 'none', resize: 'none', fontFamily: 'inherit', fontSize: 15, color: 'var(--text)', padding: '8px 0', lineHeight: 1.45, maxHeight: 168 }}
           />
           <button
             onClick={toggleVoice}
@@ -915,21 +920,22 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             <MicNoneOutlined sx={{ fontSize: 20 }} />
           </button>
           <button
-            onClick={handleSendMessage}
-            aria-label={t('ai.send')}
-            disabled={!armed || isLoading || capabilities?.ai === false || !online}
-            className={`send-btn${armed ? ' armed' : ''}`}
+            onClick={isLoading ? () => stopRef.current?.abort() : handleSendMessage}
+            aria-label={t(isLoading ? 'ai.stop' : 'ai.send')}
+            title={t(isLoading ? 'ai.stop' : 'ai.send')}
+            disabled={!isLoading && (!armed || capabilities?.ai === false || !online)}
+            className={`send-btn${armed && !isLoading ? ' armed' : ''}`}
             style={{
               background: 'var(--accent)', border: 'none', width: 38, height: 38, borderRadius: 'var(--radius)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF',
-              cursor: armed && !isLoading ? 'pointer' : 'default', opacity: armed ? 1 : 0.55,
+              cursor: armed || isLoading ? 'pointer' : 'default', opacity: armed || isLoading ? 1 : 0.55,
             }}
           >
-            <SendOutlined sx={{ fontSize: 18 }} />
+            {isLoading ? <StopOutlined sx={{ fontSize: 20 }} /> : <SendOutlined sx={{ fontSize: 18 }} />}
           </button>
         </div>
         {/* Честно о хранении: что остаётся у нас и как это стереть */}
-        <p style={{ margin: '8px 4px 0', fontSize: 12, lineHeight: 1.45, color: 'var(--text3)' }}>{t('ai.storeNote')}</p>
+        <p style={{ margin: '8px 4px 0', fontSize: 11.5, lineHeight: 1.45, color: 'var(--text3)' }}>{!isPhone && <>{t('ai.keysHint')} · </>}{t('ai.storeNote')}</p>
       </div>
     </div>
   );
@@ -951,7 +957,32 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         onClose={() => setBookingLawyer(null)}
         lawyer={bookingLawyer || {}}
       />
-      <style>{`.ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}}`}</style>
+      <style>{`
+:root:root .glass-shell-sheet textarea.ai-input{border-radius:0;padding:8px 2px !important;background:none !important;border:0 !important;box-shadow:none !important}
+.ai-pill{display:inline-flex;align-items:center;font:inherit;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:20px;padding:6px 13px;cursor:pointer}
+.ai-field:focus-within{border-color:var(--accent) !important}
+.ai-thinking{align-self:flex-start;display:flex;gap:12px;max-width:82%;padding:4px 0}
+.ai-thinking p{margin:0;font-size:14px;color:var(--text)}
+.ai-thinking p span{color:var(--text2)}
+.ai-thinking time{margin-left:10px;font-variant-numeric:tabular-nums;color:var(--text3);font-size:13px}
+.ai-thinking ol{display:flex;flex-wrap:wrap;gap:4px 0;margin:8px 0 6px;padding:0;list-style:none;font-size:12.5px;color:var(--text3)}
+.ai-thinking li+li::before{content:'→';margin:0 8px;color:var(--border-strong)}
+.ai-thinking li.done{color:var(--text2)}
+.ai-thinking li.now{color:var(--accent-dark);font-weight:600}
+.ai-thinking small{font-size:12px;color:var(--text3)}
+.ai-knot{display:block;flex:none;align-self:flex-start;width:24px;height:24px;margin-top:-2px;animation:aiKnot 2.4s ease-in-out infinite}
+@keyframes aiKnot{0%,100%{transform:rotate(0)}50%{transform:rotate(45deg)}}
+.ai-caret{display:inline-block;width:7px;height:7px;margin-left:2px;background:var(--accent);transform:rotate(45deg);animation:pulse 1s infinite}
+.ai-answer blockquote{margin:10px 0;padding:2px 0 2px 14px;border-left:2px solid var(--accent);color:var(--text2);font-size:13.5px;line-height:1.55}
+.ai-answer blockquote p{margin:0}
+.ai-answer em{color:var(--text2)}
+.ai-answer ol{margin:8px 0;padding-left:22px}
+.ai-answer ol li{margin:4px 0;padding-left:2px}
+.ai-answer ol li::marker{color:var(--accent-dark);font-weight:600}
+textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){.ai-thinking{max-width:100%}.ai-thinking ol{flex-direction:column}.ai-thinking li+li::before{content:none}}
+@media(prefers-reduced-motion:reduce){.ai-knot,.ai-caret{animation:none}}
+.ai-conv-del{opacity:.45;transition:opacity .15s}.ai-conv:hover .ai-conv-del,.ai-conv-del:focus-visible{opacity:1}.ai-conv-del:hover{color:var(--error)}@media(hover:none){.ai-conv-del{opacity:.8}}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:96% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}}`}</style>
     </GlassShell>
   );
 };

@@ -1,4 +1,5 @@
 import api from './api';
+import { lastStage, resultOf } from '../utils/aiStream';
 
 export const LAWYER_MAX_PRICE = 10000000;
 
@@ -381,7 +382,8 @@ export const clientDocumentService = {
 // Client AI Chat Service
 export const clientAIChatService = {
   // Send message to AI (supports file attachments)
-  sendMessage: async (message, conversationId = null, files = []) => {
+  // onStage получает этапы работы ИИ ({ stage, found }), если сервер отдаёт ответ потоком (utils/aiStream)
+  sendMessage: async (message, conversationId = null, files = [], onStage, signal) => {
     try {
       const formData = new FormData();
       formData.append('message', message);
@@ -393,9 +395,11 @@ export const clientAIChatService = {
       }
       const response = await api.post('/client/ai-chat/message', formData, {
         timeout: 300000, // ИИ ищет статьи и сверяет ответ
-        headers: { 'Content-Type': 'multipart/form-data' },
+        signal,
+        headers: { 'Content-Type': 'multipart/form-data', Accept: 'application/x-ndjson, application/json' },
+        onDownloadProgress: (e) => { const at = lastStage(e.event?.target?.responseText); if (at) onStage?.(at); },
       });
-      return response.data;
+      return resultOf(response.data);
     } catch (error) {
       console.error('Error sending message:', error);
       throw error;

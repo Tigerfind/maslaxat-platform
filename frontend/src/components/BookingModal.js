@@ -8,6 +8,7 @@ import clientService from '../services/clientService';
 import api from '../services/api';
 import ConflictDetector from '../shared/validators/conflict-detector';
 import { useTranslation } from '../i18n';
+import { openStage } from '../utils/clientStage';
 
 /**
  * MaslaXat Booking Modal — 4-step consultation booking flow.
@@ -389,6 +390,7 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null, probl
       }
 
       const booking = await clientService.lawyers.bookConsultation(lawyer.id, bookingData);
+      openStage('lawyer'); // в меню появляется «С юристом»
 
       // Модель B «оплата через 5 минут звонка»: предоплаты при брони НЕТ
       // (requiresPayment=false). Деньги спишутся на 5-й минуте разговора.
