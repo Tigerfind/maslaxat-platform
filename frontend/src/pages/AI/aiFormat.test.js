@@ -1,4 +1,4 @@
-import { askPoints, stripMarkdown } from './aiFormat';
+import { askPoints, wantsFiles, stripMarkdown } from './aiFormat';
 import { caseTitleFrom, looksLikeDispute, sentencesOf, shapeAnswer, quoteFor } from './aiFormat';
 
 test('stripMarkdown сохраняет текст и удаляет разметку', () => {
@@ -53,5 +53,12 @@ describe('оформление ответа ИИ', () => {
   it('уточнения ИИ становятся пунктами заготовки ответа', () => {
     expect(askPoints(ANSWER)).toEqual(['Какие товары вы ввозите', 'Их таможенную стоимость', 'Код ТН ВЭД']);
     expect(askPoints('Срок — 15 дней. Подайте декларацию.')).toEqual([]);
+  });
+
+  it('просьба о документах — отдельно от уточнений', () => {
+    const text = 'Без приказа вывод неполный.\nЗагрузите: приказ об увольнении, трудовой договор.';
+    expect(wantsFiles(text)).toBe('приказ об увольнении, трудовой договор');
+    expect(askPoints(text)).toEqual([]);
+    expect(wantsFiles(ANSWER)).toBe('');
   });
 });

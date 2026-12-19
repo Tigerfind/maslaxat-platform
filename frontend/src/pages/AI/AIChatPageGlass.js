@@ -22,7 +22,7 @@ import AILimitUpsell from '../../components/AILimitUpsell';
 import BookingModal from '../../components/BookingModal';
 import LawSources from '../../components/LawSources';
 import { calcLink, decisionHint } from '../Tools/calcMath';
-import { askPoints, caseTitleFrom, looksLikeDispute, shapeAnswer, stripMarkdown } from './aiFormat';
+import { askPoints, wantsFiles, caseTitleFrom, looksLikeDispute, shapeAnswer, stripMarkdown } from './aiFormat';
 import { specLabel } from '../../utils/specLabel';
 import { openStage } from '../../utils/clientStage';
 import PathLine from '../../components/Thread/PathLine';
@@ -371,6 +371,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         timestamp: new Date().toISOString(),
         category: response.category,
         sources: Array.isArray(response.sources) ? response.sources : [],
+        savedFiles: response.savedFiles,
         live: true, // только что пришёл: текст появляется словами, остальное — следом
       };
 
@@ -750,6 +751,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 )}
 
                 {/* Карточка «Важно» — предупреждение, что AI-ответ не заменяет юриста. */}
+                {!m.live && m.savedFiles > 0 && <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--text2)' }}>{t('ai.filesSaved', { n: m.savedFiles })}</p>}
                 {!m.isError && !m.live && m.category && <p style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.5, color: 'var(--text3)' }}>{t('ai.cautionText')}</p>}
                 {!m.isError && !m.live && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14, paddingTop: 13, borderTop: '1px dashed var(--border)' }}>
@@ -770,6 +772,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       >
                         {t('calc.fromCase')}
                       </button>
+                    )}
+                    {index === messages.length - 1 && wantsFiles(m.text) && (
+                      <button className="ai-pill" onClick={() => fileInputRef.current?.click()}>{t('ai.attachAsked')}</button>
                     )}
                     {index === messages.length - 1 && askPoints(m.text).length > 0 && (
                       <button className="ai-pill" onClick={() => draft(askPoints(m.text).map((x) => `${x}: `).join('\n'))}>{t('ai.answerAsks')}</button>
