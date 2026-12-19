@@ -560,6 +560,7 @@ const ask = async ({ question, history = [], files = [], caseBlocks = [], onStag
   });
   const category = planned || (text.match(/\[КАТЕГОРИЯ:\s*(.+?)\]/) || [])[1];
   let reply = text.replace(/\[КАТЕГОРИЯ:\s*.+?\]/g, '').trim();
+  if (reply.startsWith(question.trim())) reply = reply.slice(question.trim().length).trim(); // модель иногда переписывает вопрос перед ответом
   onStage('check');
   const refs = await citedNorms(reply, norms);
   for (const i of await findFixes(reply, refs.cited, thread)) reply = reply.replace(i.claim, () => i.fix);

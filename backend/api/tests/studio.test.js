@@ -59,7 +59,8 @@ test('сокращение закона раскрывается, и стать�
 });
 
 test('новая манера ответа включается переменной, без неё — прежняя', async () => {
-  mockStudio.chat.mockResolvedValue('Да.');
+  mockStudio.chat.mockResolvedValue('Можно ли уволить в отпуске?\n\nДа.');
+  expect((await legalAi.ask({ question: 'Можно ли уволить в отпуске?' })).reply).toBe('Да.'); // переписанный вопрос срезается
   const asked = async () => { await legalAi.ask({ question: 'Можно ли уволить в отпуске?' }); return mockStudio.chat.mock.calls.pop()[0]; };
   expect((await asked()).messages.pop().content).not.toContain('Радар');
   process.env.AI_ANSWER_VOICE = '1';
