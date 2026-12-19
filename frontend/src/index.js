@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import * as Sentry from '@sentry/react';
 import './index.css';
 import './styles/glass.css';
+import './i18n/uzDates';
 import App from './App';
 
 if (import.meta.env.VITE_SENTRY_DSN) {

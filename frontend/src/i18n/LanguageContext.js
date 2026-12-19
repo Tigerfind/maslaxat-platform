@@ -109,6 +109,9 @@ export const LanguageProvider = ({ children }) => {
       }
     }
 
+    // В латиницу переводится только наша подпись: подставленные слова людей (название дела, срока, имя) остаются как введены
+    if (as ? as === 'uzl' : latin) translation = latinize(translation);
+
     // Заменяем параметры {{param}}
     if (params && typeof translation === 'string') {
       Object.keys(params).forEach((param) => {
@@ -119,7 +122,7 @@ export const LanguageProvider = ({ children }) => {
       });
     }
 
-    return (as ? as === 'uzl' : latin) ? latinize(translation) : translation;
+    return translation;
   };
 
   /**
