@@ -242,6 +242,17 @@ const ensureLoaded = () => ensureTable({
   search: { A: 'title', B: 'law', C: 'path', D: 'text' }, indexes: ['code, num'],
 });
 
+/** Сколько текста в базе, которая отвечает сейчас. Studio считает фрагменты (точки индекса), своя таблица — статьи. */
+const stats = async () => {
+  if (studio.lawsReady()) {
+    const h = await studio.law('/health');
+    const d = /(\d{4})(\d{2})(\d{2})/.exec(h.collection || '');
+    return { articles: null, fragments: h.points || null, updatedAt: d ? `${d[1]}-${d[2]}-${d[3]}` : null };
+  }
+  const [[row]] = await sequelize.query('SELECT count(*)::int AS n FROM law_articles');
+  return { articles: row.n || null, fragments: null, updatedAt: null };
+};
+
 const available = () => studio.lawsReady() || hasData('laws.jsonl.gz');
 
-module.exports = { CODE_NAMES, available, ensureLoaded, extractRefs, getArticle, normalizeCode, search, searchStory };
+module.exports = { CODE_NAMES, available, ensureLoaded, extractRefs, getArticle, normalizeCode, search, searchStory, stats };

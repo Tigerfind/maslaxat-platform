@@ -59,6 +59,12 @@ describe('база законов', () => {
       .toEqual([{ code: 'ГК', num: '327' }, { law: 'О защите прав потребителей', num: '5' }, { code: 'ТК', num: '161' }]);
   });
 
+  test('объём базы открыт без входа', async () => {
+    const r = await request(app).get('/api/laws/stats');
+    expect(r.status).toBe(200);
+    expect(r.body.articles).toBeGreaterThan(0);
+  });
+
   test('поиск открыт без входа и отдаёт текст статьи со ссылкой на lex.uz', async () => {
     const r = await request(app).get('/api/laws/search').query({ q: 'ст. 327 ГК' });
     expect(r.status).toBe(200);

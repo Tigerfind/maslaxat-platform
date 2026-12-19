@@ -55,4 +55,14 @@ router.get('/brv', async (req, res, next) => {
   }
 });
 
+// GET /api/laws/stats — объём базы законов для главной; источник молчит → все поля null
+let statsCache = { until: 0, value: null };
+router.get('/stats', async (req, res) => {
+  if (Date.now() > statsCache.until) {
+    const value = await require('../services/lawBase').stats().catch(() => ({ articles: null, fragments: null, updatedAt: null }));
+    statsCache = { value, until: Date.now() + (value.articles || value.fragments ? 3600000 : 300000) };
+  }
+  res.json(statsCache.value);
+});
+
 module.exports = router;
