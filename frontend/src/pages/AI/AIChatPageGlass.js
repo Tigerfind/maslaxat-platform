@@ -155,6 +155,14 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const [loadError, setLoadError] = useState(null);
   const [historyError, setHistoryError] = useState(null);
   const [showMobileHistory, setShowMobileHistory] = useState(false);
+  // «Развернуть чат»: на компьютере убирает меню и правую колонку, выбор помнится
+  const [wideChat, setWideChat] = useState(() => localStorage.getItem('ai-wide') === '1');
+  const toggleWide = () => setWideChat((was) => { localStorage.setItem('ai-wide', was ? '0' : '1'); return !was; });
+  useEffect(() => {
+    const onKey = (e) => { if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); toggleWide(); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [showMobileLawyers, setShowMobileLawyers] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine !== false);
 
@@ -497,8 +505,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const armed = inputMessage.trim().length > 0 || attachedFiles.length > 0;
 
   // ── Panel placement (2-col grid on desktop, stacked on mobile) ──
+  const wide = isDesktop && wideChat;
   const containerStyle = isDesktop
-    ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gridTemplateRows: 'auto 1fr', gap: 20, height: '100%', maxWidth: 1320, margin: '0 auto' }
+    ? { display: 'grid', gridTemplateColumns: wide ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 300px', gridTemplateRows: 'auto 1fr', gap: 20, height: '100%', maxWidth: 1320, margin: '0 auto' }
     : { display: 'flex', flexDirection: 'column', gap: 16, height: '100%', maxWidth: 640, margin: '0 auto' };
 
   const convStyle = isDesktop
@@ -656,7 +665,13 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 
   // ── Chat panel ──
   const chatPanel = (
-    <div className="ai-chat" style={chatStyle}>
+    <div className={wide ? 'ai-chat ai-wide' : 'ai-chat'} style={chatStyle}>
+      {isDesktop && (
+        <div className="ai-bar">
+          {wide && <button type="button" className="ai-act" onClick={startNewConversation}>+ {t('ai.newChat')}</button>}
+          <button type="button" className="ai-act" aria-pressed={wide} onClick={toggleWide} title="Ctrl/⌘ + .">{t(wide ? 'ai.narrow' : 'ai.widen')}</button>
+        </div>
+      )}
       {/* Messages */}
       <div className="ai-message-region print-sheet" style={{ flex: 1, overflowY: 'auto', padding: 28, display: 'flex', flexDirection: 'column', gap: 18 }}>
         {/* шапка листа при сохранении беседы в PDF */}
@@ -1030,11 +1045,11 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   );
 
   return (
-    <GlassShell active={lawyerMode ? '/lawyer/ai' : '/ai-chat'} title={t('ai.title')} subtitle={t(lawyerMode ? 'ai.subtitleLawyer' : 'ai.subtitle')} role={role}>
+    <GlassShell active={lawyerMode ? '/lawyer/ai' : '/ai-chat'} focus={wide} title={t('ai.title')} subtitle={t(lawyerMode ? 'ai.subtitleLawyer' : 'ai.subtitle')} role={role}>
       <div className="ai-page" style={containerStyle}>
-        {conversationsPanel}
+        {!wide && conversationsPanel}
         {chatPanel}
-        {!lawyerMode && lawyersPanel}
+        {!wide && !lawyerMode && lawyersPanel}
       </div>
       <AILimitUpsell
         open={showLimitUpsell}
@@ -1068,7 +1083,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-page>*:not(.ai-chat){display:none !important}
 .ai-chat{display:block !important;height:auto !important;overflow:visible !important;border:0 !important;background:none !important;box-shadow:none !important}
 .ai-message-region{display:block !important;overflow:visible !important;padding:0 !important}
-.ai-composer,.ai-pins,.ai-guide,.ai-actions,.ai-thinking,.ai-msg button:not(.law-cite):not(.ai-num){display:none !important}
+.ai-composer,.ai-bar,.ai-pins,.ai-guide,.ai-actions,.ai-thinking,.ai-msg button:not(.law-cite):not(.ai-num){display:none !important}
 .ai-msg{max-width:100% !important;margin:0 0 14px;break-inside:avoid}
 :root[data-print-msg] [data-msg]:not([data-print]),.ai-msg p.ai-alldone{display:none !important}
 /* лист длиннее страницы: рвём между ячейками, а не уносим весь ответ на новую страницу; номер шага печатаем контуром (фон в печати не идёт) */
@@ -1140,6 +1155,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-steps>li.done>div,.ai-steps>li.done>dl{opacity:.55;transition:opacity .25s}
 .ai-steps .ai-pill{margin-top:4px}
 .ai-deadline{flex-wrap:wrap}
+.ai-bar{display:flex;justify-content:flex-end;gap:20px;padding:4px 20px 0}
+.ai-wide .ai-pins{margin-inline:0;padding-inline:0}
+.ai-wide .ai-message-region,.ai-wide .ai-composer{padding-inline:max(28px,calc((100% - 980px)/2)) !important}
 .ai-alldone{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:14px;color:var(--text2);animation:aiIn .35s ease both}
 .ai-alldone span{flex:1 1 220px}
 .ai-num::before{content:"";position:absolute;inset:3px;background:var(--accent);transform:rotate(45deg);z-index:-1}

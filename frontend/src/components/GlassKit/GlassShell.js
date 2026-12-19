@@ -137,13 +137,15 @@ export const menuFor = (role, stage = {}, activeKey) => {
  * GlassShell — persistent sidebar + topbar chrome from the ClaudeDesign mockups.
  * Every migrated client page renders its content inside <GlassShell>.
  */
-const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', children }) => {
+const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus = false, children }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
   const { user, role: authRole } = useSelector((s) => s.auth);
   const { t } = useTranslation();
   const isDesktop = useMediaQuery('(min-width:1024px)');
+  // focus: страница просит всю ширину (чат ИИ) — меню уходит в выдвижную панель, как на телефоне
+  const wideNav = isDesktop && !focus;
   const [dark, toggleDark] = useDarkMode();
   const role = authRole || roleProp;
   // Профиль по роли (у юриста своя страница, у клиента — /profile)
@@ -197,12 +199,12 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', childr
   const sidebar = (
     <aside
       style={{
-        zIndex: 3, width: isDesktop ? 240 : '100%', flexShrink: 0,
+        zIndex: 3, width: wideNav ? 240 : '100%', flexShrink: 0,
         background: auroraBg,
         borderRight: `1px solid ${sideBorder}`, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0,
-        position: isDesktop ? 'sticky' : 'relative', top: 0, left: 0,
-        paddingTop: isDesktop ? 'env(safe-area-inset-top)' : 0,
-        paddingLeft: isDesktop ? 'env(safe-area-inset-left)' : 0,
+        position: wideNav ? 'sticky' : 'relative', top: 0, left: 0,
+        paddingTop: wideNav ? 'env(safe-area-inset-top)' : 0,
+        paddingLeft: wideNav ? 'env(safe-area-inset-left)' : 0,
       }}
     >
       <div style={{ height: 64, flexShrink: 0, padding: '0 24px', borderBottom: `1px solid ${sideBorder}`, display: 'flex', alignItems: 'center' }}>
@@ -253,8 +255,8 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', childr
 
   return (
     <div className="glass-shell" style={{ position: 'relative', display: 'flex', overflow: 'hidden', background: 'var(--shell-bg, var(--canvas))', '--mobile-bottom-nav-height': '64px' }}>
-      {isDesktop && sidebar}
-      {!isDesktop && (
+      {wideNav && sidebar}
+      {!wideNav && (
         <Drawer
           id="glass-shell-navigation"
           open={drawerOpen}
@@ -287,7 +289,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', childr
           }}
         >
           <div className="glass-shell-title" style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: 1 }}>
-            {!isDesktop && (
+            {!wideNav && (
               <button onClick={() => setDrawerOpen(true)} aria-label={t('nav.menu')} aria-expanded={drawerOpen} aria-controls="glass-shell-navigation" style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 'var(--radius)', border: '1px solid var(--border)', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text2)', cursor: 'pointer' }}>
                 <MenuOutlined />
               </button>
