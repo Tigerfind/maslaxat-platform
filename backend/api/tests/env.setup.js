@@ -11,7 +11,7 @@ process.env.PAYME_MERCHANT_ID = process.env.PAYME_MERCHANT_ID || 'test-merchant-
 delete process.env.REDIS_URL;
 // Тесты никогда не вызывают настоящий Claude; пустая строка не даёт dotenv вернуть ключ из .env.
 process.env.ANTHROPIC_API_KEY = '';
-// и не ходят на Mac Studio
-for (const key of ['AI_BASE_URL', 'AI_API_KEY', 'LEXBASE_URL', 'LEXBASE_API_KEY']) process.env[key] = '';
+// и не ходят на Mac Studio и в AI Gate
+for (const key of ['AI_BASE_URL', 'AI_API_KEY', 'LEXBASE_URL', 'LEXBASE_API_KEY', 'ELEX_URL', 'ELEX_KEY']) process.env[key] = '';
 // Платёжный ключ из .env не должен переключать денежные тесты с локального симулятора.
 process.env.PAYME_KEY = '';

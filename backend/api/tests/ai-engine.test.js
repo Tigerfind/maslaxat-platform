@@ -29,7 +29,7 @@ test('движок: по умолчанию current, mock в production не в�
   expect(engineName()).toBe('current');
 });
 
-test('mock: ячейки приходят в ответе и остаются в истории; elex честно не подключён', async () => {
+test('mock: ячейки приходят в ответе и остаются в истории; elex без ключа честно отвечает 503', async () => {
   const client = await makeClient('ai-engine@test.uz');
   const ask = (message) => request(app).post('/api/ai/chat/message').set('Authorization', `Bearer ${tokenFor(client)}`).send({ message });
   process.env.AI_ENGINE = 'mock';
@@ -58,4 +58,49 @@ test('уточняющий вопрос из последней строки о�
   const one = 'Ответ.\nУточните: когда вас уволили?';
   expect(clarifyFromText(one)).toEqual({ text: one, clarify: null });
   expect(clarifyFromText('Ответ без вопроса.').clarify).toBeNull();
+});
+
+describe('elex', () => {
+  const elex = require('../src/services/aiEngine/elex');
+  const http = require('http');
+  let server; let seen; let reply;
+  beforeAll((done) => {
+    server = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (d) => { body += d; });
+      req.on('end', () => { seen = { url: req.url, auth: req.headers.authorization, body: JSON.parse(body) }; reply(res); });
+    }).listen(0, '127.0.0.1', done);
+  });
+  afterAll((done) => { server.close(done); });
+  beforeEach(() => { process.env.ELEX_URL = `http://127.0.0.1:${server.address().port}/v1/`; process.env.ELEX_KEY = 'test-key'; });
+  afterEach(() => { delete process.env.ELEX_URL; delete process.env.ELEX_KEY; });
+  const frames = (...list) => (res) => { res.writeHead(200); res.end(`${list.map((f) => `data: ${JSON.stringify(f)}\n\n`).join('')}data: [DONE]\n\n`); };
+
+  test('черновик идёт на экран, сверенный ответ, нормы и уточнение — в ответ', async () => {
+    const clarify = { question: 'Был приказ?', options: ['Да', 'Нет'] };
+    reply = frames(
+      { choices: [{ delta: {} }], elex: { phase: 'Ищу нормы' } }, { choices: [{ delta: {} }], elex: { draft: 'Черно' } }, { choices: [{ delta: {} }], elex: { draft: 'вик' } },
+      { choices: [{ delta: { content: 'Ответ. Был приказ?' } }], elex: { message: 'Ответ.', clarify, sources: [{ ref: 'ст. 1 ТК РУз', title: 'Т', excerpt: 'Текст', url: 'https://lex.uz/', status: 'repealed' }] } },
+      { choices: [], usage: {} },
+    );
+    const stages = [];
+    const history = [{ role: 'user', content: 'А' }, { role: 'assistant', content: 'Б' }];
+    const out = await elex.ask({ question: 'Вопрос', history, onStage: (s, d) => stages.push([s, d?.delta]) });
+    expect(seen).toEqual({ url: '/v1/chat/completions', auth: 'Bearer test-key', body: { model: 'elex', stream: true, messages: [...history, { role: 'user', content: 'Вопрос' }] } });
+    expect(stages).toEqual([['search', undefined], ['write', 'Черно'], ['write', 'вик']]);
+    expect(out).toEqual({ reply: 'Ответ.', category: null, blocks: { clarify }, sources: [{ ref: 'ст. 1 ТК РУз', title: 'Т', text: 'Текст', url: 'https://lex.uz/', active: false }] });
+  });
+
+  test('отказ шлюза, ошибка в потоке и обрыв — 503, а не пустой ответ', async () => {
+    for (const answer of [(res) => { res.writeHead(404); res.end('404 Not Found'); }, frames({ error: { code: 'backend-down' } }), frames({ choices: [{ delta: {} }], elex: { draft: 'Нача' } })]) {
+      reply = answer;
+      await expect(elex.ask({ question: 'Вопрос' })).rejects.toMatchObject({ status: 503, code: 'AI_UNAVAILABLE' });
+    }
+  });
+
+  test('файлы ведёт нынешний движок', async () => {
+    const current = jest.spyOn(require('../src/services/aiEngine/current'), 'ask').mockResolvedValue({ reply: 'ok' });
+    expect(await elex.ask({ question: 'В', files: [{}] })).toEqual({ engine: 'current', reply: 'ok' });
+    current.mockRestore();
+  });
 });

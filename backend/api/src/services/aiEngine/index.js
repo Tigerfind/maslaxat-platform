@@ -1,6 +1,6 @@
 /**
  * Один вход для всех движков ИИ-чата. Какой отвечает — решает AI_ENGINE:
- * current (по умолчанию) — нынешний legalAi; elex — адаптер FarmonX (пока не подключён); mock — готовые ответы, только вне production.
+ * current (по умолчанию) — нынешний legalAi; elex — Elex за AI Gate; mock — готовые ответы, только вне production.
  * Любой движок возвращает { reply, category, sources, blocks? }; blocks — ячейки ответа, проверяются здесь.
  */
 const ENGINES = { current: () => require('./current'), elex: () => require('./elex'), mock: () => require('./mock') };
@@ -57,7 +57,7 @@ const clarifyFromText = (text) => {
 const ask = async (input) => {
   const engine = engineName();
   const answer = await ENGINES[engine]().ask(input);
-  return { ...answer, engine, blocks: cleanBlocks(answer.blocks) };
+  return { engine, ...answer, blocks: cleanBlocks(answer.blocks) };
 };
 
 module.exports = { ask, cleanBlocks, clarifyFromText, engineName };

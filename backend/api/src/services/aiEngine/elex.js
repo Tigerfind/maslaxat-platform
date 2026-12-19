@@ -1,10 +1,66 @@
 const { AiUnavailableError } = require('../legalAi');
+const logger = require('../../config/logger');
 
 /**
- * Elex (движок FarmonX). Подключается здесь и только здесь: адрес и ключ — ELEX_URL и ELEX_KEY из переменных сервера,
- * в браузер они не попадают. Ответ привести к { reply, category, sources, blocks? }; Elex пишет текстом —
- * тогда blocks не нужны, ячейки достанет фронт (frontend/src/pages/AI/answerBlocks.js).
+ * Elex — юридический ИИ за AI Gate (модель elex). ELEX_URL — адрес шлюза с /v1, ELEX_KEY — ключ, в котором выбрана elex;
+ * оба только на сервере. Черновик идёт на экран по мере готовности, сверенный ответ приходит одним кадром и его заменяет.
  */
-module.exports = {
-  ask: async () => { throw new AiUnavailableError('Движок Elex ещё не подключён.'); },
+const QUESTION_CHARS = 8000; // больше Elex не принимает
+const WAIT_MS = 150000;
+
+// Статус шлюза пишем в лог: 401/403 — ключ, 404 — адрес или модель, 429 — лимит ключа. Вопросы и ключ не пишем.
+const failed = (reason, status) => {
+  logger.error('Elex error', { reason, status });
+  return status === 429 ? new AiUnavailableError('ИИ сейчас занят другими вопросами. Попробуйте через минуту.') : new AiUnavailableError();
 };
+
+const read = async (response, onStage) => {
+  const decoder = new TextDecoder();
+  let tail = '';
+  let answer = null;
+  for await (const chunk of response.body) {
+    const lines = (tail + decoder.decode(chunk, { stream: true })).split('\n');
+    tail = lines.pop();
+    for (const line of lines) {
+      if (line.startsWith('data:') && !line.includes('[DONE]')) {
+        const frame = JSON.parse(line.slice(5));
+        if (frame.error) throw failed(frame.error.code);
+        if (frame.elex?.draft) onStage('write', { delta: frame.elex.draft });
+        if (frame.elex?.message) answer = frame.elex;
+      }
+    }
+  }
+  return answer;
+};
+
+const ask = async (input) => {
+  const { question, history = [], files = [], caseBlocks = [], onStage = () => {} } = input;
+  // shortcut: Elex читает только текст до 8000 знаков; файлы, дела и длинные вопросы ведёт нынешний движок, пока Elex не примет документы
+  if (files.length || caseBlocks.length || question.length > QUESTION_CHARS) return { engine: 'current', ...await require('./current').ask(input) };
+  const { ELEX_URL, ELEX_KEY } = process.env;
+  if (!ELEX_URL || !ELEX_KEY) throw failed('ELEX_URL or ELEX_KEY is not set');
+
+  onStage('search');
+  let answer;
+  try {
+    const response = await fetch(`${ELEX_URL.trim().replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ELEX_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'elex', stream: true, messages: [...history, { role: 'user', content: question }] }),
+      signal: AbortSignal.timeout(WAIT_MS),
+    });
+    if (!response.ok) throw failed('http', response.status);
+    answer = await read(response, onStage);
+  } catch (err) {
+    throw err instanceof AiUnavailableError ? err : failed(err.message);
+  }
+  if (!answer) throw failed('stream ended without an answer');
+  return {
+    reply: answer.message,
+    category: null,
+    sources: (answer.sources || []).map((s) => ({ ref: s.ref, title: s.title, text: s.excerpt, url: s.url, active: s.status !== 'repealed' })),
+    ...(answer.clarify ? { blocks: { clarify: answer.clarify } } : {}),
+  };
+};
+
+module.exports = { ask };
