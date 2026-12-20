@@ -39,6 +39,7 @@ const cleanBlocks = (b) => {
     clarify: (() => { const options = rows(b.clarify && b.clarify.options, (o) => str(o, 120)); const question = str(b.clarify && b.clarify.question, 300); return question && options && options.length >= 2 ? { question, options: options.slice(0, 5), ...(['url', 'text'].includes(b.clarify.input) && { input: b.clarify.input }) } : undefined; })(),
     // общий формат ответа: как поняли вопрос, от чего зависит вывод, разделы проверки присланного текста, оговорка, готовое действие
     understood: str(b.understood, 400),
+    advice: str(b.advice, 1200), // как выгоднее по закону — сразу после вывода
     depends: str(b.depends, 1500),
     sections: rows(b.sections, (x) => { const y = pick(x, ['title', 'text']); return y && y.title && y.text ? y : null; }),
     note: str(b.note, 600),
