@@ -1299,6 +1299,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-msg:has(.ai-sheet){break-inside:auto}
 .ai-risk,.ai-answer ol.ai-steps>li,.ai-deadline,.ai-fold{break-inside:avoid}
 .ai-cell h3{break-after:avoid}
+/* нить и узлы радара нарисованы фоном, а фон в печать не идёт — просим печатать как на экране */
+.ai-risk::before,.ai-risk p::before{-webkit-print-color-adjust:exact;print-color-adjust:exact;animation:none !important}
 .ai-num{color:var(--text) !important}
 .ai-num::before{background:none !important;box-shadow:none !important;border:1px solid var(--text2)}
 }
