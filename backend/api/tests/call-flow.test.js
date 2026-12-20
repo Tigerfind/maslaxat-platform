@@ -7,7 +7,7 @@ function stage() {
   let connect;
   const all = new Map();
   const emit = (room, event, data, but) => all.forEach((s) => { if (s !== but && (s.id === room || s.rooms.has(room))) s.got.push([event, data]); });
-  initSignaling({
+  signaling = initSignaling({
     use() {}, on: (_, fn) => { connect = fn; }, emit() {},
     to: (room) => ({ emit: (event, data) => emit(room, event, data) }),
     in: (room) => ({ emit: (event, data) => emit(room, event, data), fetchSockets: async () => [...all.values()].filter((s) => s.rooms.has(room)) }),
@@ -31,7 +31,7 @@ function stage() {
   };
 }
 
-let client, lawyer, meeting, open, pushed;
+let client, lawyer, meeting, open, pushed, signaling;
 beforeAll(async () => {
   await resetDb();
   client = await makeClient('flow-c@test.uz');
@@ -49,7 +49,7 @@ beforeEach(async () => {
   jest.spyOn(phoneService, 'hush').mockImplementation(async (_, id, skip) => { pushed.push({ hush: id, skip }); });
   open = stage();
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => { signaling.stop(); jest.restoreAllMocks(); }); // иначе звонок дозвонит 45 секунд уже в чужом тесте
 const about = () => ({ consultationId: meeting.id });
 const accept = (s) => new Promise((r) => { s.do('call-accept', about(), r); });
 const enter = (s, seat) => s.do('join-room', { ...about(), seat });

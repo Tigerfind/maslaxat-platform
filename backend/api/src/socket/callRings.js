@@ -26,6 +26,8 @@ function createCallRings(onSilent, ms = RING_MS) {
       ring.socketId = socketId;
       return true;
     },
+    /** Снять все вызовы молча: сервер или тест закрывается */
+    stop() { for (const ring of rings.values()) clearTimeout(ring.timer); rings.clear(); },
     live: (consultationId) => rings.has(consultationId),
     cancelled: (consultationId, userId) => take(consultationId, userId, 'callerId'),
     answered: (consultationId, userId) => take(consultationId, userId, 'calleeId'),

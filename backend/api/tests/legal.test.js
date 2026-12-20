@@ -8,7 +8,7 @@ const lawBase = require('../src/services/lawBase');
 const legalAi = require('../src/services/legalAi');
 const methodBase = require('../src/services/methodBase');
 const { hasDate } = require('../src/services/caseChain');
-const { resetDb, models, tokenFor, makeClient } = require('./helpers');
+const { lawTest, resetDb, models, tokenFor, makeClient } = require('./helpers');
 
 const says = (body) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: typeof body === 'string' ? body : JSON.stringify(body) }] });
 const calls = (name, input) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name, input }] });
@@ -60,20 +60,20 @@ describe('база законов', () => {
       .toEqual([{ code: 'ГК', num: '327' }, { law: 'О защите прав потребителей', num: '5' }, { code: 'ТК', num: '161' }]);
   });
 
-  test('объём базы открыт без входа', async () => {
+  lawTest('объём базы открыт без входа', async () => {
     const r = await request(app).get('/api/laws/stats');
     expect(r.status).toBe(200);
     expect(r.body.articles).toBeGreaterThan(0);
   });
 
-  test('поиск открыт без входа и отдаёт текст статьи со ссылкой на lex.uz', async () => {
+  lawTest('поиск открыт без входа и отдаёт текст статьи со ссылкой на lex.uz', async () => {
     const r = await request(app).get('/api/laws/search').query({ q: 'ст. 327 ГК' });
     expect(r.status).toBe(200);
     expect(r.body.laws[0]).toMatchObject({ ref: 'ст. 327 ГК РУз', url: expect.stringContaining('lex.uz') });
     expect((await request(app).get('/api/laws/search')).status).toBe(400);
   });
 
-  test('рассказ житейскими словами приводит к нужному кодексу, узбекский текст — не к случайным статьям', async () => {
+  lawTest('рассказ житейскими словами приводит к нужному кодексу, узбекский текст — не к случайным статьям', async () => {
     const first = async (q) => (await lawBase.searchStory(q))[0]?.ref;
     expect(await first('дал в долг другу по расписке, он не возвращает')).toBe('ст. 735 ГК РУз');
     expect(await first('украли телефон в автобусе')).toBe('ст. 169 УК РУз');
@@ -105,7 +105,7 @@ describe('проверка ответа', () => {
     expect(fix({ claim: 'нет такого' })).toHaveLength(0);
   });
 
-  test('БРВ → сумы по действующему указу', async () => {
+  lawTest('БРВ → сумы по действующему указу', async () => {
     const brv = await legalAi.currentBrv();
     expect(brv).toBe(440000);
     expect(legalAi.withSums('Штраф 5 БРВ.', brv)).toBe('Штраф 5 БРВ (2 200 000 сум).');
@@ -114,7 +114,7 @@ describe('проверка ответа', () => {
 });
 
 describe('чат', () => {
-  test('модель получает статью из базы и историю, человек — источники', async () => {
+  lawTest('модель получает статью из базы и историю, человек — источники', async () => {
     mockCreate.mockResolvedValueOnce(calls('search_laws', { queries: [], articles: ['ст. 327 ГК'] }))
       .mockResolvedValueOnce(says('Отвечает должник: ст. 327 ГК РУз.\n[КАТЕГОРИЯ: Гражданское право]'))
       .mockResolvedValueOnce(says('Да.'));
@@ -139,7 +139,7 @@ describe('чат', () => {
 describe('дела', () => {
   const create = (description = DESCRIPTION) => api('post', '/api/client/cases/analyze').field('description', description);
 
-  test('создание → разбор → шаги → чат по делу; чужому — 404', async () => {
+  lawTest('создание → разбор → шаги → чат по делу; чужому — 404', async () => {
     mockCreate.mockResolvedValue(says(CASE));
     const made = await create().attach('files', Buffer.from('Трудовой договор от 5 марта 2025 года. Работник принят на должность бухгалтера.'), { filename: 'договор.txt', contentType: 'text/plain' });
     expect(made.status).toBe(201);
@@ -196,7 +196,7 @@ describe('дела', () => {
     expect(JSON.stringify(mockCreate.mock.calls[0][0].messages)).toContain('расчётный лист');
   });
 
-  test('ИИ недоступен: честный статус, статьи из базы, попытки не списаны', async () => {
+  lawTest('ИИ недоступен: честный статус, статьи из базы, попытки не списаны', async () => {
     process.env.ANTHROPIC_API_KEY = '';
     for (let i = 0; i < 4; i += 1) {
       const made = await create();

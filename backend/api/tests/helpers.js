@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const db = require('../src/models');
+const { hasData } = require('../src/services/dataTable');
 const { sequelize, User, LawyerProfile } = db;
 
 // Пересоздаёт схему в тестовой БД (чистый старт для набора тестов)
@@ -44,6 +45,9 @@ async function resetDb() {
   `);
 }
 
+// Тексты законов в открытый репозиторий не кладём (docs/LEGAL_KNOWLEDGE.md): на GitHub такие проверки пропускаются, на ноутбуке идут
+const lawTest = hasData('laws.jsonl.gz') ? test : test.skip;
+
 // JWT в формате, который ждёт middleware/auth (payload { id })
 function tokenFor(user) {
   return jwt.sign({ id: user.id }, process.env.JWT_SECRET);
@@ -85,6 +89,7 @@ async function makeAdmin(email = 'admin@test.uz') {
 }
 
 module.exports = {
+  lawTest,
   sequelize,
   models: db, // все модели (User, Promo, Notification, Withdrawal, SupportTicket, …)
   resetDb,

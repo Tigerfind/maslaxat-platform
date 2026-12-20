@@ -1,6 +1,8 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
+import { toast } from 'react-toastify';
+import GlobalCallListener from './GlobalCallListener';
 
 const m = vi.hoisted(() => ({ on: {}, navigate: vi.fn(), ack: vi.fn(), rings: false }));
 vi.mock('socket.io-client', () => ({ default: () => ({ on: (e, fn) => { m.on[e] = fn; }, emit: vi.fn(), disconnect: vi.fn(), timeout: () => ({ emitWithAck: m.ack }) }) }));
@@ -10,8 +12,6 @@ vi.mock('react-toastify', () => ({ toast: { info: vi.fn() } }));
 vi.mock('../../i18n', () => ({ useTranslation: () => ({ t: (k) => k, language: 'ru' }) }));
 vi.mock('../../utils/ring', () => ({ createRing: () => ({ start: async () => true, stop: () => {} }) }));
 vi.mock('../../utils/phone', () => ({ startPhone: () => () => {}, leavePhone: () => {}, finishPhoneCall: async () => {}, thisPhone: () => undefined, phoneRings: () => m.rings }));
-import { toast } from 'react-toastify';
-import GlobalCallListener from './GlobalCallListener';
 
 const ring = () => act(() => m.on['incoming-call']({ consultationId: 'c1', callerName: 'Иван' }));
 beforeEach(() => { vi.clearAllMocks(); m.rings = false; });

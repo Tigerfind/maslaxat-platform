@@ -515,6 +515,7 @@ function initSignaling(io) {
       }
     });
   });
+  return { stop: rings.stop };
 }
 
 module.exports = { initSignaling, canonicalSocket, hasUserSocket };

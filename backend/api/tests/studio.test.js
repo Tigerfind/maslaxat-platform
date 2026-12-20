@@ -13,7 +13,7 @@ const legalAi = require('../src/services/legalAi');
 const methodBase = require('../src/services/methodBase');
 const { fit } = require('../src/services/studio');
 const { inventedSums, inventedTerms, withoutInventedPeople } = require('../src/services/terms');
-const { resetDb, models, tokenFor, makeClient } = require('./helpers');
+const { lawTest, resetDb, models, tokenFor, makeClient } = require('./helpers');
 
 const PLAN = { practice: '06-trudovoe', queries: ['увольнение работника'], articles: ['ст. 161 ТК'], category: 'Трудовое право' };
 const STORY = 'Я, Каримов Азиз Рустамович, дал в долг 30 000 000 сум 12.03.2026, вернуть обещали через два месяца.';
@@ -53,7 +53,7 @@ test('выдуманный срок: модель переспрашивают, 
   expect(sources[0].ref).toBe('ст. 161 ТК РУз');
 });
 
-test('найденные статьи уходят на экран раньше, чем модель составила план', async () => {
+lawTest('найденные статьи уходят на экран раньше, чем модель составила план', async () => {
   const seen = [];
   mockStudio.json.mockImplementation(async ({ schema }) => {
     if (!schema.properties.practice) return { issues: [] };
