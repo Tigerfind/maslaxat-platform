@@ -3,12 +3,13 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { returnPath } from '../../utils/returnPath';
 import { useDispatch, useSelector } from 'react-redux';
 import { CircularProgress } from '@mui/material';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Visibility, VisibilityOff } from '../../components/UI/iconSet';
 import { loginStart, loginSuccess, loginFailure } from '../../store/slices/authSlice';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
-import SocialLogin from '../../components/Auth/SocialLogin';
+import SocialLogin, { socialButtons, useSocialConfig } from '../../components/Auth/SocialLogin';
 import Icon from '../../components/UI/Icon';
 import PhoneAuth from '../../components/Auth/PhoneAuth';
 import Logo, { meetLogo } from '../../components/Brand/Logo';
@@ -43,6 +44,11 @@ const LoginPage = () => {
     email: location.state?.twoFactor?.email || '',
   }));
   const [phoneMode, setPhoneMode] = useState(false); // вход по номеру телефона
+  const social = useSocialConfig();
+  const still = useReducedMotion();
+  // Кто уже входил по почте, видит форму сразу; остальным она открывается ссылкой
+  const [emailOpen, setEmailOpen] = useState(Boolean(formData.email));
+  const [emailAsked, setEmailAsked] = useState(false);
 
   // Демо-вход — только в локальной разработке: в сборку для сайта эти данные не попадают
   const DEMO = import.meta.env.DEV ? {
@@ -140,7 +146,13 @@ const LoginPage = () => {
   // Те же атрибуты на <html>, что ставит GlassShell, поэтому цвета и стекло берутся из общих токенов.
   const lawyer = currentUserType.role === 'lawyer';
   useCabinetLook(lawyer);
-  const pickRole = (index) => { setActiveTab(index); meetLogo(); };
+  const admin = currentUserType.role === 'admin';
+  const noSocial = Boolean(social) && !socialButtons(social, currentUserType.role).length;
+  const showForm = admin || emailOpen || noSocial;
+  const pickRole = (index) => { setActiveTab(index); setPhoneMode(false); setEmailAsked(false); dispatch(loginFailure(null)); meetLogo(); };
+  const socialLogin = !twoFA.required && !phoneMode && !admin && (
+    <SocialLogin config={social} role={currentUserType.role} onSuccess={finishAlternativeLogin} onError={(text) => dispatch(loginFailure(text || null))} />
+  );
 
   return (
     <div className="login-page">
@@ -173,18 +185,29 @@ const LoginPage = () => {
           </form>
         )}
 
-        {!twoFA.required && !phoneMode && (
-          <form onSubmit={handleSubmit} noValidate>
+        {!twoFA.required && !phoneMode && <h1 className="login-title">{t(admin ? 'login.admin' : 'login.social.title')}</h1>}
+
+        {socialLogin}
+
+        {!admin && !twoFA.required && !phoneMode && !noSocial && (
+          <button type="button" className="login-link" aria-expanded={emailOpen} onClick={() => { setEmailOpen(!emailOpen); setEmailAsked(true); }}>{t('login.social.byEmail')}</button>
+        )}
+
+        <AnimatePresence initial={false}>
+        {!twoFA.required && !phoneMode && showForm && (
+          <motion.form key="email" className="login-email" onSubmit={handleSubmit} noValidate
+            initial={still ? false : { opacity: 0, height: 0, overflow: 'hidden' }} animate={{ opacity: 1, height: 'auto', transitionEnd: { overflow: 'visible' } }}
+            exit={still ? undefined : { opacity: 0, height: 0, overflow: 'hidden' }} transition={{ duration: 0.26, ease: [0.2, 0.8, 0.2, 1] }}>
             <label className="login-field">
               <span>Email</span>
-              <input name="email" type="email" autoComplete="username" value={formData.email} onChange={handleChange} onBlur={handleBlur}
+              <input name="email" type="email" autoComplete="username" autoCapitalize="none" enterKeyHint="next" autoFocus={emailAsked} value={formData.email} onChange={handleChange} onBlur={handleBlur}
                 aria-invalid={Boolean(emailError)} placeholder={DEMO[currentUserType.role]?.email || 'email@example.com'} />
               {emailError && <small role="alert">{emailError}</small>}
             </label>
             <div className="login-field">
               <label htmlFor="login-password">{t('login.password')}</label>
               <div className="login-pass">
-                <input id="login-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={formData.password}
+                <input id="login-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" enterKeyHint="go" value={formData.password}
                   onChange={handleChange} onBlur={handleBlur} aria-invalid={Boolean(passwordError)} />
                 <button type="button" aria-pressed={showPassword} title={t(showPassword ? 'login.hide' : 'login.show')} aria-label={t(showPassword ? 'login.hide' : 'login.show')} onClick={() => setShowPassword(!showPassword)}>
                   {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
@@ -199,8 +222,9 @@ const LoginPage = () => {
             <button type="submit" className="login-submit" disabled={loading || !formValid}>
               {loading ? <CircularProgress size={20} sx={{ color: 'inherit' }} /> : t('login.login')}
             </button>
-          </form>
+          </motion.form>
         )}
+        </AnimatePresence>
 
         {/* Вход/регистрация по телефону (номер → код) */}
         {!twoFA.required && (phoneMode ? (
@@ -208,13 +232,7 @@ const LoginPage = () => {
             <PhoneAuth onSuccess={finishAlternativeLogin} />
             <button type="button" className="login-link" onClick={() => setPhoneMode(false)}>{t('phoneAuth.useEmail')}</button>
           </>
-        ) : <button type="button" className="login-ghost" onClick={() => setPhoneMode(true)}><Icon name="phone" />{t('phoneAuth.usePhone')}</button>)}
-
-        {/* Соц-вход (кнопки видны только если провайдер включён на сервере) */}
-        {!twoFA.required && !phoneMode && (
-          <SocialLogin role={currentUserType.role} onSuccess={finishAlternativeLogin}
-            onError={(err) => dispatch(loginFailure(err.response?.data?.error || t('login.loginError')))} />
-        )}
+        ) : social?.phone?.enabled && <button type="button" className="login-ghost" onClick={() => setPhoneMode(true)}><Icon name="phone" />{t('phoneAuth.usePhone')}</button>)}
 
         {/* Демо-вход: только в dev */}
         {isDev && !twoFA.required && !phoneMode && (

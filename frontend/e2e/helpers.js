@@ -13,6 +13,9 @@ const REFUND_CONSULTATION_ID = '33333333-3333-4333-8333-333333333333';
 async function login(page, role = 'client') {
   const account = ACCOUNTS[role];
   await page.goto('/login');
+  const byEmail = page.getByRole('button', { name: 'Войти по email' });
+  await expect(byEmail.or(page.getByLabel('Email'))).toBeVisible();
+  if (await byEmail.isVisible()) await byEmail.click();
   await page.getByLabel('Email').fill(account.email);
   await page.getByLabel(/Пароль/i).fill(account.password);
   await page.locator('form').getByRole('button', { name: /^Войти$/i }).click();

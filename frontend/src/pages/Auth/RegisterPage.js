@@ -5,7 +5,7 @@ import { CircularProgress } from '@mui/material';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Visibility, VisibilityOff } from '../../components/UI/iconSet';
 import { loginSuccess } from '../../store/slices/authSlice';
-import SocialLogin from '../../components/Auth/SocialLogin';
+import SocialLogin, { socialButtons, useSocialConfig } from '../../components/Auth/SocialLogin';
 import Icon from '../../components/UI/Icon';
 import PhoneAuth from '../../components/Auth/PhoneAuth';
 import LegalNote from '../../components/Auth/LegalNote';
@@ -28,6 +28,7 @@ const RegisterPage = () => {
   const still = useReducedMotion();
   const { isAuthenticated, role: authenticatedRole } = useSelector((state) => state.auth);
   const { t } = useTranslation();
+  const social = useSocialConfig();
   const [searchParams] = useSearchParams();
   const [role, setRole] = useState(searchParams.get('role') === 'lawyer' ? 'lawyer' : 'client');
   const lawyer = role === 'lawyer';
@@ -119,9 +120,9 @@ const RegisterPage = () => {
             </>}
 
             {step === 'account' && <>
-              {!lawyer && <button type="button" className="login-ghost" onClick={() => { setError(''); setStep('phone'); }}><Icon name="phone" />{t('register.byPhone')}</button>}
-              <SocialLogin bare role={role} onSuccess={quickDone} onError={(err) => setError(err.response?.data?.error || t(lawyer ? 'login.social.linkedinFailed' : 'login.loginError'))} />
-              {!lawyer && <p className="login-or"><span>{t('register.orEmail')}</span></p>}
+              {!lawyer && social?.phone?.enabled && <button type="button" className="login-ghost" onClick={() => { setError(''); setStep('phone'); }}><Icon name="phone" />{t('register.byPhone')}</button>}
+              <SocialLogin bare config={social} role={role} onSuccess={quickDone} onError={setError} />
+              {(!social || (!lawyer && social.phone?.enabled) || socialButtons(social, role).length > 0) && <p className="login-or"><span>{t('register.orEmail')}</span></p>}
               <form onSubmit={submit} noValidate>
                 <label className="login-field"><span>{t('register.fullName')}</span>
                   <input name="name" value={form.name} onChange={set} autoComplete="name" maxLength={100} disabled={submitting} placeholder={t('register.namePlaceholder')} /></label>

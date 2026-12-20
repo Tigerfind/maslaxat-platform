@@ -732,8 +732,8 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
 }
 
 /* Вход (19.12.2026): экран принимает вид кабинета выбранной роли — «Нить» или «Пульт»; форма на листе стекла. */
-.login-page { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); align-items: center; gap: clamp(24px, 6vw, 96px);
-  padding: 24px clamp(16px, 6vw, 96px); background: var(--shell-bg, var(--canvas)); color: var(--text); transition: background-color .35s ease, color .35s ease; }
+.login-page { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 434px); align-items: center; gap: clamp(24px, 6vw, 96px);
+  padding: 76px clamp(16px, 6vw, 96px) 24px; background: var(--shell-bg, var(--canvas)); color: var(--text); transition: background-color .35s ease, color .35s ease; }
 .login-lang { position: fixed; top: calc(16px + env(safe-area-inset-top)); right: 16px; z-index: 5; }
 .login-side h1 { margin: 40px 0 28px; max-width: 520px; font-size: clamp(30px, 4vw, 48px); line-height: 1.12; font-weight: 600; letter-spacing: -0.01em; }
 .login-side > ul { list-style: none; margin: 0; padding: 0; max-width: 520px; }
@@ -743,6 +743,7 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
 .login-sheet { display: flex; flex-direction: column; gap: 14px; padding: clamp(22px, 4vw, 36px); border: 1px solid var(--sheet-brd, var(--border)); border-radius: 24px; background: var(--sheet, var(--surface)); box-shadow: var(--sheet-shadow, var(--card-shadow)); }
 .login-sheet form { display: flex; flex-direction: column; gap: 14px; }
 .login-sheet h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.login-sheet .login-email { margin: -4px; padding: 4px; } /* место для обводки поля, пока форма раскрывается */
 .login-logo { display: none; }
 .login-roles { display: flex; gap: 24px; border-bottom: 1px solid var(--border); }
 .login-roles button { min-height: 48px; margin-bottom: -1px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0 !important; background: none; font: inherit; font-size: 17px; font-weight: 500; color: var(--text3); cursor: pointer; }
@@ -775,14 +776,24 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
 .login-sheet .MuiOutlinedInput-notchedOutline { border-color: var(--border-strong); }
 @media (min-width: 1024px) { .login-sheet { -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); } }
 @media (max-width: 860px) {
-  .login-page { grid-template-columns: minmax(0, 460px); justify-content: center; align-items: start; padding-top: calc(86px + env(safe-area-inset-top)); }
+  .login-page { grid-template-columns: minmax(0, 434px); justify-content: center; align-items: start; padding-top: calc(86px + env(safe-area-inset-top)); }
   .login-side { display: none; }
   .login-logo { display: block; }
 }
 .login-title { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; }
 .login-step, .login-social { display: flex; flex-direction: column; gap: 14px; }
-.login-social:has(> div) { align-items: center; }
-.login-social > .login-ghost { width: 100%; }
+.login-social { gap: 10px; align-items: center; }
+/* Свои кнопки соцвхода: полупрозрачный лист по образцу входа в Claude — одна ширина, один рост, знак слева */
+.social-btn { position: relative; box-sizing: border-box; width: 100%; max-width: 360px; height: 48px; display: flex; align-items: center; justify-content: center; padding: 0 48px; border: 1px solid rgba(255, 255, 255, .7); border-radius: 14px;
+  background: rgba(255, 255, 255, .55); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 0 0 1px rgba(26, 26, 26, .07), 0 2px 10px rgba(26, 26, 26, .07); font: inherit; font-size: 16px; font-weight: 500; color: var(--text); transition: background-color .15s, box-shadow .15s, transform .12s; }
+button.social-btn { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.social-btn > :is(svg, .MuiCircularProgress-root) { position: absolute; left: 16px; }
+.social-btn:active { transform: scale(.98); background: rgba(255, 255, 255, .75); }
+@media (hover: hover) { button.social-btn:hover { background: rgba(255, 255, 255, .85); box-shadow: 0 0 0 1px rgba(26, 26, 26, .12), 0 4px 14px rgba(26, 26, 26, .1); } }
+[data-theme="dark"] .social-btn { border-color: rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .08); box-shadow: 0 2px 10px rgba(0, 0, 0, .2); }
+[data-theme="dark"] button.social-btn:is(:hover, :active) { background: rgba(255, 255, 255, .14); }
+span.social-btn { opacity: .5; }
+.login-social .login-legal { max-width: 360px; text-align: center; font-size: 12px; text-wrap: balance; }
 .login-or { display: flex; align-items: center; gap: 12px; margin: 0; width: 100%; font-size: 13px; color: var(--text3); }
 .login-or::before, .login-or::after { content: ""; flex: 1; height: 1px; background: var(--border-strong); }
 .login-legal { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text2); }
@@ -792,7 +803,7 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
 .login-specs button { position: relative; min-height: 44px; padding: 0 0 0 20px; border: 0; background: none; font: inherit; font-size: 15px; color: var(--text2); cursor: pointer; }
 .login-specs button::before { content: ""; position: absolute; left: 2px; top: 50%; width: 9px; height: 9px; margin-top: -5px; box-sizing: border-box; border: 1.5px solid var(--accent); transform: rotate(45deg); transition: background .2s; }
 .login-specs button[aria-pressed="true"] { color: var(--text); font-weight: 600; } .login-specs button[aria-pressed="true"]::before { background: var(--accent); }
-.login-page.auth-alone { grid-template-columns: minmax(0, 460px); justify-content: center; align-content: center; padding-top: calc(86px + env(safe-area-inset-top)); }
+.login-page.auth-alone { grid-template-columns: minmax(0, 434px); justify-content: center; align-content: center; padding-top: calc(86px + env(safe-area-inset-top)); }
 /* первый экран приложения */
 .welcome-do { display: flex; flex-direction: column; gap: 12px; }
 .welcome-do .login-roles { margin-bottom: 12px; }
@@ -810,7 +821,13 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
   .welcome .thread-stages > li::after { left: 10px; right: auto; top: 26px; bottom: -2px; border-top: 0; border-left: 1.5px dashed var(--border-strong); }
 }
 @media (prefers-reduced-motion: reduce) { .welcome-say > * { animation: none; } }
-@media (prefers-reduced-motion: reduce) { .login-page { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .login-page, .social-btn { transition: none; } .social-btn:active { transform: none; } }
+/* Телефон: без листа в рамке, форма во всю ширину экрана */
+@media (max-width: 480px) {
+  .login-page { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .login-sheet { padding: 0; border: 0; background: none; box-shadow: none; }
+  .login-field input { background: var(--surface); }
+}
 
 /* Первый вход клиента: вместо пустой нити — «расскажите, что случилось» и путь, что будет дальше. */
 .first-run { max-width: 760px; padding-top: 8px; }

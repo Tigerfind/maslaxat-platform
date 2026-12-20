@@ -151,7 +151,7 @@ const translations = {
       loginSuccess: 'Вход выполнен успешно',
       loginError: 'Ошибка входа',
       twoFA: { title: 'Двухфакторная аутентификация', subtitle: 'Введите 6-значный код из приложения-аутентификатора или резервный код', codeLabel: 'Код подтверждения', submit: 'Подтвердить', checking: 'Проверка…', back: 'Назад ко входу', error: 'Неверный код' },
-      social: { or: 'или войти через', acceptLegal: 'Принимаю', terms: 'условия', privacy: 'конфиденциальность', linkedin: 'Продолжить с LinkedIn', linkedinCompleting: 'Завершаем вход через LinkedIn…', linkedinErrorTitle: 'Не удалось войти через LinkedIn', linkedinFailed: 'LinkedIn авторизация не завершена', linkedinAccountExists: 'Аккаунт с таким email уже существует. Войдите и привяжите LinkedIn в настройках.', linkedinTwoFactor: 'Для существующего аккаунта завершите вход с 2FA.' },
+      social: { google: 'Продолжить с Google', telegram: 'Продолжить с Telegram', apple: 'Продолжить с Apple', title: 'Вход и регистрация', byEmail: 'Войти по email', acceptLine: 'Продолжая, вы принимаете', windowFailed: 'Окно входа не открылось. Разрешите всплывающие окна и попробуйте ещё раз.', or: 'или войти через', acceptLegal: 'Принимаю', terms: 'условия', privacy: 'конфиденциальность', linkedin: 'Продолжить с LinkedIn', linkedinCompleting: 'Завершаем вход через LinkedIn…', linkedinErrorTitle: 'Не удалось войти через LinkedIn', linkedinFailed: 'LinkedIn авторизация не завершена', linkedinAccountExists: 'Аккаунт с таким email уже существует. Войдите и привяжите LinkedIn в настройках.', linkedinTwoFactor: 'Для существующего аккаунта завершите вход с 2FA.' },
       invalidCredentials: 'Неверный email или пароль',
 
       // Footer
@@ -203,7 +203,7 @@ const translations = {
       loginSuccess: 'Кириш муваффақиятли бажарилди',
       loginError: 'Кириш хатоси',
       twoFA: { title: 'Икки босқичли аутентификация', subtitle: 'Аутентификатор иловасидан 6 рақамли код ёки заҳира кодини киритинг', codeLabel: 'Тасдиқлаш коди', submit: 'Тасдиқлаш', checking: 'Текширилмоқда…', back: 'Кириш саҳифасига', error: 'Нотўғри код' },
-      social: { or: 'ёки орқали киринг', acceptLegal: 'Қабул қиламан', terms: 'шартлар', privacy: 'махфийлик', linkedin: 'LinkedIn орқали давом этиш', linkedinCompleting: 'LinkedIn орқали кириш якунланмоқда…', linkedinErrorTitle: 'LinkedIn орқали кириб бўлмади', linkedinFailed: 'LinkedIn авторизацияси якунланмади', linkedinAccountExists: 'Бу email билан аккаунт мавжуд. Кириб, созламаларда LinkedIn ни боғланг.', linkedinTwoFactor: 'Мавжуд аккаунт учун 2FA киришини якунланг.' },
+      social: { google: 'Google орқали давом этиш', telegram: 'Telegram орқали давом этиш', apple: 'Apple орқали давом этиш', title: 'Кириш ва рўйхатдан ўтиш', byEmail: 'Email орқали кириш', acceptLine: 'Давом этиш билан қуйидагиларни қабул қиласиз:', windowFailed: 'Кириш ойнаси очилмади. Қалқиб чиқувчи ойналарга рухсат беринг ва қайта уриниб кўринг.', or: 'ёки орқали киринг', acceptLegal: 'Қабул қиламан', terms: 'шартлар', privacy: 'махфийлик', linkedin: 'LinkedIn орқали давом этиш', linkedinCompleting: 'LinkedIn орқали кириш якунланмоқда…', linkedinErrorTitle: 'LinkedIn орқали кириб бўлмади', linkedinFailed: 'LinkedIn авторизацияси якунланмади', linkedinAccountExists: 'Бу email билан аккаунт мавжуд. Кириб, созламаларда LinkedIn ни боғланг.', linkedinTwoFactor: 'Мавжуд аккаунт учун 2FA киришини якунланг.' },
       invalidCredentials: 'Нотўғри email ёки парол',
 
       // Footer
@@ -255,7 +255,7 @@ const translations = {
       loginSuccess: 'Login successful',
       loginError: 'Login error',
       twoFA: { title: 'Two-factor authentication', subtitle: 'Enter the 6-digit code from your authenticator app or a backup code', codeLabel: 'Verification code', submit: 'Verify', checking: 'Checking…', back: 'Back to login', error: 'Invalid code' },
-      social: { or: 'or continue with', acceptLegal: 'I accept', terms: 'terms', privacy: 'privacy', linkedin: 'Continue with LinkedIn', linkedinCompleting: 'Completing LinkedIn sign-in…', linkedinErrorTitle: 'LinkedIn sign-in failed', linkedinFailed: 'LinkedIn authorization was not completed', linkedinAccountExists: 'An account with this email exists. Sign in and link LinkedIn in Settings.', linkedinTwoFactor: 'Complete 2FA sign-in for the existing account.' },
+      social: { google: 'Continue with Google', telegram: 'Continue with Telegram', apple: 'Continue with Apple', title: 'Sign in or sign up', byEmail: 'Sign in with email', acceptLine: 'By continuing you accept the', windowFailed: 'The sign-in window did not open. Allow pop-ups and try again.', or: 'or continue with', acceptLegal: 'I accept', terms: 'terms', privacy: 'privacy', linkedin: 'Continue with LinkedIn', linkedinCompleting: 'Completing LinkedIn sign-in…', linkedinErrorTitle: 'LinkedIn sign-in failed', linkedinFailed: 'LinkedIn authorization was not completed', linkedinAccountExists: 'An account with this email exists. Sign in and link LinkedIn in Settings.', linkedinTwoFactor: 'Complete 2FA sign-in for the existing account.' },
       invalidCredentials: 'Invalid email or password',
 
       // Footer

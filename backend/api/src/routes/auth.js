@@ -374,37 +374,90 @@ function issueFor(user, res, status = 200, extra = {}) {
   return res.status(status).json({ user: user.toJSON(), token, role: user.role, ...extra });
 }
 
-// POST /api/auth/google — вход по Google ID-token
+// Новый человек из соц-входа. Юрист сразу получает черновик анкеты и заполняет её в кабинете:
+// в каталоге его нет, пока анкету не проверит администратор.
+const createSocialUser = (fields, role) => sequelize.transaction(async (transaction) => {
+  const user = await User.create({
+    ...fields,
+    role: role === 'lawyer' ? 'lawyer' : 'client',
+    isVerified: true,
+    password: crypto.randomBytes(24).toString('hex'),
+    legalAcceptedAt: new Date(),
+    legalVersion: LEGAL_VERSION,
+  }, { transaction });
+  if (user.role === 'lawyer') {
+    await LawyerProfile.create({ userId: user.id, specialization: 'Не указана', specializations: [], price: 0, isAvailable: false, verificationStatus: 'draft' }, { transaction });
+  }
+  return user;
+});
+
+// Найти человека по номеру у провайдера, затем по подтверждённой почте; иначе создать клиента или юриста.
+// null — аккаунта нет, а условия не приняты.
+async function socialUser(idField, data, body, retry = true) {
+  let user = await User.findOne({ where: { [idField]: data[idField] } });
+  if (user) return user;
+  user = await User.findOne({ where: { email: data.email } });
+  if (user) {
+    if (user.role === 'admin') throw Object.assign(new Error('ADMIN_LINK'), { adminLink: true }); // к администратору по одной почте не привязываем
+    // Почту этого аккаунта никто не подтверждал: его мог завести посторонний на чужой адрес.
+    // Настоящий владелец пришёл через провайдера — прежний пароль, сессии и 2FA больше не действуют.
+    if (!user.isVerified) {
+      user.password = crypto.randomBytes(24).toString('hex');
+      user.passwordChangedAt = new Date();
+      user.twoFactorEnabled = false;
+      user.twoFactorSecret = null;
+      user.twoFactorBackupCodes = [];
+      user.isVerified = true;
+    }
+    if (!user[idField]) user[idField] = data[idField];
+    if (user.changed()) await user.save();
+    return user;
+  }
+  if (body.acceptedTerms !== true || body.legalVersion !== LEGAL_VERSION) return null;
+  try {
+    return await createSocialUser({ email: data.email, name: data.name, avatar: data.avatar || null, [idField]: data[idField] }, body.role);
+  } catch (err) {
+    if (retry && err instanceof UniqueConstraintError) return socialUser(idField, data, body, false); // второй такой же запрос успел раньше
+    throw err;
+  }
+}
+
+const socialError = (err, res, next) => (err.adminLink ? res.status(403).json({ error: 'Войдите по email и паролю' }) : next(err));
+
+// POST /api/auth/google — вход по Google: { accessToken } из своего окна или { credential } (ID-token)
 router.post('/google', async (req, res, next) => {
   try {
     if (!socialAuth.googleEnabled()) return res.status(503).json({ error: 'Вход через Google недоступен' });
-    const data = await socialAuth.verifyGoogleToken(req.body.credential);
+    const data = req.body.accessToken
+      ? await socialAuth.verifyGoogleAccessToken(req.body.accessToken)
+      : await socialAuth.verifyGoogleToken(req.body.credential);
     if (!data) return res.status(401).json({ error: 'Не удалось подтвердить аккаунт Google' });
-
-    let user = await User.findOne({ where: { googleId: data.googleId } });
-    if (!user) user = await User.findOne({ where: { email: data.email } });
-    if (!user) {
-      if (req.body.acceptedTerms !== true || req.body.legalVersion !== LEGAL_VERSION) {
-        return res.status(400).json({ error: 'Примите условия использования', needLegal: true });
-      }
-      user = await User.create({
-        email: data.email,
-        name: data.name,
-        avatar: data.avatar,
-        role: 'client',
-        isVerified: true,
-        googleId: data.googleId,
-        password: crypto.randomBytes(24).toString('hex'),
-        legalAcceptedAt: new Date(),
-        legalVersion: LEGAL_VERSION,
-      });
-    } else if (!user.googleId) {
-      user.googleId = data.googleId;
-      await user.save();
-    }
+    const user = await socialUser('googleId', data, req.body);
+    if (!user) return res.status(400).json({ error: 'Примите условия использования', needLegal: true });
     return issueFor(user, res);
   } catch (err) {
-    next(err);
+    socialError(err, res, next);
+  }
+});
+
+// POST /api/auth/apple — вход по id_token Sign in with Apple.
+// user (имя) Apple отдаёт браузеру только при первом входе и без подписи, поэтому берём из него только имя.
+router.post('/apple', async (req, res, next) => {
+  try {
+    if (!socialAuth.appleEnabled()) return res.status(503).json({ error: 'Вход через Apple недоступен' });
+    const data = await socialAuth.verifyAppleToken(req.body.idToken, req.body.nonce);
+    if (!data) return res.status(401).json({ error: 'Не удалось подтвердить аккаунт Apple' });
+    const known = await User.findOne({ where: { appleId: data.appleId } });
+    if (known) return issueFor(known, res);
+    if (!data.email) return res.status(400).json({ error: 'Apple не передала почту. Войдите другим способом' });
+    const part = (value) => (typeof value === 'string' ? value.trim().slice(0, 50) : '');
+    const { firstName, lastName } = req.body.user?.name || {};
+    const name = [part(firstName), part(lastName)].filter(Boolean).join(' ') || data.email.split('@')[0];
+    const user = await socialUser('appleId', { ...data, name }, req.body);
+    if (!user) return res.status(400).json({ error: 'Примите условия использования', needLegal: true });
+    return issueFor(user, res);
+  } catch (err) {
+    socialError(err, res, next);
   }
 });
 
@@ -412,27 +465,12 @@ router.post('/google', async (req, res, next) => {
 router.post('/telegram', async (req, res, next) => {
   try {
     if (!socialAuth.telegramEnabled()) return res.status(503).json({ error: 'Вход через Telegram недоступен' });
-    const { acceptedTerms, legalVersion, ...telegramPayload } = req.body;
+    const { acceptedTerms, legalVersion, role, ...telegramPayload } = req.body; // подпись Telegram считается только по его полям
     const data = socialAuth.verifyTelegramAuth(telegramPayload);
     if (!data) return res.status(401).json({ error: 'Не удалось подтвердить аккаунт Telegram' });
 
-    let user = await User.findOne({ where: { telegramId: data.telegramId } });
-    if (!user) {
-      if (acceptedTerms !== true || legalVersion !== LEGAL_VERSION) {
-        return res.status(400).json({ error: 'Примите условия использования', needLegal: true });
-      }
-      user = await User.create({
-        email: `tg${data.telegramId}@telegram.local`,
-        name: data.name,
-        avatar: data.avatar,
-        role: 'client',
-        isVerified: true,
-        telegramId: data.telegramId,
-        password: crypto.randomBytes(24).toString('hex'),
-        legalAcceptedAt: new Date(),
-        legalVersion: LEGAL_VERSION,
-      });
-    }
+    const user = await socialUser('telegramId', { ...data, email: `tg${data.telegramId}@telegram.local` }, { acceptedTerms, legalVersion, role });
+    if (!user) return res.status(400).json({ error: 'Примите условия использования', needLegal: true });
     return issueFor(user, res);
   } catch (err) {
     next(err);

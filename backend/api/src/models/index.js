@@ -84,6 +84,9 @@ const User = sequelize.define('User', {
   telegramId: {
     type: DataTypes.STRING,
   },
+  appleId: {
+    type: DataTypes.STRING,
+  },
   // Двухфакторная аутентификация (TOTP). secret — base32; включается только
   // после подтверждения кодом. Резервные коды хранятся хешами (sha256).
   twoFactorSecret: {

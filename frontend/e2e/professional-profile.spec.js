@@ -13,7 +13,9 @@ test('черновик профессионального профиля пер�
   });
   expect(registration.status()).toBe(201);
 
-  await page.goto('/login');
+  await page.goto('/login?role=lawyer');
+  await page.getByRole('button', { name: 'Войти по email' }).or(page.getByLabel('Email')).first().waitFor();
+  if (await page.getByRole('button', { name: 'Войти по email' }).isVisible()) await page.getByRole('button', { name: 'Войти по email' }).click();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel(/Пароль/i).fill(password);
   await page.locator('form').getByRole('button', { name: /^Войти$/i }).click();
