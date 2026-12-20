@@ -78,7 +78,16 @@ async function download(file, call) {
 }
 
 /** Положить скачанный файл. Вернёт { text, buttons } для сообщения или бросит ошибку с userFacing. */
-async function store(user, key, file, saved, { t, opens }) {
+async function store(user, key, file, saved, ctx) {
+  try {
+    return await put(user, key, file, saved, ctx);
+  } catch (err) {
+    await fs.promises.unlink(saved.path).catch(() => {});
+    throw err;
+  }
+}
+
+async function put(user, key, file, saved, { t, opens }) {
   const type = path.extname(file.name).replace('.', '').toUpperCase();
   const refuse = (text) => { fs.promises.unlink(saved.path).catch(() => {}); return { text }; };
 
@@ -90,13 +99,13 @@ async function store(user, key, file, saved, { t, opens }) {
       values: { consultationId: consultation.id, uploaderId: user.id, name: file.name, path: saved.path, mimeType: null, size: saved.size },
     });
     if (!doc) return refuse(t.full);
-    await require('./notificationService').createNotification(consultation.clientId, 'case_document', 'Новый документ по делу', `${user.name} добавил документ: ${doc.name}`, { consultationId: consultation.id });
+    require('./notificationService').createNotification(consultation.clientId, 'case_document', 'Новый документ по делу', `${user.name} добавил документ: ${doc.name}`, { consultationId: consultation.id }).catch(() => {}); // сама ловит ошибки, а это на всякий случай
     return { text: t.saved(file.name, consultation.client?.name || ''), buttons: [opens(t.open, `/tg?to=/consultations/chat/${consultation.id}`)] };
   }
 
   let clientCase = null;
   if (key.startsWith('c')) {
-    clientCase = await ClientCase.findOne({ where: { id: key.slice(1), clientId: user.id, archivedAt: null } });
+    clientCase = await ClientCase.findOne({ where: { id: key.slice(1), clientId: user.id, archivedAt: null, status: { [Op.notIn]: ['archived', 'closed'] } } });
     if (!clientCase) return refuse(t.placeGone);
   }
   const doc = await createWithinUploadQuota({
@@ -104,7 +113,7 @@ async function store(user, key, file, saved, { t, opens }) {
     values: { userId: user.id, name: file.name, type, size: saved.size, path: saved.path, status: 'pending', clientCaseId: clientCase?.id || null },
   });
   if (!doc) return refuse(t.full);
-  if (clientCase) await CaseAuditEvent.create({ clientCaseId: clientCase.id, actorUserId: user.id, eventType: 'document_linked', metadata: { documentId: doc.id, source: 'telegram' } });
+  if (clientCase) await CaseAuditEvent.create({ clientCaseId: clientCase.id, actorUserId: user.id, eventType: 'document_linked', metadata: { documentId: doc.id, source: 'telegram' } }).catch((err) => logger.error(`[Telegram] audit: ${err.message}`));
   return {
     text: t.saved(file.name, clientCase?.title || (user.role === 'lawyer' ? t.myDocs : t.docsPlace)),
     buttons: [{ text: t.analyze, callback_data: `a:${doc.id}` }, opens(t.open, clientCase ? `/tg?to=/cases/${clientCase.id}` : '/tg?to=/documents')],
@@ -151,19 +160,21 @@ async function analyze(query, data, ctx) {
 
   // Два нажатия подряд — один разбор и один списанный вопрос
   const redis = getRedis();
-  if (redis && !await redis.set(`tg:an:${doc.id}`, '1', { NX: true, EX: 300 })) return done(t.analyzing);
+  if (!redis) return done(t.noFiles, true);
+  if (!await redis.set(`tg:an:${doc.id}`, '1', { NX: true, EX: 900 })) return done(t.analyzing);
   const slot = await require('../middleware/aiLimit').reserveAi(user.id);
-  if (!slot.ok) { redis?.del(`tg:an:${doc.id}`).catch(() => {}); return done(t.limit, true); }
+  if (!slot.ok) { redis.del(`tg:an:${doc.id}`).catch(() => {}); return done(t.limit, true); }
   (async () => {
+    let result;
     try {
-      const result = await require('./legalAi').analyzeDocument({ path: doc.path, name: doc.name });
+      result = await require('./legalAi').analyzeDocument({ path: doc.path, name: doc.name });
       await doc.update({ aiAnalysis: result, status: result.score >= 80 ? 'verified' : result.score >= 50 ? 'issues' : 'rejected' });
-      await send(report(result));
     } catch (err) {
-      slot.refund();
+      slot.refund(); // как на сайте: неудачный разбор вопрос не тратит
       logger.error(`[Telegram] analyze: ${err.message}`);
-      await send(t.failed);
-    } finally { redis?.del(`tg:an:${doc.id}`).catch(() => {}); }
+      result = null;
+    } finally { redis.del(`tg:an:${doc.id}`).catch(() => {}); }
+    await send(result ? report(result) : t.failed);
   })().catch(() => {});
   return done(t.analyzing);
 }

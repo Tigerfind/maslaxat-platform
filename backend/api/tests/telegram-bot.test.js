@@ -296,6 +296,16 @@ describe('файл в бот → в досье', () => {
     expect((await hook(sent())).body.text).toContain('подключите аккаунт');
   });
 
+  test('дело закрыли между вопросом и нажатием — в него не кладём', async () => {
+    const anna = await person('anna@test.uz');
+    const lease = await models.ClientCase.create({ clientId: anna.id, title: 'Спор' });
+    const asked = (await hook(sent())).body;
+    await lease.update({ status: 'closed' });
+    await press(buttons(asked)[0].callback_data);
+    await until(() => calls('editMessageText').some((b) => b.text.includes('закрыто')));
+    expect(await models.Document.count()).toBe(0);
+  });
+
   test('чужая кнопка не срабатывает', async () => {
     await person('anna@test.uz');
     const asked = (await hook(sent())).body;
