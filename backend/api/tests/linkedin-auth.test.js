@@ -25,7 +25,7 @@ beforeEach(async () => {
   });
 });
 
-async function completeFlow(agent = request(app), startPath = '/api/auth/linkedin/start', startBody = { acceptedTerms: true, legalVersion: '2026-08-13' }) {
+async function completeFlow(agent = request(app), startPath = '/api/auth/linkedin/start', startBody = { acceptedTerms: true, legalVersion: '2026-08-13', role: 'lawyer' }) {
   const start = await agent.post(startPath).send(startBody);
   expect(start.status).toBe(200);
   const callback = await agent.get('/api/auth/linkedin/callback?code=code&state=linkedin-state-test');
@@ -90,4 +90,37 @@ test('чужая вкладка с тем же ticket войти не может
     expect((await request(app).post('/api/auth/linkedin/complete').send({ ticket, binding })).status).toBe(400);
   }
   expect(await models.User.count({ where: { email: 'linkedin-lawyer@test.uz' } })).toBe(0);
+});
+
+test('клиент тоже входит через LinkedIn: аккаунт клиента без профиля юриста, фото из LinkedIn', async () => {
+  const axios = require('axios');
+  const get = jest.spyOn(axios, 'get').mockResolvedValue({ data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]) });
+  process.env.UPLOAD_DIR = require('os').tmpdir();
+  linkedin.exchangeCallback.mockResolvedValue({
+    subject: 'linkedin-subject-1', email: 'linkedin-lawyer@test.uz', emailVerified: true,
+    givenName: 'Анна', familyName: 'К', picture: 'https://media.licdn.com/dms/image/x?e=1&t=y',
+  });
+  const { ticket, binding } = await completeFlow(request(app), '/api/auth/linkedin/start', { acceptedTerms: true, legalVersion: '2026-08-13', role: 'client' });
+  const complete = await request(app).post('/api/auth/linkedin/complete').send({ ticket, binding });
+  expect(complete.status).toBe(201);
+  expect(complete.body.role).toBe('client');
+  const user = await models.User.findOne({ where: { email: 'linkedin-lawyer@test.uz' } });
+  expect(user.avatar).toMatch(/^\/uploads\/avatar-li-\d+-[0-9a-f]+\.jpg$/);
+  expect(require('fs').readFileSync(require('path').join(process.env.UPLOAD_DIR, user.avatar.slice(9)))[0]).toBe(0xff);
+  expect(await models.LawyerProfile.count({ where: { userId: user.id } })).toBe(0);
+  // повторный вход: тот же аккаунт, фото не затирается
+  await user.update({ avatar: 'https://example.test/mine.jpg' });
+  const again = await completeFlow(request(app), '/api/auth/linkedin/start', { acceptedTerms: true, legalVersion: '2026-08-13', role: 'client' });
+  expect((await request(app).post('/api/auth/linkedin/complete').send(again)).body.role).toBe('client');
+  expect((await user.reload()).avatar).toBe('https://example.test/mine.jpg');
+  get.mockRestore();
+});
+
+test('фото не с серверов LinkedIn не скачиваем', async () => {
+  const get = jest.spyOn(require('axios'), 'get');
+  const { ticket, binding } = await completeFlow();
+  await request(app).post('/api/auth/linkedin/complete').send({ ticket, binding });
+  expect(get).not.toHaveBeenCalled();
+  expect((await models.User.findOne({ where: { email: 'linkedin-lawyer@test.uz' } })).avatar).toBeNull();
+  get.mockRestore();
 });

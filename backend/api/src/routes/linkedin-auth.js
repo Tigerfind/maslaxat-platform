@@ -7,8 +7,27 @@ const { sequelize, User, LawyerProfile, LawyerOAuthAccount } = require('../model
 const { authenticate, authorize } = require('../middleware/auth');
 const linkedin = require('../services/linkedinOidcService');
 const store = require('../services/oauthTransactionStore');
+const logger = require('../config/logger');
 
 const LEGAL_VERSION = '2026-08-13';
+
+// Ссылка LinkedIn на фото живёт несколько недель (параметр e=), поэтому фото сохраняем у себя
+async function keepPicture(url) {
+  try {
+    const { hostname, protocol } = new URL(url);
+    if (protocol !== 'https:' || !/(^|\.)licdn\.com$/.test(hostname)) return null; // только сервер картинок LinkedIn
+    const { data } = await require('axios').get(url, { responseType: 'arraybuffer', timeout: 8000, maxContentLength: 2 * 1024 * 1024, maxRedirects: 0 });
+    const bytes = Buffer.from(data);
+    const ext = bytes[0] === 0xff && bytes[1] === 0xd8 ? '.jpg' : bytes.subarray(0, 4).toString('hex') === '89504e47' ? '.png' : null;
+    if (!ext) return null;
+    const name = `avatar-li-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
+    await require('fs').promises.writeFile(require('path').join(process.env.UPLOAD_DIR || './uploads', name), bytes);
+    return `/uploads/${name}`;
+  } catch (err) {
+    logger.warn(`[LinkedIn] фото не сохранено: ${err.message}`);
+    return null;
+  }
+}
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: process.env.NODE_ENV === 'production' ? 30 : 300,
@@ -54,6 +73,7 @@ async function begin(req, res, mode, userId = null) {
       bindingHash: store.hash(binding),
       mode,
       userId,
+      role: req.body?.role === 'lawyer' ? 'lawyer' : 'client', // как у Google: юристом только по явной вкладке «Юрист»
     }, 600);
     // Метку хранит вкладка, начавшая вход, и предъявляет в конце. Cookie не годится: сайт и сервер на разных доменах
     return res.json({ authorizationUrl: auth.url, binding });
@@ -77,15 +97,19 @@ router.post('/link/start', limiter, authenticate, authorize('lawyer'), (req, res
 
 router.get('/callback', limiter, async (req, res) => {
   const frontend = process.env.FRONTEND_URL || 'http://localhost:3000';
-  if (req.query.error) return res.redirect(`${frontend}/oauth/linkedin#error=cancelled`);
+  if (req.query.error) {
+    logger.warn(`[LinkedIn] отказ: ${String(req.query.error).slice(0, 60)} ${String(req.query.error_description || '').slice(0, 200)}`);
+    return res.redirect(`${frontend}/oauth/linkedin#error=cancelled`);
+  }
   try {
     const transaction = await store.consume('linkedin-state', req.query.state);
     if (!transaction) throw new Error('Invalid OAuth state');
     const identity = await linkedin.exchangeCallback({ code: req.query.code, state: req.query.state }, transaction);
     const ticket = crypto.randomBytes(32).toString('base64url');
-    await store.put('linkedin-ticket', ticket, { identity, mode: transaction.mode, userId: transaction.userId, bindingHash: transaction.bindingHash }, 120);
+    await store.put('linkedin-ticket', ticket, { identity, mode: transaction.mode, userId: transaction.userId, bindingHash: transaction.bindingHash, role: transaction.role || 'client' }, 120);
     return res.redirect(`${frontend}/oauth/linkedin#ticket=${encodeURIComponent(ticket)}&mode=${transaction.mode}`);
   } catch (error) {
+    logger.error(`[LinkedIn] обмен кода: ${error.message}`); // без кода и секретов: только текст ошибки
     return res.redirect(`${frontend}/oauth/linkedin#error=failed`);
   }
 });
@@ -96,6 +120,7 @@ router.post('/complete', limiter, async (req, res, next) => {
     const ticket = await store.consume('linkedin-ticket', req.body?.ticket);
     if (!ticket || ticket.mode !== 'register' || !sameTab(ticket, req)) return res.status(400).json({ error: 'LinkedIn-сессия истекла' });
     identity = ticket.identity;
+    const avatar = identity.picture ? await keepPicture(identity.picture) : null;
     let result;
     await sequelize.transaction(async (transaction) => {
       const account = await LawyerOAuthAccount.findOne({
@@ -106,25 +131,27 @@ router.post('/complete', limiter, async (req, res, next) => {
       if (account) {
         if (!account.user?.isActive) throw Object.assign(new Error('ACCOUNT_INACTIVE'), { status: 403 });
         await account.update({ lastLoginAt: new Date() }, { transaction });
+        if (!account.user.avatar && avatar) await account.user.update({ avatar }, { transaction });
         result = issueFor(account.user);
         return;
       }
       if (!identity.email || !identity.emailVerified) throw Object.assign(new Error('VERIFIED_EMAIL_REQUIRED'), { status: 400 });
       const existing = await User.findOne({ where: { email: { [Op.iLike]: identity.email } }, transaction });
       if (existing) throw Object.assign(new Error('ACCOUNT_LINK_REQUIRED'), { status: 409 });
-      const name = `${identity.givenName} ${identity.familyName}`.trim() || 'Юрист';
+      const role = ticket.role === 'lawyer' ? 'lawyer' : 'client';
+      const name = `${identity.givenName} ${identity.familyName}`.trim() || (role === 'lawyer' ? 'Юрист' : 'Клиент');
       const user = await User.create({
         name,
         email: identity.email,
         password: crypto.randomBytes(32).toString('hex'),
-        role: 'lawyer',
-        avatar: identity.picture,
+        role,
+        avatar,
         isVerified: true,
         isActive: true,
         legalAcceptedAt: new Date(),
         legalVersion: LEGAL_VERSION,
       }, { transaction });
-      await LawyerProfile.create({
+      if (role === 'lawyer') await LawyerProfile.create({
         userId: user.id,
         specialization: 'Не указана',
         specializations: [],

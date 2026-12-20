@@ -41,7 +41,7 @@ const LinkedInCallbackPage = () => {
           return;
         }
         dispatch(loginSuccess({ user: data.user, token: data.token, role: data.role }));
-        navigate('/lawyer/dashboard', { replace: true });
+        navigate(data.role === 'lawyer' ? '/lawyer/dashboard' : '/start', { replace: true });
       })
       .catch((requestError) => setError(
         requestError.response?.data?.code === 'ACCOUNT_LINK_REQUIRED'
@@ -55,7 +55,7 @@ const LinkedInCallbackPage = () => {
       <div className="glass-card" style={{ maxWidth: 460, padding: 32, textAlign: 'center' }}>
         <h1 role="status" aria-live="polite" style={{ fontSize: 22 }}>{error ? t('login.social.linkedinErrorTitle') : t('login.social.linkedinCompleting')}</h1>
         {error && <p style={{ color: 'var(--error)' }}>{error}</p>}
-        {error && <button type="button" onClick={() => navigate('/register?role=lawyer')}>{t('common.retry')}</button>}
+        {error && <button type="button" onClick={() => navigate('/login')}>{t('common.retry')}</button>}
       </div>
     </main>
   );
