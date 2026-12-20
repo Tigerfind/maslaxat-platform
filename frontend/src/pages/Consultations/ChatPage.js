@@ -132,6 +132,8 @@ const ChatPage = () => {
         // Avoid duplicates
         return mergeChatMessages(prev, [message]);
       });
+      // Человек видит сообщение на экране: запрос истории отмечает его прочитанным, и бот не пишет о нём в Telegram
+      if (message.senderId !== userIdRef.current && document.visibilityState === 'visible') api.get(`/chat/${consultationId}/messages`, { params: { limit: 1 } }).catch(() => {});
     });
 
     socket.on('user-typing', ({ userName }) => {

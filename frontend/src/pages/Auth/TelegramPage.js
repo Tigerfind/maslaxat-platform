@@ -33,7 +33,7 @@ const TelegramPage = () => {
       const notification = data.notifications?.find((n) => n.id === id);
       const [path, options] = notification ? notificationTarget(notification, role) : [];
       if (notification && !notification.isRead) api.patch(`/notifications/${id}/read`).catch(() => {});
-      return navigate(path || '/start', { ...options, replace: true });
+      return navigate(path || (query.get('open') === 'settings' ? '/settings' : '/start'), { ...options, replace: true });
     };
     open();
   }, [auth, dispatch, navigate, query]);

@@ -6,17 +6,17 @@ const logger = require('../config/logger');
 
 const WINDOWS = [
   { minutes: 24 * 60, lowerMinutes: 60, field: 'reminder24Sent', label: '24 часа' },
-  { minutes: 60, lowerMinutes: 10, field: 'reminderSent', label: '1 час' },
-  { minutes: 10, lowerMinutes: 0, field: 'reminder10Sent', label: '10 минут' },
+  { minutes: 60, lowerMinutes: 15, telegram: false, field: 'reminderSent', label: '1 час' },
+  { minutes: 15, lowerMinutes: 0, field: 'reminder10Sent', label: '15 минут' },
 ];
 
-async function sendReminder(user, partnerName, consultation, label) {
+async function sendReminder(user, partnerName, consultation, { label, telegram }) {
   if (!user) return;
   const timezone = consultation.scheduleTimezone || 'Asia/Tashkent';
   const displayedStart = new Date(consultation.scheduledStartAt).toLocaleString('ru-RU', {
     timeZone: timezone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
   });
-  await createNotification(user.id, 'consultation_reminder', `Консультация через ${label}`, `Консультация с ${partnerName}: ${displayedStart} (${timezone})`, { consultationId: consultation.id, startsAt: consultation.scheduledStartAt });
+  await createNotification(user.id, 'consultation_reminder', `Консультация через ${label}`, `Консультация с ${partnerName}: ${displayedStart} (${timezone})`, { consultationId: consultation.id, startsAt: consultation.scheduledStartAt }, { telegram });
   if (user.email && user.settings?.emailNotifications !== false) await sendMail({
     to: user.email, subject: `Напоминание: консультация через ${label} — MaslaXat`,
     html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#2D2D2D"><h2>Скоро консультация</h2><p>Консультация с <b>${partnerName}</b> начнётся через ${label}: <b>${displayedStart} (${timezone})</b>.</p><p>Ссылка доступна только после входа в кабинет.</p></div>`,
@@ -25,7 +25,7 @@ async function sendReminder(user, partnerName, consultation, label) {
 
 async function processWindow(window, now) {
   const target = new Date(now.getTime() + window.minutes * 60000);
-  const tolerance = window.minutes === 10 ? 2 : 6;
+  const tolerance = window.minutes === 15 ? 2 : 6;
   const candidates = await Consultation.findAll({
     where: {
       status: { [Op.in]: ['accepted', 'pending'] }, [window.field]: false,
@@ -42,8 +42,8 @@ async function processWindow(window, now) {
     if (!claimed) continue;
     try {
       await Promise.allSettled([
-        sendReminder(consultation.client, consultation.lawyer?.name || 'юристом', consultation, window.label),
-        sendReminder(consultation.lawyer, consultation.client?.name || 'клиентом', consultation, window.label),
+        sendReminder(consultation.client, consultation.lawyer?.name || 'юристом', consultation, window),
+        sendReminder(consultation.lawyer, consultation.client?.name || 'клиентом', consultation, window),
       ]);
       sent += 1;
     } catch (error) { logger.error('[Reminder] item failed', { consultationId: consultation.id, code: error.code, message: error.message }); }

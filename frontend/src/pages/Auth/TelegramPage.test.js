@@ -36,3 +36,8 @@ test('нет связи: прежний вход сохраняется', async 
   api.post.mockRejectedValue(new Error('net'));
   expect(await open('/tg')).toBe('/start');
 });
+
+test('/settings бота открывает настройки', async () => {
+  api.post.mockResolvedValue({ data: { token: 't', role: 'client', user: {} } });
+  expect(await open('/tg?open=settings')).toBe('/settings');
+});

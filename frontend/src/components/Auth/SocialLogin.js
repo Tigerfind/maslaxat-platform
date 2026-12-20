@@ -81,8 +81,7 @@ const PROVIDERS = {
 
 const prepare = ({ src, ready, prepare: extra }) => (ready() ? Promise.resolve() : Promise.all([loadScript(src), extra?.()]));
 
-/** Привязка Telegram в настройках: warm — заранее, чтобы по нажатию окно открылось сразу; вернёт обновлённого человека или null, если окно закрыли. */
-export const warmTelegram = () => prepare(PROVIDERS.telegram).catch(() => {});
+/** Привязка Telegram внутри мини-приложения; вернёт обновлённого человека. На сайте привязывает бот (POST /telegram/link). */
 export const linkTelegram = async (config) => {
   await prepare(PROVIDERS.telegram);
   const answer = await PROVIDERS.telegram.open(config);

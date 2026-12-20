@@ -1,4 +1,4 @@
-const JOIN_EARLY_MINUTES = 10;
+const JOIN_EARLY_MINUTES = 15; // столько же, сколько в последнем напоминании: кнопка из него сразу пускает
 const configuredGrace = Number(process.env.CONSULTATION_GRACE_MINUTES);
 const JOIN_LATE_MINUTES = Number.isFinite(configuredGrace) && configuredGrace >= 0 ? configuredGrace : 5;
 

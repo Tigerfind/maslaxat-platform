@@ -353,6 +353,7 @@ router.post('/login/2fa', twoFactorLimiter, twoFactorChallengeLimiter, async (re
 
 // ─── СОЦ-ВХОД (fail-safe: без ключей провайдеры отключены) ───
 const socialAuth = require('../services/socialAuthService');
+const telegramBot = require('../services/telegramBot');
 
 // GET /api/auth/social/config — какие провайдеры включены (для показа кнопок)
 router.get('/social/config', (req, res) => {
@@ -473,6 +474,7 @@ router.post('/telegram', async (req, res, next) => {
     const user = await socialUser('telegramId', { ...data, email: `tg${data.telegramId}@telegram.local` }, { acceptedTerms, legalVersion, role });
     // Мини-приложение при открытии само спрашивает, знаем ли мы человека: «ещё нет» для него не ошибка
     if (!user) return res.status(initData ? 200 : 400).json({ error: 'Примите условия использования', needLegal: true });
+    if (user.telegramBlockedAt) await user.update({ telegramBlockedAt: null }); // вошёл через Telegram — снова пробуем писать
     return issueFor(user, res);
   } catch (err) {
     next(err);
@@ -485,14 +487,22 @@ router.post('/telegram/link', authenticate, async (req, res, next) => {
     const { initData, ...payload } = req.body;
     const data = initData ? socialAuth.verifyTelegramApp(initData) : socialAuth.verifyTelegramAuth(payload);
     if (!data) return res.status(400).json({ error: 'Не удалось подтвердить аккаунт Telegram' });
+    return res.json({ user: (await telegramBot.bind(req.userId, data.telegramId)).toJSON() });
+  } catch (err) {
+    return err.refused ? res.status(err.status).json({ error: err.message }) : next(err);
+  }
+});
+
+// DELETE /api/auth/telegram/link — отключить Telegram от аккаунта
+router.delete('/telegram/link', authenticate, async (req, res, next) => {
+  try {
     const user = await User.findByPk(req.userId);
-    if (user.role === 'admin') return res.status(403).json({ error: 'К аккаунту администратора Telegram не привязывается' });
-    if (user.telegramId && user.telegramId !== data.telegramId) return res.status(409).json({ error: 'К вашему аккаунту уже привязан другой Telegram' });
-    if (await User.findOne({ where: { telegramId: data.telegramId, id: { [Op.ne]: user.id } } })) return res.status(409).json({ error: 'Этот Telegram уже привязан к другому аккаунту' });
-    await user.update({ telegramId: data.telegramId });
+    // Вошёл через Telegram, другого входа нет: отключим — и человек не попадёт в свой кабинет
+    if (/@telegram\.local$/.test(user.email) && !user.googleId && !user.appleId) return res.status(409).json({ error: 'Это ваш единственный вход. Выключите уведомления, если они не нужны' });
+    await user.update({ telegramId: null, telegramBlockedAt: null });
     return res.json({ user: user.toJSON() });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 });
 

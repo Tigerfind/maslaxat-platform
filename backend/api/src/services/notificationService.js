@@ -33,7 +33,7 @@ async function createNotification(userId, type, title, message, metadata = {}, o
     User.findByPk(userId, { attributes: ['settings', 'telegramId'] })
       .then((user) => Promise.all([
         options.push !== false && user?.settings?.pushNotifications !== false && pushService.sendToUser(userId, { title, body: message, type, metadata }),
-        user?.telegramId && user.settings?.telegramNotifications !== false && telegramBot.notify(user.telegramId, notification),
+        user?.telegramId && options.telegram !== false && telegramBot.enqueue(notification),
       ]))
       .catch((err) => logger.error('[NotificationService] push failed:', err.message));
     return notification;
@@ -52,6 +52,12 @@ async function notifyNewBooking(lawyerId, clientName, consultation) {
     `${clientName} записался на ${consultation.type === 'video' ? 'видео' : 'чат'}-консультацию на ${consultation.preferredDate} в ${consultation.preferredTime}`,
     { consultationId: consultation.id, clientName }
   );
+}
+
+// Оплата прошла: юристу — новая встреча, клиенту — что деньги дошли
+async function notifyPaid({ id, clientId, lawyerId }) {
+  await createNotification(lawyerId, 'new_booking', 'Новая консультация', 'Клиент оплатил консультацию. Подтвердите или отклоните.', { consultationId: id });
+  await createNotification(clientId, 'payment_paid', 'Оплата прошла', 'Юрист получил заявку. Подтверждение придёт сюда же.', { consultationId: id });
 }
 
 // When a lawyer accepts → notify the client
@@ -159,6 +165,7 @@ module.exports = {
   TYPES,
   createNotification,
   notifyNewBooking,
+  notifyPaid,
   notifyBookingAccepted,
   notifyBookingRejected,
   notifyConsultationStarted,

@@ -188,9 +188,7 @@ router.post('/guest', async (req, res, next) => {
   }
   const counter = getRedis() || pgCounter;
   const day = aiDay();
-  // На Railway req.ip — адрес промежуточного узла, он меняется от запроса к запросу (проверено на бою 21.12.2026); адрес посетителя узел кладёт в X-Real-IP
-  const ip = (process.env.NODE_ENV === 'production' && req.headers['x-real-ip']) || req.ip;
-  const ipKey = `ai_guest:ip:${crypto.createHash('sha256').update(String(ip)).digest('hex').slice(0, 24)}:${day}`; // сам адрес не храним
+  const ipKey = `ai_guest:ip:${crypto.createHash('sha256').update(String(req.ip)).digest('hex').slice(0, 24)}:${day}`; // сам адрес не храним
   const allKey = `ai_guest:all:${day}`;
   const taken = [];
   const refund = () => Promise.all(taken.splice(0).map((key) => counter.decr(key))).catch(() => {});

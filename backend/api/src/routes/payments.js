@@ -46,7 +46,7 @@ const settleConsultation = async (initial) => {
     return { payment, consultation };
   });
   if (outcome.consultation) {
-    await notificationService.createNotification(outcome.consultation.lawyerId, 'new_booking', 'Новая консультация', 'Клиент оплатил консультацию. Подтвердите или отклоните.', { consultationId: outcome.consultation.id })
+    await notificationService.notifyPaid(outcome.consultation)
       .catch((e) => logger.error('Payment notification failed', { message: e.message }));
   }
   return outcome;
@@ -181,13 +181,9 @@ router.post('/simulate', authenticate, authorize('client'), async (req, res, nex
       return res.status(410).json({ error: 'Время резервирования слота истекло. Забронируйте заново.', code: 'PAYMENT_RESERVATION_EXPIRED' });
     }
 
-    // Уведомляем юриста об оплаченной консультации
+    // Юрист узнаёт о новой встрече, клиент — что оплата дошла
     if (outcome.performed) {
-      await notificationService.createNotification(
-        outcome.consultation.lawyerId, 'new_booking', 'Новая консультация',
-        'Клиент оплатил консультацию. Подтвердите или отклоните.',
-        { consultationId: outcome.consultation.id },
-      );
+      await notificationService.notifyPaid(outcome.consultation);
     }
 
     res.json({ success: true, message: 'Оплата прошла', paymentId: outcome.payment.id, alreadyPaid: !outcome.performed });

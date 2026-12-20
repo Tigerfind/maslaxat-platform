@@ -8,7 +8,7 @@ import { logout, updateProfile } from '../../store/slices/authSlice';
 import pushService from '../../services/pushService';
 import { isNative } from '../../utils/native';
 import { isTelegram } from '../../utils/telegram';
-import { linkTelegram, useSocialConfig, warmTelegram } from '../../components/Auth/SocialLogin';
+import { linkTelegram, useSocialConfig } from '../../components/Auth/SocialLogin';
 import TwoFactorSection from '../../components/Settings/TwoFactorSection';
 import ZoomConnectionSection from '../../components/Settings/ZoomConnectionSection';
 import { useTranslation } from '../../i18n';
@@ -111,6 +111,84 @@ const Row = ({ label, description, control, last }) => (
   </div>
 );
 
+const pillButton = { minHeight: 44, padding: '8px 14px', border: '1px solid var(--accent)', borderRadius: 10, background: 'transparent', color: 'var(--text)', fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 };
+
+/** Telegram: подключить через бота, выбрать, о чём писать, отключить. */
+export const TelegramRows = ({ settings, onToggle }) => {
+  const dispatch = useDispatch();
+  const { role, user } = useSelector((s) => s.auth);
+  const { t } = useTranslation();
+  const telegram = useSocialConfig()?.telegram;
+  const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const linked = Boolean(user?.telegramId);
+  const blocked = linked && Boolean(user.telegramBlockedAt);
+  const shown = Boolean(telegram?.enabled && role !== 'admin' && (linked || !isNative()));
+
+  // Привязка и разблокировка происходят в Telegram: узнаём о них, когда человек вернулся на страницу
+  useEffect(() => {
+    if (!shown) return undefined;
+    const refresh = () => {
+      if (document.visibilityState === 'visible') api.get('/auth/me').then(({ data }) => { if (data.user) dispatch(updateProfile(data.user)); }).catch(() => {});
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
+  }, [shown, dispatch]);
+  useEffect(() => { if (linked && waiting) { setWaiting(false); toast.success(t('settings.telegramLinked')); } }, [linked, waiting, t]);
+
+  const run = async (action) => {
+    setBusy(true);
+    try { await action(); } catch (error) { toast.error(error.response?.data?.error || t('common.error')); } finally { setBusy(false); }
+  };
+  const connect = () => {
+    // Внутри Telegram и так известно, кто это: бот не нужен
+    if (isTelegram()) return run(async () => { const next = await linkTelegram(telegram); if (next) { dispatch(updateProfile(next)); toast.success(t('settings.telegramLinked')); } });
+    const tab = window.open('', '_blank'); // открываем по самому нажатию, иначе браузер закроет окно как рекламу
+    return run(async () => {
+      try {
+        const { data } = await api.post('/telegram/link');
+        if (tab) { tab.opener = null; tab.location = data.url; } else window.location.assign(data.url);
+        setWaiting(true);
+      } catch (error) { tab?.close(); throw error; }
+    });
+  };
+  const disconnect = () => run(async () => {
+    dispatch(updateProfile((await api.delete('/auth/telegram/link')).data.user));
+    toast.success(t('settings.telegramOff'));
+  });
+
+  if (!shown) return null;
+  if (!linked) {
+    return (
+      <Row
+        label={t('settings.telegramNotif')} description={t(waiting ? 'settings.telegramWaiting' : 'settings.telegramLinkDesc')}
+        control={<button type="button" onClick={connect} disabled={busy} style={pillButton}>{t('settings.telegramLink')}</button>}
+      />
+    );
+  }
+  return (
+    <>
+      <Row
+        label={t('settings.telegramNotif')} description={t(blocked ? 'settings.telegramBlocked' : 'settings.telegramNotifDesc')}
+        control={blocked && telegram.botUsername
+          ? <a href={`https://t.me/${telegram.botUsername}?start=on`} target="_blank" rel="noreferrer" style={{ ...pillButton, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>{t('settings.telegramOpenBot')}</a>
+          : <Toggle label={t('settings.telegramNotif')} on={settings.telegramNotifications} onClick={() => onToggle('telegramNotifications')} />}
+      />
+      {!blocked && settings.telegramNotifications && ['telegramMessages', 'telegramMeetings', 'telegramPayments', 'telegramCases'].map((key) => (
+        <div key={key} style={{ paddingLeft: 16 }}>
+          <Row label={t(`settings.${key}`)} description={key === 'telegramMessages' ? t('settings.telegramMessagesDesc') : undefined} control={<Toggle label={t(`settings.${key}`)} on={settings[key]} onClick={() => onToggle(key)} />} />
+        </div>
+      ))}
+      <Row
+        label={t('settings.telegramUnlink')} description={t('settings.telegramUnlinkDesc')}
+        control={<button type="button" onClick={disconnect} disabled={busy} style={pillButton}>{t('settings.telegramUnlinkBtn')}</button>}
+      />
+    </>
+  );
+};
+
 const SettingsPageGlass = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -121,7 +199,7 @@ const SettingsPageGlass = () => {
   const defaultSettings = {
     emailNotifications: true,
     pushNotifications: true,
-    telegramNotifications: true,
+    telegramNotifications: true, telegramMessages: true, telegramMeetings: true, telegramPayments: true, telegramCases: true,
   };
 
   const loadSettings = () => {
@@ -175,21 +253,6 @@ const SettingsPageGlass = () => {
     } finally {
       setPhoneBusy(false);
     }
-  };
-
-  // ── Telegram: вход одной кнопкой и уведомления от бота ──
-  const telegram = useSocialConfig()?.telegram;
-  const canLink = Boolean(telegram?.enabled && telegram.botId && !isNative() && role !== 'admin' && !user?.telegramId);
-  const [linking, setLinking] = useState(false);
-  useEffect(() => { if (canLink) warmTelegram(); }, [canLink]);
-  const connectTelegram = async () => {
-    setLinking(true);
-    try {
-      const linked = await linkTelegram(telegram);
-      if (linked) { dispatch(updateProfile(linked)); toast.success(t('settings.telegramLinked')); }
-    } catch (error) {
-      toast.error(error.response?.data?.error || t('login.social.windowFailed'));
-    } finally { setLinking(false); }
   };
 
   // ── Web-push на это устройство (реальная подписка через Push API) ──
@@ -322,15 +385,7 @@ const SettingsPageGlass = () => {
             description={t('settings.pushNotifDesc')}
             control={<Toggle label={t('settings.pushNotif')} on={settings.pushNotifications} onClick={() => handleToggle('pushNotifications')} />}
           />
-          {telegram?.enabled && (user?.telegramId || canLink) && (
-            <Row
-              label={t('settings.telegramNotif')}
-              description={t(user?.telegramId ? 'settings.telegramNotifDesc' : 'settings.telegramLinkDesc')}
-              control={user?.telegramId
-                ? <Toggle label={t('settings.telegramNotif')} on={settings.telegramNotifications} onClick={() => handleToggle('telegramNotifications')} />
-                : <button type="button" onClick={connectTelegram} disabled={linking} style={{ minHeight: 44, padding: '8px 14px', border: '1px solid var(--accent)', borderRadius: 10, background: 'transparent', color: 'var(--text)', fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>{t('settings.telegramLink')}</button>}
-            />
-          )}
+          <TelegramRows settings={settings} onToggle={handleToggle} />
           {devicePush.supported && devicePush.enabledOnServer && (
             <Row
               label={t('settings.pushDevice')}

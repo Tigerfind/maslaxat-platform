@@ -22,6 +22,7 @@ const PORT = process.env.PORT || 3001;
 // ERR_ERL_UNEXPECTED_X_FORWARDED_FOR. Точное число хопов (1), а не true —
 // иначе express-rate-limit ругается на слишком доверчивую настройку.
 app.set('trust proxy', process.env.NODE_ENV === 'production' ? 1 : false);
+app.use(require('./middleware/visitorIp'));
 
 // Socket.io for WebRTC signaling
 const corsOrigins = process.env.CORS_ORIGINS

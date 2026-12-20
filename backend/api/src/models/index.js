@@ -84,6 +84,7 @@ const User = sequelize.define('User', {
   telegramId: {
     type: DataTypes.STRING,
   },
+  telegramBlockedAt: { type: DataTypes.DATE }, // человек закрыл бота: не пишем, пока не откроет снова
   appleId: {
     type: DataTypes.STRING,
   },
@@ -895,6 +896,7 @@ const Notification = sequelize.define('Notification', {
     type: DataTypes.BOOLEAN,
     defaultValue: false,
   },
+  telegramSentAt: { type: DataTypes.DATE }, // ушло в Telegram; пусто — не отправляли
   metadata: {
     type: DataTypes.JSONB,
     defaultValue: {},
