@@ -58,7 +58,9 @@ const clarifyFromText = (text) => {
 
 const ask = async (input) => {
   const engine = engineName();
-  const answer = await ENGINES[engine]().ask(input);
+  // ссылка в вопросе: читаем страницу и отдаём её текст движку; в беседе остаётся вопрос как написал человек
+  const question = await require('../linkText').withLinks(input.question, { onNote: (note) => input.onStage?.('read', { note }) });
+  const answer = await ENGINES[engine]().ask(question === input.question ? input : { ...input, question });
   return { engine, ...answer, blocks: cleanBlocks(answer.blocks) };
 };
 
