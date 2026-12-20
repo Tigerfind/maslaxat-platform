@@ -406,6 +406,15 @@ export const clientAIChatService = {
     }
   },
 
+  // Один разбор без входа; claim из ответа после входа превращается в беседу
+  askGuest: async (message, onStage, signal) => resultOf((await api.post('/ai/guest', { message }, {
+    timeout: 300000,
+    signal,
+    headers: { Accept: 'application/x-ndjson, application/json' },
+    onDownloadProgress: (e) => { const text = e.event?.target?.responseText; const at = lastStage(text); if (at) onStage?.({ ...at, draft: draftOf(text) }); },
+  })).data),
+  claimGuest: async (claim) => (await api.post('/ai/guest/claim', { claim })).data,
+
   // Get chat history
   getChatHistory: async (conversationId) => {
     try {

@@ -33,8 +33,8 @@ export const LANGUAGES = {
   },
 };
 
-// Язык по умолчанию
-const DEFAULT_LANGUAGE = 'ru';
+// Пока человек не выбрал язык сам: узбекский браузер — узбекский сайт, любой другой — русский
+const browserLanguage = () => (/^uz/i.test(navigator.language || '') ? 'uzl' : 'ru');
 
 // Создаем контекст
 const LanguageContext = createContext();
@@ -52,7 +52,9 @@ export const LanguageProvider = ({ children }) => {
       localStorage.setItem('language-script', '1');
       return 'uzl';
     }
-    return saved && LANGUAGES[saved] ? saved : DEFAULT_LANGUAGE;
+    // Русский раньше записывался сам при первом заходе, поэтому без отметки о выборе ему не верим
+    const chosen = LANGUAGES[saved] && (saved !== 'ru' || localStorage.getItem('language-chosen'));
+    return chosen ? saved : browserLanguage();
   });
 
   const latin = choice === 'uzl';
@@ -131,6 +133,7 @@ export const LanguageProvider = ({ children }) => {
    */
   const setLanguage = (newLanguage) => {
     if (LANGUAGES[newLanguage]) {
+      localStorage.setItem('language-chosen', '1');
       setLanguageState(newLanguage);
     } else {
       console.warn(`Unknown language: ${newLanguage}`);

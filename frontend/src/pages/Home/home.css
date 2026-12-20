@@ -1,5 +1,5 @@
 /* Новая главная: бумага, графит и бронзовая нить. Цвета — токены кабинета, без стекла. */
-.home { --serif: ui-serif, "New York", Georgia, "Times New Roman", serif; --tint: var(--nav-active); min-height: 100vh; overflow-x: clip; color: var(--text); font-size: 16px; line-height: 1.55;
+.home { --tint: var(--nav-active); min-height: 100vh; overflow-x: clip; color: var(--text); font-size: 16px; line-height: 1.55;
   background: var(--canvas) repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 5%, transparent) 0 1px, transparent 1px 14px); }
 .home *, .home *::before, .home *::after { box-sizing: border-box; }
 .home-wrap { max-width: 1120px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 40px); }
@@ -62,6 +62,22 @@
 .home-file .home-tail { stroke-dasharray: 1; stroke-dashoffset: 1; animation: home-draw 1.4s cubic-bezier(.2, .7, .2, 1) .3s forwards; }
 @keyframes home-draw { to { stroke-dashoffset: 0; } }
 
+/* разбор ИИ для гостя: под первым экраном, той же ширины, что ответ в кабинете */
+.home-answer { max-width: 760px; margin: clamp(40px, 6vw, 72px) auto 0; padding-top: 24px; border-top: 2px solid var(--accent); scroll-margin-top: 12px; }
+.home-answer > h2 { margin-bottom: 20px; font-size: clamp(24px, 3vw, 34px); }
+.home-answer .home-go { margin-top: 20px; }
+.home-answer .home-note { margin-top: 16px !important; }
+.home-text { min-height: 44px; margin: 20px 0 0 20px; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 4px; }
+
+/* юристы: портрет и четыре строки, без рамок */
+.home-people { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; margin-top: 32px !important; }
+.home-people a { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-decoration: none; font-size: 15px; }
+.home-people img { width: 100%; height: auto; aspect-ratio: 1; margin-bottom: 10px; border-radius: 14px; object-fit: cover; background: var(--tint); }
+.home-people b { font-size: 17px; font-weight: 600; line-height: 1.3; }
+.home-people a:hover b { color: var(--accent-dark); }
+.home-people span { color: var(--text2); }
+.home-people .home-cite { margin-top: 8px; color: var(--accent-dark); }
+
 /* путь дела: слева экран шага, справа нить */
 .home-path { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .7fr); gap: clamp(24px, 4vw, 56px); align-items: start; margin-top: 36px; }
 .home-path figure { position: sticky; top: 24px; }
@@ -118,11 +134,13 @@
 .home-foot nav { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .home-foot nav a { display: inline-flex; align-items: center; min-height: 44px; }
 .home-foot small { margin-left: auto; font-size: 13px; color: var(--text3); }
-.home-lang-foot { display: none; }
+.home-theme-foot { display: none; }
+.home-none { -webkit-line-clamp: none !important; font-size: 16px !important; }
 
 @media (max-width: 1000px) { .home-top nav { display: none; } .home-actions { margin-left: auto; } }
 @media (max-width: 900px) {
   .home-hero, .home-path, .home-desk ul, .home-cols { grid-template-columns: minmax(0, 1fr); }
+  .home-people { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-file > section { min-height: 0; }
   .home-file > section > button { margin-top: 8px; }
   .home-desk li:nth-child(2) { border-top: 1px solid rgba(255, 255, 255, .12); }
@@ -130,11 +148,13 @@
   .home-path figure { top: 8px; z-index: 1; padding-bottom: 8px; background: var(--canvas); }
 }
 @media (max-width: 600px) {
-  .home-lang { display: none; }
-  .home-lang-foot { display: block; }
+  .home-actions .home-theme { display: none; }
+  .home-theme-foot { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; }
+  .home-eg { flex-wrap: nowrap; justify-content: space-between; gap: 8px; font-size: 13px; white-space: nowrap; }
   .home-top, .home-actions { gap: 4px; }
   .home-frames { aspect-ratio: 390 / 440; }
-  .home-actions .home-go { display: none; }
+  .home-top { padding-left: 16px; padding-right: 16px; }
+  .home-actions .home-go { padding: 0 12px; font-size: 14px; white-space: nowrap; }
   .home-actions > a:not(.home-go) { padding: 0 4px 0 8px; font-weight: 600; color: var(--accent-dark); }
   .home-ask { flex-direction: column; }
   .home-ask .home-go { width: 100%; padding: 8px 16px; line-height: 1.3; white-space: normal; }

@@ -104,4 +104,4 @@ const aiUsedToday = async (userId) => {
   return rows[0]?.count || 0;
 };
 
-module.exports = { checkAIRateLimit, aiDay, aiUsedToday, FREE_LIMIT: PLAN_LIMITS.free };
+module.exports = { checkAIRateLimit, aiDay, aiUsedToday, pgCounter, FREE_LIMIT: PLAN_LIMITS.free };

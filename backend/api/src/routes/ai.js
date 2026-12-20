@@ -4,7 +4,9 @@ const fs = require('fs');
 const multer = require('multer');
 const { authenticate } = require('../middleware/auth');
 const { AIConversation, AIMessage, ClientCase } = require('../models');
-const { checkAIRateLimit } = require('../middleware/aiLimit');
+const crypto = require('crypto');
+const { checkAIRateLimit, aiDay, pgCounter } = require('../middleware/aiLimit');
+const { getRedis } = require('../config/redis');
 const legalAi = require('../services/legalAi');
 const aiEngine = require('../services/aiEngine');
 const logger = require('../config/logger');
@@ -164,6 +166,91 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     send(err.status, { error: err.message, code: err.code, sources });
   } finally {
     cleanupFiles(); // файлы удаляются на ЛЮБОМ исходе (успех/ошибка)
+  }
+});
+
+// ─── Один разбор для гостя без входа ─────────────────────────
+// POST /api/ai/guest { message } — один ответ ИИ в сутки на IP и общий дневной потолок на всю платформу (AI_GUEST_DAILY_CAP, по умолчанию 200):
+// накрутка с многих адресов не съест бюджет. Коды: GUEST_TEXT (400), GUEST_LIMIT (429, этот IP уже спрашивал), GUEST_CAP (503, потолок дня),
+// AI_UNAVAILABLE (503, сбой ИИ) — на последние три сайт показывает «запишитесь к юристу». Неуспех попытку не сжигает.
+// Ответ: как у /chat/message, плюс claim — одноразовый ключ, по которому после регистрации вопрос и ответ станут первой беседой.
+const GUEST_MAX = 600;
+const GUEST_CAP = Number(process.env.AI_GUEST_DAILY_CAP) || 200;
+const CLAIM_TTL = 24 * 3600;
+const guestKey = (claim) => `ai_guest:claim:${claim}`;
+
+router.post('/guest', async (req, res, next) => {
+  const live = /application\/x-ndjson/.test(req.headers.accept || '');
+  const line = (data) => res.write(`${JSON.stringify(data)}\n`);
+  const message = String(req.body?.message ?? req.body?.text ?? '').trim();
+  if (message.length < 10 || message.length > GUEST_MAX) {
+    return res.status(400).json({ error: `Опишите ситуацию: от 10 до ${GUEST_MAX} знаков`, code: 'GUEST_TEXT', max: GUEST_MAX });
+  }
+  const counter = getRedis() || pgCounter;
+  const day = aiDay();
+  const ipKey = `ai_guest:ip:${crypto.createHash('sha256').update(String(req.ip)).digest('hex').slice(0, 24)}:${day}`; // сам адрес не храним
+  const allKey = `ai_guest:all:${day}`;
+  const taken = [];
+  const refund = () => Promise.all(taken.splice(0).map((key) => counter.decr(key))).catch(() => {});
+  const take = async (key, max) => {
+    const n = await counter.incr(key);
+    if (n === 1) await counter.expire(key, 86400);
+    taken.push(key);
+    return n <= max;
+  };
+  let gone = false;
+  const stop = new AbortController();
+  try {
+    if (!await take(ipKey, 1)) { await refund(); return res.status(429).json({ error: 'Бесплатный разбор без регистрации — один в день. Зарегистрируйтесь, чтобы продолжить.', code: 'GUEST_LIMIT' }); }
+    if (!await take(allKey, GUEST_CAP)) { await refund(); return res.status(503).json({ error: 'ИИ сейчас недоступен. Запишитесь к юристу.', code: 'GUEST_CAP' }); }
+    if (live) res.status(200).set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
+    const send = (status, body) => { if (!live) return res.status(status).json(body); line({ done: true, status, body }); return res.end(); };
+    res.on('close', () => { if (!res.writableEnded) { gone = true; stop.abort(); refund(); } });
+    if (live) line({ stage: 'read' });
+    let aiResponse;
+    try {
+      aiResponse = await aiEngine.ask({ signal: stop.signal, question: message, history: [], files: [], caseBlocks: [], onStage: (stage, data) => { if (live) line({ stage, ...data }); } });
+    } catch (err) {
+      if (gone) return undefined;
+      await refund();
+      if (!(err instanceof legalAi.AiUnavailableError)) logger.error('Guest AI failed', { message: err.message });
+      return send(503, { error: 'ИИ сейчас недоступен. Запишитесь к юристу.', code: 'AI_UNAVAILABLE', sources: await lawBase.searchStory(message).catch(() => []) });
+    }
+    if (gone) return undefined;
+    // Обмен лежит у нас сутки: при получении беседы текст с сайта не принимаем, его можно подделать. Без Redis ключа нет — ответ всё равно отдаём.
+    const redis = getRedis();
+    const claim = redis ? crypto.randomBytes(24).toString('hex') : null;
+    if (claim) await redis.set(guestKey(claim), JSON.stringify({ question: message, reply: aiResponse.reply, category: aiResponse.category, sources: aiResponse.sources, blocks: aiResponse.blocks }), { EX: CLAIM_TTL }).catch(() => {});
+    return send(200, { message: aiResponse.reply, category: aiResponse.category, sources: aiResponse.sources, blocks: aiResponse.blocks, engine: aiResponse.engine, claim });
+  } catch (err) {
+    await refund();
+    if (gone || res.headersSent) return res.end();
+    return next(err);
+  }
+});
+
+// POST /api/ai/guest/claim { claim } — после входа: вопрос и ответ гостя становятся первой беседой человека. Возвращает { conversationId }.
+// Повтор тем же человеком отдаёт ту же беседу; чужой или просроченный ключ — 404 GUEST_CLAIM_GONE.
+router.post('/guest/claim', authenticate, async (req, res, next) => {
+  try {
+    const claim = String(req.body?.claim || '');
+    const redis = getRedis();
+    const raw = redis && /^[0-9a-f]{48}$/.test(claim) ? await redis.get(guestKey(claim)) : null;
+    const gone = () => res.status(404).json({ error: 'Разбор не найден или срок его хранения истёк', code: 'GUEST_CLAIM_GONE' });
+    if (!raw) return gone();
+    // владельца ключа записываем один раз: второй человек с тем же ключом беседу не получит
+    const mine = await redis.set(`${guestKey(claim)}:owner`, req.userId, { NX: true, EX: CLAIM_TTL });
+    if (!mine && await redis.get(`${guestKey(claim)}:owner`) !== req.userId) return gone();
+    const saved = JSON.parse(raw);
+    if (saved.conversationId) return res.json({ conversationId: saved.conversationId });
+    if (!mine) return res.status(409).json({ error: 'Беседа создаётся, повторите запрос', code: 'GUEST_CLAIM_BUSY' });
+    const conversation = await AIConversation.create({ userId: req.userId, title: saved.question.substring(0, 50) + (saved.question.length > 50 ? '...' : ''), category: saved.category || null });
+    await AIMessage.create({ conversationId: conversation.id, text: saved.question, isUser: true });
+    await AIMessage.create({ conversationId: conversation.id, text: saved.reply, isUser: false, category: saved.category, sources: saved.sources, blocks: saved.blocks });
+    await redis.set(guestKey(claim), JSON.stringify({ conversationId: conversation.id }), { EX: CLAIM_TTL });
+    return res.status(201).json({ conversationId: conversation.id });
+  } catch (err) {
+    return next(err);
   }
 });
 

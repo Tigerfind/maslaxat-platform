@@ -115,6 +115,18 @@ const fromStudio = (n) => {
   });
 };
 
+// Только статьи, в которых lexbase уверена. Замер на бою 20.12.2026: посторонний вопрос («привет», «погода») даёт оценку до 0.16,
+// нужная статья — от 0.2; когда в запросе есть сам рассказ человека, соседние по главе статьи идут на 20% и больше ниже первой.
+// shortcut: пороги подобраны на девяти живых запросах, сменится модель оценки в lexbase — перемерить.
+const SURE = 0.2;
+const NEAR = 0.8;
+const sureStudio = (query, { limit, code = '' }) => cached(`s|${code}|${limit}|${query}`, async () => {
+  const { norms } = await studio.law('/v1/search', { query, limit, lang: 'ru', international: false, ...(code ? { code } : {}) });
+  if (!norms.some((n) => typeof n.score === 'number')) return norms.map(fromStudio); // lexbase без оценок — как раньше
+  const top = Math.max(...norms.map((n) => n.score || 0));
+  return norms.filter((n) => n.score >= SURE && n.score >= top * NEAR).map(fromStudio);
+});
+
 const askStudio = (query, { limit, code = '' }) => cached(`q|${code}|${limit}|${query}`, async () =>
   (await studio.law('/v1/search', { query, limit, lang: 'ru', international: false, ...(code ? { code } : {}) })).norms.map(fromStudio));
 
@@ -219,7 +231,8 @@ const searchStory = async (story, limit = 5) => {
   if (studio.lawsReady()) {
     // Поиск там по смыслу, но житейское слово рядом со словами закона заметно поднимает нужную статью
     const topics = EVERYDAY.filter(([said]) => said.test(q)).slice(0, 2);
-    const lists = await Promise.all([...topics.map(([, words, code]) => search(words, { limit, code })), askStudio(q, { limit })]);
+    // рассказ идёт в запрос вместе со словами закона: так оценка отделяет нужную статью от соседних по главе
+    const lists = await Promise.all([...topics.map(([, words, code]) => sureStudio(`${q.slice(0, 300)}. ${words}`, { limit, code })), sureStudio(q, { limit })]);
     const mixed = Array.from({ length: limit }, (_, i) => lists.map((l) => l[i])).flat().filter(Boolean);
     return unique([...named, ...mixed]).slice(0, limit);
   }

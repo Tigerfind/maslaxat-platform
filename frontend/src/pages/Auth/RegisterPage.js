@@ -18,6 +18,7 @@ import { SPECIALIZATION_NAMES } from '../../constants/specializations';
 import { specLabel } from '../../utils/specLabel';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import { LEGAL_VERSION } from '../../constants/legal';
+import { pendingGuest } from '../../utils/guestAsk';
 
 const HOME = { client: '/start', lawyer: '/lawyer/dashboard' };
 
@@ -33,6 +34,7 @@ const RegisterPage = () => {
   const [role, setRole] = useState(searchParams.get('role') === 'lawyer' ? 'lawyer' : 'client');
   const lawyer = role === 'lawyer';
   useCabinetLook(lawyer);
+  const [asked] = useState(() => sessionStorage.getItem('caseDraft') || pendingGuest()?.question); // с чем человек пришёл с главной
   const [step, setStep] = useState('account'); // account | phone | spec
   // Свой признак отправки: глобальный auth.loading разбирает роутер и ломает переход после регистрации
   const [submitting, setSubmitting] = useState(false);
@@ -109,6 +111,8 @@ const RegisterPage = () => {
             <button key={value} type="button" role="radio" aria-checked={role === value} disabled={submitting} onClick={() => pickRole(value)}>{label}</button>
           ))}
         </div>
+
+        {asked && !lawyer && <p className="login-asked">{t('register.yourQuestion')} <q>{asked}</q></p>}
 
         {error && <p role="alert" className="login-error">{error}</p>}
 

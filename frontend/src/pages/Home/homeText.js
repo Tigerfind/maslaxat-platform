@@ -1,12 +1,14 @@
 // Тексты новой главной. Узбекский — кириллицей, латиницу даёт latinize (как во всём интерфейсе).
-// examples: [подпись на языке страницы, вопрос по-русски] — быстрый поиск по законам понимает только русский.
+// examples: [подпись кнопки, вопрос на языке страницы, он же по-русски] — быстрый поиск по законам понимает только русский.
 const TEXT = {
   ru: {
     nav: ['Как идёт дело', 'Юристам', 'Что бесплатно'], login: 'Войти', register: 'Создать кабинет', theme: 'Светлая или тёмная тема',
     lead: 'Опишите ситуацию, и мы сразу покажем статьи закона Узбекистана. Дальше ИИ бесплатно разберёт её, а если спор настоящий, юрист примет дело по видео.',
     label: 'Опишите, что случилось', find: 'Найти статьи закона', ask: 'Задать вопрос', short: 'Напишите чуть подробнее, хотя бы несколько слов', eg: 'Например',
-    examples: [['Не платят зарплату второй месяц', 'Не платят зарплату второй месяц'], ['Уволили без приказа', 'Уволили без приказа']],
-    found: 'Найдено в законе · без входа', full: 'Статья целиком на lex.uz', analyse: 'Получить разбор от ИИ',
+    examples: [['Не платят зарплату', 'Не платят зарплату второй месяц', 'Не платят зарплату второй месяц'], ['Уволили без приказа', 'Уволили без приказа', 'Уволили без приказа']],
+    found: 'Найдено в законе · без входа', yours: 'Ваш вопрос', none: 'Точной статьи не нашли — ИИ разберёт ситуацию подробнее',
+    save: 'Сохранить в досье и продолжить', down: 'ИИ сейчас недоступен', book: 'Записаться к юристу', cabinet: 'В кабинете ИИ бесплатно отвечает на 3 вопроса в день.',
+    people: 'Юристы на платформе', exp: 'Стаж {n}', from: 'от {n} сум за час', range: 'Сейчас от {a} до {b} сум за час.', same: 'Сейчас {a} сум за час.', full: 'Статья целиком на lex.uz', analyse: 'Получить разбор от ИИ',
     pathTitle: 'Одно дело — одна нить', pathNote: 'Нажмите на шаг, и откроется экран кабинета.',
     steps: [
       ['Вопрос ИИ', 'Пишете своими словами. В ответе статьи закона, а если нужно, готовая претензия в Word.', 'Бесплатно, 3 вопроса в день', 'Ответ ИИ со ссылками на статьи закона'],
@@ -41,8 +43,10 @@ const TEXT = {
     nav: ['Иш қандай боради', 'Юристларга', 'Нима бепул'], login: 'Кириш', register: 'Кабинет очиш', theme: 'Ёруғ ёки қоронғи мавзу',
     lead: 'Вазиятни ёзинг, биз дарҳол Ўзбекистон қонуни моддаларини кўрсатамиз. Кейин AI уни бепул таҳлил қилади, низо жиддий бўлса, юрист ишни видео орқали қабул қилади.',
     label: 'Нима бўлганини ёзинг', find: 'Қонун моддаларини топиш', ask: 'Савол бериш', short: 'Бироз батафсилроқ, камида бир неча сўз ёзинг', eg: 'Масалан',
-    examples: [['Икки ойдан бери маош тўланмаяпти', 'Не платят зарплату второй месяц'], ['Буйруқсиз ишдан бўшатишди', 'Уволили без приказа']],
-    found: 'Қонундан топилди · кирмасдан', full: 'Модда тўлиқ lex.uz сайтида', analyse: 'AI таҳлилини олиш',
+    examples: [['Маош тўланмаяпти', 'Икки ойдан бери маош тўланмаяпти', 'Не платят зарплату второй месяц'], ['Буйруқсиз бўшатишди', 'Буйруқсиз ишдан бўшатишди', 'Уволили без приказа']],
+    found: 'Қонундан топилди · кирмасдан', yours: 'Сизнинг саволингиз', none: 'Аниқ модда топилмади — AI вазиятни батафсилроқ таҳлил қилади',
+    save: 'Досьега сақлаш ва давом этиш', down: 'AI ҳозир ишламаяпти', book: 'Юристга ёзилиш', cabinet: 'Кабинетда AI кунига 3 та саволга бепул жавоб беради.',
+    people: 'Платформадаги юристлар', exp: 'Тажриба: {n}', from: 'соатига {n} сўмдан', range: 'Ҳозир соатига {a} сўмдан {b} сўмгача.', same: 'Ҳозир соатига {a} сўм.', full: 'Модда тўлиқ lex.uz сайтида', analyse: 'AI таҳлилини олиш',
     pathTitle: 'Битта иш — битта ип', pathNote: 'Қадамни босинг, кабинет экрани очилади.',
     steps: [
       ['AI’га савол', 'Ўз сўзларингиз билан ёзасиз. Жавобда қонун моддалари, керак бўлса, Word’да тайёр талабнома бўлади.', 'Бепул, кунига 3 та савол', 'AI жавоби қонун моддаларига ҳаволалар билан'],
@@ -77,8 +81,10 @@ const TEXT = {
     nav: ['How a case goes', 'For lawyers', 'What is free'], login: 'Log in', register: 'Create account', theme: 'Light or dark theme',
     lead: 'Describe the situation and we show the articles of Uzbek law straight away. Then the AI analyses it for free, and if the dispute is real, a lawyer takes the case over video.',
     label: 'Describe what happened', find: 'Find the articles', ask: 'Ask a question', short: 'Please write a little more, at least a few words', eg: 'For example',
-    examples: [['My salary has not been paid for two months', 'Не платят зарплату второй месяц'], ['I was dismissed without an order', 'Уволили без приказа']],
-    found: 'Found in the law · no sign-in', full: 'Full article on lex.uz', analyse: 'Get an AI analysis',
+    examples: [['Salary not paid', 'My salary has not been paid for two months', 'Не платят зарплату второй месяц'], ['Fired without an order', 'I was dismissed without an order', 'Уволили без приказа']],
+    found: 'Found in the law · no sign-in', yours: 'Your question', none: 'No exact article found — the AI will look at the situation in more detail',
+    save: 'Save to your case file and continue', down: 'The AI is not available right now', book: 'Book a lawyer', cabinet: 'In your account the AI answers 3 questions a day for free.',
+    people: 'Lawyers on the platform', exp: '{n} of practice', from: 'from {n} soum an hour', range: 'Currently {a} to {b} soum an hour.', same: 'Currently {a} soum an hour.', full: 'Full article on lex.uz', analyse: 'Get an AI analysis',
     pathTitle: 'One case, one thread', pathNote: 'Press a step to see that screen of the account.',
     steps: [
       ['Ask the AI', 'Write in your own words. The answer shows the articles of law and, when needed, a ready claim letter in Word.', 'Free, 3 questions a day', 'An AI answer with links to the articles of law'],

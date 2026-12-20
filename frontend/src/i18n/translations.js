@@ -509,6 +509,7 @@ const translations = {
   // ==================== ЮРИСТЫ ====================
   register: {
     ru: {
+      yourQuestion: 'Ваш вопрос:',
       acceptLine: 'Создавая аккаунт, вы принимаете', byPhone: 'По номеру телефона', byEmail: 'По почте и паролю', orEmail: 'или по почте', create: 'Создать аккаунт', haveAccount: 'У меня есть аккаунт', iNeedHelp: 'Мне нужна помощь', iAmLawyer: 'Я юрист', later: 'Подтвердить позже', title: 'Регистрация', backToLogin: 'Назад ко входу', registerAs: 'Я регистрируюсь как', roleClient: 'Клиент', roleLawyer: 'Юрист',
       fullName: 'Полное имя', namePlaceholder: 'Ваше имя', phoneOptional: 'Телефон (необязательно)', specialization: 'Специализация', specPlaceholder: 'Например: Гражданское право',
       password: 'Пароль', passwordPlaceholder: 'Минимум 8 символов', confirmPassword: 'Подтвердите пароль', confirmPlaceholder: 'Повторите пароль',
@@ -521,6 +522,7 @@ const translations = {
       nameMin: 'Имя должно содержать минимум 2 символа', emailInvalid: 'Введите корректный email', passwordMin: 'Пароль должен содержать минимум 8 символов', passwordMax: 'Пароль слишком длинный (максимум 72 байта)', passwordsMismatch: 'Пароли не совпадают', specRequired: 'Укажите специализацию', acceptRequired: 'Примите условия и политику конфиденциальности', acceptPrefix: 'Я принимаю', terms: 'условия использования', and: 'и', privacy: 'политику конфиденциальности', regError: 'Ошибка регистрации', emailExists: 'Этот email уже зарегистрирован', phoneExists: 'Этот номер телефона уже используется', phoneInvalid: 'Введите номер в формате +998 90 123 45 67', showPassword: 'Показать пароль', hidePassword: 'Скрыть пароль', pwWeak: 'Слабый пароль', pwMedium: 'Средний пароль', pwGood: 'Хороший пароль', pwStrong: 'Надёжный пароль',
     },
     uz: {
+      yourQuestion: 'Сизнинг саволингиз:',
       acceptLine: 'Аккаунт яратиш билан қуйидагиларни қабул қиласиз:', byPhone: 'Телефон рақами орқали', byEmail: 'Почта ва парол орқали', orEmail: 'ёки почта орқали', create: 'Аккаунт яратиш', haveAccount: 'Аккаунтим бор', iNeedHelp: 'Менга ёрдам керак', iAmLawyer: 'Мен юристман', later: 'Кейинроқ тасдиқлаш', title: 'Рўйхатдан ўтиш', backToLogin: 'Киришга қайтиш', registerAs: 'Мен рўйхатдан ўтаман', roleClient: 'Мижоз', roleLawyer: 'Юрист',
       fullName: 'Тўлиқ исм', namePlaceholder: 'Исмингиз', phoneOptional: 'Телефон (ихтиёрий)', specialization: 'Ихтисослик', specPlaceholder: 'Масалан: Фуқаролик ҳуқуқи',
       password: 'Парол', passwordPlaceholder: 'Камида 8 белги', confirmPassword: 'Паролни тасдиқланг', confirmPlaceholder: 'Паролни такрорланг',
@@ -533,6 +535,7 @@ const translations = {
       nameMin: 'Исм камида 2 белгидан иборат бўлиши керак', emailInvalid: 'Тўғри email киритинг', passwordMin: 'Парол камида 8 белгидан иборат бўлиши керак', passwordMax: 'Парол жуда узун (кўпи билан 72 байт)', passwordsMismatch: 'Пароллар мос келмайди', specRequired: 'Ихтисосликни кўрсатинг', acceptRequired: 'Шартлар ва махфийлик сиёсатини қабул қилинг', acceptPrefix: 'Мен қабул қиламан:', terms: 'фойдаланиш шартлари', and: 'ва', privacy: 'махфийлик сиёсати', regError: 'Рўйхатдан ўтишда хатолик', emailExists: 'Бу email аввал рўйхатдан ўтган', phoneExists: 'Бу телефон рақами ишлатилган', phoneInvalid: 'Рақамни +998 90 123 45 67 шаклида киритинг', showPassword: 'Паролни кўрсатиш', hidePassword: 'Паролни яшириш', pwWeak: 'Заиф парол', pwMedium: 'Ўртача парол', pwGood: 'Яхши парол', pwStrong: 'Ишончли парол',
     },
     en: {
+      yourQuestion: 'Your question:',
       acceptLine: 'By creating an account you accept the', byPhone: 'With a phone number', byEmail: 'With email and password', orEmail: 'or with email', create: 'Create account', haveAccount: 'I have an account', iNeedHelp: 'I need help', iAmLawyer: 'I am a lawyer', later: 'Confirm later', title: 'Create an account', backToLogin: 'Back to login', registerAs: 'I am registering as', roleClient: 'Client', roleLawyer: 'Lawyer',
       fullName: 'Full name', namePlaceholder: 'Your name', phoneOptional: 'Phone (optional)', specialization: 'Specialization', specPlaceholder: 'For example: Civil Law',
       password: 'Password', passwordPlaceholder: 'At least 8 characters', confirmPassword: 'Confirm password', confirmPlaceholder: 'Repeat password',
@@ -950,7 +953,7 @@ const translations = {
         { q: 'Как загрузить документ для ИИ-анализа?', a: 'Перейдите в "Документы", нажмите "Загрузить", выберите файл (PDF, DOC, JPG). После загрузки нажмите "ИИ-анализ" для проверки документа.' },
         { q: 'Безопасны ли мои данные?', a: 'Да. Все данные зашифрованы, видеозвонки проходят напрямую между участниками (P2P), документы хранятся на защищённых серверах.' },
         { q: 'Как отменить консультацию?', a: 'Перейдите в "Мои консультации", найдите нужную запись и нажмите "Отменить". Отмена бесплатна если сделана за 24 часа до консультации.' },
-        { q: 'Как связаться с поддержкой?', a: 'Напишите нам на support@maslaxat.uz или через Telegram @maslaxat_support. Мы отвечаем в рабочие дни с 9:00 до 18:00.' },
+        { q: 'Как связаться с поддержкой?', a: 'Напишите прямо здесь, в разделе «Помощь»: обращение и ответ останутся в вашем кабинете.' },
       ],
     },
     uz: {
@@ -963,7 +966,7 @@ const translations = {
         { q: 'AI таҳлил учун ҳужжатни қандай юклаш мумкин?', a: '"Ҳужжатлар"га ўтинг, "Юклаш"ни босинг, файлни танланг (PDF, DOC, JPG). Юклагандан сўнг "AI Таҳлил"ни босинг.' },
         { q: 'Маълумотларим хавфсизми?', a: 'Ҳа. Барча маълумотлар шифрланган, видеоқўнғироқлар иштирокчилар ўртасида тўғридан-тўғри (P2P) ўтади, ҳужжатлар ҳимояланган серверларда сақланади.' },
         { q: 'Консультацияни қандай бекор қилиш мумкин?', a: '"Менинг консультацияларим"га ўтинг, керакли ёзувни топинг ва "Бекор қилиш"ни босинг. Консультациядан 24 соат олдин бекор қилиш бепул.' },
-        { q: 'Қўллаб-қувватлаш билан қандай боғланиш мумкин?', a: 'support@maslaxat.uz ёки Telegram @maslaxat_support орқали ёзинг. Иш кунлари 9:00 дан 18:00 гача жавоб берамиз.' },
+        { q: 'Қўллаб-қувватлаш билан қандай боғланиш мумкин?', a: 'Шу ернинг ўзида, «Ёрдам» бўлимида ёзинг: мурожаат ва жавоб кабинетингизда қолади.' },
       ],
     },
     en: {
@@ -976,7 +979,7 @@ const translations = {
         { q: 'How do I upload a document for AI analysis?', a: 'Go to "Documents", click "Upload", choose a file (PDF, DOC, JPG). After uploading, click "AI Analysis" to review the document.' },
         { q: 'Is my data secure?', a: 'Yes. All data is encrypted, video calls go directly between participants (P2P), documents are stored on secure servers.' },
         { q: 'How do I cancel a consultation?', a: 'Go to "My consultations", find the booking and click "Cancel". Cancellation is free if done 24 hours before the consultation.' },
-        { q: 'How do I contact support?', a: 'Write to support@maslaxat.uz or via Telegram @maslaxat_support. We respond on working days from 9:00 to 18:00.' },
+        { q: 'How do I contact support?', a: 'Write right here in Help: your request and our reply stay in your account.' },
       ],
     },
   },
@@ -3244,7 +3247,7 @@ const translations = {
         { q: 'Как загрузить документ для AI-анализа?', a: 'Перейдите в «Документы», нажмите «Загрузить», выберите файл (PDF, DOC, JPG, TXT). После загрузки нажмите «AI-анализ».' },
         { q: 'Безопасны ли мои данные?', a: 'Да. Данные шифруются, видеозвонки идут напрямую между участниками (P2P), документы хранятся на защищённых серверах.' },
         { q: 'Как отменить консультацию?', a: 'Перейдите в «Мои консультации», найдите запись и нажмите «Отменить». Условия и статус возврата указаны в правилах возврата.' },
-        { q: 'Как связаться с поддержкой?', a: 'Напишите на support@maslaxat.uz или в Telegram @maslaxat_support. Отвечаем в рабочие дни с 9:00 до 18:00.' },
+        { q: 'Как связаться с поддержкой?', a: 'Напишите прямо здесь, в разделе «Помощь»: обращение и ответ останутся в вашем кабинете.' },
       ],
       statsArticles: 'В базе {{n}} статей законов', statsFragments: 'В базе {{n}} фрагментов текстов законов', statsUpdated: 'обновлено {{date}}',
       footerAbout: 'Юридическая платформа для Узбекистана: ответы ИИ по закону, досье по делу и работа с юристом.',
@@ -3292,7 +3295,7 @@ const translations = {
         { q: 'AI-таҳлил учун ҳужжатни қандай юклаш мумкин?', a: '«Ҳужжатлар»га ўтинг, «Юклаш» тугмасини босинг, файлни танланг (PDF, DOC, JPG, TXT). Юклангач, «AI-таҳлил» тугмасини босинг.' },
         { q: 'Маълумотларим хавфсизми?', a: 'Ҳа. Маълумотлар шифрланади, видеоқўнғироқлар иштирокчилар ўртасида тўғридан-тўғри (P2P) боради, ҳужжатлар ҳимояланган серверларда сақланади.' },
         { q: 'Маслаҳатни қандай бекор қилиш мумкин?', a: '«Менинг маслаҳатларим»га ўтинг, ёзувни топинг ва «Бекор қилиш» тугмасини босинг. Шартлар ва ҳолат қайтариш қоидаларида кўрсатилган.' },
-        { q: 'Қўллаб-қувватлаш билан қандай боғланиш мумкин?', a: 'support@maslaxat.uz манзилига ёки Telegram @maslaxat_support орқали ёзинг. Иш кунлари 9:00 дан 18:00 гача жавоб берамиз.' },
+        { q: 'Қўллаб-қувватлаш билан қандай боғланиш мумкин?', a: 'Шу ернинг ўзида, «Ёрдам» бўлимида ёзинг: мурожаат ва жавоб кабинетингизда қолади.' },
       ],
       statsArticles: 'Базада {{n}} та қонун моддаси', statsFragments: 'Базада қонун матнларининг {{n}} та парчаси', statsUpdated: '{{date}} куни янгиланган',
       footerAbout: 'Ўзбекистон учун юридик платформа: қонун моддаларига асосланган AI жавоблари, иш досьеси ва юрист билан ишлаш.',
@@ -3340,7 +3343,7 @@ const translations = {
         { q: 'How do I upload a document for AI analysis?', a: 'Go to "Documents", click "Upload", choose a file (PDF, DOC, JPG, TXT). After uploading, click "AI analysis".' },
         { q: 'Is my data secure?', a: 'Yes. Data is encrypted, video calls go directly between participants (P2P), and documents are stored on secure servers.' },
         { q: 'How do I cancel a consultation?', a: 'Go to "My consultations", find the entry and click "Cancel". Conditions and refund status are explained in the refund policy.' },
-        { q: 'How do I contact support?', a: 'Email support@maslaxat.uz or message us on Telegram @maslaxat_support. We reply on weekdays from 9:00 to 18:00.' },
+        { q: 'How do I contact support?', a: 'Write right here in Help: your request and our reply stay in your account.' },
       ],
       statsArticles: '{{n}} law articles in the base', statsFragments: '{{n}} fragments of law texts in the base', statsUpdated: 'updated {{date}}',
       footerAbout: 'A legal platform for Uzbekistan: AI answers based on the law, a case file, and work with a lawyer.',

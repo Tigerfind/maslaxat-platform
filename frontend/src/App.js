@@ -25,7 +25,6 @@ import PWAUpdatePrompt from './components/PWAUpdatePrompt';
 import PWAInstallPrompt from './components/PWAInstallPrompt';
 import ConnectivityStatus from './components/ConnectivityStatus';
 import { forgetPerson } from './utils/forgetPerson';
-import { pendingInvite } from './utils/pendingInvite';
 import { axelionTheme } from './theme/axelionTheme';
 import { isNative, setAppIcon } from './utils/native';
 import { isTelegram, showBack } from './utils/telegram';
@@ -35,6 +34,7 @@ const LoginPage = lazy(() => import('./pages/Auth/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/Auth/RegisterPage'));
 const WelcomePage = lazy(() => import('./pages/Auth/WelcomePage'));
 const LinkedInCallbackPage = lazy(() => import('./pages/Auth/LinkedInCallbackPage'));
+const StartPage = lazy(() => import('./pages/Client/StartPage'));
 const DashboardPageGlass = lazy(() => import('./pages/Dashboard/DashboardPageGlass'));
 const LawyerDashboard = lazy(() => import('./pages/Lawyer/LawyerDashboardGlass'));
 const LawyerSchedulePage = lazy(() => import('./pages/Lawyer/LawyerSchedulePage'));
@@ -175,8 +175,7 @@ const AppContent = () => {
             <Layout />
           </ProtectedRoute>
         }>
-          {/* Вход: клиента встречает чистый чат. Раньше него — приглашение юриста и черновик с главной: человек описал беду до входа и попадает сразу в форму дела */}
-          <Route path="start" element={<Navigate to={pendingInvite() || (sessionStorage.getItem('caseDraft') ? '/cases' : '/ai-chat')} state={{ fresh: true }} replace />} />
+          <Route path="start" element={<StartPage />} />
           <Route path="dashboard" element={<DashboardPageGlass />} />
           <Route path="ai-chat" element={<AIChatPageGlass />} />
           <Route path="consultations" element={<ConsultationsPageGlass />} />

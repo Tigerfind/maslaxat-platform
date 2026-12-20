@@ -364,6 +364,37 @@ router.get('/', async (req, res, next) => {
 
 // GET /api/lawyers/filter-options — списки городов и языков для фильтров.
 // ВАЖНО: объявлено ВЫШЕ '/:id', иначе 'filter-options' попадёт в параметр :id.
+// GET /api/lawyers/featured — юристы для главной: одобрены админом после настоящей подачи на проверку, с фото и ценой.
+// Учебные записи из сида сюда не попадают: их никто не подавал на проверку (verificationSubmittedAt пуст), и почта у них наша.
+// Диапазон цены считается по всем подходящим, а не по показанным; никого нет — пустой список и priceRange: null.
+const FEATURED_MIN_PRICE = 50000;
+router.get('/featured', async (req, res, next) => {
+  try {
+    const limit = Math.min(12, Math.max(1, Number.parseInt(req.query.limit, 10) || 6));
+    const rows = await User.findAll({
+      where: { role: 'lawyer', isActive: true, avatar: { [Op.and]: [{ [Op.ne]: null }, { [Op.ne]: '' }] }, email: { [Op.notILike]: '%@maslaxat.uz' } },
+      attributes: ['id', 'name', 'avatar'],
+      include: [{
+        model: LawyerProfile,
+        as: 'profile',
+        attributes: ['professionalTitle', 'specialization', 'specializations', 'experience', 'price', 'rating', 'reviewsCount', 'location'],
+        where: { verificationStatus: 'approved', verificationSubmittedAt: { [Op.ne]: null }, price: { [Op.gte]: FEATURED_MIN_PRICE } },
+        required: true,
+      }],
+      order: [[{ model: LawyerProfile, as: 'profile' }, 'rating', 'DESC'], [{ model: LawyerProfile, as: 'profile' }, 'experience', 'DESC'], ['id', 'ASC']],
+      limit: 200,
+    });
+    const prices = rows.map((u) => Number(u.profile.price));
+    res.json({
+      lawyers: rows.slice(0, limit).map((u) => ({ id: u.id, name: u.name, avatar: u.avatar, ...u.profile.toJSON(), price: Number(u.profile.price) })),
+      total: rows.length,
+      priceRange: rows.length ? { min: Math.min(...prices), max: Math.max(...prices) } : null,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/filter-options', async (req, res, next) => {
   try {
     const profiles = await LawyerProfile.findAll({

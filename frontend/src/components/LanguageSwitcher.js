@@ -14,7 +14,7 @@ import { tokenColors as axelionColors } from '../theme/tokenColors';
  * MaslaXat Premium Language Switcher Component
  * Elegant, minimalist language selection
  */
-const LanguageSwitcher = ({ variant = 'dropdown', sx = {} }) => {
+const LanguageSwitcher = ({ variant = 'dropdown', short = false, sx = {} }) => {
   const { setLanguage, getAvailableLanguages, getCurrentLanguage } =
     useTranslation();
   const [anchorEl, setAnchorEl] = useState(null);
@@ -95,11 +95,14 @@ const LanguageSwitcher = ({ variant = 'dropdown', sx = {} }) => {
     );
   }
 
-  // Default dropdown variant — trigger + список полных названий с кодом
+  // Default dropdown variant — trigger + список полных названий с кодом. short: на телефоне в шапке только код языка
   return (
     <>
       <Button
         onClick={handleClick}
+        aria-label={currentLang.nativeName}
+        aria-haspopup="menu"
+        className={short ? 'lang-short' : undefined}
         endIcon={<KeyboardArrowDown sx={{ fontSize: '1rem' }} />}
         sx={{
           color: 'var(--text)',
@@ -119,6 +122,7 @@ const LanguageSwitcher = ({ variant = 'dropdown', sx = {} }) => {
           <Typography sx={{ fontWeight: 500, whiteSpace: 'nowrap', fontSize: '0.875rem', color: 'var(--text)' }}>
             {currentLang.nativeName}
           </Typography>
+          {short && <b>{(currentLang.short || currentLang.code).toUpperCase()}</b>}
         </Box>
       </Button>
 
