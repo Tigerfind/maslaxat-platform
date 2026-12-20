@@ -9,6 +9,7 @@ import api from '../../services/api';
 import { useTranslation } from '../../i18n';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import SocialLogin from '../../components/Auth/SocialLogin';
+import Icon from '../../components/UI/Icon';
 import PhoneAuth from '../../components/Auth/PhoneAuth';
 import Logo, { meetLogo } from '../../components/Brand/Logo';
 import useCabinetLook from '../../hooks/useCabinetLook';
@@ -43,16 +44,8 @@ const LoginPage = () => {
   }));
   const [phoneMode, setPhoneMode] = useState(false); // вход по номеру телефона
 
-  // Демо-креды нужны только для локальной разработки. Раньше они были вшиты в
-  // объект безусловно и попадали в прод-бандл вместе с паролями, а demoEmail ещё
-  // и показывался всем как placeholder поля — то есть публиковал рабочий логин.
-  // На боевом сайте кнопки включает сборка с VITE_DEMO_LOGIN=1: только отдельные
-  // демо-аккаунты клиента и юриста, админа среди них нет.
-  const demoOn = isDev || import.meta.env.VITE_DEMO_LOGIN === '1';
-  const DEMO = !isDev && demoOn ? {
-    client: { email: 'cdemo@t.uz', password: 'Passw0rd1' },
-    lawyer: { email: 'ldemo@t.uz', password: 'Passw0rd1' },
-  } : isDev ? {
+  // Демо-вход — только в локальной разработке: в сборку для сайта эти данные не попадают
+  const DEMO = import.meta.env.DEV ? {
     client: { email: 'client@maslaxat.uz', password: 'client123' },
     lawyer: { email: 'ivanov@maslaxat.uz', password: 'lawyer123' },
     admin: { email: 'admin@maslaxat.uz', password: 'admin123' },
@@ -215,7 +208,7 @@ const LoginPage = () => {
             <PhoneAuth onSuccess={finishAlternativeLogin} />
             <button type="button" className="login-link" onClick={() => setPhoneMode(false)}>{t('phoneAuth.useEmail')}</button>
           </>
-        ) : <button type="button" className="login-ghost" onClick={() => setPhoneMode(true)}>{t('phoneAuth.usePhone')}</button>)}
+        ) : <button type="button" className="login-ghost" onClick={() => setPhoneMode(true)}><Icon name="phone" />{t('phoneAuth.usePhone')}</button>)}
 
         {/* Соц-вход (кнопки видны только если провайдер включён на сервере) */}
         {!twoFA.required && !phoneMode && (
@@ -223,8 +216,8 @@ const LoginPage = () => {
             onError={(err) => dispatch(loginFailure(err.response?.data?.error || t('login.loginError')))} />
         )}
 
-        {/* Демо-вход: в dev или в сборке с VITE_DEMO_LOGIN=1 */}
-        {demoOn && !twoFA.required && !phoneMode && (
+        {/* Демо-вход: только в dev */}
+        {isDev && !twoFA.required && !phoneMode && (
           <p className="login-demo">
             {t('login.demoQuickLogin')}:
             {userTypes.filter((u) => DEMO[u.role]).map((u) => (

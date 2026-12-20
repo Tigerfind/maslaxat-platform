@@ -76,7 +76,7 @@ const InvoicePage = lazy(() => import('./pages/Payments/InvoicePage'));
 const PortfolioPage = lazy(() => import('./pages/Client/PortfolioPage'));
 const PaymentsPageGlass = lazy(() => import('./pages/Payments/PaymentsPageGlass'));
 const VerifyEmailPage = lazy(() => import('./pages/Auth/VerifyEmailPage'));
-const LandingPage = lazy(() => import('./pages/Landing/LandingPage'));
+const HomePage = lazy(() => import('./pages/Home/HomePage'));
 const LegalPage = lazy(() => import('./pages/Legal/LegalPage'));
 const MyLawyersPage = lazy(() => import('./pages/Client/MyLawyersPage'));
 const MessagesPage = lazy(() => import('./pages/Client/MessagesPage'));
@@ -142,7 +142,7 @@ const AppContent = () => {
       )}>
         <Routes>
         <Route path="/" element={
-          isAuthenticated ? <Navigate to="/start" /> : isNative() ? <Navigate to="/welcome" replace /> : <LandingPage />
+          isAuthenticated ? <Navigate to="/start" /> : isNative() ? <Navigate to="/welcome" replace /> : <HomePage />
         } />
 
         <Route path="/login" element={!isAuthenticated ? <LoginPage /> : <Navigate to={returnPath() || '/start'} />} />

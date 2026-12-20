@@ -52,7 +52,8 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
   };
   // Человек нажал «Стоп» или закрыл страницу до ответа: слот лимита возвращаем, обмен в беседу не пишем
   let gone = false;
-  res.on('close', () => { if (!res.writableEnded) { gone = true; if (req.refundAI) req.refundAI(); } });
+  const stop = new AbortController(); // и ИИ дальше не работает: ответ уже некому читать
+  res.on('close', () => { if (!res.writableEnded) { gone = true; stop.abort(); if (req.refundAI) req.refundAI(); } });
   try {
     const { message, conversationId } = req.body;
     if (!message || !message.trim()) {
@@ -76,6 +77,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     const run = { t0: Date.now(), log: [{ stage: 'read', t: 0 }] };
     if (live) line({ stage: 'read' }); // первый байт сразу: шлюз не рвёт долгий ответ
     const aiResponse = await aiEngine.ask({
+      signal: stop.signal,
       onStage: (stage, data) => {
         // note — что именно делает ИИ своими словами; первая такая строка заменяет безымянное «Читаю вопрос»
         const last = run.log[run.log.length - 1];
@@ -146,6 +148,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       savedFiles,
     });
   } catch (err) {
+    if (gone) return undefined;
     if (!(err instanceof legalAi.AiUnavailableError)) {
       if (!live) return next(err);
       logger.error('AI chat failed mid-stream', { message: err.message });

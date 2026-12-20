@@ -5,7 +5,7 @@ import clientService from '../../services/clientService';
 import { useTranslation } from '../../i18n';
 import { blanksOf, fillBlanks } from '../Client/DraftPage';
 import { draftKind } from './answerBlocks';
-import { docSheet, editLine, forFile, hintOf, sheetBody } from './docSheet';
+import { docSheet, editLine, forFile, hintOf, shared, sheetBody } from './docSheet';
 
 const BLANK = /\[([^\]\n]{1,80})\]/g;
 const ORDER = /^(ПРОШУ|ТРЕБУЮ|ТРЕБУЕМ)\s*:?$/i; // те же правила вида, что у файла Word (services/docx.js)
@@ -24,7 +24,9 @@ export const readEdits = (key, from) => { try { const was = JSON.parse(sessionSt
 export const leftIn = (text, key) => {
   const { body } = docSheet(text);
   const saved = readEdits(key, body);
-  return blanksOf(saved?.body ?? body).filter((name) => !saved?.values?.[name]?.trim()).length;
+  const names = blanksOf(saved?.body ?? body);
+  const values = shared(saved?.values || {}, names);
+  return names.filter((name) => !values[name]?.trim()).length;
 };
 
 /** Документ из ответа: белый лист, любой текст правится на месте, пустые места — поля. */
@@ -38,8 +40,9 @@ export default function DocPaper({ doc, text, storeKey, caseId, onChange }) {
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState(null); // тот же текст второй раз в «Документы» не кладём
   const blanks = blanksOf(body);
-  const left = blanks.filter((name) => !values[name]?.trim()).length;
-  const touched = body !== origin.body || blanks.some((name) => values[name]?.trim());
+  const all = shared(values, blanks); // вместе с подставленным в повторы
+  const left = blanks.filter((name) => !all[name]?.trim()).length;
+  const touched = body !== origin.body || blanks.some((name) => all[name]?.trim());
 
   useEffect(() => {
     if (touched) sessionStorage.setItem(storeKey, JSON.stringify({ from: origin.body, body, values })); else sessionStorage.removeItem(storeKey);
@@ -53,9 +56,11 @@ export default function DocPaper({ doc, text, storeKey, caseId, onChange }) {
   const [forms, setForms] = useState([]);
   const [focused, setFocused] = useState(null);
   useEffect(() => {
-    if (!blanksOf(body).some((name) => /^[А-ЯЁ][а-яё]+( [А-ЯЁ][а-яё]+){1,2}$/.test(values[name]?.trim() || ''))) { setForms([]); return undefined; }
+    const names = blanksOf(body);
+    const filled = shared(values, names);
+    if (!names.some((name) => /^[А-ЯЁ][а-яё]+( [А-ЯЁ][а-яё]+){1,2}$/.test(filled[name]?.trim() || ''))) { setForms([]); return undefined; }
     let stale = false;
-    const timer = setTimeout(() => clientService.documents.forms({ body, values }).then((r) => { if (!stale) setForms(r.forms || []); }).catch(() => {}), 350);
+    const timer = setTimeout(() => clientService.documents.forms({ body, values: filled }).then((r) => { if (!stale) setForms(r.forms || []); }).catch(() => {}), 350);
     return () => { stale = true; clearTimeout(timer); };
   }, [body, values]);
 
@@ -66,8 +71,8 @@ export default function DocPaper({ doc, text, storeKey, caseId, onChange }) {
     if (!touched) { link.href = `data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${doc.docx}`; link.click(); return; }
     setBusy(true);
     try {
-      const key = fillBlanks(body, values);
-      const made = file?.key === key ? file : { ...await clientService.documents.saveDraft({ kind: draftKind({ title: nameOf(doc) }) || 'other', title: nameOf(doc), body: forFile(body, values), values, caseId }), key };
+      const key = fillBlanks(body, all);
+      const made = file?.key === key ? file : { ...await clientService.documents.saveDraft({ kind: draftKind({ title: nameOf(doc) }) || 'other', title: nameOf(doc), body: forFile(body, all), values: all, caseId }), key };
       setFile(made);
       const url = URL.createObjectURL(await clientService.documents.downloadDocument(made.id));
       link.href = url; link.download = made.name; link.click();
@@ -105,10 +110,11 @@ export default function DocPaper({ doc, text, storeKey, caseId, onChange }) {
                 }
                 n += 1;
                 const at = n;
-                const value = values[part] || '';
+                const value = all[part] || '';
+                const same = values[part] === undefined && Boolean(value); // подставлено из такого же места выше
                 const view = (focused !== at && value && forms[at]) || value;
                 return (
-                  <input key={i} aria-label={part} placeholder={hintOf(part)} title={value ? undefined : t('ai.sheetGap')} value={view} maxLength={500} size={Math.min(Math.max((view || hintOf(part)).length, 5), 40)}
+                  <input key={i} aria-label={part} placeholder={hintOf(part)} className={same ? 'same' : undefined} title={same ? t('ai.sheetSame') : value ? undefined : t('ai.sheetGap')} value={view} maxLength={500} size={Math.min(Math.max((view || hintOf(part)).length, 5), 40)}
                     onFocus={() => setFocused(at)} onBlur={() => setFocused(null)}
                     onChange={(e) => { const { value: typed } = e.target; setValues((was) => ({ ...was, [part]: typed })); }}
                     onKeyDown={(e) => { if (e.key === 'Backspace' && !value) { e.preventDefault(); change(editLine(body, row, i, null)); } }} />

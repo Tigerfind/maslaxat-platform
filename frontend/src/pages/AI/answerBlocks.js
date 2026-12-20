@@ -121,8 +121,19 @@ const plain = (x) => String(x || '').trim().toLowerCase().replace(/[\s.?!…:]+$
 /** Ответ целиком — тот же вопрос, что в ячейке уточнения: показываем его один раз, в ячейке. */
 export const onlyAsks = (b) => Boolean(b?.clarify) && plain(b.verdict) === plain(b.clarify.question);
 
+// Elex начинает ответ на неразборчивый вопрос строкой «Понял вопрос так: …» на языке ответа
+const HEARD = /^[*_\s]*(?:Понял\S* (?:ваш )?вопрос так|Савол\S* шундай тушундим|Savol\S* shunday tushundim|I (?:read|understood) (?:the|your) question as)\s*:?[*_\s]*([^\n]+)\n*/iu;
+/** Отделяет эту строку от ответа: { understood, text }. Без неё текст возвращается как был. */
+export const splitHeard = (raw) => {
+  const text = String(raw || '');
+  const m = text.match(HEARD);
+  return m ? { understood: m[1].replace(/[*_\s]+$/, ''), text: text.slice(m[0].length) } : { text };
+};
+
 /** Ячейки сообщения: разобранные из текста, поверх них — присланные сервером (битое поле просто пропускаем). */
-export const blocksOf = (text, sent) => {
+export const blocksOf = (raw, sent) => {
+  const heard = splitHeard(raw);
+  const text = heard.text || String(raw || ''); // кроме этой строки ничего нет — показываем её как есть
   const s = sent && typeof sent === 'object' ? sent : {};
   // текст документа на ячейки не режем: его «Приложения» и расчёты — не шаги и не риски
   const [ready, ...paper] = typeof s.document?.docx === 'string' ? String(text).split('\n\n') : [];
@@ -131,13 +142,20 @@ export const blocksOf = (text, sent) => {
   ['risks', 'steps', 'deadlines', 'unverified'].forEach((k) => { if (list(s[k])?.length) blocks[k] = list(s[k]); });
   // общий формат движка: ячейки пришли полями — порядок листа «вывод → шаги → почему → от чего зависит → разбор → действие»
   if (typeof s.why === 'string' && s.why.trim() && list(s.steps)?.length) blocks.byCells = true;
-  ['understood', 'depends', 'note'].forEach((k) => { if (typeof s[k] === 'string' && s[k].trim()) blocks[k] = s[k]; });
+  if (heard.understood && heard.text) blocks.understood = heard.understood;
+  ['understood', 'advice', 'depends', 'note', 'next'].forEach((k) => { if (typeof s[k] === 'string' && s[k].trim()) blocks[k] = s[k]; });
   if (blocks.steps) blocks.steps = blocks.steps.map((x) => (x && x.pay && !x.payment ? { ...x, payment: x.pay } : x));
   const sections = list(s.sections)?.filter((x) => typeof x.title === 'string' && typeof x.text === 'string');
   if (sections?.length) blocks.sections = sections;
-  if (typeof s.action?.label === 'string' && s.action.label.trim()) blocks.action = { label: s.action.label.trim() };
+  // next — тот же готовый шаг кнопкой под ответом: вторую такую же на листе не ставим
+  if (!blocks.next && typeof s.action?.label === 'string' && s.action.label.trim()) blocks.action = { label: s.action.label.trim() };
   if (typeof s.clarify?.question === 'string' && list(s.clarify.options)?.length) blocks.clarify = { question: s.clarify.question, options: list(s.clarify.options).filter((o) => typeof o === 'string').slice(0, 5), ...(['url', 'text'].includes(s.clarify.input) && { input: s.clarify.input }) };
   if (typeof s.lawyer?.reason === 'string') blocks.lawyer = s.lawyer;
+  // предложение с отказом заменяет обе готовые кнопки: двух одинаковых шагов под ответом не ставим
+  if (typeof s.offer?.label === 'string' && s.offer.label.trim() && ['document', 'review', 'deadline', 'lawyer'].includes(s.offer.kind)) {
+    blocks.offer = { kind: s.offer.kind, label: s.offer.label.trim(), known: typeof s.offer.known === 'string' ? s.offer.known : '', decline: typeof s.offer.decline === 'string' ? s.offer.decline : '', ...(/^\d{4}-\d{2}-\d{2}$/.test(s.offer.date || '') && { date: s.offer.date }) };
+    delete blocks.action; delete blocks.next;
+  }
   // длинный вопрос разбор режет на вывод и «почему» — собираем обратно, чтобы он не встал второй раз над ячейкой
   if (blocks.clarify && plain(text) === plain(blocks.clarify.question)) { blocks.verdict = blocks.clarify.question; delete blocks.why; }
   return blocks;

@@ -1,4 +1,4 @@
-import { docSheet, editLine, forFile } from './docSheet';
+import { shared, docSheet, editLine, forFile } from './docSheet';
 import { leftIn, readEdits } from './DocPaper';
 
 const long = 'наименование и реквизиты накладной, счёта-фактуры или иного документа о передаче товара';
@@ -36,9 +36,17 @@ describe('черновик листа', () => {
     const { body } = docSheet(answer);
     const all = leftIn(answer, 'k');
     sessionStorage.setItem('k', JSON.stringify({ from: body, body, values: { ИНН: '123' } }));
-    expect(leftIn(answer, 'k')).toBe(all - 1);
+    expect(leftIn(answer, 'k')).toBe(all - 2); // ИНН стоит в документе дважды: вписали один раз — закрыты оба
     sessionStorage.setItem('k', JSON.stringify({ from: 'другой документ', body: 'чужой', values: {} }));
     expect(readEdits('k', body)).toBeNull();
     expect(leftIn(answer, 'k')).toBe(all);
   });
+});
+
+test('одинаковые места заполняются вместе, пока в повтор не вписали своё', () => {
+  const names = ['ИНН', 'ИНН · 2', 'адрес'];
+  expect(shared({ ИНН: '123' }, names)).toEqual({ ИНН: '123', 'ИНН · 2': '123' });
+  expect(shared({ ИНН: '123', 'ИНН · 2': '456' }, names)['ИНН · 2']).toBe('456');
+  expect(shared({ ИНН: '123', 'ИНН · 2': '' }, names)['ИНН · 2']).toBe(''); // стёрли подставленное — остаётся пустым
+  expect(shared({ 'ИНН · 2': '456' }, names)).toEqual({ 'ИНН · 2': '456' });
 });

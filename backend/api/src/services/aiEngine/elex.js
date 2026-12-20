@@ -23,6 +23,8 @@ const read = async (response, onStage) => {
   const decoder = new TextDecoder();
   let tail = '';
   let answer = null;
+  let stage = 'read';
+  let understood;
   for await (const chunk of response.body) {
     const lines = (tail + decoder.decode(chunk, { stream: true })).split('\n');
     tail = lines.pop();
@@ -30,19 +32,21 @@ const read = async (response, onStage) => {
       if (line.startsWith('data:') && !line.includes('[DONE]')) {
         const frame = JSON.parse(line.slice(5));
         if (frame.error) throw failed(frame.error.code);
-        if (frame.elex?.phase) onStage(stageOf(frame.elex.phase), { note: String(frame.elex.phase).slice(0, 120) });
+        if (frame.elex?.phase) onStage(stage = stageOf(frame.elex.phase), { note: String(frame.elex.phase).slice(0, 120) });
         // «пишу документ»: после этого кадра черновик — только текст документа, экран открывает лист сразу
         if (frame.elex?.document_start) onStage('search', { doc: { kind: String(frame.elex.document_start.kind || '').slice(0, 40), label: String(frame.elex.document_start.label || '').slice(0, 80) } });
+        // как Elex понял вопрос: этап работы при этом прежний; строка нужна и в готовом ответе, чтобы не пропала из-под глаз
+        if (typeof frame.elex?.understood === 'string' && frame.elex.understood.trim()) { understood = frame.elex.understood.trim().slice(0, 400); onStage(stage, { understood }); }
         if (frame.elex?.draft) onStage('write', { delta: frame.elex.draft });
         if (frame.elex?.message) answer = frame.elex;
       }
     }
   }
-  return answer;
+  return answer && { ...answer, understood };
 };
 
 const ask = async (input) => {
-  const { question, history = [], files = [], caseBlocks = [], onStage = () => {} } = input;
+  const { question, history = [], files = [], caseBlocks = [], onStage = () => {}, signal } = input;
   // shortcut: Elex читает только текст до 30 000 знаков; файлы, дела и длинные вопросы ведёт нынешний движок, пока Elex не примет документы
   if (files.length || caseBlocks.length || question.length > QUESTION_CHARS) return { engine: 'current', ...await require('./current').ask(input) };
   const { ELEX_URL, ELEX_KEY } = process.env;
@@ -54,11 +58,12 @@ const ask = async (input) => {
       method: 'POST',
       headers: { Authorization: `Bearer ${ELEX_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: 'elex', stream: true, messages: [...history, { role: 'user', content: question }] }),
-      signal: AbortSignal.timeout(WAIT_MS),
+      signal: AbortSignal.any([AbortSignal.timeout(WAIT_MS), ...(signal ? [signal] : [])]),
     });
     if (!response.ok) throw failed('http', response.status);
     answer = await read(response, onStage);
   } catch (err) {
+    if (signal?.aborted) throw new AiUnavailableError(); // человек остановил сам — не сбой, в лог не пишем
     throw err instanceof AiUnavailableError ? err : failed(err.message);
   }
   if (!answer) throw failed('stream ended without an answer');
@@ -67,7 +72,7 @@ const ask = async (input) => {
     category: null,
     sources: (answer.sources || []).map((s) => ({ ref: s.ref, title: s.title, text: s.excerpt, url: s.url, active: s.status !== 'repealed' })),
     // ячейки ответа Elex отдаёт полями (blocks); уточнение и документ лежат рядом — проверяет всё cleanBlocks
-    ...(answer.blocks || answer.clarify || answer.document ? { blocks: { ...(answer.blocks && typeof answer.blocks === 'object' ? answer.blocks : {}), clarify: answer.clarify, document: answer.document } } : {}),
+    ...(answer.blocks || answer.clarify || answer.document || answer.next || answer.understood || answer.offer ? { blocks: { understood: answer.understood, ...(answer.blocks && typeof answer.blocks === 'object' ? answer.blocks : {}), clarify: answer.clarify, document: answer.document, next: answer.next, offer: answer.offer } } : {}),
   };
 };
 

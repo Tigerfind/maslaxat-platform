@@ -10,6 +10,14 @@
 :is(.ai-thinking-now, .ai-trace > button)[aria-expanded="true"]::after { transform: rotate(90deg); }
 :is(.ai-thinking-now, .ai-trace > button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* как ИИ понял вопрос: читается раньше ответа, «Не так» стоит рядом и возвращает вопрос в поле */
+.ai-heard { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; margin: 0 0 6px; padding-left: 36px; font-size: 15px; line-height: 1.5; color: var(--text2); animation: workStep .4s cubic-bezier(.2, .8, .2, 1) both; }
+.ai-heard > span { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ai-heard q { quotes: none; color: var(--text); }
+.ai-heard button { flex: none; min-height: 36px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--accent-dark); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 4px; cursor: pointer; }
+.ai-heard button:hover { text-decoration-color: currentColor; }
+.ai-heard button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
 .ai-work-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .34s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
 .ai-work-fold.open { grid-template-rows: 1fr; opacity: 1; }
 .ai-work-fold > div { min-height: 0; overflow: hidden; }
@@ -40,8 +48,8 @@
 @keyframes workStep { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes workThread { from { transform: scaleY(0); } }
 @keyframes workBeat { 50% { background: var(--accent); transform: rotate(45deg) scale(1.3); } }
-@media (max-width: 600px) { .ai-trace > button { min-height: 44px; } }
+@media (max-width: 600px) { .ai-trace > button, .ai-heard button { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) {
-  .ai-thinking-now b > span, .ai-trace-steps > li, .ai-trace-steps > li::before, .ai-trace-steps > li::after { animation: none !important; }
+  .ai-heard, .ai-thinking-now b > span, .ai-trace-steps > li, .ai-trace-steps > li::before, .ai-trace-steps > li::after { animation: none !important; }
   .ai-work-fold, :is(.ai-thinking-now, .ai-trace > button)::after { transition: none; }
 }

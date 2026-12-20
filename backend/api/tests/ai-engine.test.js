@@ -92,11 +92,36 @@ describe('elex', () => {
     expect(out).toEqual({ reply: 'Ответ.', category: null, blocks: { clarify }, sources: [{ ref: 'ст. 1 ТК РУз', title: 'Т', text: 'Текст', url: 'https://lex.uz/', active: false }] });
   });
 
+  test('next и understood: понятое приходит до текста, не сдвигая этап, и остаётся в ответе; без полей всё как раньше', async () => {
+    reply = frames({ elex: { phase: 'Ищу нормы' } }, { elex: { understood: ' Муж не платит алименты ' } }, { elex: { understood: null } }, { elex: { message: 'Ответ.', next: 'Составь заявление' } });
+    const stages = [];
+    const out = await elex.ask({ question: 'эрим алимент туламайди', onStage: (s, d) => stages.push([s, d.understood]) });
+    expect(stages).toEqual([['search', undefined], ['search', 'Муж не платит алименты']]);
+    expect(cleanBlocks(out.blocks)).toEqual({ understood: 'Муж не платит алименты', next: 'Составь заявление' });
+    reply = frames({ elex: { message: 'Ответ.', next: null } });
+    expect((await elex.ask({ question: 'Вопрос' })).blocks).toBeUndefined();
+  });
+
   test('отказ шлюза, ошибка в потоке и обрыв — 503, а не пустой ответ', async () => {
     for (const answer of [(res) => { res.writeHead(404); res.end('404 Not Found'); }, frames({ error: { code: 'backend-down' } }), frames({ choices: [{ delta: {} }], elex: { draft: 'Нача' } })]) {
       reply = answer;
       await expect(elex.ask({ question: 'Вопрос' })).rejects.toMatchObject({ status: 503, code: 'AI_UNAVAILABLE' });
     }
+  });
+
+  test('подпись «Понял вопрос так» из самого поля убирается: экран ставит её сам', () => {
+    for (const label of ['Понял вопрос так: ', 'Саволни шундай тушундим: ', '']) {
+      expect(cleanBlocks({ understood: `${label}хозяин не вернул залог` })).toEqual({ understood: 'хозяин не вернул залог' });
+    }
+  });
+
+  test('человек остановил ответ: запрос к Elex обрывается, а не дописывается впустую', async () => {
+    const stop = new AbortController();
+    let closed;
+    const upstreamClosed = new Promise((resolve) => { closed = resolve; });
+    reply = (res) => { res.on('close', closed); res.writeHead(200); res.write(`data: ${JSON.stringify({ elex: { understood: 'Не то' } })}\n\n`); };
+    await expect(elex.ask({ question: 'Вопрос', signal: stop.signal, onStage: () => stop.abort() })).rejects.toMatchObject({ status: 503 });
+    await upstreamClosed;
   });
 
   test('файлы ведёт нынешний движок', async () => {
@@ -129,4 +154,16 @@ test('cleanBlocks: общий формат ответа — поля прохо�
     steps: [{ title: 'Подайте заявление', pay: 'бесплатно' }],
   });
   expect(cleanBlocks({ clarify: { question: 'Да?', options: ['а', 'б'], input: 'file' } }).clarify.input).toBeUndefined();
+});
+
+test('cleanBlocks: вопросы перед документом и следующий шаг с отказом', () => {
+  const out = cleanBlocks({
+    clarify: { question: 'Уточните', options: [], questions: [{ question: 'Кто вы?', options: ['Частное лицо', 'Фирма'] }, { question: 'Сумма?', options: [] }, { options: ['без вопроса'] }, { question: '3' }, { question: '4' }], skip: 'Составить черновик без ответов' },
+    offer: { kind: 'document', label: 'Составить претензию', known: 'Сумма и дата уже есть', decline: 'Не сейчас', extra: 1 },
+  });
+  expect(out.clarify.questions).toEqual([{ question: 'Кто вы?', options: ['Частное лицо', 'Фирма'] }, { question: 'Сумма?', options: [] }, { question: '3', options: [] }]);
+  expect(out.clarify.skip).toBe('Составить черновик без ответов');
+  expect(out.offer).toEqual({ kind: 'document', label: 'Составить претензию', known: 'Сумма и дата уже есть', decline: 'Не сейчас' });
+  expect(cleanBlocks({ offer: { kind: 'pay', label: 'Купить' } })).toBeNull();
+  expect(cleanBlocks({ clarify: { question: 'Один вариант?', options: ['да'] } })).toBeNull();
 });

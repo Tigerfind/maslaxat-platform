@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocksOf, draftKind, onlyAsks, parseElexText, riskGroups } from './answerBlocks';
+import { blocksOf, draftKind, onlyAsks, parseElexText, riskGroups, splitHeard } from './answerBlocks';
 
 describe('parseElexText', () => {
   it('русский ответ Elex: вывод, пример, радар со стрелками 2 / 1 / 0, схема действий, «проверьте»', () => {
@@ -132,4 +132,30 @@ test('строка радара «**Заголовок:** пояснение» �
   const { risks } = parseElexText('Вывод.\n\n- 🔴 **Самовольное выселение:** смена замков не заменяет суд.\n- 🟢 **Оплата** → квитанции');
   expect(risks[0]).toEqual({ level: 'high', what: 'Самовольное выселение', text: 'смена замков не заменяет суд.' });
   expect(risks[1].what).toBe('Оплата');
+});
+
+test('следующий шаг: next заменяет action, без next остаётся action', () => {
+  expect(blocksOf('Вывод.', { next: 'Составь претензию', action: { label: 'Составь иск' } })).toMatchObject({ next: 'Составь претензию' });
+  expect(blocksOf('Вывод.', { next: 'Составь претензию', action: { label: 'Составь иск' } }).action).toBeUndefined();
+  expect(blocksOf('Вывод.', { next: null, action: { label: 'Составь иск' } }).action).toEqual({ label: 'Составь иск' });
+});
+
+test('строка «Понял вопрос так» уходит в свою ячейку: выводом остаётся сам ответ, дважды она не стоит', () => {
+  for (const line of ['Саволни шундай тушундим: эр алимент тўламайди.', '**Понял вопрос так:** муж не платит алименты.', '**Понял вопрос так: муж не платит алименты.**', 'Savolni shunday tushundim: er aliment toʻlamaydi.']) {
+    const b = blocksOf(`${line}\n\nДа, долг взыщут.\n\nПодайте заявление.`);
+    expect(b.verdict).toBe('Да, долг взыщут.');
+    expect(b.understood).toMatch(/алимент.*[.]$|aliment.*[.]$/);
+  }
+  expect(blocksOf('Понял вопрос так: из текста.\n\nДа.', { understood: 'С сервера' })).toMatchObject({ understood: 'С сервера', verdict: 'Да.' });
+  expect(splitHeard('Понял вопрос так: ещё пишется')).toEqual({ understood: 'ещё пишется', text: '' });
+  expect(blocksOf('Понял вопрос так: и всё').verdict).toBeTruthy();
+  expect(splitHeard('Да, можно.')).toEqual({ text: 'Да, можно.' });
+});
+
+test('предложение с отказом заменяет кнопку действия и следующий шаг', () => {
+  const b = blocksOf('Вывод.', { verdict: 'Вывод.', next: 'Составь претензию', action: { label: 'Составь претензию' }, offer: { kind: 'document', label: 'Составить претензию', known: 'Сумма уже есть', decline: 'Не сейчас' } });
+  expect(b.offer).toEqual({ kind: 'document', label: 'Составить претензию', known: 'Сумма уже есть', decline: 'Не сейчас' });
+  expect(b.next).toBeUndefined();
+  expect(b.action).toBeUndefined();
+  expect(blocksOf('Вывод.', { verdict: 'Вывод.', offer: { kind: 'pay', label: 'Купить' } }).offer).toBeUndefined();
 });

@@ -27,6 +27,11 @@ function loadGoogleScript() {
   return gisPromise;
 }
 
+// Google и Telegram рисуют свои кнопки со значками сами; у LinkedIn кнопка наша
+const LinkedInMark = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#0A66C2" d="M4 2h16a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" /><path fill="#fff" d="M5.5 9.5h3V18h-3zM7 5.5A1.6 1.6 0 1 1 7 8.700a1.6 1.6 0 0 1 0-3.200ZM10.300 9.500h2.800v1.200c.5-.8 1.400-1.400 2.700-1.400 2.300 0 3 1.500 3 3.700v5h-3v-4.500c0-1.100-.3-1.800-1.200-1.800-1 0-1.400.7-1.400 1.800V18h-2.900z" /></svg>
+);
+
 /** bare: без черты «или войти через» и строки о согласии — их показывает сама страница регистрации. */
 const SocialLogin = ({ onSuccess, onError, role = 'client', bare = false }) => {
   const { t } = useTranslation();
@@ -110,7 +115,7 @@ const SocialLogin = ({ onSuccess, onError, role = 'client', bare = false }) => {
       {!bare && <p className="login-or"><span>{t('login.social.or')}</span></p>}
       {googleOn && <div ref={googleBtnRef} />}
       {telegramOn && <div ref={tgRef} />}
-      {linkedinOn && <button type="button" className="login-ghost" onClick={startLinkedIn}>{t('login.social.linkedin')}</button>}
+      {linkedinOn && <button type="button" className="login-ghost" onClick={startLinkedIn}><LinkedInMark />{t('login.social.linkedin')}</button>}
       {!bare && <LegalNote />}
     </div>
   );

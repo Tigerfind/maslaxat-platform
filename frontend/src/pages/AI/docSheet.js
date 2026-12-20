@@ -33,6 +33,15 @@ export const docSheet = (raw) => {
 /** Подсказка без служебного номера. */
 export const hintOf = (name) => name.replace(/ · \d+$/, '');
 
+/**
+ * Одинаковые места заполняются вместе: «наименование автосервиса» в шапке и в тексте вписывают один раз.
+ * Повтор («имя · 2») берёт значение первого, пока человек не вписал в него своё — тогда он сам по себе.
+ */
+export const shared = (values, names) => names.reduce((out, name) => {
+  const first = hintOf(name);
+  return name !== first && values[name] === undefined && values[first]?.trim() ? { ...out, [name]: values[first] } : out;
+}, { ...values });
+
 /** Незаполненные места → линейка для ручки; номер в файл не попадает. */
 export const forFile = (body, values) => body.replace(/\[([^\]\n]{1,80})\]/g, (gap, name) => (values[name]?.trim() ? gap : `____________ (${hintOf(name)})`));
 

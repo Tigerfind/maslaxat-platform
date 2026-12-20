@@ -21,23 +21,37 @@ import './phone.css';
 
 /** Окно сужается под клавиатуру: iOS не меняет высоту страницы, только видимую область. */
 let watching = 0; // меню и страница следят вместе: размеры снимает последний
+let full = 0; // самая большая высота при ширине wide: общая, иначе меню, открытое при клавиатуре, приняло бы сжатое окно за полное
+let wide = 0;
 export const useVisibleArea = (on) => {
   useEffect(() => {
     const view = window.visualViewport;
     if (!on || !view) return undefined;
     const root = document.documentElement;
+    // клавиатуру узнаём по потере высоты от самой большой, что видели при этой ширине:
+    // в приложении окно сжимается целиком (innerHeight падает вместе с видимой областью), и сравнение с innerHeight её не замечало
+    let timer;
     const fit = () => {
+      if (view.width !== wide) { wide = view.width; full = window.innerHeight; }
+      full = Math.max(full, view.height);
       root.style.setProperty('--ai-h', `${view.height}px`);
       root.style.setProperty('--ai-top', `${view.offsetTop}px`);
-      root.toggleAttribute('data-keyboard', window.innerHeight - view.height > 120);
+      root.toggleAttribute('data-keyboard', full - view.height > 120);
     };
+    // iOS иногда сообщает новую высоту раньше, чем клавиатура встала: пересчитываем ещё раз после её выезда
+    const later = () => { clearTimeout(timer); timer = setTimeout(fit, 350); };
     fit();
     watching += 1;
     view.addEventListener('resize', fit);
     view.addEventListener('scroll', fit);
+    window.addEventListener('focusin', later);
+    window.addEventListener('focusout', later);
     return () => {
+      clearTimeout(timer); // иначе высота вернётся уже на следующей странице
       view.removeEventListener('resize', fit);
       view.removeEventListener('scroll', fit);
+      window.removeEventListener('focusin', later);
+      window.removeEventListener('focusout', later);
       watching -= 1;
       if (watching) return;
       root.style.removeProperty('--ai-h');

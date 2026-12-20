@@ -36,3 +36,7 @@ it('держит последний непустой список найденн
   expect(lastStage(s)).toEqual({ stage: 'write', found: 2, sources: [{ ref: 'ст. 2' }, { ref: 'ст. 3', title: 'Сроки' }] });
   expect(lastStage('{"stage":"search","found":1,"sources":[{"ref":"ст. 1"}]}\n{"stage":"search"}\n').sources).toEqual([{ ref: 'ст. 1' }]);
 });
+
+it('понятый вопрос держится, когда следом пришли другие этапы', () => {
+  expect(lastStage('{"stage":"search","understood":"Муж не платит алименты"}\n{"stage":"write","delta":"Да"}\n').understood).toBe('Муж не платит алименты');
+});

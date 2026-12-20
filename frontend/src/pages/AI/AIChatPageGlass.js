@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Drawer, useMediaQuery } from '@mui/material';
 import { toast } from 'react-toastify';
-import { SendOutlined, StopOutlined, AttachFileOutlined, MicNoneOutlined, DescriptionOutlined, CloseOutlined, GavelOutlined, DeleteOutline, Add, ArrowUpwardRounded, ArrowDownwardRounded } from '../../components/UI/iconSet';
+import { SendOutlined, StopOutlined, AttachFileOutlined, MicNoneOutlined, DescriptionOutlined, CloseOutlined, GavelOutlined, DeleteOutline, Add, ArrowUpwardRounded, ArrowForwardRounded, ArrowDownwardRounded } from '../../components/UI/iconSet';
 import clientService from '../../services/clientService';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import NotificationCenter from '../../components/UI/NotificationCenter';
@@ -12,7 +12,8 @@ import BookingModal from '../../components/BookingModal';
 import LawSources from '../../components/LawSources';
 import { calcLink, decisionHint } from '../Tools/calcMath';
 import AnswerSheet from './AnswerSheet';
-import { blocksOf } from './answerBlocks';
+import Questions, { answersOf } from './Questions';
+import { blocksOf, splitHeard } from './answerBlocks';
 import { docSheet, sheetBody } from './docSheet';
 import DocPaper, { DocLive, DocRow, leftIn } from './DocPaper';
 import Icon from '../../components/UI/Icon';
@@ -85,6 +86,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const pageRef = useRef(null);
   const [sheet, setSheet] = useState(null); // лист снизу на телефоне: 'add', 'chat' или номер ответа
   const [finding, setFinding] = useState(false);
+  const [offerOff, setOfferOff] = useState(null); // беседа, в которой человек отказался от предложенного шага
   const [atEnd, setAtEnd] = useState(true);
   useVisibleArea(isPhone);
   useEffect(() => {
@@ -114,6 +116,25 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const inputRef = useRef(null);
   const [find, setFind] = useState(''); // поиск по тексту открытой беседы
   const found = (m) => messages.length <= 6 || !find.trim() || (m.text || '').toLowerCase().includes(find.trim().toLowerCase());
+  // поиск по открытой беседе: одно поле для полосы над беседой (компьютер) и закреплённой строки (телефон)
+  const findField = (
+    <label>
+      <input
+        type="search"
+        autoFocus
+        value={find}
+        placeholder={t('ai.findInChat')}
+        onChange={(e) => {
+          setFind(e.target.value);
+          const q = e.target.value.trim().toLowerCase();
+          const at = q ? messages.findIndex((m) => (m.text || '').toLowerCase().includes(q)) : -1;
+          if (at >= 0) document.querySelector(`[data-msg="${at}"]`)?.scrollIntoView({ block: 'center' });
+        }}
+        onKeyDown={(e) => { if (e.key === 'Escape') { setFind(''); setFinding(false); } }}
+      />
+      {find.trim() && <span role="status">{t('ai.findCount', { n: messages.filter(found).length })}</span>}
+    </label>
+  );
   const stopRef = useRef(null); // обрыв текущего запроса кнопкой «Стоп»
   // текст в поле ввода + фокус и высота под него: «спросить иначе», заготовка ответа на уточнения
   // срок из ответа — в напоминания дела, к которому привязана беседа (за день до даты, в приложении)
@@ -726,7 +747,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       )}
       {!isPhone && (
         <div className="ai-bar">
-          <h2>{messages.length > 0 && chatTitle ? stripMarkdown(chatTitle) : ''}</h2>
+          {finding && messages.length > 6 ? <div className="ai-find">{findField}</div> : <h2>{messages.length > 0 && chatTitle ? stripMarkdown(chatTitle) : ''}</h2>}
+          {messages.length > 6 && <button type="button" className="ai-icon" aria-pressed={finding} aria-label={t('ai.findInChat').replace('…', '')} title={t('ai.findInChat').replace('…', '')} onClick={() => { setFind(''); setFinding(!finding); }}><Icon name="search" size={19} /></button>}
           {(wide || !isDesktop) && <button type="button" className="ai-icon" aria-label={t('ai.newChat')} title={t('ai.newChat')} onClick={startNewConversation}><Icon name="edit" size={19} /></button>}
           {!tab && messages.length > 0 && tabs.map(([k, label]) => <button key={k} type="button" className="ai-act" onClick={() => showPanel(k)}>{label}</button>)}
           {messages.length > 0 && <button type="button" className="ai-icon" aria-label={t('ai.savePdf')} title={t('ai.savePdf')} onClick={() => { delete document.documentElement.dataset.printMsg; window.print(); }}><Icon name="print" size={19} /></button>}
@@ -773,25 +795,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         )}
 
         {/* Закреплённые ответы: строка сверху ведёт к ответу, чтобы не искать его в длинной беседе */}
-        {(messages.some((m) => m.pinned) || (messages.length > 6 && (!isPhone || finding))) && (
+        {(messages.some((m) => m.pinned) || (isPhone && messages.length > 6 && finding)) && (
           <div className="ai-pins">
-            {messages.length > 6 && (!isPhone || finding) && (
-              <label>
-                <input
-                  type="search"
-                  autoFocus={isPhone}
-                  value={find}
-                  placeholder={t('ai.findInChat')}
-                  onChange={(e) => {
-                    setFind(e.target.value);
-                    const q = e.target.value.trim().toLowerCase();
-                    const at = q ? messages.findIndex((m) => (m.text || '').toLowerCase().includes(q)) : -1;
-                    if (at >= 0) document.querySelector(`[data-msg="${at}"]`)?.scrollIntoView({ block: 'center' });
-                  }}
-                />
-                {find.trim() && <span role="status">{t('ai.findCount', { n: messages.filter(found).length })}</span>}
-              </label>
-            )}
+            {isPhone && messages.length > 6 && finding && findField}
             {messages.map((m, index) => m.pinned && (
               <button key={index} type="button" onClick={() => document.querySelector(`[data-msg="${index}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })}>
                 {sentencesOf(stripMarkdown(m.text))[0]}
@@ -801,6 +807,17 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         )}
         {messages.map((m, index) => {
           const sources = Array.isArray(m.sources) ? m.sources : [];
+          // вопросы перед документом: карточка живёт, пока на неё не ответили; ответ в ленте — одна свёрнутая строка
+          const qs = (x) => (!x || x.isUser ? null : x.blocks?.clarify?.questions?.length ? x.blocks.clarify : null);
+          if (qs(m) && index < messages.length - 1) return null;
+          if (m.isUser && qs(messages[index - 1]) && m.text !== qs(messages[index - 1]).skip) {
+            return (
+              <details key={index} data-msg={index} className="ai-answered" style={{ opacity: found(m) ? 1 : 0.3 }}>
+                <summary>{t('ai.youAnswered')}: {answersOf(m.text).join(' · ')}</summary>
+                <p>{m.text}</p>
+              </details>
+            );
+          }
           return (
           m.isUser ? (
             <div key={index} data-msg={index} style={{ alignSelf: 'flex-end', maxWidth: '70%', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 7, opacity: found(m) ? 1 : 0.3 }}>
@@ -821,7 +838,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
               </div>
             </div>
           ) : (
-            <div key={index} data-msg={index} className="ai-msg" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 800, display: 'flex', gap: 10, opacity: found(m) ? 1 : 0.3 }}>
+            <div key={index} data-msg={index} className={qs(m) ? 'ai-msg ai-asking' : 'ai-msg'} style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 800, display: 'flex', gap: 10, opacity: found(m) ? 1 : 0.3 }}>
               <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /></span>
               <div
                 className="ai-reveal"
@@ -857,12 +874,16 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     {(() => {
                       const shaped = shapeAnswer(m.text, sources);
                       const props = { text: accent(radarWords(shaped, t('ai.radar'))), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => citeTo(n, index) };
+                      // текст сообщения повторяет те же вопросы — показываем только карточку
+                      if (qs(m)) return <Questions clarify={qs(m)} lang={langOf(m.text)} onSend={isLoading ? () => {} : (text) => handleSendMessage(text)} />;
                       return m.live
                         ? <LiveText {...props} follow={!isPhone} onDone={() => setMessages((list) => list.map((x) => (x === m ? { ...x, live: false } : x)))} />
                         : (() => {
                           // лист с ячейками — когда у ответа есть вывод; иначе (старые и нестандартные ответы) обычный текст
                           const blocks = blocksOf(shaped, m.blocks);
                           if (!blocks.verdict) return <MarkdownMessage {...props} />;
+                          // пока в документе есть пустые места, это черновик, а не «готово»
+                          if (blocks.document && leftIn(m.text, docKey(index)) > 0) blocks.verdict = blocks.verdict.replace(/^(Готово|Тайёр|Tayyor|Done|Ready)(?=[\s:.,!])/i, t('ai.draftWord', {}, langOf(m.text)));
                           if (blocks.why) blocks.why = radarWords(blocks.why, t('ai.radar'));
                           const last = index === messages.length - 1;
                           return <AnswerSheet blocks={blocks}
@@ -909,6 +930,24 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 {!m.isError && !m.live && m.category && <p style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.5, color: 'var(--text3)' }}>{t('ai.cautionText', {}, langOf(m.text))}</p>}
                 {/* ИИ просит уточнить — поля для ответа стоят прямо под его вопросом */}
                 {index === messages.length - 1 && !isLoading && !m.live && askPoints(m.text).length > 0 && <ClarifyForm key={index} points={askPoints(m.text)} onSend={(text) => handleSendMessage(text)} />}
+                {/* готовый следующий шаг от ИИ: нажатие отправляет его обычным сообщением в ту же беседу */}
+                {index === messages.length - 1 && !isLoading && !m.live && lastBlocks?.next && (
+                  <button type="button" className="ai-next" onClick={() => handleSendMessage(lastBlocks.next)}><span>{lastBlocks.next}</span><ArrowForwardRounded sx={{ fontSize: 18 }} /></button>
+                )}
+                {/* предложение следующего шага: согласие и отказ одной заметности; отказ держим до конца беседы и в ИИ не шлём */}
+                {index === messages.length - 1 && !isLoading && !m.live && lastBlocks?.offer && offerOff !== (currentConversationId || 'new') && !(lawyerMode && lastBlocks.offer.kind === 'lawyer') && (
+                  <div className="ai-offer">
+                    {lastBlocks.offer.known && <p>{lastBlocks.offer.known}</p>}
+                    <button type="button" className="ai-next" onClick={() => {
+                      const { kind, label } = lastBlocks.offer;
+                      if (kind === 'lawyer') return m.category ? handleBookByTopic(m.category) : navigate('/lawyers');
+                      if (kind === 'deadline') return navigate(`${lawyerMode ? '/lawyer/calc' : '/calc'}${lastBlocks.offer.date ? `?date=${lastBlocks.offer.date}` : ''}`); // срок ставится в напоминания дела из калькулятора
+                      return handleSendMessage(label);
+                    }}><span>{lastBlocks.offer.label}</span><ArrowForwardRounded sx={{ fontSize: 18 }} /></button>
+                    <button type="button" className="ai-next" onClick={() => setOfferOff(currentConversationId || 'new')}><span>{lastBlocks.offer.decline || t('ai.offerDecline')}</span></button>
+                    {lastBlocks.offer.kind === 'deadline' && <small>{t('ai.offerDeadlineNote')}</small>}
+                  </div>
+                )}
                 {!m.isError && !m.live && (
                   <div className="ai-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 20px', marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
                     {m.category && !lawyerMode && !m.blocks?.lawyer && ( // причину и кнопку уже показал лист ответа
@@ -916,7 +955,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                         onClick={() => handleBookByTopic(m.category)}
                         disabled={bookingLoadingCat !== null}
                         // главное действие на листе одно: если ИИ предложил готовый шаг, запись к юристу стоит тихой ссылкой
-                        className={m.blocks?.action ? 'ai-pill' : 'console-btn primary'} style={m.blocks?.action ? undefined : { minHeight: 40 }}
+                        className={m.blocks?.action || m.blocks?.next ? 'ai-pill' : 'console-btn primary'} style={m.blocks?.action || m.blocks?.next ? undefined : { minHeight: 40 }}
                       >
                         {bookingLoadingCat === m.category ? t('ai.searching') : t('ai.bookByTopic')}
                       </button>
@@ -971,7 +1010,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                   </div>
                 )}
                 {/* что обычно спрашивают следом: одно нажатие вместо набора на телефоне */}
-                {isPhone && !m.isError && !m.live && !isLoading && index === messages.length - 1 && !asks && !lastBlocks?.document && (
+                {isPhone && !m.isError && !m.live && !isLoading && index === messages.length - 1 && !asks && !lastBlocks?.document && !lastBlocks?.next && !lastBlocks?.offer && (
                   <div className="aip-next">{t('ai.followUps').filter((q) => !messages.some((x) => x.isUser && x.text === q)).map((q) => <button key={q} type="button" onClick={() => handleSendMessage(q)}>{q}<ArrowUpwardRounded sx={{ fontSize: 18 }} /></button>)}</div>
                 )}
                 {m.helpful === false && !lawyerMode && ( // кнопка записи по теме уже стоит выше, когда тема известна
@@ -1011,7 +1050,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         })}
 
         {/* индикатор один и тот же (счётчик времени не сбрасывается): до черновика — список этапов, с черновиком — строка над ним */}
-        {isLoading && <Thinking compact={isPhone || Boolean(stage?.draft) || Boolean(liveDoc)} writing={Boolean(stage?.draft)} stage={stage?.stage} found={stage?.found} sources={lawsLive ? undefined : stage?.sources} log={stage?.log} files={messages[messages.length - 1]?.files?.length > 0} />}
+        {isLoading && <Thinking compact={isPhone || Boolean(stage?.draft) || Boolean(liveDoc)} writing={Boolean(stage?.draft)} stage={stage?.stage} found={stage?.found} sources={lawsLive ? undefined : stage?.sources} log={stage?.log} understood={stage?.understood} onWrong={() => stopRef.current?.abort()} files={messages[messages.length - 1]?.files?.length > 0} />}
 
         {/* короткий режим: черновик растёт тем же листом — вывод первым, риски и шаги следом; до сверки он помечен */}
         {liveDoc && (
@@ -1022,7 +1061,10 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         )}
         {isLoading && stage?.draft && !liveDoc && (() => {
           // порция может оборваться посреди слова («ГК Р») — недописанное слово придерживаем до следующей порции
-          const shaped = shapeAnswer(stage.draft.replace(/[\p{L}\p{N}]+$/u, ''), []);
+          // «Понял так» уже стоит над черновиком — из текста эту строку убираем
+          const written = stage.understood ? splitHeard(stage.draft).text : stage.draft;
+          if (!written.trim()) return null;
+          const shaped = shapeAnswer(written.replace(/[\p{L}\p{N}]+$/u, ''), []);
           const blocks = blocksOf(shaped);
           return (
             <div className="ai-msg ai-draft" aria-live="off" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 800, display: 'flex', gap: 10 }}>
@@ -1261,9 +1303,11 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-num::before{background:none !important;box-shadow:none !important;border:1px solid var(--text2)}
 }
 .ai-pins{position:sticky;top:-28px;margin:-28px -28px 0;z-index:2;display:grid;gap:2px;padding:8px 28px;background:var(--surface);border-bottom:1px solid var(--border)}
-.ai-pins label{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text3)}
-:root:root .glass-shell-sheet .ai-pins input{flex:1;min-width:0;font:inherit;font-size:13px;color:var(--text);background:none !important;border:0 !important;border-bottom:1px solid var(--border) !important;border-radius:0;box-shadow:none !important;padding:4px 0;outline:0}
-:root:root .glass-shell-sheet .ai-pins input:focus{border-bottom-color:var(--accent) !important}
+.ai-pins label,.ai-find label{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text3)}
+.ai-find{flex:1;min-width:0}.ai-find label{max-width:420px;white-space:nowrap}
+.ai-message-region [data-msg]{scroll-margin-top:56px}
+:root:root .glass-shell-sheet .ai-pins input,:root:root .glass-shell-sheet .ai-find input{flex:1;min-width:0;font:inherit;font-size:13px;color:var(--text);background:none !important;border:0 !important;border-bottom:1px solid var(--border) !important;border-radius:0;box-shadow:none !important;padding:4px 0;outline:0}
+:root:root .glass-shell-sheet .ai-pins input:focus,:root:root .glass-shell-sheet .ai-find input:focus{border-bottom-color:var(--accent) !important}
 .ai-pins button{font:inherit;font-size:12.5px;text-align:left;color:var(--text2);background:none;border:0;border-left:2px solid var(--accent);padding:3px 0 3px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ai-pins button:hover{color:var(--text)}
 .ai-rate{display:inline-flex;flex-wrap:wrap;gap:0 14px;margin-left:auto}.ai-rate>span{font-size:12px;color:var(--text3);align-self:center}.ai-more{position:relative}.ai-more>summary{list-style:none;display:inline-flex;align-items:center}.ai-more>summary::-webkit-details-marker{display:none}.ai-more>div{position:absolute;z-index:3;bottom:100%;left:-12px;display:grid;min-width:150px;padding:4px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 20px rgba(30,20,10,.12)}.ai-more>div>button{text-align:left}.ai-rate button{white-space:nowrap}
@@ -1371,6 +1415,14 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-deadline>i::before{content:"";width:9px;height:9px;background:var(--accent);transform:rotate(45deg)}
 .ai-deadline b{display:block;font-size:18px;line-height:1.3;font-weight:600}
 .ai-sheet .ai-ask{font-size:16px;font-weight:600;margin-bottom:12px}
+.ai-asking .ai-actions,.ai-asking .ai-guide{display:none !important}
+.ai-questions{display:grid;gap:18px}.ai-questions fieldset{margin:0;padding:0;border:0;min-width:0;display:grid;gap:10px}.ai-questions legend{padding:0;margin-bottom:10px}
+:root:root .glass-shell-sheet .ai-questions input,.ai-questions input{width:100%;min-height:44px;font:inherit;font-size:16px;color:var(--text);background:none !important;border:0 !important;border-bottom:1px solid var(--border-strong) !important;border-radius:0;box-shadow:none !important;padding:6px 0;outline:0}
+:root:root .glass-shell-sheet .ai-questions input:focus,.ai-questions input:focus{border-bottom-color:var(--accent) !important}
+.ai-questions .ai-options button[aria-pressed="true"]{background:var(--nav-active);border-color:var(--accent)}
+.ai-questions-send{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+.ai-answered{align-self:flex-end;max-width:70%;font-size:13.5px;color:var(--text2)}.ai-answered summary{cursor:pointer;list-style:none;min-height:36px;display:flex;align-items:center;justify-content:flex-end;text-align:right}.ai-answered summary::-webkit-details-marker{display:none}.ai-answered summary:hover{color:var(--text)}.ai-answered p{margin:6px 0 0;white-space:pre-wrap;text-align:right;color:var(--text)}
+.ai-offer{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;margin-top:14px}.ai-offer p,.ai-offer small{flex-basis:100%;margin:0;font-size:13.5px;color:var(--text2)}.ai-offer small{margin-top:6px;font-size:12.5px;color:var(--text3)}.ai-offer .ai-next{margin:8px 0 2px}
 .ai-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .ai-options button{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;text-align:left;color:var(--accent-dark);background:color-mix(in srgb,var(--surface) 70%,transparent);border:1px solid var(--sheet-brd);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 1px 2px rgba(0,0,0,.06);border-radius:var(--radius);cursor:pointer;transition:background .2s,border-color .2s}
 .ai-options button:hover:not(:disabled),.ai-options button:focus-visible{background:var(--nav-active);border-color:var(--accent);outline:none}
@@ -1387,7 +1439,8 @@ textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:
 @media(prefers-reduced-motion:reduce){.ai-clarify,.ai-trace-steps>li,.ai-trace-steps>li.now::before,.ai-files li,.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-alldone,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
 /* пока написан один вывод — ромб в конце строки: текст ещё идёт */
 .ai-draft .ai-verdict:only-child::after{content:'';display:inline-block;width:7px;height:7px;margin-left:6px;background:var(--accent);transform:rotate(45deg);animation:pulse 1s infinite}@media(prefers-reduced-motion:reduce){.ai-draft .ai-verdict:only-child::after{animation:none}}
-.ai-ready{align-self:center;display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;padding:6px 14px;font:inherit;font-size:13px;font-weight:600;color:var(--accent-dark);background:var(--surface);border:1px solid var(--border-strong);border-radius:999px;cursor:pointer}.ai-understood,.ai-note{margin:0 0 10px;font-size:13.5px;line-height:1.5;color:var(--text2)}.ai-note{margin:14px 0 0}.ai-do{margin-top:16px;min-height:44px;text-align:left}.ai-why .ai-h{margin:0 0 6px}.ai-options button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent-dark)}.ai-draft-note{margin:14px 0 0;font-size:12.5px;color:var(--text3)}.ai-draft button{pointer-events:none}
+.ai-next{display:inline-flex;align-items:center;gap:10px;max-width:100%;min-height:44px;margin:16px 0 2px;padding:9px 16px;font:inherit;font-size:15px;font-weight:600;line-height:1.35;text-align:left;color:var(--accent-dark);background:var(--nav-active);border:0;border-radius:14px;cursor:pointer}.ai-next>span{min-width:0;overflow-wrap:anywhere}.ai-next svg{flex:none;transition:transform .2s}.ai-next:hover svg{transform:translateX(3px)}.ai-next:focus-visible{outline:2px solid var(--accent);outline-offset:2px}@media(prefers-reduced-motion:reduce){.ai-next svg{transition:none}}
+.ai-ready{align-self:center;display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;padding:6px 14px;font:inherit;font-size:13px;font-weight:600;color:var(--accent-dark);background:var(--surface);border:1px solid var(--border-strong);border-radius:999px;cursor:pointer}.ai-advice{margin:0 0 14px;padding-left:14px;border-left:2px solid var(--accent)}.ai-advice p:last-child{margin-bottom:0}.ai-answer .ai-sheet p.ai-understood:not(.md p){margin:0 0 10px}.ai-understood,.ai-note{margin:0 0 10px;font-size:13.5px;line-height:1.5;color:var(--text2)}.ai-note{margin:14px 0 0}.ai-do{margin-top:16px;min-height:44px;text-align:left}.ai-why .ai-h{margin:0 0 6px}.ai-options button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent-dark)}.ai-draft-note{margin:14px 0 0;font-size:12.5px;color:var(--text3)}.ai-draft button{pointer-events:none}
 .ai-conv-del:hover{color:var(--error)}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:100% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}.ai-pill,.ai-act,.ai-rate button{min-height:44px}}`}</style>
     </GlassShell>
   );

@@ -106,7 +106,7 @@ const Fold = ({ open, id, children }) => (
  * Пока ИИ работает: сверху одна строка — что он делает прямо сейчас, под ней нить сделанного. Строка сворачивает и разворачивает нить.
  * stage и log приходят с сервера (utils/aiStream); пока сервер этапы не сообщает, шаги показаны без «текущего».
  */
-export default function Thinking({ stage, found, files, log, sources, compact, writing = compact }) {
+export default function Thinking({ stage, found, files, log, sources, compact, writing = compact, understood, onWrong }) {
   const { t, language } = useTranslation();
   const [sec, setSec] = useState(0);
   const [open, setOpen] = useState(!compact);
@@ -127,6 +127,12 @@ export default function Thinking({ stage, found, files, log, sources, compact, w
         <b role="status"><span key={now}>{now}</span></b>
         <time aria-hidden="true">{clock(sec)}</time>
       </button>
+      {understood && (
+        <p className="ai-heard">
+          <span role="status">{t('ai.heard')}: <q>{understood}</q></span>
+          <button type="button" onClick={onWrong}>{t('ai.heardWrong')}</button>
+        </p>
+      )}
       <Fold open={open} id="ai-work">
         <Steps live rows={rows} found={found} sources={sources} ahead={named ? [] : labels.slice(rows.length ? rows[rows.length - 1].i + 1 : 0)} />
       </Fold>

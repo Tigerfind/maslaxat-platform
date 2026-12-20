@@ -36,14 +36,26 @@ const cleanBlocks = (b) => {
     deadlines: rows(b.deadlines, (d) => { const x = pick(d, ['date', 'what', 'ifMissed']); return x && /^\d{4}-\d{2}-\d{2}$/.test(x.date || '') ? x : null; }),
     unverified: rows(b.unverified, (u) => str(u, 500)),
     // input: вариант требует ввода (ссылка или текст) — экран открывает поле, а не отправляет нажатие в ИИ
-    clarify: (() => { const options = rows(b.clarify && b.clarify.options, (o) => str(o, 120)); const question = str(b.clarify && b.clarify.question, 300); return question && options && options.length >= 2 ? { question, options: options.slice(0, 5), ...(['url', 'text'].includes(b.clarify.input) && { input: b.clarify.input }) } : undefined; })(),
+    // questions: вопросы перед документом одной карточкой (до трёх, варианты могут быть пустыми — тогда поле ввода); skip — «составить без ответов»
+    clarify: (() => {
+      const c = b.clarify || {};
+      const options = rows(c.options, (o) => str(o, 120));
+      const question = str(c.question, 300);
+      const questions = rows(c.questions, (q) => { const text = str(q && q.question, 300); return text ? { question: text, options: (rows(q.options, (o) => str(o, 120)) || []).slice(0, 5) } : null; });
+      if (!question || !(questions || (options && options.length >= 2))) return undefined;
+      return { question, options: (options || []).slice(0, 5), ...(['url', 'text'].includes(c.input) && { input: c.input }), ...(questions && { questions: questions.slice(0, 3), skip: str(c.skip, 120) }) };
+    })(),
+    // следующий шаг с равной по заметности кнопкой отказа; вид решает, что делает нажатие на экране
+    offer: (() => { const o = b.offer || {}; const label = str(o.label, 200); return label && ['document', 'review', 'deadline', 'lawyer'].includes(o.kind) ? { kind: o.kind, label, known: str(o.known, 300), decline: str(o.decline, 80), ...(/^\d{4}-\d{2}-\d{2}$/.test(o.date || '') && { date: o.date }) } : undefined; })(),
     // общий формат ответа: как поняли вопрос, от чего зависит вывод, разделы проверки присланного текста, оговорка, готовое действие
-    understood: str(b.understood, 400),
+    // подпись «Понял вопрос так» ставит экран; Elex иногда начинает с неё и само поле — вторую убираем
+    understood: str(String(b.understood || '').replace(/^\s*(?:Понял\S* (?:ваш )?вопрос так|Савол\S* шундай тушундим|Savol\S* shunday tushundim|I (?:read|understood) (?:the|your) question as)\s*:\s*/iu, ''), 400),
     advice: str(b.advice, 1200), // как выгоднее по закону — сразу после вывода
     depends: str(b.depends, 1500),
     sections: rows(b.sections, (x) => { const y = pick(x, ['title', 'text']); return y && y.title && y.text ? y : null; }),
     note: str(b.note, 600),
     action: (() => { const label = str(b.action && b.action.label, 160); return label ? { label } : undefined; })(),
+    next: str(b.next, 300), // следующий шаг кнопкой: текст уходит обычным сообщением в ту же беседу
     // готовый документ: имя файла и сам Word в base64
     document: b.document && str(b.document.filename, 120) && /^[A-Za-z0-9+/]{100,400000}={0,2}$/.test(b.document.docx || '') ? { filename: b.document.filename, docx: b.document.docx } : undefined,
     lawyer: pick(b.lawyer, ['reason', 'specialization']),

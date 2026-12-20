@@ -104,6 +104,7 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
     <div className="ai-sheet">
       {b.understood && <p className="ai-understood">{t('ai.understood')}: {b.understood}</p>}
       {!onlyAsks(b) && <div className={`ai-verdict${String(b.verdict).length > 130 ? ' long' : ''}`}>{text(b.verdict)}</div>}
+      {b.advice && <div className="ai-advice">{text(b.advice)}</div>}
       {/* paper — строка документа: сам текст открывается листом, в печать беседы он идёт целиком */}
       {paper}
       {!b.byCells && why}

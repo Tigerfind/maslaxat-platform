@@ -83,6 +83,8 @@ body:has(.ai-desk) .support-fab { display: none; } /* закрывала бы л
 .ai-paper span:hover { background: #f7f1e6; }
 .ai-paper span:focus { background: #fbf6ec; box-shadow: 0 0 0 3px #fbf6ec, 0 0 0 4.5px #b08d5b; }
 :root:root .glass-shell-sheet .ai-paper input, .ai-paper input { max-width: 100%; box-sizing: border-box; min-height: 0; padding: 2px 5px; font: inherit; color: #1d1a16 !important; background: none !important; border: 0 !important; border-bottom: 1.5px dashed #b08d5b !important; border-radius: 3px 3px 0 0 !important; box-shadow: none !important; outline: 0; }
+/* подставлено из такого же места выше: читается как текст, ромб нити отмечает связь; вписали своё — метка уходит */
+:root:root .glass-shell-sheet .ai-paper input.same, .ai-paper input.same { border-bottom: 1.5px dotted #b08d5b !important; padding-left: 14px; background: linear-gradient(45deg, transparent 50%, #b08d5b 50%) 3px 55% / 5px 5px no-repeat !important; }
 /* поле по ширине своего текста: готовый лист не переносит строки иначе, чем лист, пока он писался */
 .ai-paper input { field-sizing: content; min-width: 4ch; }
 .ai-paper input::placeholder { color: #6d5a3b; opacity: 1; }
