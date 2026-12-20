@@ -8,7 +8,7 @@ import { SPECIALIZATION_NAMES } from '../../constants/specializations';
 import { specLabel } from '../../utils/specLabel';
 import { MIN_WEEKLY_SLOTS, countWeeklySlots } from '../../utils/schedulePolicy';
 import { resolvePublicAssetUrl } from '../../services/clientService';
-import { MISSING, autosaveDraft } from './onboardingDraft';
+import { MISSING, autosaveDraft, mergeLinkedin } from './onboardingDraft';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const emptyExperience = { organization: '', position: '', startDate: '', endDate: '', isCurrent: false, description: '' };
@@ -144,6 +144,24 @@ const OnboardingWizard = ({ onComplete }) => {
   }, [step, loading]);
 
   const update = (name, value) => setData((current) => ({ ...current, [name]: value }));
+  const [fromLinkedin, setFromLinkedin] = useState({ busy: false, done: '' });
+  // PDF профиля LinkedIn заполняет только пустое и дописывает недостающие места работы и учёбы; сохраняет юрист сам
+  const importLinkedin = async (file) => {
+    if (!file || fromLinkedin.busy) return;
+    setFromLinkedin({ busy: true, done: '' });
+    setProblem('');
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const { data: found } = await api.post('/lawyer/profile/linkedin-pdf', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const { next, fields, jobs, edu } = mergeLinkedin(data, found);
+      setData(next);
+      setFromLinkedin({ busy: false, done: t('onboarding.liDone', { fields, jobs, edu }) });
+    } catch (error) {
+      setFromLinkedin({ busy: false, done: '' });
+      setProblem(error.response?.data?.error || t('onboarding.liFailed'));
+    }
+  };
   const updateRow = (name, index, value) => setData((current) => ({
     ...current,
     [name]: current[name].map((row, rowIndex) => (rowIndex === index ? { ...row, ...value } : row)),
@@ -206,6 +224,11 @@ const OnboardingWizard = ({ onComplete }) => {
         </div>
 
         {step === 0 && <div style={{ ...card, display: 'grid', gap: 14 }}>
+          <section className="onboarding-li" aria-busy={fromLinkedin.busy}>
+            <p>{t('onboarding.liLead')}</p>
+            <FilePicker label={t('onboarding.liHow')} accept="application/pdf,.pdf" buttonText={t(fromLinkedin.busy ? 'onboarding.liReading' : 'onboarding.liUpload')} onFiles={(files) => importLinkedin(files[0])} />
+            {fromLinkedin.done && <p role="status">{fromLinkedin.done}</p>}
+          </section>
           <Labeled label={t('onboarding.lblName')} required>
             <input style={field} value={data.name} onChange={(e) => update('name', e.target.value)} />
           </Labeled>
@@ -411,7 +434,7 @@ const OnboardingWizard = ({ onComplete }) => {
         </div>
       </div>
       </div>
-      <style>{`.onboarding-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;padding-bottom:4px}.onboarding-missing{padding:18px;border-top:1px solid var(--border)}.onboarding-missing h2{margin:0 0 6px;font-size:18px;font-weight:600}.onboarding-missing ul{margin:0;padding:0;list-style:none}.onboarding-missing li{min-height:44px;display:flex;align-items:center;color:var(--text2)}.onboarding-missing button{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-height:44px;padding:10px 0;border:0;background:none;color:var(--accent-dark);font:inherit;text-align:left;cursor:pointer}.onboarding-missing button span{text-decoration:underline;text-underline-offset:3px}.onboarding-missing small{color:var(--text3);font-size:13px}@media(max-width:520px){.onboarding-tabs{flex-wrap:nowrap;overflow-x:auto}.onboarding-scroll{padding-left:12px !important;padding-right:12px !important}.onboarding-schedule-row{grid-template-columns:1fr !important}.onboarding-schedule-row>label{grid-column:1}.onboarding-schedule-row>input{width:100%}}`}</style>
+      <style>{`.onboarding-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;padding-bottom:4px}.onboarding-li{display:grid;gap:8px;padding-bottom:16px;border-bottom:1px solid var(--border)}.onboarding-li p{margin:0;color:var(--text2);font-size:14px}.onboarding-li p[role=status]{color:var(--text)}.onboarding-li[aria-busy=true] label{opacity:.6;pointer-events:none}.onboarding-missing{padding:18px;border-top:1px solid var(--border)}.onboarding-missing h2{margin:0 0 6px;font-size:18px;font-weight:600}.onboarding-missing ul{margin:0;padding:0;list-style:none}.onboarding-missing li{min-height:44px;display:flex;align-items:center;color:var(--text2)}.onboarding-missing button{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-height:44px;padding:10px 0;border:0;background:none;color:var(--accent-dark);font:inherit;text-align:left;cursor:pointer}.onboarding-missing button span{text-decoration:underline;text-underline-offset:3px}.onboarding-missing small{color:var(--text3);font-size:13px}@media(max-width:520px){.onboarding-tabs{flex-wrap:nowrap;overflow-x:auto}.onboarding-scroll{padding-left:12px !important;padding-right:12px !important}.onboarding-schedule-row{grid-template-columns:1fr !important}.onboarding-schedule-row>label{grid-column:1}.onboarding-schedule-row>input{width:100%}}`}</style>
     </Dialog>
   );
 };

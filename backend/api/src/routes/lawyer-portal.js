@@ -807,6 +807,30 @@ router.get('/profile', async (req, res, next) => {
   }
 });
 
+// POST /profile/linkedin-pdf — PDF профиля LinkedIn → поля анкеты. Ничего не сохраняет: юрист проверяет и сохраняет сам
+const linkedinPdf = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
+const linkedinPdfLimit = require('express-rate-limit')({
+  windowMs: 60 * 60 * 1000, max: 6, keyGenerator: (req) => String(req.userId), standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Слишком много попыток. Попробуйте через час.' },
+});
+const LINKEDIN_PDF_ERRORS = {
+  NOT_PDF: 'Это не PDF. В LinkedIn откройте свой профиль → «Ещё» → «Сохранить в PDF».',
+  NO_TEXT: 'В этом PDF нет текста. Скачайте профиль заново через «Ещё» → «Сохранить в PDF».',
+  AI_OFF: 'Разбор сейчас недоступен. Заполните анкету вручную или попробуйте позже.',
+  AI_FAILED: 'Не получилось разобрать профиль. Попробуйте ещё раз.',
+};
+router.post('/profile/linkedin-pdf', linkedinPdfLimit, (req, res, next) => linkedinPdf.single('file')(req, res, (err) => {
+  if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Файл больше 5 МБ.' : LINKEDIN_PDF_ERRORS.NOT_PDF });
+  return next();
+}), async (req, res, next) => {
+  try {
+    return res.json(await require('../services/linkedinResume').fromPdf(req.file?.buffer));
+  } catch (err) {
+    if (LINKEDIN_PDF_ERRORS[err.message]) return res.status(err.status).json({ error: LINKEDIN_PDF_ERRORS[err.message] });
+    return next(err);
+  }
+});
+
 // PATCH /profile/draft — server-backed autosave for the professional profile wizard.
 router.patch('/profile/draft', async (req, res, next) => {
   try {

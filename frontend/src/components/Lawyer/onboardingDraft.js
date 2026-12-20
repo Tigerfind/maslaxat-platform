@@ -27,3 +27,21 @@ export const autosaveDraft = (data) => {
   if (!/^\+998\d{9}$/.test(String(draft.phone || '').replace(/\s/g, ''))) delete draft.phone;
   return draft;
 };
+
+// PDF профиля LinkedIn: заполняем только пустое, дописываем недостающие места работы, учёбу и сертификаты
+export const mergeLinkedin = (data, found) => {
+  const next = { ...data };
+  const filled = ['professionalTitle', 'description', 'location', 'linkedinUrl'].filter((key) => !String(data[key] || '').trim() && found[key]);
+  filled.forEach((key) => { next[key] = found[key]; });
+  if (!Number(data.experience) && found.experience) next.experience = found.experience;
+  next.specializations = [...new Set([...data.specializations, ...found.specializations])];
+  if (found.languages.length) next.languages = [...new Set([...data.languages, ...found.languages])];
+  const same = (row) => [row.organization || row.university || row.title, row.position || row.specialty || ''].join('|').toLowerCase();
+  const added = {};
+  ['experiences', 'educations', 'certificates'].forEach((list) => {
+    const fresh = found[list].filter((row) => !data[list].some((have) => same(have) === same(row)));
+    next[list] = [...data[list], ...fresh];
+    added[list] = fresh.length;
+  });
+  return { next, fields: filled.length + next.specializations.length - data.specializations.length, jobs: added.experiences, edu: added.educations };
+};
