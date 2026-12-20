@@ -13,6 +13,7 @@ import { specLabel } from '../../utils/specLabel';
 import { useBack } from '../../utils/useBack';
 import Rule45 from '../../components/UI/Rule45';
 import './LawyerProfilePage.css';
+import ElexText from '../../components/Brand/ElexText';
 
 const REVIEW_PAGE_SIZE = 6;
 const LOCALES = { ru: 'ru-RU', uz: 'uz-UZ', en: 'en-US' };
@@ -333,7 +334,7 @@ const LawyerProfilePage = () => {
               <button type="button" className={`lpv2-icon-btn ${favorite.value ? 'is-active' : ''}`} disabled={favorite.pending || (!favorite.ready && !favorite.error)} onClick={toggleFavorite} aria-pressed={favorite.value} aria-label={favorite.error ? t('lawyerProfileV2.retryFavorite') : t(favorite.value ? 'lawyers.removeFavoriteAria' : 'lawyers.addFavoriteAria').replace('{name}', lawyer.name)} title={favorite.error ? t('lawyerProfileV2.retryFavorite') : ''}>
                 {favorite.pending ? <CircularProgress size={20} color="inherit" /> : favorite.value ? <Favorite /> : <FavoriteBorder />}
               </button>
-              <button type="button" className="lpv2-btn lpv2-btn-quiet" onClick={() => navigate('/ai-chat')}><ChatBubbleOutline />{t('lawyerProfile.askAi')}</button>
+              <button type="button" className="lpv2-btn lpv2-btn-quiet" onClick={() => navigate('/ai-chat')}><ChatBubbleOutline /><ElexText>{t('lawyerProfile.askAi')}</ElexText></button>
             </div>
           </div>
         </section>

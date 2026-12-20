@@ -140,6 +140,8 @@ export const blocksOf = (raw, sent) => {
   const blocks = ready ? { verdict: ready, why: paper.join('\n\n'), document: s.document } : parseElexText(text);
   ['verdict', 'why', 'example'].forEach((k) => { if (typeof s[k] === 'string' && s[k].trim()) blocks[k] = s[k]; });
   ['risks', 'steps', 'deadlines', 'unverified'].forEach((k) => { if (list(s[k])?.length) blocks[k] = list(s[k]); });
+  // пример стоит своей ячейкой: второй раз в объяснении он не нужен
+  if (blocks.example && blocks.why?.includes(blocks.example)) blocks.why = blocks.why.replace(blocks.example, () => '').replace(/\n{3,}/g, '\n\n').trim();
   // общий формат движка: ячейки пришли полями — порядок листа «вывод → шаги → почему → от чего зависит → разбор → действие»
   if (typeof s.why === 'string' && s.why.trim() && list(s.steps)?.length) blocks.byCells = true;
   if (heard.understood && heard.text) blocks.understood = heard.understood;

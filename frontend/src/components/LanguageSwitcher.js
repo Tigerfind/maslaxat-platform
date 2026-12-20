@@ -116,7 +116,7 @@ const LanguageSwitcher = ({ variant = 'dropdown', sx = {} }) => {
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <LanguageOutlined sx={{ fontSize: 18, color: 'var(--accent-dark)' }} />
-          <Typography sx={{ fontWeight: 500, fontSize: '0.875rem', color: 'var(--text)' }}>
+          <Typography sx={{ fontWeight: 500, whiteSpace: 'nowrap', fontSize: '0.875rem', color: 'var(--text)' }}>
             {currentLang.nativeName}
           </Typography>
         </Box>

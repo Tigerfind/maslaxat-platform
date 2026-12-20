@@ -5,6 +5,7 @@ import { Dialog } from '@mui/material';
 import { useTranslation } from '../../i18n';
 import { matchClients, parseCommand } from './commandParse';
 import matterService from '../../services/matterService';
+import ElexText from '../Brand/ElexText';
 
 const QUICK = {
   client: { path: '/messages', tKey: 'nav.messages', icon: <Icon name="chat" size={22} /> },
@@ -83,7 +84,7 @@ const CommandBar = ({ role, navItems, activeKey, open, onOpen, onClose, bar }) =
         {rows.map((row, i) => (
           <button type="button" role="option" id={`cmd-${row.id}`} key={row.id} aria-selected={i === picked}
             className={`cmd-row${i === picked ? ' picked' : ''}`} onMouseEnter={() => setPicked(i)} onClick={() => run(row)}>
-            {row.icon}<span>{row.label}</span>{row.current && <i>{t('cmd.here')}</i>}
+            {row.icon}<span>{row.id === 'ask' ? <ElexText>{row.label}</ElexText> : row.label}</span>{row.current && <i>{t('cmd.here')}</i>}
           </button>
         ))}
         {!rows.length && <p className="cmd-empty">{t('cmd.empty')}</p>}

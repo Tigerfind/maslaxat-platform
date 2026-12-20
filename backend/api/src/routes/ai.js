@@ -8,6 +8,7 @@ const { checkAIRateLimit } = require('../middleware/aiLimit');
 const legalAi = require('../services/legalAi');
 const aiEngine = require('../services/aiEngine');
 const logger = require('../config/logger');
+const { carrySources, withCarried } = require('../services/carrySources');
 const lawBase = require('../services/lawBase');
 const { caseBlocks } = require('../services/caseAnalysisService');
 const { decodeUploadFilename } = require('../utils/uploadFilename');
@@ -94,6 +95,10 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
 
     // В базу пишем только состоявшийся обмен: при сбое ИИ не остаётся вопроса без ответа.
     if (gone) return undefined;
+    if (conversation && !aiResponse.sources?.length) {
+      const past = await AIMessage.findAll({ where: { conversationId: conversation.id, isUser: false }, order: [['createdAt', 'DESC']], limit: 20 });
+      aiResponse.sources = carrySources(aiResponse.reply, [], past.flatMap((m) => m.sources || []));
+    }
     if (!conversation) {
       conversation = await AIConversation.create({
         userId: req.userId,
@@ -234,7 +239,7 @@ router.get('/chat/history/:conversationId', authenticate, async (req, res, next)
       where: { conversationId: req.params.conversationId },
       order: [['createdAt', 'ASC']],
     });
-    res.json(messages);
+    res.json(withCarried(messages.map((m) => m.toJSON()))); // и переводам, сохранённым раньше без статей
   } catch (err) {
     next(err);
   }

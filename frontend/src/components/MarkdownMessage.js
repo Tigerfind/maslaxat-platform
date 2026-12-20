@@ -30,9 +30,10 @@ const components = { // вид — в markdown.css; заголовки моде�
 // Номер статьи из «ст. 13», «ст.150», «статья 18»: по нему ярлык в тексте находит статью под ответом.
 export const lawNumber = (ref) => (String(ref || '').match(/ст(?:атья|атьи|атье|\.)\s*(\d+(?:-\d+)?)/i) || [])[1] || null;
 
-// «ст. 13» в тексте становится ссылкой #law-13, но только для статей, текст которых у нас есть.
+// «ст. 13», «Article 13», «13-modda», «13-модда» в тексте становится ссылкой #law-13, но только для статей, текст которых у нас есть.
+const CITE = /(?<![[\p{L}\d-])(?:(?:ст\.|стать\p{L}+|articles?|art\.)\s?(\d+(?:-\d+)?)(?![\d-])|(\d+(?:-\d+)?)\s?-?\s?(?:модда|modda)\p{L}*)/giu;
 export const markCites = (text, numbers) => (numbers.length
-  ? String(text).replace(/(?<![[\wа-яё])ст\.\s?(\d+(?:-\d+)?)(?![\d-])/gi, (hit, n) => (numbers.includes(n) ? `[${hit}](#law-${n})` : hit))
+  ? String(text).replace(CITE, (hit, a, b) => (numbers.includes(a || b) ? `[${hit}](#law-${a || b})` : hit))
   : String(text));
 
 /**

@@ -75,7 +75,7 @@ test('профиль показывает честное AI-действие и 
   await page.goto(`/lawyers/${lawyer.id}`);
 
   await expect(page.getByRole('heading', { name: 'E2E Lawyer' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Спросить ИИ' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Спросить elex' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Написать' })).toHaveCount(0);
   await expect(page.getByText('Проверенный юрист')).toBeVisible();
   await expect(page.getByText('Тариф за 60 минут').first()).toBeVisible();

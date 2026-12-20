@@ -159,3 +159,10 @@ test('предложение с отказом заменяет кнопку д�
   expect(b.action).toBeUndefined();
   expect(blocksOf('Вывод.', { verdict: 'Вывод.', offer: { kind: 'pay', label: 'Купить' } }).offer).toBeUndefined();
 });
+
+test('пример показан один раз: из присланного объяснения он уходит в свою ячейку', () => {
+  const example = 'For example, a debt was to be repaid on March 1.';
+  const b = blocksOf(`The period is 3 years.\n\nUnder Article 150 it is three years.\n\n${example}`, { why: `Under Article 150 it is three years.\n\n${example}\n\nThe court accepts the claim.` });
+  expect(b.example).toBe(example);
+  expect(b.why).toBe('Under Article 150 it is three years.\n\nThe court accepts the claim.');
+});

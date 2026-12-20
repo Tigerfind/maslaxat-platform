@@ -185,7 +185,7 @@ const OnboardingWizard = ({ onComplete }) => {
       <div style={{ maxWidth: 900, minWidth: 0, margin: '0 auto' }}>
         <h1 id="lawyer-onboarding-title" style={{ fontWeight: 400 }}>{t('onboarding.title')}</h1>
         <div role="tablist" aria-label={t('onboarding.title')} style={{ display: 'flex', gap: 8, overflowX: 'auto', marginBottom: 24, paddingBottom: 4 }}>
-          {steps.map((title, index) => <button key={title} type="button" role="tab" aria-selected={index === step} onClick={() => setStep(index)} style={{ minHeight: 44, padding: '8px 14px', whiteSpace: 'nowrap', borderRadius: 999, border: '1px solid var(--border)', background: index === step ? 'var(--accent)' : 'var(--surface)', color: index === step ? 'var(--on-accent)' : 'var(--text2)' }}>{index + 1}. {title}</button>)}
+          {steps.map((title, index) => <button key={title} type="button" role="tab" aria-selected={index === step} onClick={() => setStep(index)} style={{ flex: 'none', minHeight: 44, padding: '8px 14px', whiteSpace: 'nowrap', borderRadius: 999, border: '1px solid var(--border)', background: index === step ? 'var(--accent)' : 'var(--surface)', color: index === step ? 'var(--on-accent)' : 'var(--text2)' }}>{index + 1}. {title}</button>)}
         </div>
 
         {step === 0 && <div style={{ ...card, display: 'grid', gap: 14 }}>
@@ -195,7 +195,7 @@ const OnboardingWizard = ({ onComplete }) => {
           <Labeled label={t('onboarding.lblTitle')} hint={t('onboarding.lblTitleHint')} required>
             <input style={field} value={data.professionalTitle || ''} onChange={(e) => update('professionalTitle', e.target.value)} />
           </Labeled>
-          <Labeled label={t('onboarding.lblAbout')} hint={t('onboarding.minChars')} required>
+          <Labeled label={t('onboarding.lblAbout')} hint={t('onboarding.minChars', { n: (data.description || '').trim().length })} required>
             <textarea style={{ ...field, minHeight: 120 }} value={data.description || ''} onChange={(e) => update('description', e.target.value)} placeholder={t('onboarding.aboutPlaceholder')} />
           </Labeled>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12 }}>

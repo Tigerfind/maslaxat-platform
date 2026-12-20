@@ -718,7 +718,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       <div className={`ai-panel-body ai-laws-live`} role="tabpanel">
         {tab === 'doc' && liveDoc && <DocLive label={liveDoc.label || t('ai.tabDoc')} draft={stage.draft} />}
         {tab === 'doc' && !liveDoc && <DocPaper key={docKey(docAt)} doc={docMessage.blocks.document} text={docMessage.text} storeKey={docKey(docAt)} caseId={dossierOf()?.id} onChange={() => redraw((n) => n + 1)} />}
-        {tab === 'laws' && <Found key={lawsLive ? 'live' : `${messages.length}:${cited?.n}`} sources={lawsShown} openAt={!lawsLive && cited?.of === messages.length ? cited.at : 0} />}
+        {tab === 'laws' && <Found key={lawsLive ? 'live' : `${messages.length}:${cited?.n}`} sources={lawsShown} lang={lawsLive ? 'ru' : langOf([...messages].reverse().find((m) => !m.isUser && !m.isError)?.text)} openAt={!lawsLive && cited?.of === messages.length ? cited.at : 0} />}
         {tab === 'lawyers' && (matchedLawyers.length === 0 ? <>
           <p className="ai-panel-empty">{t('ai.lawyersHint')}</p>
           <button type="button" className="console-btn" onClick={() => navigate('/lawyers')}>{t('nav.findLawyer')}</button>

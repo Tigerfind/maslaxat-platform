@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Logo from '../../components/Brand/Logo';
 import { useTranslation } from '../../i18n';
+import { langOf } from './aiFormat';
 import './thinking.css';
 
 const STAGES = ['read', 'search', 'write', 'check'];
@@ -27,7 +28,7 @@ export const lexUrl = (url) => (/^https:\/\/(www\.)?lex\.uz\//.test(url || '') ?
  * Найденные статьи. Со статьёй, у которой пришёл текст, строка — кнопка: раскрывает текст на месте, одна за раз, Esc закрывает.
  * Без текста (старый сервер) строка остаётся текстом. На телефоне четыре строки и «ещё N».
  */
-export function Found({ sources, openAt = null }) {
+export function Found({ sources, openAt = null, lang = 'ru' }) { // lang — язык ответа: о русском тексте закона говорим прямо
   const { t } = useTranslation();
   const [open, setOpen] = useState(openAt); // openAt — статья, на которую сослались в ответе: открыта сразу
   const [all, setAll] = useState(false);
@@ -41,6 +42,7 @@ export function Found({ sources, openAt = null }) {
             {s.text ? <button type="button" aria-expanded={open === n} onClick={() => setOpen(open === n ? null : n)}>{label}</button> : label}
             {s.text && open === n && (
               <div className="ai-found-text">
+                {lang !== 'ru' && <small>{t('cases.lawInRussian', {}, lang)}</small>}
                 <p>{s.text}</p>
                 {typeof s.edition === 'string' && s.edition && <small>{/^[\d.\-/ ]+$/.test(s.edition) ? t('ai.edition', { date: s.edition }) : s.edition}</small>}
                 {lexUrl(s.url) && <a href={lexUrl(s.url)} target="_blank" rel="noopener noreferrer">{t('cases.openLex')}</a>}
@@ -129,14 +131,14 @@ export default function Thinking({ stage, found, files, log, sources, compact, w
       </button>
       {understood && (
         <p className="ai-heard">
-          <span role="status">{t('ai.heard')}: <q>{understood}</q></span>
-          <button type="button" onClick={onWrong}>{t('ai.heardWrong')}</button>
+          <span role="status">{t('ai.heard', {}, langOf(understood))}: <q>{understood}</q></span>
+          <button type="button" onClick={onWrong}>{t('ai.heardWrong', {}, langOf(understood))}</button>
         </p>
       )}
       <Fold open={open} id="ai-work">
         <Steps live rows={rows} found={found} sources={sources} ahead={named ? [] : labels.slice(rows.length ? rows[rows.length - 1].i + 1 : 0)} />
       </Fold>
-      {!writing && sec >= 5 && <small>{sec >= 60 ? t('ai.longer') : t(files ? 'ai.usualFiles' : 'ai.usual')}</small>}
+      {!writing && sec >= 5 && <small>{sec >= 90 ? t('ai.longer') : t(files ? 'ai.usualFiles' : 'ai.usual')}</small>}
     </div>
   );
 }
