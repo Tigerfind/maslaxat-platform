@@ -138,7 +138,8 @@ async function reply(update) {
 
 const QUEUE = 'tg:queue';
 const UNREAD_FOR = 5 * 60 * 1000; // о сообщении в чате пишем, только если его не прочитали за это время
-const GIVE_UP = 60 * 60 * 1000; // старше часа не шлём: напоминание «через 15 минут» к этому времени уже неправда
+// Дольше не пытаемся: напоминание «через 15 минут» скоро станет неправдой, остальное нужно и через день
+const giveUp = (type) => (type === 'consultation_reminder' ? 10 : 24 * 60) * 60 * 1000;
 
 /** Какой выключатель в настройках отвечает за уведомление. */
 const switchFor = (type) => {
@@ -162,12 +163,12 @@ async function chatWaits({ id, userId, metadata }) {
 /** Отправляет одно уведомление. Вернёт, через сколько мс повторить; 0 — больше не нужно. */
 async function deliver(id) {
   const n = await Notification.findByPk(id);
-  if (!n || n.telegramSentAt || n.isRead || Date.now() - n.createdAt > GIVE_UP) return 0;
+  if (!n || n.telegramSentAt || n.isRead || Date.now() - n.createdAt > giveUp(n.type)) return 0;
   const user = await User.findByPk(n.userId, { attributes: ['id', 'telegramId', 'telegramBlockedAt', 'settings'] });
   if (!user?.telegramId || user.telegramBlockedAt || user.settings?.telegramNotifications === false || user.settings?.[switchFor(n.type)] === false) return 0;
   if (n.type === 'chat_message' && !await chatWaits(n)) return 0;
 
-  // Сначала отметка, потом отправка: два сервера одно и то же не пришлют
+  // Сначала отметка, потом отправка: два сервера одно и то же не пришлют. Цена: сервер упал ровно между ними — в Telegram не придёт, на сайте уведомление останется
   const [mine] = await Notification.update({ telegramSentAt: new Date() }, { where: { id, telegramSentAt: null } });
   if (!mine) return 0;
   try {
@@ -194,7 +195,7 @@ async function enqueue({ id, type }, delay = type === 'chat_message' ? UNREAD_FO
 }
 
 let draining = false;
-/** Разобрать то, чей срок подошёл. Из очереди убираем после отправки: упавший на полпути сервер доделает после перезапуска. */
+/** Разобрать то, чей срок подошёл. Из очереди убираем после обработки: остальное перезапуск сервера переживёт. */
 async function drain() {
   const redis = getRedis();
   if (!redis || draining) return;

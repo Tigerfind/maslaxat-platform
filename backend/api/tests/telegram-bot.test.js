@@ -173,6 +173,16 @@ describe('очередь и привязка через бота', () => {
     expect(sent()).toHaveLength(3);
   });
 
+  test('после сбоя: напоминание старше 10 минут не шлём, счёт — шлём', async () => {
+    const anna = await person('anna@test.uz');
+    for (const type of ['consultation_reminder', 'invoice']) {
+      const n = await queued(anna.id, type, type);
+      await models.sequelize.query("UPDATE notifications SET created_at = now() - interval '2 hours' WHERE id = :id", { replacements: { id: n.id } });
+    }
+    await due();
+    expect(sent().map((m) => m.text)).toEqual(['invoice']);
+  });
+
   test('сообщение в чате: ждём 5 минут, прочитанное не шлём, про один чат пишем один раз', async () => {
     const anna = await person('anna@test.uz');
     const lawyer = await makeClient('other@test.uz');

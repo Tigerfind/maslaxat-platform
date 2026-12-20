@@ -783,6 +783,8 @@ const VideoCallPage = () => {
           if (cancelled || !msg) return;
           setChatMessages((prev) => mergeChatMessages(prev, [msg]));
           if (!chatOpenRef.current && msg.senderId !== user?.id) setChatUnread((u) => u + 1);
+          // Чат открыт — сообщение прочитано: отметит запрос истории, и бот не напишет о нём в Telegram
+          if (chatOpenRef.current && msg.senderId !== user?.id) api.get(`/chat/${consultationId}/messages`, { params: { limit: 1 } }).catch(() => {});
         });
 
         // Запись разговора: просьба, согласие, стоп
