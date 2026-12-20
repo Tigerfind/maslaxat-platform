@@ -41,7 +41,7 @@
 
 /* прошитое дело: бумага остаётся бумагой и в тёмной теме */
 .home-file { position: relative; justify-self: center; width: min(100%, 430px); padding: 20px 0 20px 16px; color: #1F1E1C; transition: opacity .2s; }
-.home-file[aria-busy="true"] { opacity: .55; }
+.home-file[aria-busy="true"], .home-stale { opacity: .45; }
 .home-file > i, .home-file > section { background: #FFFEFB; border-radius: 3px; box-shadow: 0 1px 0 rgba(31, 30, 28, .06), 0 18px 40px -22px rgba(31, 30, 28, .5); }
 .home-file > i { position: absolute; inset: 20px 0 20px 16px; transform: rotate(-5.2deg) translate(-6px, 6px); filter: brightness(.965); }
 .home-file > i + i { transform: rotate(-3.4deg) translate(-2px, 3px); filter: brightness(.982); }

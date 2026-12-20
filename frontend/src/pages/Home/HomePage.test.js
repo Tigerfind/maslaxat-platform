@@ -24,8 +24,10 @@ test('вопрос показывает статьи на листе и едет
   open();
   ask('Коротко');
   expect(search).not.toHaveBeenCalled();
+  expect(document.querySelector('.home-stale')).toBeTruthy(); // прошлые статьи не выдаём за ответ
   ask('Уволили без приказа и расчёта');
   expect(await screen.findByText('ст. 161 ТК РУз')).toBeTruthy();
+  expect(document.querySelector('.home-stale')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /Получить разбор от ИИ/ }));
   expect(sessionStorage.getItem('caseDraft')).toBe('Уволили без приказа и расчёта');
   expect(screen.getByText('регистрация')).toBeTruthy();

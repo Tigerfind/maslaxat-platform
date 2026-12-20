@@ -3,7 +3,6 @@
 const TEXT = {
   ru: {
     nav: ['Как идёт дело', 'Юристам', 'Что бесплатно'], login: 'Войти', register: 'Создать кабинет', theme: 'Светлая или тёмная тема',
-    title: 'Юрист ведёт ваше дело, а в офис ехать не нужно',
     lead: 'Опишите ситуацию, и мы сразу покажем статьи закона Узбекистана. Дальше ИИ бесплатно разберёт её, а если спор настоящий, юрист примет дело по видео.',
     label: 'Опишите, что случилось', find: 'Найти статьи закона', ask: 'Задать вопрос', short: 'Напишите чуть подробнее, хотя бы несколько слов', eg: 'Например',
     examples: [['Не платят зарплату второй месяц', 'Не платят зарплату второй месяц'], ['Уволили без приказа', 'Уволили без приказа']],
@@ -40,7 +39,6 @@ const TEXT = {
   },
   uz: {
     nav: ['Иш қандай боради', 'Юристларга', 'Нима бепул'], login: 'Кириш', register: 'Кабинет очиш', theme: 'Ёруғ ёки қоронғи мавзу',
-    title: 'Ишингизни юрист юритади, офисга бориш шарт эмас',
     lead: 'Вазиятни ёзинг, биз дарҳол Ўзбекистон қонуни моддаларини кўрсатамиз. Кейин AI уни бепул таҳлил қилади, низо жиддий бўлса, юрист ишни видео орқали қабул қилади.',
     label: 'Нима бўлганини ёзинг', find: 'Қонун моддаларини топиш', ask: 'Савол бериш', short: 'Бироз батафсилроқ, камида бир неча сўз ёзинг', eg: 'Масалан',
     examples: [['Икки ойдан бери маош тўланмаяпти', 'Не платят зарплату второй месяц'], ['Буйруқсиз ишдан бўшатишди', 'Уволили без приказа']],
@@ -77,7 +75,6 @@ const TEXT = {
   },
   en: {
     nav: ['How a case goes', 'For lawyers', 'What is free'], login: 'Log in', register: 'Create account', theme: 'Light or dark theme',
-    title: 'A lawyer runs your case, with no trip to the office',
     lead: 'Describe the situation and we show the articles of Uzbek law straight away. Then the AI analyses it for free, and if the dispute is real, a lawyer takes the case over video.',
     label: 'Describe what happened', find: 'Find the articles', ask: 'Ask a question', short: 'Please write a little more, at least a few words', eg: 'For example',
     examples: [['My salary has not been paid for two months', 'Не платят зарплату второй месяц'], ['I was dismissed without an order', 'Уволили без приказа']],

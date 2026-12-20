@@ -36,7 +36,7 @@ const HomePage = () => {
 
   const [text, setText] = useState('');
   const [sheet, setSheet] = useState({ q: null, laws: FIRST_LAWS }); // q: null — первый пример
-  const [state, setState] = useState({}); // { loading } | { note }
+  const [state, setState] = useState({}); // { loading } | { note, stale }; stale — на листе ещё прошлый вопрос
   const [off, setOff] = useState(false); // на сервере нет базы законов: вопрос сразу едет к ИИ через вход
   useEffect(() => { api.get('/system/capabilities').then(({ data }) => setOff(data.laws === false)).catch(() => {}); }, []);
 
@@ -59,13 +59,13 @@ const HomePage = () => {
       setState({ note: laws.length ? '' : t('cases.askEmpty') });
       if (laws.length && window.innerWidth <= 900) paper.current?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     } catch (err) {
-      if (id === asked.current) setState({ note: err.response?.data?.error || t('cases.askError') });
+      if (id === asked.current) setState({ note: err.response?.data?.error || t('cases.askError'), stale: true });
     }
   };
   const submit = (e) => {
     e.preventDefault();
     const q = text.trim();
-    if (q.length < 10) { setState({ note: x.short }); input.current?.focus(); return; }
+    if (q.length < 10) { setState({ note: x.short, stale: true }); input.current?.focus(); return; }
     if (off) goOn(q); else find(q, q);
   };
   const example = ([label, ru]) => { setText(label); if (off) input.current?.focus(); else find(label, ru); };
@@ -90,7 +90,7 @@ const HomePage = () => {
       <main className="home-wrap">
         <div className="home-hero">
           <div>
-            <h1>{x.title}</h1>
+            <h1>{t('landing.heroTitle')}</h1>
             <p className="home-lead">{x.lead}</p>
             <form className="home-ask" onSubmit={submit}>
               <input ref={input} id="home-q" value={text} onChange={(e) => setText(e.target.value)} placeholder={x.label} aria-label={x.label} aria-describedby="home-note" maxLength={5000} autoComplete="off" />
@@ -101,7 +101,7 @@ const HomePage = () => {
             <ScriptHint text={text} />
           </div>
 
-          <div className="home-file" ref={paper} aria-busy={Boolean(state.loading)}>
+          <div className={`home-file${state.stale ? ' home-stale' : ''}`} ref={paper} aria-busy={Boolean(state.loading)}>
             <i /><i />
             <section>
               <small>{x.found}</small>
@@ -114,6 +114,7 @@ const HomePage = () => {
                   {law.url && <a href={law.url} target="_blank" rel="noopener noreferrer">{x.full}</a>}
                 </article>
               ))}
+              {language !== 'ru' && sheet.laws.length > 0 && <small>{t('cases.lawInRussian')}</small>}
               {!sheet.laws.length && <p>{t('cases.askEmpty')}</p>}
               <button type="button" onClick={() => goOn(sheet.q || x.examples[0][0])}>{x.analyse} <Icon name="forward" /></button>
             </section>
