@@ -1246,7 +1246,7 @@ const translations = {
   cases: {
     ru: {
       chain: 'Цепочка дела', chainProven: 'Документом подтверждено {{n}} из {{all}}', page: 'стр. {{n}}', follows: 'Следует из:', showQuote: 'Показать цитату', attachHere: 'Приложить', methods: 'Методики разбора',
-      chain_all: 'Всё', chain_duty: 'Обязанности', chain_missing: 'Чего не хватает', chainHint: 'Нажмите на звено: увидите, из чего оно вытекает и к чему ведёт.', chainPdf: 'Скачать PDF', chainPdfWait: 'Готовим PDF…', chainPdfError: 'PDF не скачался. Попробуйте ещё раз.', leadsTo: 'Ведёт к:', dutyDue: 'срок: {{due}}', duty_open: 'ждёт исполнения', duty_done: 'исполнено', duty_broken: 'нарушено',
+      chain_thread: 'Нитью', chain_board: 'Доской', chainBoardHint: 'Слева направо — что из чего вытекает. Нажмите на лист: проявятся его причины и следствия.', chainStep: 'Шаг {{n}}', chain_all: 'Всё', chain_duty: 'Обязанности', chain_missing: 'Чего не хватает', chainHint: 'Нажмите на звено: увидите, из чего оно вытекает и к чему ведёт.', chainPdf: 'Скачать PDF', chainPdfWait: 'Готовим PDF…', chainPdfError: 'PDF не скачался. Попробуйте ещё раз.', leadsTo: 'Ведёт к:', dutyDue: 'срок: {{due}}', duty_open: 'ждёт исполнения', duty_done: 'исполнено', duty_broken: 'нарушено',
       proof_document: 'Документ', proof_scan: 'Прочитано с фото, сверьте', proof_check: 'Вывод ИИ, проверьте', proof_words: 'Только ваши слова', proof_missing: 'Документа нет',
       folderOnly: 'Создать папку без разбора', yourStory: 'Ваш рассказ', analyzeTitle: 'Разобрать дело с ИИ', analyzeHint: 'ИИ прочитает описание и документы дела, найдёт статьи и покажет, где можно проиграть.',
       newTitle: 'Новое дело',
@@ -1285,7 +1285,7 @@ const translations = {
     },
     uz: {
       chain: 'Иш занжири', chainProven: 'Ҳужжат билан тасдиқланган: {{all}} тадан {{n}} таси', page: '{{n}}-бет', follows: 'Бундан келиб чиқади:', showQuote: 'Иқтибосни кўрсатиш', attachHere: 'Илова қилиш', methods: 'Таҳлил услубиётлари',
-      chain_all: 'Ҳаммаси', chain_duty: 'Мажбуриятлар', chain_missing: 'Нима етишмайди', chainHint: 'Ҳалқани босинг: у нимадан келиб чиққани ва нимага олиб бориши кўринади.', chainPdf: 'PDF юклаш', chainPdfWait: 'PDF тайёрланмоқда…', chainPdfError: 'PDF юкланмади. Яна уриниб кўринг.', leadsTo: 'Нимага олиб боради:', dutyDue: 'муддат: {{due}}', duty_open: 'бажарилиши кутилмоқда', duty_done: 'бажарилган', duty_broken: 'бузилган',
+      chain_thread: 'Қатор', chain_board: 'Схема', chainBoardHint: 'Чапдан ўнгга — нима нимадан келиб чиққан. Варақни босинг: унинг сабаблари ва оқибатлари кўринади.', chainStep: '{{n}}-қадам', chain_all: 'Ҳаммаси', chain_duty: 'Мажбуриятлар', chain_missing: 'Нима етишмайди', chainHint: 'Ҳалқани босинг: у нимадан келиб чиққани ва нимага олиб бориши кўринади.', chainPdf: 'PDF юклаш', chainPdfWait: 'PDF тайёрланмоқда…', chainPdfError: 'PDF юкланмади. Яна уриниб кўринг.', leadsTo: 'Нимага олиб боради:', dutyDue: 'муддат: {{due}}', duty_open: 'бажарилиши кутилмоқда', duty_done: 'бажарилган', duty_broken: 'бузилган',
       proof_document: 'Ҳужжат', proof_scan: 'Расмдан ўқилди, солиштиринг', proof_check: 'AI хулосаси, текширинг', proof_words: 'Фақат сизнинг сўзларингиз', proof_missing: 'Ҳужжат йўқ',
       folderOnly: 'Таҳлилсиз папка яратиш', yourStory: 'Сизнинг ҳикоянгиз', analyzeTitle: 'Ишни AI билан таҳлил қилиш', analyzeHint: 'AI иш баёни ва ҳужжатларини ўқийди, моддаларни топади ва қаерда ютқазиш мумкинлигини кўрсатади.',
       newTitle: 'Янги иш',
@@ -1324,7 +1324,7 @@ const translations = {
     },
     en: {
       chain: 'Case chain', chainProven: 'Backed by a document: {{n}} of {{all}}', page: 'p. {{n}}', follows: 'Follows from:', showQuote: 'Show the quote', attachHere: 'Attach', methods: 'Methods used',
-      chain_all: 'All', chain_duty: 'Obligations', chain_missing: 'What is missing', chainHint: 'Tap a link to see what it follows from and where it leads.', chainPdf: 'Download PDF', chainPdfWait: 'Preparing PDF…', chainPdfError: 'The PDF did not download. Please try again.', leadsTo: 'Leads to:', dutyDue: 'due: {{due}}', duty_open: 'awaiting', duty_done: 'done', duty_broken: 'breached',
+      chain_thread: 'Thread', chain_board: 'Board', chainBoardHint: 'Left to right: what follows from what. Tap a sheet to see its causes and consequences.', chainStep: 'Step {{n}}', chain_all: 'All', chain_duty: 'Obligations', chain_missing: 'What is missing', chainHint: 'Tap a link to see what it follows from and where it leads.', chainPdf: 'Download PDF', chainPdfWait: 'Preparing PDF…', chainPdfError: 'The PDF did not download. Please try again.', leadsTo: 'Leads to:', dutyDue: 'due: {{due}}', duty_open: 'awaiting', duty_done: 'done', duty_broken: 'breached',
       proof_document: 'Document', proof_scan: 'Read from a photo, please check', proof_check: 'AI conclusion, please check', proof_words: 'Your words only', proof_missing: 'No document',
       folderOnly: 'Create a folder without analysis', yourStory: 'Your story', analyzeTitle: 'Analyse this case with AI', analyzeHint: 'AI reads the case description and documents, finds the articles and shows where you could lose.',
       newTitle: 'New case',

@@ -158,6 +158,37 @@
 .chain-proof > span { color: var(--proof); font-weight: 600; }
 .chain-proof > .chain-link { margin-left: 10px; }
 @media (prefers-reduced-motion: reduce) { .chain-arcs path, .chain-more { animation: none; } .case-chain > li, .case-chain > li::before { transition: none; } }
+/* ---------- Цепочка доской: листы по шагам слева направо, нити — что из чего вытекает ---------- */
+.chain-shapes { display: inline-flex; gap: 20px; padding-left: 20px; border-left: 1px solid var(--border-strong); }
+.chain-board-wrap { overflow-x: auto; padding-bottom: 6px; }
+.chain-board { position: relative; display: flex; gap: 48px; width: max-content; min-width: 100%; }
+.chain-threads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.chain-threads path { fill: none; stroke: var(--accent); stroke-width: 1.4; opacity: .5; transition: opacity .25s; }
+.chain-threads path.loose { stroke-dasharray: 4 4; }
+.chain-board[data-open] .chain-threads path { opacity: .08; }
+.chain-board[data-open] .chain-threads path.lit { opacity: 1; stroke-width: 1.8; stroke-dasharray: 1; animation: chain-draw .5s cubic-bezier(.2, .7, .2, 1) both; }
+.chain-col { position: relative; display: flex; flex-direction: column; gap: 14px; width: 196px; flex: none; }
+.chain-col + .chain-col::before { content: ''; position: absolute; left: -24px; top: 0; bottom: 0; border-left: 1px dashed var(--border-strong); }
+.chain-col-h { min-height: 40px; font-size: 13px; font-weight: 600; color: var(--text); }
+.chain-col-h > span { display: block; font-weight: 400; color: var(--text2); font-variant-numeric: tabular-nums; }
+.chain-sheet { position: relative; z-index: 1; display: block; width: 100%; padding: 10px 14px 12px; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--card-glass); font: inherit; text-align: left; color: var(--text); cursor: pointer; overflow-wrap: anywhere;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); transition: opacity .25s; }
+.chain-sheet::after { content: ''; position: absolute; top: 0; right: 0; width: 14px; height: 14px; background: linear-gradient(225deg, var(--canvas) 50%, var(--nav-active) 50%); }
+.chain-sheet > span { display: block; }
+.chain-sheet .chain-title { font-size: 14.5px; line-height: 1.4; }
+.chain-sheet .chain-date, .chain-sheet .chain-duty, .chain-sheet .chain-proof { font-size: 12.5px; line-height: 1.6; }
+.chain-sheet .chain-proof { margin-top: 6px; }
+.chain-sheet .chain-proof > span::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 1px; background: var(--proof); transform: rotate(45deg); }
+.chain-sheet.chain-words, .chain-sheet.chain-check { border-style: dashed; background: transparent; }
+.chain-sheet.chain-missing { border: 1.5px dashed var(--error); background: transparent; }
+.chain-sheet.chain-missing .chain-title { color: var(--error); }
+.chain-sheet:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chain-board[data-open] .chain-sheet[data-role="far"] { opacity: .3; }
+.chain-board[data-open] .chain-sheet[data-role="far"]:is(:hover, :focus-visible) { opacity: 1; }
+.chain-sheet[data-role="here"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in oklab, var(--accent) 7%, var(--card-glass)); }
+.chain-board-more { max-width: 760px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.chain-board-more > .chain-title { font-size: 17px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .chain-threads path, .chain-sheet { animation: none !important; transition: none; } }
 .chain-link { min-height: 0; padding: 4px 0; border: none; background: none; font: inherit; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
 
 /* ---------- Линейка часов по делу: деления — часы ---------- */
