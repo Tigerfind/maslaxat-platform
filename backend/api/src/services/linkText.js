@@ -10,7 +10,7 @@ const LINK = /https?:\/\/[^\s<>"')\]]+/gi;
 const WAIT_MS = 8000;
 const MAX_BYTES = 3 * 1024 * 1024;
 const HOPS = 3;
-const BUDGET = 7000; // вместе с вопросом должно уложиться в 8000 знаков, которые принимает Elex
+const BUDGET = 24000; // вместе с вопросом должно уложиться в 30 000 знаков, которые принимает Elex
 
 const inner = (ip) => {
   if (net.isIPv4(ip)) {

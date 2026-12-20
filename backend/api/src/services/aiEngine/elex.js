@@ -5,7 +5,7 @@ const logger = require('../../config/logger');
  * Elex — юридический ИИ за AI Gate (модель elex). ELEX_URL — адрес шлюза с /v1, ELEX_KEY — ключ, в котором выбрана elex;
  * оба только на сервере. Черновик идёт на экран по мере готовности, сверенный ответ приходит одним кадром и его заменяет.
  */
-const QUESTION_CHARS = 8000; // больше Elex не принимает
+const QUESTION_CHARS = 30000; // больше Elex не принимает
 const WAIT_MS = 150000;
 
 // Статус шлюза пишем в лог: 401/403 — ключ, 404 — адрес или модель, 429 — лимит ключа. Вопросы и ключ не пишем.
@@ -32,7 +32,7 @@ const read = async (response, onStage) => {
         if (frame.error) throw failed(frame.error.code);
         if (frame.elex?.phase) onStage(stageOf(frame.elex.phase), { note: String(frame.elex.phase).slice(0, 120) });
         // «пишу документ»: после этого кадра черновик — только текст документа, экран открывает лист сразу
-        if (frame.elex?.document_start) onStage('write', { doc: { kind: String(frame.elex.document_start.kind || '').slice(0, 40), label: String(frame.elex.document_start.label || '').slice(0, 80) } });
+        if (frame.elex?.document_start) onStage('search', { doc: { kind: String(frame.elex.document_start.kind || '').slice(0, 40), label: String(frame.elex.document_start.label || '').slice(0, 80) } });
         if (frame.elex?.draft) onStage('write', { delta: frame.elex.draft });
         if (frame.elex?.message) answer = frame.elex;
       }
@@ -43,7 +43,7 @@ const read = async (response, onStage) => {
 
 const ask = async (input) => {
   const { question, history = [], files = [], caseBlocks = [], onStage = () => {} } = input;
-  // shortcut: Elex читает только текст до 8000 знаков; файлы, дела и длинные вопросы ведёт нынешний движок, пока Elex не примет документы
+  // shortcut: Elex читает только текст до 30 000 знаков; файлы, дела и длинные вопросы ведёт нынешний движок, пока Elex не примет документы
   if (files.length || caseBlocks.length || question.length > QUESTION_CHARS) return { engine: 'current', ...await require('./current').ask(input) };
   const { ELEX_URL, ELEX_KEY } = process.env;
   if (!ELEX_URL || !ELEX_KEY) throw failed('ELEX_URL or ELEX_KEY is not set');
@@ -66,7 +66,8 @@ const ask = async (input) => {
     reply: answer.message,
     category: null,
     sources: (answer.sources || []).map((s) => ({ ref: s.ref, title: s.title, text: s.excerpt, url: s.url, active: s.status !== 'repealed' })),
-    ...(answer.clarify || answer.document ? { blocks: { clarify: answer.clarify, document: answer.document } } : {}),
+    // ячейки ответа Elex отдаёт полями (blocks); уточнение и документ лежат рядом — проверяет всё cleanBlocks
+    ...(answer.blocks || answer.clarify || answer.document ? { blocks: { ...(answer.blocks && typeof answer.blocks === 'object' ? answer.blocks : {}), clarify: answer.clarify, document: answer.document } } : {}),
   };
 };
 

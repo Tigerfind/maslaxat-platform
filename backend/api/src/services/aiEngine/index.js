@@ -32,10 +32,17 @@ const cleanBlocks = (b) => {
     why: str(b.why, 6000),
     example: str(b.example),
     risks: rows(b.risks, (r) => { const x = pick(r, ['what', 'threat', 'fix']); return x && x.what ? { level: ['high', 'medium', 'low'].includes(r.level) ? r.level : 'medium', ...x } : null; }),
-    steps: rows(b.steps, (s) => { const x = pick(s, ['title', 'where', 'docs', 'term', 'payment', 'basis']); return x && x.title ? x : null; }),
+    steps: rows(b.steps, (s) => { const x = pick(s, ['title', 'where', 'docs', 'term', 'payment', 'pay', 'basis']); return x && x.title ? x : null; }),
     deadlines: rows(b.deadlines, (d) => { const x = pick(d, ['date', 'what', 'ifMissed']); return x && /^\d{4}-\d{2}-\d{2}$/.test(x.date || '') ? x : null; }),
     unverified: rows(b.unverified, (u) => str(u, 500)),
-    clarify: (() => { const options = rows(b.clarify && b.clarify.options, (o) => str(o, 120)); const question = str(b.clarify && b.clarify.question, 300); return question && options && options.length >= 2 ? { question, options: options.slice(0, 5) } : undefined; })(),
+    // input: вариант требует ввода (ссылка или текст) — экран открывает поле, а не отправляет нажатие в ИИ
+    clarify: (() => { const options = rows(b.clarify && b.clarify.options, (o) => str(o, 120)); const question = str(b.clarify && b.clarify.question, 300); return question && options && options.length >= 2 ? { question, options: options.slice(0, 5), ...(['url', 'text'].includes(b.clarify.input) && { input: b.clarify.input }) } : undefined; })(),
+    // общий формат ответа: как поняли вопрос, от чего зависит вывод, разделы проверки присланного текста, оговорка, готовое действие
+    understood: str(b.understood, 400),
+    depends: str(b.depends, 1500),
+    sections: rows(b.sections, (x) => { const y = pick(x, ['title', 'text']); return y && y.title && y.text ? y : null; }),
+    note: str(b.note, 600),
+    action: (() => { const label = str(b.action && b.action.label, 160); return label ? { label } : undefined; })(),
     // готовый документ: имя файла и сам Word в base64
     document: b.document && str(b.document.filename, 120) && /^[A-Za-z0-9+/]{100,400000}={0,2}$/.test(b.document.docx || '') ? { filename: b.document.filename, docx: b.document.docx } : undefined,
     lawyer: pick(b.lawyer, ['reason', 'specialization']),

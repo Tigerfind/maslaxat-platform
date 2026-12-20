@@ -113,3 +113,20 @@ test('cleanBlocks: файл Word проходит только как base64 в 
   expect(cleanBlocks({ document: { filename: 'isk.docx', docx: 'A'.repeat(400001) } })).toBeNull();
   expect(cleanBlocks({ document: { docx } })).toBeNull();
 });
+
+test('cleanBlocks: общий формат ответа — поля проходят, лишнее и пустое отбрасывается', () => {
+  expect(cleanBlocks({
+    verdict: 'Уволить так нельзя.', depends: 'Если договор срочный — иначе.', understood: '', note: '  ',
+    sections: [{ title: 'Чего не хватает', text: 'Срока оплаты' }, { title: 'Пусто' }],
+    action: { label: 'Составь заявление работодателю', kind: 'x' },
+    clarify: { question: 'Пришлёте оферту?', options: ['Ссылка', 'Вставлю текст'], input: 'url' },
+    steps: [{ title: 'Подайте заявление', pay: 'бесплатно' }],
+  })).toEqual({
+    verdict: 'Уволить так нельзя.', depends: 'Если договор срочный — иначе.',
+    sections: [{ title: 'Чего не хватает', text: 'Срока оплаты' }],
+    action: { label: 'Составь заявление работодателю' },
+    clarify: { question: 'Пришлёте оферту?', options: ['Ссылка', 'Вставлю текст'], input: 'url' },
+    steps: [{ title: 'Подайте заявление', pay: 'бесплатно' }],
+  });
+  expect(cleanBlocks({ clarify: { question: 'Да?', options: ['а', 'б'], input: 'file' } }).clarify.input).toBeUndefined();
+});
