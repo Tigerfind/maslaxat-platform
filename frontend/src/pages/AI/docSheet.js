@@ -6,21 +6,26 @@ const GAP = /\[_{2,}\s*(?:\(([^\]\n]+)\))?\s*\]/g;
 const FILL_LIST = /^\*\*(?:Заполните|Тўлдиринг|To.ldiring|Fill in)\s*:?\*\*/i; // перечень пустых мест: на листе они видны сами
 const HINT_MAX = 72; // место под номер: подсказку длиннее 80 знаков сервер за пустое место не считает
 
-export const docSheet = (raw) => {
-  const text = String(raw || '').replace(/\r/g, '');
-  const parts = text.split(/\n\s*---\s*\n/);
-  const body = parts.length > 1 ? parts.slice(1, Math.max(2, parts.length - 1)).join('\n') : text.split(/\n\s*\n/).slice(1).join('\n');
-  const tail = parts.length > 2 ? parts[parts.length - 1] : '';
+/** Строки листа из текста документа: пустые места получают имена, звёздочки разметки уходят. */
+export const sheetBody = (body) => {
   // ИНН продавца и ИНН покупателя приходят с одной подсказкой: нумеруем, иначе вписанное в одно место встанет в оба
   const seen = {};
-  const named = body.replace(GAP, (gap, hint) => {
+  const named = String(body || '').replace(GAP, (gap, hint) => {
     let name = (hint || '…').trim().replace(/[[\]]/g, '');
     if (name.length > HINT_MAX) name = `${name.slice(0, HINT_MAX - 1)}…`;
     seen[name] = (seen[name] || 0) + 1;
     return `[${name}${seen[name] > 1 ? ` · ${seen[name]}` : ''}]`;
   });
+  return named.split('\n').map((line) => line.replace(/\*\*/g, '').trim()).filter(Boolean).join('\n');
+};
+
+export const docSheet = (raw) => {
+  const text = String(raw || '').replace(/\r/g, '');
+  const parts = text.split(/\n\s*---\s*\n/);
+  const body = parts.length > 1 ? parts.slice(1, Math.max(2, parts.length - 1)).join('\n') : text.split(/\n\s*\n/).slice(1).join('\n');
+  const tail = parts.length > 2 ? parts[parts.length - 1] : '';
   return {
-    body: named.split('\n').map((line) => line.replace(/\*\*/g, '').trim()).filter(Boolean).join('\n'),
+    body: sheetBody(body),
     notes: tail.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !FILL_LIST.test(p)).join('\n\n'),
   };
 };

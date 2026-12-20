@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import Icon from '../../components/UI/Icon';
 import clientService from '../../services/clientService';
 import { useTranslation } from '../../i18n';
 import { blanksOf, fillBlanks } from '../Client/DraftPage';
 import { draftKind } from './answerBlocks';
-import { docSheet, editLine, forFile, hintOf } from './docSheet';
+import { docSheet, editLine, forFile, hintOf, sheetBody } from './docSheet';
 
 const BLANK = /\[([^\]\n]{1,80})\]/g;
 const ORDER = /^(ПРОШУ|ТРЕБУЮ|ТРЕБУЕМ)\s*:?$/i; // те же правила вида, что у файла Word (services/docx.js)
@@ -123,13 +123,41 @@ export default function DocPaper({ doc, text, storeKey, caseId, onChange }) {
   );
 }
 
+/**
+ * Лист, пока документ пишется: текст встаёт сюда строка за строкой, а не в беседу. До первых слов видна разметка будущего
+ * документа. Править нельзя: это текст до проверки, готовый лист заменит его целиком.
+ */
+export function DocLive({ label, draft }) {
+  const { t } = useTranslation();
+  const paper = useRef(null);
+  // недописанную строку придерживаем: слово и пустое место не должны появляться половиной
+  const lines = sheetBody(String(draft || '').slice(0, String(draft || '').lastIndexOf('\n') + 1)).split('\n').filter(Boolean);
+  // лист идёт за текстом, пока человек сам не ушёл вверх читать
+  useEffect(() => {
+    const box = paper.current?.parentElement?.parentElement;
+    if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 240) box.scrollTop = box.scrollHeight;
+  }, [lines.length]);
+  return (
+    <div className="ai-doc">
+      <div className="ai-doc-bar"><span role="status">{t(lines.length ? 'ai.docWriting' : 'ai.docPreparing', { name: label })}</span></div>
+      <div className="ai-paper live" ref={paper} role="group" aria-label={label} aria-busy="true">
+        {lines.length === 0 ? <div className="ai-paper-plan" aria-hidden="true"><i /><i /><i /><b /><u /><u /><u /><u /></div> : lines.map((line, row) => {
+          const [shown, look] = looks(line);
+          return <p key={row} className={[look, row === lines.length - 1 && 'now'].filter(Boolean).join(' ') || undefined}>{shown.split(BLANK).map((part, i) => (i % 2 ? <em key={i}>{hintOf(part)}</em> : part))}</p>;
+        })}
+      </div>
+      <p className="ai-doc-hint">{t('ai.docLiveHint')}</p>
+    </div>
+  );
+}
+
 /** Строка документа в беседе: уголок того же листа, название и сколько осталось заполнить. */
-export const DocRow = ({ doc, text, left, open, onOpen }) => {
+export const DocRow = ({ doc, text, body, left, open, onOpen }) => {
   const { t } = useTranslation();
   return (
     <button type="button" className="ai-doc-row" aria-expanded={open} onClick={onOpen}>
-      <span className="ai-doc-mini" aria-hidden="true">{docSheet(text).body.slice(0, 420).replace(/[#>[\]]/g, '')}</span>
-      <span><b>{nameOf(doc)}</b><small>{t(left ? 'ai.docRow' : 'ai.docRowReady', { n: left })}</small></span>
+      <span className="ai-doc-mini" aria-hidden="true">{(body ?? docSheet(text).body).slice(0, 420).replace(/[#>[\]]/g, '')}</span>
+      <span><b>{nameOf(doc)}</b><small>{t(doc.live ? 'ai.docRowLive' : left ? 'ai.docRow' : 'ai.docRowReady', { n: left })}</small></span>
       <i>{t('ai.openDoc')}</i>
     </button>
   );

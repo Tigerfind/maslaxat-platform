@@ -116,9 +116,13 @@ const LAW_TITLE = /(?<![*\p{L}])«(?:О|Об|Обо)\s[^»\n]{4,90}»(?!\*)/gu;
  * Слова не меняем. Где модель выделила сама, а также цитаты, заголовки и таблицы — не трогаем.
  */
 export const accent = (raw) => String(raw || '').split('\n').map((line) => {
-  if (/\*|^\s*(?:[>#|`]|$)/.test(line.replace(/^\s*\*\s/, ''))) return line;
+  const body = line.replace(/^\s*\*\s/, '');
+  if (/^\s*(?:[>#|`]|$)/.test(body)) return line;
+  const titled = (x) => x.replace(LAW_TITLE, (hit) => `*${hit.replace(/\*\*/g, '')}*`);
+  // модель уже выделила что-то в строке — сроки не трогаем, но название закона курсивом ставим: иначе в ответах Elex курсива нет совсем
+  if (/\*/.test(body)) return titled(line);
   let left = 3;
-  return line.replace(FIGURE, (hit) => (left-- > 0 ? `**${hit}**` : hit)).replace(LAW_TITLE, (hit) => `*${hit.replace(/\*\*/g, '')}*`);
+  return titled(line.replace(FIGURE, (hit) => (left-- > 0 ? `**${hit}**` : hit)));
 }).join('\n');
 
 /**

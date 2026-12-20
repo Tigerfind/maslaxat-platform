@@ -82,10 +82,30 @@ body:has(.ai-desk) .support-fab { display: none; } /* закрывала бы л
 .ai-paper span { white-space: pre-wrap; border-radius: 3px; outline: 0; cursor: text; transition: background-color .15s; }
 .ai-paper span:hover { background: #f7f1e6; }
 .ai-paper span:focus { background: #fbf6ec; box-shadow: 0 0 0 3px #fbf6ec, 0 0 0 4.5px #b08d5b; }
-:root:root .glass-shell-sheet .ai-paper input, .ai-paper input { max-width: 100%; box-sizing: border-box; min-height: 0; padding: 2px 5px; font: inherit; color: #1d1a16 !important; background: #fff3cf !important; border: 0 !important; border-bottom: 1.5px solid #8a6630 !important; border-radius: 3px 3px 0 0 !important; box-shadow: none !important; outline: 0; }
+:root:root .glass-shell-sheet .ai-paper input, .ai-paper input { max-width: 100%; box-sizing: border-box; min-height: 0; padding: 2px 5px; font: inherit; color: #1d1a16 !important; background: none !important; border: 0 !important; border-bottom: 1.5px dashed #b08d5b !important; border-radius: 3px 3px 0 0 !important; box-shadow: none !important; outline: 0; }
+/* поле по ширине своего текста: готовый лист не переносит строки иначе, чем лист, пока он писался */
+.ai-paper input { field-sizing: content; min-width: 4ch; }
 .ai-paper input::placeholder { color: #6d5a3b; opacity: 1; }
 :root:root .glass-shell-sheet .ai-paper input:not(:placeholder-shown), .ai-paper input:not(:placeholder-shown) { background: none !important; border-bottom-color: #b9b2a6 !important; }
+:root:root .glass-shell-sheet .ai-paper input:focus, .ai-paper input:focus { background: #fff3cf !important; border-bottom-style: solid !important; }
 .ai-paper input:focus-visible { outline: 2px solid #8a6630; outline-offset: 1px; }
+/* лист, пока документ пишется: текст только читают; строка, которая пишется сейчас, отмечена нитью на поле */
+.ai-paper.live { min-height: 420px; }
+.ai-paper.live p { position: relative; animation: ai-line-in .35s ease-out both; }
+.ai-paper.live em { font-style: normal; color: #6d5a3b; border-bottom: 1.5px solid #cdbf9f; padding: 0 3px; }
+.ai-paper.live p.now::before { content: ''; position: absolute; left: clamp(-34px, -5vw, -12px); top: .55em; width: 7px; height: 7px; background: #8a623c; transform: rotate(45deg); }
+.ai-paper.live p.now::after { content: ''; position: absolute; left: calc(clamp(-34px, -5vw, -12px) + 3px); bottom: calc(100% - .55em); width: 1px; height: 100vh; background: linear-gradient(to top, #8a623c, rgba(138, 98, 60, 0) 160px); pointer-events: none; }
+.ai-paper.live { overflow: hidden; }
+@keyframes ai-line-in { from { opacity: 0; transform: translateY(4px); } }
+/* до первых слов — разметка будущего документа: шапка справа, заголовок по центру, абзацы */
+.ai-paper-plan { display: grid; gap: 12px; }
+.ai-paper-plan > * { display: block; height: 9px; border-radius: 2px; background: #efe9dc; }
+.ai-paper-plan i { width: 46%; margin-left: 54%; }
+.ai-paper-plan i:nth-child(2) { width: 38%; margin-left: 62%; }
+.ai-paper-plan b { width: 34%; margin: 22px auto 10px; height: 11px; background: #e6dcc8; }
+.ai-paper-plan u:nth-of-type(2) { width: 92%; } .ai-paper-plan u:nth-of-type(3) { width: 97%; } .ai-paper-plan u:nth-of-type(4) { width: 61%; }
+.ai-doc-say { margin: 10px 0 2px; font-size: 16px; line-height: 1.6; color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .ai-paper.live p { animation: none; } }
 .ai-doc-hint { max-width: 720px; margin: 14px auto 0; font-size: 13px; line-height: 1.5; color: var(--text2); }
 
 /* ---------- документ в беседе ---------- */

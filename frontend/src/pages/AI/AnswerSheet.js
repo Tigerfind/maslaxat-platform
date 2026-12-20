@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import MarkdownMessage from '../../components/MarkdownMessage';
 import { accent } from './aiFormat';
 import { useTranslation } from '../../i18n';
@@ -37,7 +37,7 @@ const useDone = (key) => {
   })];
 };
 
-export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, onBook, onDraft, onRemind, onStepDone, paper }) {
+export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, onBook, onDraft, onRemind, onStepDone, onType, paper }) {
   const { t: tr } = useTranslation();
   const t = (key, params) => tr(key, params, lang);
   const text = (value) => <MarkdownMessage {...md} text={accent(value)} />;
@@ -49,58 +49,33 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
   // в ленту уходит вопрос вместе с ответом: голое «сокращение штата» потом не прочесть
   const answer = (v) => onOption(`${b.clarify.question} — ${v}`);
   // вопрос ИИ стоит в конце: не вклинивается в текст, который уже читают, и ближе к полю ввода
+  // вариант «ссылка» или «вставлю текст» сам ответом не является: открываем поле, а не отправляем пустой ход
+  const own = useRef(null);
+  const [typing, setTyping] = useState(false);
+  const needsInput = (o) => b.clarify.input && (b.clarify.input === 'url' ? /ссылк|сайт|link|ҳавола|havola/i : /текст|встав|matn|матн|text|paste/i).test(o);
+  const choose = (o) => {
+    if (!needsInput(o)) return answer(o);
+    if (b.clarify.input === 'text' && onType) return onType();
+    setTyping(true); own.current?.focus();
+    return undefined;
+  };
   const ask = b.clarify && (
     <section className="ai-cell">
-      <h3>{t('ai.clarifyTitle')}</h3>
       <p className="ai-ask">{b.clarify.question}</p>
       <div className="ai-options">
-        {b.clarify.options.map((o) => <button key={o} type="button" disabled={!onOption} onClick={() => answer(o)}>{cap(o)}</button>)}
+        {b.clarify.options.map((o) => <button key={o} type="button" disabled={!onOption} aria-pressed={typing && needsInput(o) ? true : undefined} onClick={() => choose(o)}>{cap(o)}</button>)}
       </div>
       {/* свой вариант — тут же, не уходя в нижнее поле */}
       {onOption && (
         <form className="ai-own" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get('own').trim(); if (v) answer(v); }}>
-          <input name="own" placeholder={t('ai.clarifyOwnField')} aria-label={t('ai.clarifyOwnField')} enterKeyHint="send" />
+          <input ref={own} name="own" inputMode={typing && b.clarify.input === 'url' ? 'url' : undefined} placeholder={t(typing && b.clarify.input === 'url' ? 'ai.pasteLink' : 'ai.clarifyOwnField')} aria-label={t(typing && b.clarify.input === 'url' ? 'ai.pasteLink' : 'ai.clarifyOwnField')} enterKeyHint="send" />
           <button type="submit" className="thread-action">{t('ai.clarifySend')}</button>
         </form>
       )}
     </section>
   );
-  return (
-    <div className="ai-sheet">
-      {!onlyAsks(b) && <div className={`ai-verdict${String(b.verdict).length > 130 ? ' long' : ''}`}>{text(b.verdict)}</div>}
-      {/* paper — строка документа: сам текст открывается листом, в печать беседы он идёт целиком */}
-      {paper}
-      {b.why && <div className={paper ? 'ai-why print-only' : 'ai-why'}>{text(b.why)}</div>}
-      {b.example && (
-        <details className="ai-fold" open={wide()}>
-          <summary>{t('ai.cellExample')}</summary>
-          <div>{text(b.example)}</div>
-        </details>
-      )}
-      {b.risks && [['cellRisks', risks.threats], ['cellSupport', risks.support]].map(([title, list]) => list.length > 0 && (
-        <section key={title} className="ai-cell">
-          <h3>{t(`ai.${title}`)}</h3>
-          {list.map((r, i) => {
-            const level = LEVELS.includes(r.level) ? r.level : 'medium';
-            const label = levels[LEVELS.indexOf(level)];
-            const low = level === 'low';
-            return (
-              <div key={i} className="ai-risk" style={{ '--i': i }} data-level={level}>
-                {/* в группе «опора» подпись уровня уже в заголовке, поэтому там её читает только знак */}
-                <svg className="ai-risk-sign" viewBox="0 0 20 20" {...(low ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>{SIGNS[level]}</svg>
-                <div>
-                  {!low && <span className="ai-risk-lv">{label}</span>}
-                  <b>{words(r.what)}</b>
-                  {r.text && <p>{words(r.text)}</p>}
-                  {r.threat && <p><i>{t(low ? 'ai.gives' : 'ai.threat')}</i>{words(r.threat)}</p>}
-                  {r.fix && <p className="ai-act"><i>{t(low ? 'ai.keep' : 'ai.fix')}</i>{words(r.fix)}</p>}
-                </div>
-              </div>
-            );
-          })}
-        </section>
-      ))}
-      {b.steps && (
+  const why = b.why && <div className={paper ? 'ai-why print-only' : 'ai-why'}>{b.byCells && <h3 className="ai-h">{t('ai.cellWhy')}</h3>}{text(b.why)}</div>;
+  const steps = b.steps && (
         <section className="ai-cell">
           <h3>{t('ai.cellSteps')}{done.length > 0 && ` · ${t('ai.stepsDone', { n: done.length, of: b.steps.length })}`}</h3>
           <ol className="ai-steps">
@@ -124,7 +99,48 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
             </div>
           )}
         </section>
+  );
+  return (
+    <div className="ai-sheet">
+      {b.understood && <p className="ai-understood">{t('ai.understood')}: {b.understood}</p>}
+      {!onlyAsks(b) && <div className={`ai-verdict${String(b.verdict).length > 130 ? ' long' : ''}`}>{text(b.verdict)}</div>}
+      {/* paper — строка документа: сам текст открывается листом, в печать беседы он идёт целиком */}
+      {paper}
+      {!b.byCells && why}
+      {b.example && (
+        <details className="ai-fold" open={wide()}>
+          <summary>{t('ai.cellExample')}</summary>
+          <div>{text(b.example)}</div>
+        </details>
       )}
+      {b.byCells && steps}
+      {b.byCells && why}
+      {b.depends && <section className="ai-cell"><h3>{t('ai.cellDepends')}</h3>{text(b.depends)}</section>}
+      {b.sections?.map((x) => <section key={x.title} className="ai-cell"><h3>{x.title}</h3>{text(x.text)}</section>)}
+      {b.risks && [['cellRisks', risks.threats], ['cellSupport', risks.support]].map(([title, list]) => list.length > 0 && (
+        <section key={title} className="ai-cell">
+          <h3>{t(`ai.${title}`)}</h3>
+          {list.map((r, i) => {
+            const level = LEVELS.includes(r.level) ? r.level : 'medium';
+            const label = levels[LEVELS.indexOf(level)];
+            const low = level === 'low';
+            return (
+              <div key={i} className="ai-risk" style={{ '--i': i }} data-level={level}>
+                {/* в группе «опора» подпись уровня уже в заголовке, поэтому там её читает только знак */}
+                <svg className="ai-risk-sign" viewBox="0 0 20 20" {...(low ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>{SIGNS[level]}</svg>
+                <div>
+                  {!low && <span className="ai-risk-lv">{label}</span>}
+                  <b>{words(r.what)}</b>
+                  {r.text && <p>{words(r.text)}</p>}
+                  {r.threat && <p><i>{t(low ? 'ai.gives' : 'ai.threat')}</i>{words(r.threat)}</p>}
+                  {r.fix && <p className="ai-act"><i>{t(low ? 'ai.keep' : 'ai.fix')}</i>{words(r.fix)}</p>}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      ))}
+      {!b.byCells && steps}
       {b.deadlines && (
         <section className="ai-cell">
           <h3>{t('ai.cellDeadlines')}</h3>
@@ -164,6 +180,9 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
           <button type="button" className="console-btn primary" onClick={() => onBook(b.lawyer.specialization)}>{t('ai.bookByTopic')}</button>
         </section>
       )}
+      {b.note && <p className="ai-note">{b.note.replace(/^⚪\s*/, '')}</p>}
+      {/* готовое действие — одно главное на листе: просьба уходит следующим сообщением */}
+      {b.action && onOption && <button type="button" className="console-btn primary ai-do" onClick={() => onOption(b.action.label)}>{b.action.label}</button>}
       {ask}
     </div>
   );

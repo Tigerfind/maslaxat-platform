@@ -12,7 +12,9 @@ export const lastStage = (text) => {
   const sources = stages.filter((x) => Array.isArray(x.sources) && x.sources.length).pop()?.sources;
   // строки «что делаю сейчас» могут прийти пачкой в одной порции: отдаём все, страница ведёт их счёт сама
   const notes = stages.filter((x) => x.note).map((x) => ({ stage: x.stage, note: x.note }));
-  return { ...stages[stages.length - 1], ...(notes.length && { notes }), ...(found != null && { found }), ...(sources && { sources }) };
+  // «пишу документ» приходит один раз до черновика: с этого момента черновик — текст документа, его место на листе
+  const doc = stages.find((x) => x.doc)?.doc;
+  return { ...stages[stages.length - 1], ...(notes.length && { notes }), ...(found != null && { found }), ...(sources && { sources }), ...(doc && { doc }) };
 };
 
 // Черновик ответа: порции {delta} подряд; {reset} — модель начала ответ заново, накопленное стираем.

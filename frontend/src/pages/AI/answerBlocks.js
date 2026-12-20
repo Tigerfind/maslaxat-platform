@@ -129,7 +129,14 @@ export const blocksOf = (text, sent) => {
   const blocks = ready ? { verdict: ready, why: paper.join('\n\n'), document: s.document } : parseElexText(text);
   ['verdict', 'why', 'example'].forEach((k) => { if (typeof s[k] === 'string' && s[k].trim()) blocks[k] = s[k]; });
   ['risks', 'steps', 'deadlines', 'unverified'].forEach((k) => { if (list(s[k])?.length) blocks[k] = list(s[k]); });
-  if (typeof s.clarify?.question === 'string' && list(s.clarify.options)?.length) blocks.clarify = { question: s.clarify.question, options: list(s.clarify.options).filter((o) => typeof o === 'string').slice(0, 5) };
+  // общий формат движка: ячейки пришли полями — порядок листа «вывод → шаги → почему → от чего зависит → разбор → действие»
+  if (typeof s.why === 'string' && s.why.trim() && list(s.steps)?.length) blocks.byCells = true;
+  ['understood', 'depends', 'note'].forEach((k) => { if (typeof s[k] === 'string' && s[k].trim()) blocks[k] = s[k]; });
+  if (blocks.steps) blocks.steps = blocks.steps.map((x) => (x && x.pay && !x.payment ? { ...x, payment: x.pay } : x));
+  const sections = list(s.sections)?.filter((x) => typeof x.title === 'string' && typeof x.text === 'string');
+  if (sections?.length) blocks.sections = sections;
+  if (typeof s.action?.label === 'string' && s.action.label.trim()) blocks.action = { label: s.action.label.trim() };
+  if (typeof s.clarify?.question === 'string' && list(s.clarify.options)?.length) blocks.clarify = { question: s.clarify.question, options: list(s.clarify.options).filter((o) => typeof o === 'string').slice(0, 5), ...(['url', 'text'].includes(s.clarify.input) && { input: s.clarify.input }) };
   if (typeof s.lawyer?.reason === 'string') blocks.lawyer = s.lawyer;
   // длинный вопрос разбор режет на вывод и «почему» — собираем обратно, чтобы он не встал второй раз над ячейкой
   if (blocks.clarify && plain(text) === plain(blocks.clarify.question)) { blocks.verdict = blocks.clarify.question; delete blocks.why; }

@@ -13,8 +13,8 @@ import LawSources from '../../components/LawSources';
 import { calcLink, decisionHint } from '../Tools/calcMath';
 import AnswerSheet from './AnswerSheet';
 import { blocksOf } from './answerBlocks';
-import { docSheet } from './docSheet';
-import DocPaper, { DocRow, leftIn } from './DocPaper';
+import { docSheet, sheetBody } from './docSheet';
+import DocPaper, { DocLive, DocRow, leftIn } from './DocPaper';
 import Icon from '../../components/UI/Icon';
 import Splitter from '../../components/UI/Splitter';
 import { askPoints, langOf, radarWords, sentencesOf, wantsFiles, caseTitleFrom, looksLikeDispute, accent, shapeAnswer, stripMarkdown } from './aiFormat';
@@ -236,7 +236,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       return;
     }
     // свежий ответ читают с начала: ставим его верх в окно, а не конец длинного листа
-    if (last?.fresh) document.querySelector(`[data-msg="${messages.length - 1}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    // черновик уже читали — готовый ответ встаёт на его место, ленту не двигаем; о готовности скажет кнопка внизу
+    if (last?.fresh && last.drafted) { if (!atEnd) setUnseen(true); }
+    else if (last?.fresh) document.querySelector(`[data-msg="${messages.length - 1}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     else scrollToBottom();
   }, [messages.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -299,10 +301,13 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   useEffect(() => {
     const at = messages.length - 1;
     const last = messages[at];
+    // телефон: лист открыт, пока документ писался — готовый документ встаёт на тот же лист, а не закрывает его
+    if (!isDesktop && last?.fresh && last.blocks?.document && panel === 'doc') setDocAt(at);
     if (!isDesktop || isLoadingHistory || !last || last.isUser || last.isError) return;
     const off = localStorage.getItem(offKey);
     if (last.blocks?.document) { setDocAt(at); if (!off || last.fresh) setPanel('doc'); } else if (!off) setPanel(last.sources?.some((x) => x.text && !x.missing) ? 'laws' : matchedLawyers.length ? 'lawyers' : null);
   }, [messages.length, isLoadingHistory, currentConversationId, matchedLawyers.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (isLoading && stage?.doc && isDesktop) setPanel('doc'); }, [Boolean(stage?.doc), isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadConversations = async ({ openFirst = true } = {}) => {
     try {
       setLoadError(null);
@@ -670,7 +675,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   // пока ответ пишется, на открытой вкладке законов уже стоят найденные статьи
   const lawsLive = panel === 'laws' && isLoading && stage?.sources?.length > 0;
   const lawsShown = lawsLive ? stage.sources : lastLaws;
-  const tabs = [docMessage && ['doc', t('ai.tabDoc')], lawsShown.length > 0 && ['laws', t('ai.lawsCount', { n: lawsShown.length })], !lawyerMode && ['lawyers', t('ai.tabLawyers')]].filter(Boolean);
+  const liveDoc = isLoading && stage?.doc ? stage.doc : null; // документ пишется: лист открыт с первых секунд
+  const tabs = [(docMessage || liveDoc) && ['doc', t('ai.tabDoc')], lawsShown.length > 0 && ['laws', t('ai.lawsCount', { n: lawsShown.length })], !lawyerMode && ['lawyers', t('ai.tabLawyers')]].filter(Boolean);
   const tab = tabs.some(([k]) => k === panel) ? panel : null;
   // Ярлык «ст. N» в последнем ответе открывает статью рядом с текстом; на телефоне и в старых ответах — под ответом
   const citeTo = (n, index) => {
@@ -689,7 +695,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         <button type="button" className="ai-icon" aria-label={t('ai.closePanel')} title={t('ai.closePanel')} onClick={hidePanel}><Icon name="close" size={20} /></button>
       </div>
       <div className={`ai-panel-body ai-laws-live`} role="tabpanel">
-        {tab === 'doc' && <DocPaper key={docKey(docAt)} doc={docMessage.blocks.document} text={docMessage.text} storeKey={docKey(docAt)} caseId={dossierOf()?.id} onChange={() => redraw((n) => n + 1)} />}
+        {tab === 'doc' && liveDoc && <DocLive label={liveDoc.label || t('ai.tabDoc')} draft={stage.draft} />}
+        {tab === 'doc' && !liveDoc && <DocPaper key={docKey(docAt)} doc={docMessage.blocks.document} text={docMessage.text} storeKey={docKey(docAt)} caseId={dossierOf()?.id} onChange={() => redraw((n) => n + 1)} />}
         {tab === 'laws' && <Found key={lawsLive ? 'live' : `${messages.length}:${cited?.n}`} sources={lawsShown} openAt={!lawsLive && cited?.of === messages.length ? cited.at : 0} />}
         {tab === 'lawyers' && (matchedLawyers.length === 0 ? <>
           <p className="ai-panel-empty">{t('ai.lawyersHint')}</p>
@@ -866,6 +873,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                             md={{ cites: props.cites, onCite: props.onCite }} lang={langOf(m.text)} onOption={last && !isLoading ? (o) => handleSendMessage(o) : undefined} onBook={lawyerMode ? undefined : (spec) => (spec || m.category ? handleBookByTopic(spec || m.category) : navigate('/lawyers'))}
                             key={currentConversationId || 'new'} doneKey={currentConversationId ? `ai-steps:${currentConversationId}:${index}` : undefined}
                             onDraft={lawyerMode ? undefined : (kind) => navigate(`/draft?kind=${kind}`)}
+                            onType={() => inputRef.current?.focus()}
                             onRemind={dossierOf() ? (d) => remind(dossierOf(), d) : undefined}
                             // в беседе по делу отмеченный шаг уходит в досье событием; сбой отметке в чате не мешает
                             onStepDone={dossierOf() ? (title) => { clientService.cabinet.stepDone(dossierOf().id, stripMarkdown(title)).catch(() => {}); } : undefined}
@@ -883,7 +891,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       </div>
                       <LawSources sources={sources} />
                     </div>
-                  ) : (
+                  ) : isDesktop && index === messages.length - 1 && !sources.some((x) => x.active === false) ? null : (
                     <details className="ai-fold" style={{ marginTop: 14 }} open={sources.some((x) => x.active === false)}>
                       <summary>
                         <span>
@@ -907,7 +915,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       <button
                         onClick={() => handleBookByTopic(m.category)}
                         disabled={bookingLoadingCat !== null}
-                        className="console-btn primary" style={{ minHeight: 40 }}
+                        // главное действие на листе одно: если ИИ предложил готовый шаг, запись к юристу стоит тихой ссылкой
+                        className={m.blocks?.action ? 'ai-pill' : 'console-btn primary'} style={m.blocks?.action ? undefined : { minHeight: 40 }}
                       >
                         {bookingLoadingCat === m.category ? t('ai.searching') : t('ai.bookByTopic')}
                       </button>
@@ -932,29 +941,30 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       onRate={(yes) => { rate(m, yes); if (!yes && index === messages.length - 1 && messages[index - 1]?.isUser) draft(messages[index - 1].text.split('\n\n📎')[0]); }}
                       onMore={() => setSheet(index)}
                     /> : <>
-                    {!lawyerMode && <button
-                      onClick={() => navigate('/portfolio')}
-                      className="ai-act"
-                    >
-                      {t('ai.saveToPortfolio')}
-                    </button>}
                     <button
                       onClick={() => handleCopyMessage(m.text, index)}
                       className="ai-act" style={copiedMessageIndex === index ? { color: 'var(--success)' } : undefined}
                     >
                       {copiedMessageIndex === index ? t('ai.copied') : t('ai.copy')}
                     </button>
-                    <button onClick={() => printOne(index)} className="ai-act">{t('ai.printOne')}</button>
+                    {!lawyerMode && <button onClick={() => navigate('/portfolio')} className="ai-act">{t('ai.saveToPortfolio')}</button>}
+                    <details className="ai-more">
+                      <summary className="ai-act">{t('ai.more')}</summary>
+                      <div>
+                        <button onClick={() => printOne(index)} className="ai-act">{t('ai.printOne')}</button>
+                        {currentConversationId && <button type="button" className="ai-act" aria-pressed={Boolean(m.pinned)} onClick={() => rate(m, !m.pinned, 'pinned')}>{t(m.pinned ? 'ai.pinned' : 'ai.pin')}</button>}
+                      </div>
+                    </details>
                     {currentConversationId && (
                       <span className="ai-rate">
-                        <button type="button" aria-pressed={Boolean(m.pinned)} onClick={() => rate(m, !m.pinned, 'pinned')}>{t(m.pinned ? 'ai.pinned' : 'ai.pin')}</button>
-                        <button type="button" aria-pressed={m.helpful === true} onClick={() => rate(m, true)}>{t('ai.helped')}</button>
+                        <span>{t('ai.helpedAsk')}</span>
+                        <button type="button" aria-pressed={m.helpful === true} onClick={() => rate(m, true)}>{t('ai.yes')}</button>
                         <button
                           type="button"
                           aria-pressed={m.helpful === false}
                           // не помогло — сразу возвращаем вопрос в поле, чтобы спросить иначе
                           onClick={() => { rate(m, false); if (index === messages.length - 1 && messages[index - 1]?.isUser) draft(messages[index - 1].text.split('\n\n📎')[0]); }}
-                        >{t('ai.notHelped')}</button>
+                        >{t('ai.no')}</button>
                       </span>
                     )}
                     </>}
@@ -1001,10 +1011,16 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         })}
 
         {/* индикатор один и тот же (счётчик времени не сбрасывается): до черновика — список этапов, с черновиком — строка над ним */}
-        {isLoading && <Thinking compact={isPhone || Boolean(stage?.draft)} writing={Boolean(stage?.draft)} stage={stage?.stage} found={stage?.found} sources={lawsLive ? undefined : stage?.sources} log={stage?.log} files={messages[messages.length - 1]?.files?.length > 0} />}
+        {isLoading && <Thinking compact={isPhone || Boolean(stage?.draft) || Boolean(liveDoc)} writing={Boolean(stage?.draft)} stage={stage?.stage} found={stage?.found} sources={lawsLive ? undefined : stage?.sources} log={stage?.log} files={messages[messages.length - 1]?.files?.length > 0} />}
 
         {/* короткий режим: черновик растёт тем же листом — вывод первым, риски и шаги следом; до сверки он помечен */}
-        {isLoading && stage?.draft && (() => {
+        {liveDoc && (
+          <div className="ai-msg" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 800, paddingLeft: 32 }}>
+            <p className="ai-doc-say">{t('ai.docSay', { name: (liveDoc.label || t('ai.tabDoc')).toLowerCase() })}</p>
+            <DocRow doc={{ filename: liveDoc.label, live: true }} body={sheetBody(stage.draft || '')} open={tab === 'doc'} onOpen={() => setPanel('doc')} />
+          </div>
+        )}
+        {isLoading && stage?.draft && !liveDoc && (() => {
           // порция может оборваться посреди слова («ГК Р») — недописанное слово придерживаем до следующей порции
           const shaped = shapeAnswer(stage.draft.replace(/[\p{L}\p{N}]+$/u, ''), []);
           const blocks = blocksOf(shaped);
@@ -1043,6 +1059,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           style={{ display: 'none' }}
           onChange={handleFileSelect}
         />
+        {!isPhone && unseen && !atEnd && <button type="button" className="ai-ready" onClick={scrollToBottom}><span role="status">{t('ai.answerReady')}</span><ArrowDownwardRounded sx={{ fontSize: 18 }} /></button>}
         {isPhone && <>
           <input ref={cameraRef} type="file" accept="image/jpeg,image/png" capture="environment" style={{ display: 'none' }} onChange={handleFileSelect} />
           <input ref={photoRef} type="file" multiple accept="image/jpeg,image/png" style={{ display: 'none' }} onChange={handleFileSelect} />
@@ -1249,7 +1266,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 :root:root .glass-shell-sheet .ai-pins input:focus{border-bottom-color:var(--accent) !important}
 .ai-pins button{font:inherit;font-size:12.5px;text-align:left;color:var(--text2);background:none;border:0;border-left:2px solid var(--accent);padding:3px 0 3px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ai-pins button:hover{color:var(--text)}
-.ai-rate{display:inline-flex;flex-wrap:wrap;gap:0 14px;margin-left:auto}.ai-rate button{white-space:nowrap}
+.ai-rate{display:inline-flex;flex-wrap:wrap;gap:0 14px;margin-left:auto}.ai-rate>span{font-size:12px;color:var(--text3);align-self:center}.ai-more{position:relative}.ai-more>summary{list-style:none;display:inline-flex;align-items:center}.ai-more>summary::-webkit-details-marker{display:none}.ai-more>div{position:absolute;z-index:3;bottom:100%;left:-12px;display:grid;min-width:150px;padding:4px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 20px rgba(30,20,10,.12)}.ai-more>div>button{text-align:left}.ai-rate button{white-space:nowrap}
 .ai-rate button{font:inherit;font-size:12px;color:var(--text3);background:none;border:0;padding:6px 0;cursor:pointer;border-bottom:1px solid transparent}
 .ai-rate button:hover{color:var(--text)}
 .ai-rate button[aria-pressed="true"]{color:var(--accent-dark);font-weight:600;border-bottom-color:var(--accent)}
@@ -1296,7 +1313,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-sheet>:nth-child(2){animation-delay:.06s}.ai-sheet>:nth-child(3){animation-delay:.12s}.ai-sheet>:nth-child(n+4){animation-delay:.18s}
 .ai-sheet{font-size:16px;line-height:1.65}
 .ai-answer .ai-sheet p:not(.md p){margin:0}
-.ai-verdict{font-size:20px;line-height:1.35;font-weight:600;margin-bottom:16px;text-wrap:pretty}
+.ai-verdict{font-size:1.06em;line-height:1.55;font-weight:600;margin-bottom:14px;text-wrap:pretty}
 .ai-verdict strong{font-weight:inherit}
 .ai-sheet .ai-verdict.long{font-size:1.06em;line-height:1.55;font-weight:500}.ai-verdict.long strong{font-weight:700}
 .ai-why{margin-bottom:22px}
@@ -1358,7 +1375,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-options button{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;text-align:left;color:var(--accent-dark);background:color-mix(in srgb,var(--surface) 70%,transparent);border:1px solid var(--sheet-brd);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 1px 2px rgba(0,0,0,.06);border-radius:var(--radius);cursor:pointer;transition:background .2s,border-color .2s}
 .ai-options button:hover:not(:disabled),.ai-options button:focus-visible{background:var(--nav-active);border-color:var(--accent);outline:none}
 .ai-options button:disabled{cursor:default;opacity:.6}
-@media(max-width:600px){.ai-options{grid-template-columns:1fr}.ai-verdict{font-size:18px}}
+@media(max-width:600px){.ai-options{grid-template-columns:1fr}}
 .ai-knot{display:block;flex:none;align-self:flex-start;width:24px;height:24px;margin-top:-2px}
 .ai-knot svg{overflow:visible}
 .ai-knot .logo-lawyer path{stroke-dasharray:100;animation:aiWeave 2.4s cubic-bezier(.6,0,.3,1) infinite}
@@ -1370,7 +1387,7 @@ textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:
 @media(prefers-reduced-motion:reduce){.ai-clarify,.ai-trace-steps>li,.ai-trace-steps>li.now::before,.ai-files li,.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-alldone,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
 /* пока написан один вывод — ромб в конце строки: текст ещё идёт */
 .ai-draft .ai-verdict:only-child::after{content:'';display:inline-block;width:7px;height:7px;margin-left:6px;background:var(--accent);transform:rotate(45deg);animation:pulse 1s infinite}@media(prefers-reduced-motion:reduce){.ai-draft .ai-verdict:only-child::after{animation:none}}
-.ai-draft-note{margin:14px 0 0;font-size:12.5px;color:var(--text3)}.ai-draft button{pointer-events:none}
+.ai-ready{align-self:center;display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;padding:6px 14px;font:inherit;font-size:13px;font-weight:600;color:var(--accent-dark);background:var(--surface);border:1px solid var(--border-strong);border-radius:999px;cursor:pointer}.ai-understood,.ai-note{margin:0 0 10px;font-size:13.5px;line-height:1.5;color:var(--text2)}.ai-note{margin:14px 0 0}.ai-do{margin-top:16px;min-height:44px;text-align:left}.ai-why .ai-h{margin:0 0 6px}.ai-options button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent-dark)}.ai-draft-note{margin:14px 0 0;font-size:12.5px;color:var(--text3)}.ai-draft button{pointer-events:none}
 .ai-conv-del:hover{color:var(--error)}@media(max-width:600px){.ai-message-region{padding:14px 10px !important;gap:12px !important}.ai-msg{max-width:100% !important}.ai-av{display:none !important}.ai-composer{position:sticky;bottom:0;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important}.ai-composer button{min-width:44px !important;min-height:44px !important}.ai-pill,.ai-act,.ai-rate button{min-height:44px}}`}</style>
     </GlassShell>
   );

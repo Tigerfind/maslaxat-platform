@@ -36,7 +36,7 @@ test('пробел заполняется на листе сразу везде 
   compose();
   const gaps = await screen.findAllByLabelText('ФИО');
   expect(gaps).toHaveLength(2);
-  expect(screen.getByText('Осталось заполнить: 1')).toBeInTheDocument();
+  expect(screen.getByText(/^Пустых мест: 1\./)).toBeInTheDocument();
   expect(screen.getByText(/Проверьте: 10 дней/)).toBeInTheDocument();
   fireEvent.change(gaps[0], { target: { value: 'Каримов А.' } });
   expect(gaps[1]).toHaveValue('Каримов А.');
