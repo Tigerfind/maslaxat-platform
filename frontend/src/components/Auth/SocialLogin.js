@@ -132,7 +132,7 @@ const SocialLogin = ({ config, onSuccess, onError, role = 'client', bare = false
       if (name === 'linkedin') {
         sending.current = true;
         const { data } = await api.post('/auth/linkedin/start', { ...LEGAL, role });
-        sessionStorage.setItem('linkedin-binding', data.binding); // предъявим, когда вернёмся
+        localStorage.setItem('linkedin-binding', data.binding); // предъявим, когда вернёмся; localStorage — возврат может прийти в новой вкладке (приложение LinkedIn на iPhone)
         window.location.assign(data.authorizationUrl);
         return;
       }

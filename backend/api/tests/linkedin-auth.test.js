@@ -46,13 +46,23 @@ test('создаёт lawyer account и draft profile через one-use completi
   expect((await request(app).post('/api/auth/linkedin/complete').send({ ticket, binding })).status).toBe(400);
 });
 
-test('matching email не создаёт дубль и требует явную привязку', async () => {
-  await makeLawyer('linkedin-lawyer@test.uz');
+test('знакомая почта: входит в свой аккаунт без дубля (как Google), администратор — нет', async () => {
+  const { user } = await makeLawyer('linkedin-lawyer@test.uz');
   const { ticket, binding } = await completeFlow();
   const complete = await request(app).post('/api/auth/linkedin/complete').send({ ticket, binding });
-  expect(complete.status).toBe(409);
-  expect(complete.body.code).toBe('ACCOUNT_LINK_REQUIRED');
+  expect(complete.status).toBe(201);
+  expect(complete.body.user.id).toBe(user.id);
   expect(await models.User.count({ where: { email: 'linkedin-lawyer@test.uz' } })).toBe(1);
+  expect(await models.LawyerOAuthAccount.count({ where: { userId: user.id, provider: 'linkedin' } })).toBe(1);
+  // второй вход — по самой привязке
+  const again = await completeFlow();
+  expect((await request(app).post('/api/auth/linkedin/complete').send(again)).body.user.id).toBe(user.id);
+
+  const { makeAdmin } = require('./helpers');
+  await makeAdmin('linkedin-admin@test.uz');
+  linkedin.exchangeCallback.mockResolvedValue({ subject: 'admin-sub', email: 'linkedin-admin@test.uz', emailVerified: true, givenName: 'A', familyName: 'B', picture: null });
+  const admin = await completeFlow();
+  expect((await request(app).post('/api/auth/linkedin/complete').send(admin)).status).toBe(409);
 });
 
 test('authenticated lawyer может привязать LinkedIn', async () => {

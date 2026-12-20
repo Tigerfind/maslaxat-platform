@@ -1,6 +1,6 @@
 // Only public app-shell files belong in Cache Storage. Authenticated API and
 // uploaded document responses are always left to the network/browser.
-const CACHE = 'maslaxat-shell-v7';
+const CACHE = 'maslaxat-shell-v8';
 const PRECACHE_FILES = [
   '/offline.html', '/manifest.json', '/favicon-64.png', '/app-icon.svg',
   '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png',
@@ -8,7 +8,8 @@ const PRECACHE_FILES = [
 const STATIC_FILES = new Set(PRECACHE_FILES);
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE_FILES)));
+  // Страницы идут сначала из сети, поэтому новый воркер включаем сразу: ни в одном браузере не остаётся старой версии
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE_FILES)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('message', (event) => {

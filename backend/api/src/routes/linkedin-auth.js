@@ -137,7 +137,19 @@ router.post('/complete', limiter, async (req, res, next) => {
       }
       if (!identity.email || !identity.emailVerified) throw Object.assign(new Error('VERIFIED_EMAIL_REQUIRED'), { status: 400 });
       const existing = await User.findOne({ where: { email: { [Op.iLike]: identity.email } }, transaction });
-      if (existing) throw Object.assign(new Error('ACCOUNT_LINK_REQUIRED'), { status: 409 });
+      if (existing) {
+        // Как у Google: подтверждённая почта LinkedIn ведёт в аккаунт с этой почтой. Администратора не трогаем
+        if (existing.role === 'admin' || !existing.isActive) throw Object.assign(new Error('ACCOUNT_LINK_REQUIRED'), { status: 409 });
+        if (!existing.isVerified) {
+          // почту никто не подтверждал: аккаунт мог завести посторонний — прежний пароль и 2FA больше не действуют
+          Object.assign(existing, { password: crypto.randomBytes(24).toString('hex'), passwordChangedAt: new Date(), twoFactorEnabled: false, twoFactorSecret: null, twoFactorBackupCodes: [], isVerified: true });
+        }
+        if (!existing.avatar && avatar) existing.avatar = avatar;
+        if (existing.changed()) await existing.save({ transaction });
+        await LawyerOAuthAccount.create({ userId: existing.id, provider: 'linkedin', providerAccountId: identity.subject, providerEmail: identity.email, lastLoginAt: new Date() }, { transaction });
+        result = issueFor(existing);
+        return;
+      }
       const role = ticket.role === 'lawyer' ? 'lawyer' : 'client';
       const name = `${identity.givenName} ${identity.familyName}`.trim() || (role === 'lawyer' ? 'Юрист' : 'Клиент');
       const user = await User.create({
