@@ -7,7 +7,7 @@ const TEXT = {
     label: 'Опишите, что случилось', find: 'Найти статьи закона', ask: 'Задать вопрос', short: 'Напишите чуть подробнее, хотя бы несколько слов', eg: 'Например',
     examples: [['Не платят зарплату', 'Не платят зарплату второй месяц', 'Не платят зарплату второй месяц'], ['Уволили без приказа', 'Уволили без приказа', 'Уволили без приказа']],
     found: 'Найдено в законе · без входа', yours: 'Ваш вопрос', none: 'Точной статьи не нашли — ИИ разберёт ситуацию подробнее',
-    save: 'Сохранить в досье и продолжить', down: 'ИИ сейчас недоступен', book: 'Записаться к юристу', cabinet: 'В кабинете ИИ бесплатно отвечает на 3 вопроса в день.',
+    save: 'Сохранить в досье и продолжить', reply: 'Создать кабинет и ответить', down: 'ИИ сейчас недоступен', book: 'Записаться к юристу', cabinet: 'В кабинете ИИ бесплатно отвечает на 3 вопроса в день.',
     people: 'Юристы на платформе', exp: 'Стаж {n}', from: 'от {n} сум за час', range: 'Сейчас от {a} до {b} сум за час.', same: 'Сейчас {a} сум за час.', full: 'Статья целиком на lex.uz', analyse: 'Получить разбор от ИИ',
     pathTitle: 'Одно дело — одна нить', pathNote: 'Нажмите на шаг, и откроется экран кабинета.',
     steps: [
@@ -45,7 +45,7 @@ const TEXT = {
     label: 'Нима бўлганини ёзинг', find: 'Қонун моддаларини топиш', ask: 'Савол бериш', short: 'Бироз батафсилроқ, камида бир неча сўз ёзинг', eg: 'Масалан',
     examples: [['Маош тўланмаяпти', 'Икки ойдан бери маош тўланмаяпти', 'Не платят зарплату второй месяц'], ['Буйруқсиз бўшатишди', 'Буйруқсиз ишдан бўшатишди', 'Уволили без приказа']],
     found: 'Қонундан топилди · кирмасдан', yours: 'Сизнинг саволингиз', none: 'Аниқ модда топилмади — AI вазиятни батафсилроқ таҳлил қилади',
-    save: 'Досьега сақлаш ва давом этиш', down: 'AI ҳозир ишламаяпти', book: 'Юристга ёзилиш', cabinet: 'Кабинетда AI кунига 3 та саволга бепул жавоб беради.',
+    save: 'Досьега сақлаш ва давом этиш', reply: 'Кабинет очиб, жавоб бериш', down: 'AI ҳозир ишламаяпти', book: 'Юристга ёзилиш', cabinet: 'Кабинетда AI кунига 3 та саволга бепул жавоб беради.',
     people: 'Платформадаги юристлар', exp: 'Тажриба: {n}', from: 'соатига {n} сўмдан', range: 'Ҳозир соатига {a} сўмдан {b} сўмгача.', same: 'Ҳозир соатига {a} сўм.', full: 'Модда тўлиқ lex.uz сайтида', analyse: 'AI таҳлилини олиш',
     pathTitle: 'Битта иш — битта ип', pathNote: 'Қадамни босинг, кабинет экрани очилади.',
     steps: [
@@ -83,7 +83,7 @@ const TEXT = {
     label: 'Describe what happened', find: 'Find the articles', ask: 'Ask a question', short: 'Please write a little more, at least a few words', eg: 'For example',
     examples: [['Salary not paid', 'My salary has not been paid for two months', 'Не платят зарплату второй месяц'], ['Fired without an order', 'I was dismissed without an order', 'Уволили без приказа']],
     found: 'Found in the law · no sign-in', yours: 'Your question', none: 'No exact article found — the AI will look at the situation in more detail',
-    save: 'Save to your case file and continue', down: 'The AI is not available right now', book: 'Book a lawyer', cabinet: 'In your account the AI answers 3 questions a day for free.',
+    save: 'Save to your case file and continue', reply: 'Create an account and reply', down: 'The AI is not available right now', book: 'Book a lawyer', cabinet: 'In your account the AI answers 3 questions a day for free.',
     people: 'Lawyers on the platform', exp: '{n} of practice', from: 'from {n} soum an hour', range: 'Currently {a} to {b} soum an hour.', same: 'Currently {a} soum an hour.', full: 'Full article on lex.uz', analyse: 'Get an AI analysis',
     pathTitle: 'One case, one thread', pathNote: 'Press a step to see that screen of the account.',
     steps: [

@@ -182,7 +182,7 @@ const HomePage = () => {
                 <button type="button" className="home-go" onClick={book}>{x.book} <Icon name="forward" /></button>
                 {guest.failed === 'GUEST_LIMIT' && <button type="button" className="home-text" onClick={() => goOn(guest.question)}>{x.register}</button>}
               </div>
-            ) : <Suspense fallback={null}><GuestAnswer stage={guest.stage} answer={guest.answer} onSave={keep} saveLabel={x.save} /></Suspense>}
+            ) : <Suspense fallback={null}><GuestAnswer stage={guest.stage} answer={guest.answer} onSave={keep} saveLabel={x.save} replyLabel={x.reply} /></Suspense>}
           </section>
         )}
 

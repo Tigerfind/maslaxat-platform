@@ -11,7 +11,8 @@ import { caseTitleFrom } from '../AI/aiFormat';
  * приглашение юриста важнее; черновик с главной открывает форму дела; иначе — чистый чат.
  */
 export default function StartPage() {
-  const [guest] = useState(pendingGuest);
+  const [invite] = useState(pendingInvite);
+  const [guest] = useState(() => (invite ? null : pendingGuest())); // с приглашением разбор подождёт следующего захода
   const [to, setTo] = useState(guest ? null : {});
   const asked = useRef(false);
 
@@ -34,7 +35,6 @@ export default function StartPage() {
   }, [guest]);
 
   if (!to) return <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--canvas)' }}><LoadingSpinner /></div>;
-  const invite = pendingInvite();
   if (invite) return <Navigate to={invite} state={{ fresh: true }} replace />;
   if (to.conversationId) return <Navigate to="/ai-chat" state={{ conversationId: to.conversationId }} replace />;
   return <Navigate to={sessionStorage.getItem('caseDraft') ? '/cases' : '/ai-chat'} state={{ fresh: true }} replace />;

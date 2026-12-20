@@ -7,6 +7,7 @@ export const forgetGuest = () => localStorage.removeItem(KEY);
 export const pendingGuest = () => {
   try {
     const entry = JSON.parse(localStorage.getItem(KEY));
+    if (entry && !(Date.now() - entry.at < DAY)) forgetGuest(); // чужой вопрос не лежит на общем компьютере дольше суток
     return entry?.claim && entry.question && Date.now() - entry.at < DAY ? entry : null;
   } catch { return null; }
 };
