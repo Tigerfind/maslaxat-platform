@@ -43,7 +43,7 @@ api.interceptors.request.use(
 );
 
 // Response interceptor for error handling
-const AUTH_ENDPOINT = /\/auth\/(login|register|forgot-password|reset-password|verify-email)/;
+const AUTH_ENDPOINT = /\/auth\/(login|register|forgot-password|reset-password|verify-email|google$|apple$|telegram$)/;
 const AUTH_PAGE = /\/(login|register|forgot-password|reset-password|verify-email)/;
 
 api.interceptors.response.use(

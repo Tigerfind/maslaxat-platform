@@ -25,7 +25,9 @@ const LinkedInCallbackPage = () => {
       return;
     }
     const endpoint = mode === 'link' ? '/auth/linkedin/link/complete' : '/auth/linkedin/complete';
-    api.post(endpoint, { ticket })
+    const binding = sessionStorage.getItem('linkedin-binding');
+    sessionStorage.removeItem('linkedin-binding');
+    api.post(endpoint, { ticket, binding })
       .then(({ data }) => {
         if (mode === 'link') {
           navigate('/settings?linkedin=connected', { replace: true });

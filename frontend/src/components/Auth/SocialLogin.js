@@ -3,6 +3,7 @@ import { CircularProgress } from '@mui/material';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
 import { isNative } from '../../utils/native';
+import { initData, isTelegram } from '../../utils/telegram';
 import LegalNote from './LegalNote';
 import { LEGAL_VERSION } from '../../constants/legal';
 
@@ -56,10 +57,10 @@ const PROVIDERS = {
   },
   telegram: {
     src: 'https://telegram.org/js/telegram-widget.js?22',
-    ready: () => Boolean(window.Telegram?.Login?.auth),
-    open: ({ botId }) => new Promise((resolve) => {
+    ready: () => isTelegram() || Boolean(window.Telegram?.Login?.auth), // внутри Telegram окно не нужно: кто это, уже известно
+    open: ({ botId }) => (isTelegram() ? Promise.resolve(['/auth/telegram', { initData: initData() }]) : new Promise((resolve) => {
       window.Telegram.Login.auth({ bot_id: botId, request_access: 'write' }, (user) => resolve(user ? ['/auth/telegram', user] : CANCELLED));
-    }),
+    })),
   },
   apple: {
     src: 'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js',
@@ -78,7 +79,15 @@ const PROVIDERS = {
   },
 };
 
-const prepare = ({ src, prepare: extra }) => Promise.all([loadScript(src), extra?.()]);
+const prepare = ({ src, ready, prepare: extra }) => (ready() ? Promise.resolve() : Promise.all([loadScript(src), extra?.()]));
+
+/** Привязка Telegram в настройках: warm — заранее, чтобы по нажатию окно открылось сразу; вернёт обновлённого человека или null, если окно закрыли. */
+export const warmTelegram = () => prepare(PROVIDERS.telegram).catch(() => {});
+export const linkTelegram = async (config) => {
+  await prepare(PROVIDERS.telegram);
+  const answer = await PROVIDERS.telegram.open(config);
+  return answer ? (await api.post('/auth/telegram/link', answer[1])).data.user : null;
+};
 
 const MARKS = {
   google: <><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.500-.2-2.200H12v4.200h5.900a5.100 5.100 0 0 1-2.200 3.300v2.800h3.600c2.100-1.900 3.300-4.800 3.300-8.100Z" /><path fill="#34A853" d="M12 23c3 0 5.500-1 7.300-2.700l-3.600-2.800c-1 .7-2.200 1.100-3.700 1.100-2.900 0-5.300-1.900-6.200-4.500H2.100v2.800A11 11 0 0 0 12 23Z" /><path fill="#FBBC05" d="M5.800 14.100a6.600 6.600 0 0 1 0-4.200V7.100H2.100a11 11 0 0 0 0 9.800l3.700-2.800Z" /><path fill="#EA4335" d="M12 5.400c1.600 0 3.100.6 4.200 1.600l3.200-3.200A11 11 0 0 0 2.100 7.100l3.700 2.800C6.700 7.300 9.100 5.400 12 5.400Z" /></>,
@@ -100,8 +109,8 @@ export const useSocialConfig = () => {
   return config;
 };
 
-/** Кнопки для роли. Внутри приложения окна Google и Apple не открываются, поэтому там их нет. */
-export const socialButtons = (config, role) => [...(isNative() ? [] : ['google', 'telegram', 'apple']), ...(role === 'lawyer' ? ['linkedin'] : [])]
+/** Кнопки для роли. Внутри приложения и внутри Telegram окна Google и Apple не открываются, поэтому там их нет. */
+export const socialButtons = (config, role) => (isTelegram() ? ['telegram'] : [...(isNative() ? [] : ['google', 'telegram', 'apple']), ...(role === 'lawyer' ? ['linkedin'] : [])])
   .filter((name) => config?.[name]?.enabled && (name !== 'telegram' || config.telegram.botId));
 
 /** onError получает готовый текст, '' — убрать прошлую ошибку. bare: без строки о согласии, её показывает сама страница. */
@@ -124,6 +133,7 @@ const SocialLogin = ({ config, onSuccess, onError, role = 'client', bare = false
       if (name === 'linkedin') {
         sending.current = true;
         const { data } = await api.post('/auth/linkedin/start', LEGAL);
+        sessionStorage.setItem('linkedin-binding', data.binding); // предъявим, когда вернёмся
         window.location.assign(data.authorizationUrl);
         return;
       }
@@ -153,6 +163,7 @@ const SocialLogin = ({ config, onSuccess, onError, role = 'client', bare = false
           {t(`login.social.${name}`)}
         </button>
       ))}
+      {isTelegram() && <p className="login-hint">{t('login.social.telegramHave')}</p>}
       {!bare && <LegalNote line="login.social.acceptLine" />}
     </div>
   );

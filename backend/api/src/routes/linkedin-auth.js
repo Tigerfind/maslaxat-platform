@@ -16,16 +16,13 @@ const limiter = rateLimit({
   legacyHeaders: false,
 });
 
-const parseCookies = (header = '') => Object.fromEntries(header.split(';').map((part) => {
-  const index = part.indexOf('=');
-  return index < 0 ? ['', ''] : [part.slice(0, index).trim(), decodeURIComponent(part.slice(index + 1))];
-}).filter(([key]) => key));
-
 const safeEqual = (left, right) => {
   const a = Buffer.from(String(left || ''));
   const b = Buffer.from(String(right || ''));
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
+
+const sameTab = (ticket, req) => safeEqual(ticket.bindingHash, store.hash(req.body?.binding));
 
 const issueFor = (user) => {
   if (user.twoFactorEnabled) {
@@ -58,14 +55,8 @@ async function begin(req, res, mode, userId = null) {
       mode,
       userId,
     }, 600);
-    res.cookie('linkedin_oauth_bind', binding, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 10 * 60 * 1000,
-      path: '/api/auth/linkedin',
-    });
-    return res.json({ authorizationUrl: auth.url });
+    // Метку хранит вкладка, начавшая вход, и предъявляет в конце. Cookie не годится: сайт и сервер на разных доменах
+    return res.json({ authorizationUrl: auth.url, binding });
   } catch (error) {
     return res.status(503).json({ error: 'Не удалось начать LinkedIn авторизацию' });
   }
@@ -89,12 +80,10 @@ router.get('/callback', limiter, async (req, res) => {
   if (req.query.error) return res.redirect(`${frontend}/oauth/linkedin#error=cancelled`);
   try {
     const transaction = await store.consume('linkedin-state', req.query.state);
-    const binding = parseCookies(req.headers.cookie).linkedin_oauth_bind;
-    if (!transaction || !safeEqual(transaction.bindingHash, store.hash(binding))) throw new Error('Invalid OAuth state');
+    if (!transaction) throw new Error('Invalid OAuth state');
     const identity = await linkedin.exchangeCallback({ code: req.query.code, state: req.query.state }, transaction);
     const ticket = crypto.randomBytes(32).toString('base64url');
-    await store.put('linkedin-ticket', ticket, { identity, mode: transaction.mode, userId: transaction.userId }, 120);
-    res.clearCookie('linkedin_oauth_bind', { path: '/api/auth/linkedin' });
+    await store.put('linkedin-ticket', ticket, { identity, mode: transaction.mode, userId: transaction.userId, bindingHash: transaction.bindingHash }, 120);
     return res.redirect(`${frontend}/oauth/linkedin#ticket=${encodeURIComponent(ticket)}&mode=${transaction.mode}`);
   } catch (error) {
     return res.redirect(`${frontend}/oauth/linkedin#error=failed`);
@@ -105,7 +94,7 @@ router.post('/complete', limiter, async (req, res, next) => {
   let identity;
   try {
     const ticket = await store.consume('linkedin-ticket', req.body?.ticket);
-    if (!ticket || ticket.mode !== 'register') return res.status(400).json({ error: 'LinkedIn-сессия истекла' });
+    if (!ticket || ticket.mode !== 'register' || !sameTab(ticket, req)) return res.status(400).json({ error: 'LinkedIn-сессия истекла' });
     identity = ticket.identity;
     let result;
     await sequelize.transaction(async (transaction) => {
@@ -169,7 +158,7 @@ router.post('/complete', limiter, async (req, res, next) => {
 router.post('/link/complete', limiter, authenticate, authorize('lawyer'), async (req, res, next) => {
   try {
     const ticket = await store.consume('linkedin-ticket', req.body?.ticket);
-    if (!ticket || ticket.mode !== 'link' || ticket.userId !== req.userId) return res.status(400).json({ error: 'LinkedIn-сессия истекла' });
+    if (!ticket || ticket.mode !== 'link' || ticket.userId !== req.userId || !sameTab(ticket, req)) return res.status(400).json({ error: 'LinkedIn-сессия истекла' });
     await LawyerOAuthAccount.create({
       userId: req.userId,
       provider: 'linkedin',

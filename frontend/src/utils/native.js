@@ -24,6 +24,13 @@ export const shareFile = async (href, name) => {
   await Share.share({ title: name, url: uri });
 };
 
+/** Закрыть то, что открыто поверх экрана: меню, лист, окно. false — закрывать нечего. */
+export const closeTop = () => {
+  const over = [...document.querySelectorAll('.MuiModal-root:not(.MuiModal-hidden), [role="dialog"]:not([aria-hidden="true"])')].pop();
+  if (over) (over.contains(document.activeElement) ? document.activeElement : over).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  return Boolean(over);
+};
+
 /** Один раз при запуске: строка состояния под цвет экрана, скачивание файлов, ссылки emaslaxat://. */
 export const startNative = () => {
   const root = document.getElementById('root');
@@ -56,9 +63,8 @@ export const startNative = () => {
   }
   // «Назад» на Android сначала закрывает то, что открыто поверх: меню, лист, окно. С первого экрана сворачивает приложение
   plugins().App?.addListener('backButton', ({ canGoBack }) => {
-    const over = [...document.querySelectorAll('.MuiModal-root:not(.MuiModal-hidden), [role="dialog"]:not([aria-hidden="true"])')].pop();
-    if (over) (over.contains(document.activeElement) ? document.activeElement : over).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    else if (canGoBack) window.history.back();
+    if (closeTop()) return;
+    if (canGoBack) window.history.back();
     else plugins().App.minimizeApp().catch(() => {});
   });
   plugins().App?.addListener('appUrlOpen', ({ url }) => {

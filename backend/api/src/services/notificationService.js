@@ -2,6 +2,7 @@ const { Notification, User } = require('../models');
 const logger = require('../config/logger');
 const { emitToUser } = require('../socket/io');
 const pushService = require('./pushService');
+const telegramBot = require('./telegramBot');
 
 const TYPES = {
   BOOKING_NEW: 'booking_new',
@@ -29,11 +30,12 @@ async function createNotification(userId, type, title, message, metadata = {}, o
     // Web-push на устройства (работает и когда вкладка закрыта). Fire-and-forget,
     // no-op если VAPID не настроен. Ошибки не должны ломать создание уведомления.
     // Выключатель «Push-уведомления» из настроек. Звонок идёт мимо этого места (signaling.js) и звонит всегда.
-    if (options.push !== false) {
-      User.findByPk(userId, { attributes: ['settings'] })
-        .then((user) => (user?.settings?.pushNotifications === false ? null : pushService.sendToUser(userId, { title, body: message, type, metadata })))
-        .catch((err) => logger.error('[NotificationService] push failed:', err.message));
-    }
+    User.findByPk(userId, { attributes: ['settings', 'telegramId'] })
+      .then((user) => Promise.all([
+        options.push !== false && user?.settings?.pushNotifications !== false && pushService.sendToUser(userId, { title, body: message, type, metadata }),
+        user?.telegramId && user.settings?.telegramNotifications !== false && telegramBot.notify(user.telegramId, notification),
+      ]))
+      .catch((err) => logger.error('[NotificationService] push failed:', err.message));
     return notification;
   } catch (err) {
     logger.error('[NotificationService] Error creating notification:', err.message);

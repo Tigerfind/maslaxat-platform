@@ -101,29 +101,41 @@ async function verifyAppleToken(idToken, nonce) {
   }
 }
 
+const hmac = (key, text) => crypto.createHmac('sha256', key).update(text).digest();
+// Подпись Telegram: поля по алфавиту «имя=значение». Ключ у окна входа и у мини-приложения разный. Данные старше суток не принимаем
+function telegramSigned(entries, hash, key) {
+  const given = Buffer.from(String(hash || ''), 'hex');
+  const real = hmac(key, entries.map(([k, v]) => `${k}=${v}`).sort().join('\n'));
+  const at = Number(Object.fromEntries(entries).auth_date);
+  return given.length === real.length && crypto.timingSafeEqual(given, real) && at > 0 && Date.now() / 1000 - at <= 86400;
+}
+const telegramPerson = (u) => ({
+  telegramId: String(u.id), name: [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || 'Пользователь Telegram',
+  username: u.username || null, avatar: u.photo_url || null,
+});
+
+// Проверяет initData мини-приложения: строка, которую Telegram передаёт открытой странице
+function verifyTelegramApp(initData) {
+  if (!TELEGRAM_BOT_TOKEN || typeof initData !== 'string' || initData.length > 8192) return null;
+  const entries = [...new URLSearchParams(initData)];
+  const hash = entries.find(([k]) => k === 'hash')?.[1];
+  if (!telegramSigned(entries.filter(([k]) => k !== 'hash'), hash, hmac('WebAppData', TELEGRAM_BOT_TOKEN))) return null;
+  try {
+    const user = JSON.parse(Object.fromEntries(entries).user);
+    return user?.id ? telegramPerson(user) : null;
+  } catch { return null; }
+}
+
 // Проверяет подпись Telegram Login Widget (HMAC-SHA256, ключ = SHA256(bot_token)).
 // data — объект полей от виджета (id, first_name, username, auth_date, hash, ...).
 function verifyTelegramAuth(data) {
   if (!TELEGRAM_BOT_TOKEN || !data || !data.hash) return null;
   const { hash, ...fields } = data;
-  const checkString = Object.keys(fields)
-    .sort()
-    .map((k) => `${k}=${fields[k]}`)
-    .join('\n');
-  const secretKey = crypto.createHash('sha256').update(TELEGRAM_BOT_TOKEN).digest();
-  const hmac = crypto.createHmac('sha256', secretKey).update(checkString).digest('hex');
-  // Constant-time сравнение (одинаковой длины) вместо !==
-  const a = Buffer.from(hmac, 'hex');
-  const b = Buffer.from(String(hash), 'hex');
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  // Защита от повторного использования старых данных (24 часа)
-  const authDate = parseInt(fields.auth_date, 10);
-  if (!authDate || Date.now() / 1000 - authDate > 86400) return null;
-  const name = [fields.first_name, fields.last_name].filter(Boolean).join(' ') || fields.username || 'Пользователь Telegram';
-  return { telegramId: String(fields.id), name, username: fields.username || null, avatar: fields.photo_url || null };
+  if (!fields.id || !telegramSigned(Object.entries(fields), hash, crypto.createHash('sha256').update(TELEGRAM_BOT_TOKEN).digest())) return null;
+  return telegramPerson(fields);
 }
 
 module.exports = {
   config, googleEnabled, telegramEnabled, appleEnabled,
-  verifyGoogleToken, verifyGoogleAccessToken, verifyAppleToken, verifyTelegramAuth,
+  verifyGoogleToken, verifyGoogleAccessToken, verifyAppleToken, verifyTelegramAuth, verifyTelegramApp,
 };

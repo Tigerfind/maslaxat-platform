@@ -28,29 +28,28 @@ beforeEach(async () => {
 async function completeFlow(agent = request(app), startPath = '/api/auth/linkedin/start', startBody = { acceptedTerms: true, legalVersion: '2026-08-13' }) {
   const start = await agent.post(startPath).send(startBody);
   expect(start.status).toBe(200);
-  const cookie = start.headers['set-cookie'][0].split(';')[0];
-  const callback = await agent.get('/api/auth/linkedin/callback?code=code&state=linkedin-state-test').set('Cookie', cookie);
+  const callback = await agent.get('/api/auth/linkedin/callback?code=code&state=linkedin-state-test');
   expect(callback.status).toBe(302);
   const hash = callback.headers.location.split('#')[1];
-  return Object.fromEntries(new URLSearchParams(hash));
+  return { ...Object.fromEntries(new URLSearchParams(hash)), binding: start.body.binding };
 }
 
 test('создаёт lawyer account и draft profile через one-use completion ticket', async () => {
-  const { ticket } = await completeFlow();
-  const complete = await request(app).post('/api/auth/linkedin/complete').send({ ticket });
+  const { ticket, binding } = await completeFlow();
+  const complete = await request(app).post('/api/auth/linkedin/complete').send({ ticket, binding });
   expect(complete.status).toBe(201);
   expect(complete.body.role).toBe('lawyer');
   expect(complete.body.token).toBeTruthy();
   const user = await models.User.findOne({ where: { email: 'linkedin-lawyer@test.uz' }, include: [{ model: models.LawyerProfile, as: 'profile' }] });
   expect(user.profile.verificationStatus).toBe('draft');
   expect(await models.LawyerOAuthAccount.count({ where: { userId: user.id, provider: 'linkedin' } })).toBe(1);
-  expect((await request(app).post('/api/auth/linkedin/complete').send({ ticket })).status).toBe(400);
+  expect((await request(app).post('/api/auth/linkedin/complete').send({ ticket, binding })).status).toBe(400);
 });
 
 test('matching email не создаёт дубль и требует явную привязку', async () => {
   await makeLawyer('linkedin-lawyer@test.uz');
-  const { ticket } = await completeFlow();
-  const complete = await request(app).post('/api/auth/linkedin/complete').send({ ticket });
+  const { ticket, binding } = await completeFlow();
+  const complete = await request(app).post('/api/auth/linkedin/complete').send({ ticket, binding });
   expect(complete.status).toBe(409);
   expect(complete.body.code).toBe('ACCOUNT_LINK_REQUIRED');
   expect(await models.User.count({ where: { email: 'linkedin-lawyer@test.uz' } })).toBe(1);
@@ -64,10 +63,9 @@ test('authenticated lawyer может привязать LinkedIn', async () => 
   });
   const agent = request(app);
   const start = await agent.post('/api/auth/linkedin/link/start').set('Authorization', `Bearer ${tokenFor(user)}`).send({});
-  const cookie = start.headers['set-cookie'][0].split(';')[0];
-  const callback = await agent.get('/api/auth/linkedin/callback?code=code&state=linkedin-state-test').set('Cookie', cookie);
+  const callback = await agent.get('/api/auth/linkedin/callback?code=code&state=linkedin-state-test');
   const params = Object.fromEntries(new URLSearchParams(callback.headers.location.split('#')[1]));
-  const complete = await agent.post('/api/auth/linkedin/link/complete').set('Authorization', `Bearer ${tokenFor(user)}`).send({ ticket: params.ticket });
+  const complete = await agent.post('/api/auth/linkedin/link/complete').set('Authorization', `Bearer ${tokenFor(user)}`).send({ ticket: params.ticket, binding: start.body.binding });
   expect(complete.status).toBe(200);
   expect(await models.LawyerOAuthAccount.count({ where: { userId: user.id } })).toBe(1);
 });
@@ -84,4 +82,12 @@ test('отмена OAuth возвращает безопасный redirect бе
   expect(response.status).toBe(302);
   expect(response.headers.location).toMatch(/\/oauth\/linkedin#error=cancelled$/);
   expect(response.headers.location).not.toContain('access_denied');
+});
+
+test('чужая вкладка с тем же ticket войти не может', async () => {
+  for (const binding of [undefined, 'чужая']) {
+    const { ticket } = await completeFlow();
+    expect((await request(app).post('/api/auth/linkedin/complete').send({ ticket, binding })).status).toBe(400);
+  }
+  expect(await models.User.count({ where: { email: 'linkedin-lawyer@test.uz' } })).toBe(0);
 });

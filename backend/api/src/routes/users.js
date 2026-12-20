@@ -230,7 +230,7 @@ router.put('/settings', authenticate, async (req, res, next) => {
     // Мержим только известные ключи настроек (whitelist) — чтобы в JSONB не
     // попадал произвольный мусор из тела запроса.
     const ALLOWED = [
-      'emailNotifications', 'pushNotifications', 'profileVisibility',
+      'emailNotifications', 'pushNotifications', 'telegramNotifications', 'profileVisibility',
       'dataSharing', 'showEmail', 'showPhone', 'fontSize', 'compactMode', 'language', 'theme', 'aiRetentionDays',
     ];
     const incoming = req.body.settings || req.body || {};

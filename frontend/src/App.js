@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useRef } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { returnPath } from './utils/returnPath';
 import { Provider, useDispatch, useSelector } from 'react-redux';
 import { ThemeProvider } from '@mui/material/styles';
@@ -28,6 +28,7 @@ import { forgetPerson } from './utils/forgetPerson';
 import { pendingInvite } from './utils/pendingInvite';
 import { axelionTheme } from './theme/axelionTheme';
 import { isNative, setAppIcon } from './utils/native';
+import { isTelegram, showBack } from './utils/telegram';
 
 // Pages
 const LoginPage = lazy(() => import('./pages/Auth/LoginPage'));
@@ -76,6 +77,7 @@ const InvoicePage = lazy(() => import('./pages/Payments/InvoicePage'));
 const PortfolioPage = lazy(() => import('./pages/Client/PortfolioPage'));
 const PaymentsPageGlass = lazy(() => import('./pages/Payments/PaymentsPageGlass'));
 const VerifyEmailPage = lazy(() => import('./pages/Auth/VerifyEmailPage'));
+const TelegramPage = lazy(() => import('./pages/Auth/TelegramPage'));
 const HomePage = lazy(() => import('./pages/Home/HomePage'));
 const LegalPage = lazy(() => import('./pages/Legal/LegalPage'));
 const MyLawyersPage = lazy(() => import('./pages/Client/MyLawyersPage'));
@@ -98,6 +100,13 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// Стрелка «назад» в шапке Telegram
+const TelegramBack = () => {
+  const location = useLocation();
+  useEffect(() => { showBack(window.history.state?.idx > 0); }, [location]);
+  return null;
+};
 
 // App content component
 const AppContent = () => {
@@ -130,6 +139,7 @@ const AppContent = () => {
     <Router>
       <a className="skip-link" href="#main-content">{t('pwa.skipToContent')}</a>
       <PWAUpdatePrompt />
+      {isTelegram() && <TelegramBack />}
       <PWAInstallPrompt hasBottomNav={isAuthenticated} />
       <ConnectivityStatus hasBottomNav={isAuthenticated} />
       {isAuthenticated && <GlobalCallListener />}
@@ -148,6 +158,7 @@ const AppContent = () => {
         <Route path="/login" element={!isAuthenticated ? <LoginPage /> : <Navigate to={returnPath() || '/start'} />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/welcome" element={isAuthenticated ? <Navigate to="/start" /> : <WelcomePage />} />
+        <Route path="/tg" element={<TelegramPage />} />
         <Route path="/oauth/linkedin" element={<LinkedInCallbackPage />} />
         <Route path="/forgot-password" element={!isAuthenticated ? <ForgotPasswordPage /> : <Navigate to="/start" />} />
         <Route path="/reset-password" element={!isAuthenticated ? <ResetPasswordPage /> : <Navigate to="/start" />} />

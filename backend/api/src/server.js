@@ -52,7 +52,7 @@ app.use('/api/', rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
   max: parseInt(process.env.RATE_LIMIT_MAX) || 1000,
   message: { error: 'Слишком много запросов, попробуйте позже' },
-  skip: (req) => isDev || req.path === '/payments/webhook' || req.path === '/zoom/webhook',
+  skip: (req) => isDev || req.path === '/payments/webhook' || req.path === '/zoom/webhook' || req.path === '/telegram/webhook',
 }));
 
 // Строгий лимит на аутентификацию — защита от подбора пароля (действует и в проде, и в dev)
@@ -129,6 +129,7 @@ app.get('/api/health/ready', async (req, res) => {
 // API Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/system', require('./routes/system'));
+app.use('/api/telegram', require('./routes/telegram'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/client/cases', require('./routes/case-analysis'));
 app.use('/api/client', require('./routes/client-cabinet'));
@@ -290,6 +291,7 @@ async function start() {
       require('./services/consultationTimingService').startTimingJob();
       require('./services/reservationExpiryService').startReservationExpiryJob();
       require('./services/deadlineReminderService').startDeadlineReminderJob();
+      require('./services/telegramBot').start().catch((e) => logger.error(`[Telegram] bot: ${e.message}`));
     });
   } catch (error) {
     logger.error('Failed to start server', { stack: error.stack });

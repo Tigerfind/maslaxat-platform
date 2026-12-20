@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const Joi = require('joi');
 const { Op, UniqueConstraintError } = require('sequelize');
+const { authenticate } = require('../middleware/auth');
 const rateLimit = require('express-rate-limit');
 const { sequelize, User, LawyerProfile, PhoneOtp } = require('../models');
 const { isEmailConfigured, sendPasswordResetEmail, sendVerificationEmail } = require('../services/emailService');
@@ -461,24 +462,41 @@ router.post('/apple', async (req, res, next) => {
   }
 });
 
-// POST /api/auth/telegram — вход по данным Telegram Login Widget
+// POST /api/auth/telegram — вход по данным окна Telegram или мини-приложения ({ initData })
 router.post('/telegram', async (req, res, next) => {
   try {
     if (!socialAuth.telegramEnabled()) return res.status(503).json({ error: 'Вход через Telegram недоступен' });
-    const { acceptedTerms, legalVersion, role, ...telegramPayload } = req.body; // подпись Telegram считается только по его полям
-    const data = socialAuth.verifyTelegramAuth(telegramPayload);
+    const { acceptedTerms, legalVersion, role, initData, ...telegramPayload } = req.body; // подпись Telegram считается только по его полям
+    const data = initData ? socialAuth.verifyTelegramApp(initData) : socialAuth.verifyTelegramAuth(telegramPayload);
     if (!data) return res.status(401).json({ error: 'Не удалось подтвердить аккаунт Telegram' });
 
     const user = await socialUser('telegramId', { ...data, email: `tg${data.telegramId}@telegram.local` }, { acceptedTerms, legalVersion, role });
-    if (!user) return res.status(400).json({ error: 'Примите условия использования', needLegal: true });
+    // Мини-приложение при открытии само спрашивает, знаем ли мы человека: «ещё нет» для него не ошибка
+    if (!user) return res.status(initData ? 200 : 400).json({ error: 'Примите условия использования', needLegal: true });
     return issueFor(user, res);
   } catch (err) {
     next(err);
   }
 });
 
+// POST /api/auth/telegram/link — привязать Telegram к своему аккаунту: вход одной кнопкой и уведомления от бота
+router.post('/telegram/link', authenticate, async (req, res, next) => {
+  try {
+    const { initData, ...payload } = req.body;
+    const data = initData ? socialAuth.verifyTelegramApp(initData) : socialAuth.verifyTelegramAuth(payload);
+    if (!data) return res.status(400).json({ error: 'Не удалось подтвердить аккаунт Telegram' });
+    const user = await User.findByPk(req.userId);
+    if (user.role === 'admin') return res.status(403).json({ error: 'К аккаунту администратора Telegram не привязывается' });
+    if (user.telegramId && user.telegramId !== data.telegramId) return res.status(409).json({ error: 'К вашему аккаунту уже привязан другой Telegram' });
+    if (await User.findOne({ where: { telegramId: data.telegramId, id: { [Op.ne]: user.id } } })) return res.status(409).json({ error: 'Этот Telegram уже привязан к другому аккаунту' });
+    await user.update({ telegramId: data.telegramId });
+    return res.json({ user: user.toJSON() });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/auth/me
-const { authenticate } = require('../middleware/auth');
 router.get('/me', authenticate, async (req, res, next) => {
   try {
     const user = await User.findByPk(req.userId, {

@@ -7,6 +7,7 @@ import './components/GlassKit/phone.css';
 import './i18n/uzDates';
 import App from './App';
 import { startNative } from './utils/native';
+import { startTelegram } from './utils/telegram';
 import { startHaptics } from './utils/haptics';
 import { startSheetPull } from './utils/sheetPull';
 
@@ -57,6 +58,7 @@ window.addEventListener('vite:preloadError', (event) => {
 });
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
+startTelegram();
 startNative();
 startHaptics();
 startSheetPull();

@@ -1,0 +1,24 @@
+const FIXED = {
+  verification_request: '/admin/lawyers', withdrawal: '/lawyer/analytics', support_reply: '/help', support_ticket: '/admin/support',
+  verification: '/lawyer/profile/edit', sheet_request: '/draft', client_report: '/documents', client_report_sent: '/lawyer/clients',
+  client_report_preview: '/lawyer/clients', client_cant: '/lawyer/consultations', sheet_filled: '/lawyer/templates',
+};
+
+/** Какой экран открывает уведомление: [путь, настройки перехода]. Пусто — открывать нечего. */
+export const notificationTarget = ({ type, metadata }, role) => {
+  const m = metadata || {};
+  if (FIXED[type]) return [FIXED[type]];
+  if (type === 'case_document' && m.consultationId) return [`/consultations/chat/${m.consultationId}`];
+  if (type === 'call_transcript') return [`/consultations/${m.consultationId}/transcript`];
+  if (type === 'case_analyzed') return [`/cases/${m.caseId}`];
+  if (type === 'invoice') return [`/invoices/${m.invoiceId}`];
+  if (type === 'client_plan_seen') return [`/lawyer/clients/${m.clientId}?month=${m.month}`];
+  if (type.startsWith('matter_')) {
+    // клиент просит вести дело: форма условий сразу с ним
+    if (role === 'lawyer') return ['/lawyer/matters', { state: { consultationId: m.consultationId } }];
+    return [m.caseId ? `/cases/${m.caseId}` : '/payments'];
+  }
+  if (type === 'case_deadline') return [m.clientCaseId ? `/cases/${m.clientCaseId}` : '/deadlines'];
+  if (m.consultationId) return [m.missedCall ? `/consultations/video/${m.consultationId}` : '/consultations'];
+  return [];
+};

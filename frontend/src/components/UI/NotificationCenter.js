@@ -14,6 +14,7 @@ import io from 'socket.io-client';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
 import matterService from '../../services/matterService';
+import { notificationTarget } from '../../utils/notificationTarget';
 import { useTranslation } from '../../i18n';
 import { serverText } from '../../utils/uzLatin';
 import { tellNews } from '../../utils/news';
@@ -128,39 +129,8 @@ const NotificationCenter = ({ sx = {} }) => {
   const openNotification = (notif) => {
     if (!notif.isRead) handleMarkRead(notif.id);
     handleClose();
-    const metadata = notif.metadata || {};
-    if (notif.type === 'verification_request') { navigate('/admin/lawyers'); return; }
-    if (notif.type === 'withdrawal') { navigate('/lawyer/analytics'); return; }
-    if (notif.type === 'support_reply') { navigate('/help'); return; }
-    if (notif.type === 'support_ticket') { navigate('/admin/support'); return; }
-    if (notif.type === 'verification') { navigate('/lawyer/profile/edit'); return; }
-    if (notif.type === 'case_document' && metadata.consultationId) {
-      navigate(`/consultations/chat/${metadata.consultationId}`);
-      return;
-    }
-    if (notif.type === 'call_transcript') { navigate(`/consultations/${metadata.consultationId}/transcript`); return; }
-    if (notif.type === 'case_analyzed') { navigate(`/cases/${metadata.caseId}`); return; }
-    if (notif.type === 'invoice') { navigate(`/invoices/${metadata.invoiceId}`); return; }
-    if (notif.type === 'sheet_request') { navigate('/draft'); return; }
-    if (notif.type === 'client_report') { navigate('/documents'); return; }
-    if (notif.type === 'client_report_sent' || notif.type === 'client_report_preview') { navigate('/lawyer/clients'); return; }
-    if (notif.type === 'client_cant') { navigate('/lawyer/consultations'); return; }
-    if (notif.type === 'client_plan_seen') { navigate(`/lawyer/clients/${metadata.clientId}?month=${metadata.month}`); return; }
-    if (notif.type === 'sheet_filled') { navigate('/lawyer/templates'); return; }
-    if (notif.type.startsWith('matter_')) {
-      const clientPath = metadata.caseId ? `/cases/${metadata.caseId}` : '/payments';
-      // клиент просит вести дело: форма условий сразу с ним
-      if (role === 'lawyer') navigate('/lawyer/matters', { state: { consultationId: metadata.consultationId } });
-      else navigate(clientPath);
-      return;
-    }
-    if (notif.type === 'case_deadline') {
-      navigate(metadata.clientCaseId ? `/cases/${metadata.clientCaseId}` : '/deadlines');
-      return;
-    }
-    if (metadata.consultationId) {
-      navigate(metadata.missedCall ? `/consultations/video/${metadata.consultationId}` : '/consultations');
-    }
+    const [path, options] = notificationTarget(notif, role);
+    if (path) navigate(path, options);
   };
 
   const handleMarkRead = async (id) => {

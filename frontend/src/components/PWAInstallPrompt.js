@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CloseOutlined, DownloadOutlined, IosShareOutlined } from './UI/iconSet';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from '../i18n';
+import { isTelegram } from '../utils/telegram';
 import {
   dismissInstallPrompt,
   getInstallEnvironment,
@@ -76,7 +77,7 @@ const PWAInstallPrompt = ({ hasBottomNav = false }) => {
     setMode(null);
   };
 
-  if (!mode || !online || BUSY.test(pathname)) return null;
+  if (!mode || isTelegram() || !online || BUSY.test(pathname)) return null;
   const ios = mode === 'ios';
   const installed = mode === 'installed';
   const unavailable = mode === 'unavailable';

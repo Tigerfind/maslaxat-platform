@@ -7,6 +7,8 @@ import { toast } from 'react-toastify';
 import { logout, updateProfile } from '../../store/slices/authSlice';
 import pushService from '../../services/pushService';
 import { isNative } from '../../utils/native';
+import { isTelegram } from '../../utils/telegram';
+import { linkTelegram, useSocialConfig, warmTelegram } from '../../components/Auth/SocialLogin';
 import TwoFactorSection from '../../components/Settings/TwoFactorSection';
 import ZoomConnectionSection from '../../components/Settings/ZoomConnectionSection';
 import { useTranslation } from '../../i18n';
@@ -119,6 +121,7 @@ const SettingsPageGlass = () => {
   const defaultSettings = {
     emailNotifications: true,
     pushNotifications: true,
+    telegramNotifications: true,
   };
 
   const loadSettings = () => {
@@ -172,6 +175,21 @@ const SettingsPageGlass = () => {
     } finally {
       setPhoneBusy(false);
     }
+  };
+
+  // ── Telegram: вход одной кнопкой и уведомления от бота ──
+  const telegram = useSocialConfig()?.telegram;
+  const canLink = Boolean(telegram?.enabled && telegram.botId && !isNative() && role !== 'admin' && !user?.telegramId);
+  const [linking, setLinking] = useState(false);
+  useEffect(() => { if (canLink) warmTelegram(); }, [canLink]);
+  const connectTelegram = async () => {
+    setLinking(true);
+    try {
+      const linked = await linkTelegram(telegram);
+      if (linked) { dispatch(updateProfile(linked)); toast.success(t('settings.telegramLinked')); }
+    } catch (error) {
+      toast.error(error.response?.data?.error || t('login.social.windowFailed'));
+    } finally { setLinking(false); }
   };
 
   // ── Web-push на это устройство (реальная подписка через Push API) ──
@@ -304,6 +322,15 @@ const SettingsPageGlass = () => {
             description={t('settings.pushNotifDesc')}
             control={<Toggle label={t('settings.pushNotif')} on={settings.pushNotifications} onClick={() => handleToggle('pushNotifications')} />}
           />
+          {telegram?.enabled && (user?.telegramId || canLink) && (
+            <Row
+              label={t('settings.telegramNotif')}
+              description={t(user?.telegramId ? 'settings.telegramNotifDesc' : 'settings.telegramLinkDesc')}
+              control={user?.telegramId
+                ? <Toggle label={t('settings.telegramNotif')} on={settings.telegramNotifications} onClick={() => handleToggle('telegramNotifications')} />
+                : <button type="button" onClick={connectTelegram} disabled={linking} style={{ minHeight: 44, padding: '8px 14px', border: '1px solid var(--accent)', borderRadius: 10, background: 'transparent', color: 'var(--text)', fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>{t('settings.telegramLink')}</button>}
+            />
+          )}
           {devicePush.supported && devicePush.enabledOnServer && (
             <Row
               label={t('settings.pushDevice')}
@@ -312,7 +339,7 @@ const SettingsPageGlass = () => {
               last
             />
           )}
-          {devicePush.checked && !devicePush.supported && !isNative() && (
+          {devicePush.checked && !devicePush.supported && !isNative() && !isTelegram() && (
             <Row
               label={t('settings.pushDevice')}
               description={installEnvironment.ios && !installEnvironment.installed ? t('settings.pushInstallRequired') : t('settings.pushUnsupported')}
@@ -321,7 +348,7 @@ const SettingsPageGlass = () => {
           )}
         </Section>
 
-        <Section
+        {!isTelegram() && <Section
           icon={<DownloadOutlined sx={{ fontSize: 20 }} />}
           title={t('pwa.installStatus')}
           subtitle={installEnvironment.installed ? t('pwa.installedStatus') : t('pwa.installMessage')}
@@ -336,7 +363,7 @@ const SettingsPageGlass = () => {
             ) : null}
             last
           />
-        </Section>
+        </Section>}
 
         {/* ── Двухфакторная аутентификация (юристы/админ) ── */}
         <TwoFactorSection />
