@@ -46,7 +46,7 @@ async function resetDb() {
 }
 
 // Тексты законов в открытый репозиторий не кладём (docs/LEGAL_KNOWLEDGE.md): на GitHub такие проверки пропускаются, на ноутбуке идут
-const lawTest = hasData('laws.jsonl.gz') ? test : test.skip;
+const lawTest = (...args) => (hasData('laws.jsonl.gz') ? test : test.skip)(...args); // test берём при вызове: файл читает и подготовка e2e, вне jest
 
 // JWT в формате, который ждёт middleware/auth (payload { id })
 function tokenFor(user) {
