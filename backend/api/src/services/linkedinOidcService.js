@@ -18,6 +18,7 @@ async function getClient() {
         client_secret: process.env.LINKEDIN_CLIENT_SECRET,
         redirect_uris: [process.env.LINKEDIN_REDIRECT_URI],
         response_types: ['code'],
+        token_endpoint_auth_method: 'client_secret_post', // LinkedIn не принимает секрет в заголовке (client_secret_basic)
       }));
   }
   return clientPromise;
