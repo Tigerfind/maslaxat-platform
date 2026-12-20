@@ -24,7 +24,7 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
       } else if (userRole === 'lawyer') {
         return <Navigate to="/lawyer/dashboard" replace />;
       } else {
-        return <Navigate to="/dashboard" replace />;
+        return <Navigate to="/start" replace />;
       }
     }
   }

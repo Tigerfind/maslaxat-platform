@@ -56,7 +56,7 @@ const VerifyEmailPage = () => {
     return () => window.clearInterval(timer);
   }, [cooldown]);
 
-  const goHome = () => navigate(isAuthenticated ? (role === 'lawyer' ? '/lawyer/dashboard' : '/dashboard') : '/login');
+  const goHome = () => navigate(isAuthenticated ? (role === 'lawyer' ? '/lawyer/dashboard' : '/start') : '/login');
 
   const handleSubmit = async (event) => {
     event.preventDefault();

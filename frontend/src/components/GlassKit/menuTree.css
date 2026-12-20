@@ -25,7 +25,7 @@
 @media (max-width: 1023px) { .mt-head, .mt-add, .mt-chat, .mt li button { min-height: 44px; } .mt li::before { top: 18px; } .mt ul::before { bottom: 21px; } }
 
 /* кнопка «Новый вопрос» и подвал меню */
-.menu-ask { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 14px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--accent-dark); cursor: pointer; text-align: left; }
+.menu-ask { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 14px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--accent-dark); cursor: pointer; text-align: left; }
 .menu-ask:hover { background: var(--nav-hover); }
 .menu-ask[aria-current] { color: var(--text); }
 .menu-home { display: flex; padding: 6px; margin-left: -6px; background: none; border: 0; border-radius: 12px; cursor: pointer; }

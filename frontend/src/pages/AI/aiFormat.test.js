@@ -1,5 +1,5 @@
 import { askPoints, langOf, radarWords, wantsFiles, stripMarkdown } from './aiFormat';
-import { caseTitleFrom, looksLikeDispute, sentencesOf, shapeAnswer, quoteFor } from './aiFormat';
+import { accent, caseTitleFrom, looksLikeDispute, sentencesOf, shapeAnswer, quoteFor } from './aiFormat';
 
 test('stripMarkdown сохраняет текст и удаляет разметку', () => {
   expect(stripMarkdown('## **Договор**: [источник](https://lex.uz)')).toBe('Договор: источник');
@@ -80,4 +80,13 @@ describe('оформление ответа ИИ', () => {
 test('уточнения достаются и из узбекского, и из английского ответа', () => {
   expect(askPoints('Maʼlumot yetarli emas. Aniqlashtiring: ishdan boʻshatilgan sana va qarz miqdori.')).toEqual(['Ishdan boʻshatilgan sana', 'Qarz miqdori']);
   expect(askPoints('Not enough details. Please clarify: the dismissal date and the amount owed.')).toEqual(['The dismissal date', 'The amount owed']);
+});
+
+test('сроки и суммы выделены жирным, законы курсивом, слова и годы не тронуты', () => {
+  expect(accent('Подайте жалобу за 10 дней, через два месяца долг — 600 тыс. сумов (ст. 171, 172 ТК РУз).'))
+    .toBe('Подайте жалобу за **10 дней**, через **два месяца** долг — **600 тыс. сумов** (ст. 171, 172 ТК РУз).');
+  expect(accent('До 21 декабря 2026 года по закону «О защите прав потребителей».')).toBe('До 21 декабря 2026 года по закону *«О защите прав потребителей»*.');
+  expect(accent('Пеня 0,5% за день, но не больше 5 000 000 сумов')).toBe('Пеня **0,5%** за день, но не больше **5 000 000 сумов**');
+  for (const same of ['**Три года** и ещё 5 дней', '> «в течение 10 дней»', '| Срок | 10 дней |', '## 10 дней', 'Наши двери', 'ст. 10 часть 2']) expect(accent(same)).toBe(same);
+  expect(accent('1 день, 2 дня, 3 дня, 4 дня').match(/\*\*/g)).toHaveLength(6);
 });

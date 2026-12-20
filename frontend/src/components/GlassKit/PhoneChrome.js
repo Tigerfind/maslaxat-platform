@@ -76,12 +76,12 @@ export const PhoneMenu = ({ id, open, onOpen, onClose, role, active, search: que
   const go = (key, state) => { onClose(); navigate(key, state ? { state } : undefined); };
   const items = menuFor(role, stage, active);
   const today = useMenu(role)?.requests || 0;
-  const row = (n) => <button key={n.key} type="button" className="aip-row" aria-current={n.key === active ? 'page' : undefined} onClick={() => go(n.key)}><span>{t(n.tKey)}</span>{n.key === '/lawyer/dashboard' && today > 0 && <i aria-label={t('menu.requests', { n: today })}>{today}</i>}</button>;
+  const row = (n) => <button key={n.key} type="button" className="aip-row" aria-current={n.key === active ? 'page' : undefined} onClick={() => go(n.key)}>{n.mark && <Icon name={n.mark} size={20} />}<span>{t(n.tKey)}</span>{n.key === '/lawyer/dashboard' && today > 0 && <i aria-label={t('menu.requests', { n: today })}>{today}</i>}</button>;
   return (<>
     {invite && <InviteClient invite={invite.id ? invite : null} onClose={() => setInvite(null)} />}
     <SlideMenu id={id} open={open} onOpen={onOpen} onClose={onClose} className="aip-menu">
       <div className="aip-menu-head">
-        <button type="button" className="menu-home" onClick={() => go(role === 'lawyer' ? '/lawyer/dashboard' : '/dashboard')} aria-label={t(role === 'lawyer' ? 'menu.today' : 'nav.overview')}><Logo height={28} tile={role === 'lawyer'} /></button>
+        <button type="button" className="menu-home" onClick={() => (role === 'lawyer' ? go('/lawyer/dashboard') : go('/ai-chat', { fresh: Date.now() }))} aria-label="eMaslaXat"><Logo height={28} tile={role === 'lawyer'} /></button>
         {children && <NotificationCenter />}
         <button type="button" className="aip-round aip-me" onClick={() => go(role === 'lawyer' ? '/lawyer/profile/edit' : '/profile')} aria-label={`${t('nav.profile')}: ${name}`}>{(name.charAt(0) || 'К').toUpperCase()}</button>
       </div>

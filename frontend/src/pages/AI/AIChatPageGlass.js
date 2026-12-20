@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import { SendOutlined, StopOutlined, AttachFileOutlined, MicNoneOutlined, DescriptionOutlined, CloseOutlined, GavelOutlined, DeleteOutline, Add, ArrowUpwardRounded, ArrowDownwardRounded } from '../../components/UI/iconSet';
 import clientService from '../../services/clientService';
 import GlassShell from '../../components/GlassKit/GlassShell';
+import NotificationCenter from '../../components/UI/NotificationCenter';
 import AILimitUpsell from '../../components/AILimitUpsell';
 import BookingModal from '../../components/BookingModal';
 import LawSources from '../../components/LawSources';
@@ -16,7 +17,7 @@ import { docSheet } from './docSheet';
 import DocPaper, { DocRow, leftIn } from './DocPaper';
 import Icon from '../../components/UI/Icon';
 import Splitter from '../../components/UI/Splitter';
-import { askPoints, langOf, radarWords, sentencesOf, wantsFiles, caseTitleFrom, looksLikeDispute, shapeAnswer, stripMarkdown } from './aiFormat';
+import { askPoints, langOf, radarWords, sentencesOf, wantsFiles, caseTitleFrom, looksLikeDispute, accent, shapeAnswer, stripMarkdown } from './aiFormat';
 import { specLabel } from '../../utils/specLabel';
 import { openStage } from '../../utils/clientStage';
 import PathLine from '../../components/Thread/PathLine';
@@ -424,6 +425,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const handleSendMessage = async (overrideText) => {
     const baseText = typeof overrideText === 'string' ? overrideText : inputMessage;
     if ((!baseText.trim() && attachedFiles.length === 0) || isLoading) return;
+    // беседа началась: обновление страницы вернёт к ней, а не к чистому чату
+    if (location.state?.fresh) window.history.replaceState({ ...window.history.state, usr: null }, '');
 
     const fileNames = attachedFiles.map((f) => f.name);
     const msgText = baseText.trim() + (fileNames.length > 0 ? `\n\n📎 ${t('ai.attached')}: ${fileNames.join(', ')}` : '');
@@ -711,7 +714,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     <div className="ai-chat" style={chatStyle}>
       {isPhone && (
         <PhoneTop title={messages.length > 0 ? stripMarkdown(conversations.find((c) => c.id === currentConversationId)?.title || t('ai.newChat')) : ''}
-          menuOpen={side === 'chats'} onMenu={() => setSide('chats')} onTitle={() => setSheet('chat')} onNew={startNewConversation} />
+          menuOpen={side === 'chats'} onMenu={() => setSide('chats')} onTitle={() => setSheet('chat')} onNew={startNewConversation}
+          right={isEmpty ? <span className="aip-right"><NotificationCenter /></span> : undefined /* чат и так новый: вместо «нового чата» — новости от юриста */} />
       )}
       {!isPhone && (
         <div className="ai-bar">
@@ -741,7 +745,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {isEmpty && !isPhone && (
           <div style={{ textAlign: 'center', marginBottom: 6, marginTop: 'auto' }}>
             <Logo markOnly height={40} style={{ margin: '0 auto 14px' }} />
-            <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>{t('ai.assistantTitle')}</div>
+            <h1 className="ai-hello">{firstName ? t('ai.helloName', { name: firstName }) : t('ai.hello')}</h1>
             <div style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.5 }}>
               {t('ai.welcomeSub')}
             </div>
@@ -845,7 +849,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     {(m.trace || m.blocks?.trace) && <Trace trace={m.trace || m.blocks.trace} />}
                     {(() => {
                       const shaped = shapeAnswer(m.text, sources);
-                      const props = { text: radarWords(shaped, t('ai.radar')), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => citeTo(n, index) };
+                      const props = { text: accent(radarWords(shaped, t('ai.radar'))), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => citeTo(n, index) };
                       return m.live
                         ? <LiveText {...props} follow={!isPhone} onDone={() => setMessages((list) => list.map((x) => (x === m ? { ...x, live: false } : x)))} />
                         : (() => {
@@ -859,7 +863,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                               <DocRow doc={blocks.document} text={m.text} left={leftIn(m.text, docKey(index))} open={tab === 'doc' && docAt === index} onOpen={() => openDoc(index)} />
                               {docSheet(m.text).notes && <div className="ai-sheet-notes"><MarkdownMessage text={docSheet(m.text).notes} cites={[]} /></div>}
                             </>}
-                            askLast={isPhone} md={{ cites: props.cites, onCite: props.onCite }} lang={langOf(m.text)} onOption={last && !isLoading ? (o) => handleSendMessage(o) : undefined} onBook={lawyerMode ? undefined : (spec) => (spec || m.category ? handleBookByTopic(spec || m.category) : navigate('/lawyers'))}
+                            md={{ cites: props.cites, onCite: props.onCite }} lang={langOf(m.text)} onOption={last && !isLoading ? (o) => handleSendMessage(o) : undefined} onBook={lawyerMode ? undefined : (spec) => (spec || m.category ? handleBookByTopic(spec || m.category) : navigate('/lawyers'))}
                             key={currentConversationId || 'new'} doneKey={currentConversationId ? `ai-steps:${currentConversationId}:${index}` : undefined}
                             onDraft={lawyerMode ? undefined : (kind) => navigate(`/draft?kind=${kind}`)}
                             onRemind={dossierOf() ? (d) => remind(dossierOf(), d) : undefined}
@@ -1217,6 +1221,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-pill,.ai-act{font:inherit;font-size:13px;min-height:36px;padding:0;background:none;border:0;border-bottom:1px solid transparent;color:var(--text2);cursor:pointer}
 .ai-pill{color:var(--accent-dark);font-weight:600}
 .ai-pill:hover,.ai-act:hover{color:var(--text);border-bottom-color:var(--border-strong)}
+.ai-hello{margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:32px;line-height:1.2;font-weight:400;color:var(--text)}
 .ai-examples{list-style:none;margin:20px auto 0;padding:0;max-width:460px;text-align:left;border-top:1px solid var(--border)}
 .ai-examples button{position:relative;display:block;width:100%;min-height:44px;padding:11px 8px 11px 26px;font:inherit;font-size:14px;line-height:1.4;text-align:left;color:var(--text);background:none;border:0;border-bottom:1px solid var(--border);cursor:pointer;transition:padding-left .2s,background-color .2s}
 .ai-examples button::before{content:"";position:absolute;left:6px;top:17px;width:8px;height:8px;box-sizing:border-box;border:1.5px solid var(--accent);transform:rotate(45deg);transition:background-color .2s}
@@ -1289,13 +1294,14 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 @keyframes aiIn{from{opacity:0;transform:translateY(5px)}}
 .ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*{animation:aiIn .4s ease both}
 .ai-sheet>:nth-child(2){animation-delay:.06s}.ai-sheet>:nth-child(3){animation-delay:.12s}.ai-sheet>:nth-child(n+4){animation-delay:.18s}
-.ai-sheet{font-size:14.5px;line-height:1.55}
-.ai-answer .ai-sheet p{margin:0}
-.ai-verdict{font-size:20px;line-height:1.3;font-weight:600;margin-bottom:12px}
+.ai-sheet{font-size:16px;line-height:1.65}
+.ai-answer .ai-sheet p:not(.md p){margin:0}
+.ai-verdict{font-size:20px;line-height:1.35;font-weight:600;margin-bottom:16px;text-wrap:pretty}
 .ai-verdict strong{font-weight:inherit}
-.ai-why{margin-bottom:16px}.ai-answer .ai-why p+p,.ai-answer .ai-why p+ul,.ai-answer .ai-why p+ol,.ai-answer .ai-why ul+p,.ai-answer .ai-why blockquote+p{margin-top:10px}
-.ai-cell{border-top:1px solid var(--border);padding:16px 0}
-.ai-cell h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--text2)}
+.ai-sheet .ai-verdict.long{font-size:1.06em;line-height:1.55;font-weight:500}.ai-verdict.long strong{font-weight:700}
+.ai-why{margin-bottom:22px}
+.ai-cell{border-top:1px solid var(--border);padding:20px 0}
+.ai-cell h3{margin:0 0 12px;font-size:16px;font-weight:600;color:var(--text)}
 .ai-cell small{display:block;margin-top:10px;font-size:12.5px;color:var(--text3)}
 .ai-fold{border-top:1px solid var(--border)}
 .ai-fold>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:600;color:var(--text)}
@@ -1316,7 +1322,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-risk p{position:relative;margin:6px 0 0;color:var(--text2)}
 .ai-risk p>i{margin-right:8px;font-style:normal;font-size:12.5px;font-weight:400;color:var(--text3)}
 .ai-risk p::before{content:"";position:absolute;left:-25.5px;top:.6em;width:5px;height:5px;border-radius:50%;background:color-mix(in srgb,var(--lv) 60%,var(--text3))}
-.ai-risk p.ai-act{color:var(--text);font-weight:600}
+.ai-risk p.ai-act{color:var(--text);font-size:inherit;line-height:inherit;font-weight:500}
+.ai-risk[data-level=low]:not(:has(p)) b{font-weight:400}
 .ai-risk p.ai-act::before{left:-26.5px;top:.5em;width:7px;height:7px;border-radius:0;background:var(--accent);transform:rotate(45deg)}
 @media(max-width:600px){.ai-risk p>i{display:block;margin:0}}
 .ai-deadline span{display:block;color:var(--text2)}
@@ -1340,7 +1347,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-alldone{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:14px;color:var(--text2);animation:aiIn .35s ease both}
 .ai-alldone span{flex:1 1 220px}
 .ai-num::before{content:"";position:absolute;inset:3px;background:var(--accent);transform:rotate(45deg);z-index:-1}
-.ai-steps dl{margin:6px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;font-size:13.5px}
+.ai-steps dl{margin:6px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:15px}
 .ai-steps dt{color:var(--text3)}.ai-steps dd{margin:0}
 .ai-deadline{display:flex;gap:14px}.ai-deadline+.ai-deadline{margin-top:12px}
 .ai-deadline>i{animation:stageLoop .7s cubic-bezier(.34,1.4,.64,1) .3s both;flex:none;width:26px;height:26px;margin-top:1px;border:1.5px solid var(--accent);border-radius:50%;display:grid;place-items:center}
@@ -1357,12 +1364,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 .ai-knot .logo-lawyer path{stroke-dasharray:100;animation:aiWeave 2.4s cubic-bezier(.6,0,.3,1) infinite}
 @keyframes aiWeave{0%{stroke-dashoffset:100}45%,60%{stroke-dashoffset:0}100%{stroke-dashoffset:-100}}
 .ai-caret{display:inline-block;width:7px;height:7px;margin-left:2px;background:var(--accent);transform:rotate(45deg);animation:pulse 1s infinite}
-.ai-answer blockquote{margin:10px 0;padding:2px 0 2px 14px;border-left:2px solid var(--accent);color:var(--text2);font-size:13.5px;line-height:1.55}
-.ai-answer blockquote p{margin:0}
 .ai-answer em{color:var(--text2)}
-.ai-answer ol{margin:8px 0;padding-left:22px}
-.ai-answer ol li{margin:4px 0;padding-left:2px}
-.ai-answer ol li::marker{color:var(--accent-dark);font-weight:600}
 textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.ai-pins{top:-14px;margin:-14px -10px 0;padding:6px 10px}.ai-thinking{max-width:100%}}
 @media(prefers-reduced-motion:reduce){.ai-clarify,.ai-trace-steps>li,.ai-trace-steps>li.now::before,.ai-files li,.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-alldone,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import MarkdownMessage from '../../components/MarkdownMessage';
+import { accent } from './aiFormat';
 import { useTranslation } from '../../i18n';
 import { uzLocale } from '../../utils/uzLatin';
 import { draftKind, onlyAsks, riskGroups } from './answerBlocks';
@@ -12,6 +13,7 @@ const SIGNS = {
   low: <><path d="M2 10h9" /><path d="M14.5 6.5 18 10l-3.5 3.5L11 10z" fill="currentColor" /></>,
 };
 const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+const words = (x) => cap(x.replace(/\*\*/g, '')); // здесь текст идёт без вёрстки, звёздочки были бы видны
 const FIELDS = ['where', 'docs', 'term', 'payment', 'basis'];
 const wide = () => Boolean(window.matchMedia?.('(min-width: 601px)').matches);
 // дату только показываем на языке ответа; если пришла не дата — оставляем как прислано
@@ -35,10 +37,10 @@ const useDone = (key) => {
   })];
 };
 
-export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, onBook, onDraft, onRemind, onStepDone, paper, askLast = false }) {
+export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, onBook, onDraft, onRemind, onStepDone, paper }) {
   const { t: tr } = useTranslation();
   const t = (key, params) => tr(key, params, lang);
-  const text = (value) => <MarkdownMessage {...md} text={String(value)} />;
+  const text = (value) => <MarkdownMessage {...md} text={accent(value)} />;
   const levels = t('ai.levels');
   const risks = riskGroups(b.risks);
   const fields = t('ai.fields');
@@ -46,7 +48,7 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
   const [reminded, setReminded] = useState([]);
   // в ленту уходит вопрос вместе с ответом: голое «сокращение штата» потом не прочесть
   const answer = (v) => onOption(`${b.clarify.question} — ${v}`);
-  // askLast: на телефоне вопрос ИИ стоит в конце — не вклинивается в текст, который уже читают, и ближе к пальцу
+  // вопрос ИИ стоит в конце: не вклинивается в текст, который уже читают, и ближе к полю ввода
   const ask = b.clarify && (
     <section className="ai-cell">
       <h3>{t('ai.clarifyTitle')}</h3>
@@ -65,10 +67,9 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
   );
   return (
     <div className="ai-sheet">
-      {!onlyAsks(b) && <div className="ai-verdict">{text(b.verdict)}</div>}
+      {!onlyAsks(b) && <div className={`ai-verdict${String(b.verdict).length > 130 ? ' long' : ''}`}>{text(b.verdict)}</div>}
       {/* paper — строка документа: сам текст открывается листом, в печать беседы он идёт целиком */}
       {paper}
-      {!askLast && ask}
       {b.why && <div className={paper ? 'ai-why print-only' : 'ai-why'}>{text(b.why)}</div>}
       {b.example && (
         <details className="ai-fold" open={wide()}>
@@ -89,10 +90,10 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
                 <svg className="ai-risk-sign" viewBox="0 0 20 20" {...(low ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>{SIGNS[level]}</svg>
                 <div>
                   {!low && <span className="ai-risk-lv">{label}</span>}
-                  <b>{cap(r.what)}</b>
-                  {r.text && <p>{cap(r.text)}</p>}
-                  {r.threat && <p><i>{t(low ? 'ai.gives' : 'ai.threat')}</i>{cap(r.threat)}</p>}
-                  {r.fix && <p className="ai-act"><i>{t(low ? 'ai.keep' : 'ai.fix')}</i>{cap(r.fix)}</p>}
+                  <b>{words(r.what)}</b>
+                  {r.text && <p>{words(r.text)}</p>}
+                  {r.threat && <p><i>{t(low ? 'ai.gives' : 'ai.threat')}</i>{words(r.threat)}</p>}
+                  {r.fix && <p className="ai-act"><i>{t(low ? 'ai.keep' : 'ai.fix')}</i>{words(r.fix)}</p>}
                 </div>
               </div>
             );
@@ -163,7 +164,7 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
           <button type="button" className="console-btn primary" onClick={() => onBook(b.lawyer.specialization)}>{t('ai.bookByTopic')}</button>
         </section>
       )}
-      {askLast && ask}
+      {ask}
     </div>
   );
 }

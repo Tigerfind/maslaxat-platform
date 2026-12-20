@@ -18,7 +18,7 @@ import { specLabel } from '../../utils/specLabel';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import { LEGAL_VERSION } from '../../constants/legal';
 
-const HOME = { client: '/dashboard', lawyer: '/lawyer/dashboard' };
+const HOME = { client: '/start', lawyer: '/lawyer/dashboard' };
 
 /** Регистрация одним листом: быстрый вход сверху, почта ниже. У юриста вторым шагом — области права. */
 const RegisterPage = () => {
@@ -41,7 +41,7 @@ const RegisterPage = () => {
   const registeredHere = useRef(false);
 
   useEffect(() => {
-    if (isAuthenticated && !registeredHere.current) navigate(HOME[authenticatedRole] || '/dashboard', { replace: true });
+    if (isAuthenticated && !registeredHere.current) navigate(HOME[authenticatedRole] || '/start', { replace: true });
   }, [isAuthenticated, authenticatedRole, navigate]);
 
   const pickRole = (next) => { setRole(next); setStep('account'); setError(''); meetLogo(); };
@@ -91,7 +91,7 @@ const RegisterPage = () => {
     if (data.twoFactorRequired) { navigate('/login', { replace: true, state: { twoFactor: { tempToken: data.tempToken, email: '' } } }); return; }
     registeredHere.current = true;
     dispatch(loginSuccess({ user: data.user, token: data.token, role: data.role }));
-    navigate(HOME[data.role] || '/dashboard', { replace: true });
+    navigate(HOME[data.role] || '/start', { replace: true });
   };
 
   return (

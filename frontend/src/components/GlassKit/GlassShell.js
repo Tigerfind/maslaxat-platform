@@ -25,21 +25,21 @@ import { PhoneDock, PhoneMenu, PhoneSheet, PhoneTop } from './PhoneChrome';
 
 /** Nav config per role. key = route, matched against location for active state. */
 export const NAV = {
-  // place: где пункт стоит — home — знак сверху, ask — кнопка «Новый вопрос», tree — папки (MenuTree), foot — внизу; без place — обычная строка
+  // place: где пункт стоит — ask — кнопка «Новый вопрос», tree — папки (MenuTree), foot — внизу; без place — строка сверху, под вопросом; mark — её значок
   // after: пункт появляется, когда он нужен — 'case' с первым делом (utils/clientStage)
   client: [
-    { key: '/dashboard', place: 'home', tKey: 'nav.overview' },
     { key: '/ai-chat', place: 'ask', tKey: 'menu.ask' },
+    { key: '/lawyers', tKey: 'nav.findLawyer', mark: 'people' },
+    { key: '/calc', tKey: 'nav.groupTools', mark: 'layers' },
+    { key: '/dashboard', tKey: 'nav.overview', mark: 'grid' },
     { key: '/cases', place: 'tree', after: 'case', tKey: 'nav.cases' },
-    { key: '/lawyers', place: 'foot', tKey: 'nav.findLawyer' },
-    { key: '/calc', place: 'foot', tKey: 'nav.groupTools' },
   ],
   lawyer: [
-    { key: '/lawyer/dashboard', tKey: 'menu.today' },
-    { key: '/lawyer/ai', tKey: 'nav.aiChat' },
-    { key: '/lawyer/consultations', tKey: 'menu.calendar' },
+    { key: '/lawyer/dashboard', tKey: 'menu.today', mark: 'grid' },
+    { key: '/lawyer/ai', tKey: 'nav.aiChat', mark: 'chat' },
+    { key: '/lawyer/consultations', tKey: 'menu.calendar', mark: 'calendar' },
     { key: '/lawyer/clients', place: 'tree', tKey: 'nav.clients' },
-    { key: '/lawyer/templates', place: 'foot', tKey: 'menu.tools' },
+    { key: '/lawyer/templates', tKey: 'menu.tools', mark: 'layers' },
     { key: '/lawyer/profile/edit', place: 'foot', tKey: 'menu.office' },
   ],
   admin: [
@@ -151,7 +151,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
   const openCmd = useCallback(() => setCmdOpen(true), []);
 
   const navItems = NAV[role] || NAV.client;
-  const plain = role !== 'admin'; // у клиента и юриста меню словами, без значков; у админа по-старому
+  const plain = role !== 'admin'; // у клиента и юриста свои тонкие значки только у верхних строк; у админа по-старому
   // Иконка вкладки по роли: у юриста тёмная, чтобы кабинеты различались и среди вкладок.
   useEffect(() => {
     const link = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
@@ -214,6 +214,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
       <button key={n.key} type="button" onClick={() => go(n.key)} className={isActive ? 'nav-active' : undefined} style={navBtnStyle(isActive)} aria-current={isActive ? 'page' : undefined}
         onMouseEnter={(e) => navHoverIn(e, isActive)} onMouseLeave={(e) => navHoverOut(e, isActive)}>
         {!plain && <span style={{ display: 'flex', width: 20, height: 20 }}>{n.icon}</span>}
+        {n.mark && <Icon name={n.mark} size={18} />}
         <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t(n.tKey)}</span>
         {n.key === '/lawyer/dashboard' && today > 0 && <span style={{ color: 'var(--accent-dark)', fontWeight: 600 }} aria-label={t('menu.requests', { n: today })}>{today}</span>}
       </button>
@@ -233,7 +234,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
       }}
     >
       <div style={{ height: 64, flexShrink: 0, padding: '0 24px', borderBottom: `1px solid ${sideBorder}`, display: 'flex', alignItems: 'center' }}>
-        {plain ? <button type="button" className="menu-home" onClick={() => go(navItems[0].key)} aria-label={t(role === 'lawyer' ? 'menu.today' : 'nav.overview')} aria-current={activeKey === navItems[0].key ? 'page' : undefined}><Logo height={30} tile={role === 'lawyer'} /></button> : <Logo height={30} />}
+        {plain ? <button type="button" className="menu-home" onClick={() => (role === 'lawyer' ? go('/lawyer/dashboard') : ask())} aria-label="eMaslaXat"><Logo height={30} tile={role === 'lawyer'} /></button> : <Logo height={30} />}
       </div>
       {side && wideNav && <Splitter name="side" edge="right" min={220} max={420} keep={720} label={t('nav.resize')} />}
       <nav aria-label={t('nav.mainNavigation')} className={side ? 'nav-tight' : undefined} style={{ flex: side ? '0 1 auto' : 1, minHeight: 0, padding: side ? '8px 12px' : '12px 12px 16px', display: 'flex', flexDirection: 'column', gap: side ? 0 : 4, overflowY: 'auto' }}>
@@ -243,7 +244,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
         {role === 'client' && !side && <div style={{ marginTop: 10 }}><RecentChats /></div>}
       </nav>
       {side && <div className="nav-side" onClick={(e) => { if (e.target.closest('[data-close-menu]')) setDrawerOpen(false); }}>{side}</div>}
-      {plain && <div className="mt-foot" style={{ borderTop: `1px solid ${sideBorder}` }}>{menuItems.filter((n) => n.place === 'foot').map(navRow)}</div>}
+      {role === 'lawyer' && <div className="mt-foot" style={{ borderTop: `1px solid ${sideBorder}` }}>{menuItems.filter((n) => n.place === 'foot').map(navRow)}</div>}
       <div className={plain ? 'nav-foot' : undefined} style={{ padding: '12px', borderTop: plain ? 0 : `1px solid ${sideBorder}`, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <button onClick={() => go('/settings')} aria-current={activeKey === '/settings' ? 'page' : undefined} style={navBtnStyle(activeKey === '/settings')}
           onMouseEnter={(e) => navHoverIn(e, activeKey === '/settings')} onMouseLeave={(e) => navHoverOut(e, activeKey === '/settings')}>

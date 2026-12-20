@@ -64,6 +64,7 @@ for (const [role, quick, target, title] of [['client', 'Сообщения', 'Д
   test(`mobile ${role} command line opens every cabinet destination`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, role);
+    if (role === 'client') await page.goto('/dashboard'); // в чате, где клиент оказывается после входа, строка своя
     const bar = page.getByTestId('mobile-bottom-nav');
     await expect(bar).toHaveCount(1);
     await expect(bar.getByRole('button', { name: quick, exact: true })).toBeVisible();

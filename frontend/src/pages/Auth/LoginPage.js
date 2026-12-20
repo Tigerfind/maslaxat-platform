@@ -78,14 +78,14 @@ const LoginPage = () => {
   };
   const handleBlur = (e) => setTouched((prev) => ({ ...prev, [e.target.name]: true }));
 
-  const dashboardMap = { client: '/dashboard', lawyer: '/lawyer/dashboard', admin: '/admin/dashboard' };
+  const dashboardMap = { client: '/start', lawyer: '/lawyer/dashboard', admin: '/admin/dashboard' };
 
   const finishLogin = (data, email) => {
     const { user, token, role } = data;
     if (rememberMe) localStorage.setItem('rememberedEmail', email);
     else localStorage.removeItem('rememberedEmail');
     dispatch(loginSuccess({ user, token, role }));
-    navigate(returnPath() || dashboardMap[role] || '/dashboard');
+    navigate(returnPath() || dashboardMap[role] || '/start');
   };
 
   const finishAlternativeLogin = (data) => {

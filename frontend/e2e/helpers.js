@@ -1,7 +1,7 @@
 const { expect } = require('@playwright/test');
 
 const ACCOUNTS = {
-  client: { email: 'client.e2e@maslaxat.uz', password: 'E2eClient123!', path: '/dashboard' },
+  client: { email: 'client.e2e@maslaxat.uz', password: 'E2eClient123!', path: '/ai-chat' },
   lawyer: { email: 'lawyer.e2e@maslaxat.uz', password: 'E2eLawyer123!', path: '/lawyer/dashboard' },
   admin: { email: 'admin.e2e@maslaxat.uz', password: 'E2eAdmin123!', path: '/admin/dashboard' },
   refundLawyer: { email: 'refund-lawyer.e2e@maslaxat.uz', password: 'E2eRefund123!' },

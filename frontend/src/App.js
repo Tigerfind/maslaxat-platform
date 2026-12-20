@@ -142,15 +142,15 @@ const AppContent = () => {
       )}>
         <Routes>
         <Route path="/" element={
-          isAuthenticated ? <Navigate to="/dashboard" /> : isNative() ? <Navigate to="/welcome" replace /> : <LandingPage />
+          isAuthenticated ? <Navigate to="/start" /> : isNative() ? <Navigate to="/welcome" replace /> : <LandingPage />
         } />
 
-        <Route path="/login" element={!isAuthenticated ? <LoginPage /> : <Navigate to={returnPath() || '/dashboard'} />} />
+        <Route path="/login" element={!isAuthenticated ? <LoginPage /> : <Navigate to={returnPath() || '/start'} />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/welcome" element={isAuthenticated ? <Navigate to="/dashboard" /> : <WelcomePage />} />
+        <Route path="/welcome" element={isAuthenticated ? <Navigate to="/start" /> : <WelcomePage />} />
         <Route path="/oauth/linkedin" element={<LinkedInCallbackPage />} />
-        <Route path="/forgot-password" element={!isAuthenticated ? <ForgotPasswordPage /> : <Navigate to="/dashboard" />} />
-        <Route path="/reset-password" element={!isAuthenticated ? <ResetPasswordPage /> : <Navigate to="/dashboard" />} />
+        <Route path="/forgot-password" element={!isAuthenticated ? <ForgotPasswordPage /> : <Navigate to="/start" />} />
+        <Route path="/reset-password" element={!isAuthenticated ? <ResetPasswordPage /> : <Navigate to="/start" />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/calculator" element={<CalcPage role="guest" />} />
         <Route path="/calculator/:court" element={<CalcPage role="guest" />} />
@@ -164,8 +164,9 @@ const AppContent = () => {
             <Layout />
           </ProtectedRoute>
         }>
-          {/* Черновик с главной: человек описал беду до входа и попадает сразу в форму дела */}
-          <Route path="dashboard" element={pendingInvite() ? <Navigate to={pendingInvite()} replace /> : sessionStorage.getItem('caseDraft') ? <Navigate to="/cases" replace /> : <DashboardPageGlass />} />
+          {/* Вход: клиента встречает чистый чат. Раньше него — приглашение юриста и черновик с главной: человек описал беду до входа и попадает сразу в форму дела */}
+          <Route path="start" element={<Navigate to={pendingInvite() || (sessionStorage.getItem('caseDraft') ? '/cases' : '/ai-chat')} state={{ fresh: true }} replace />} />
+          <Route path="dashboard" element={<DashboardPageGlass />} />
           <Route path="ai-chat" element={<AIChatPageGlass />} />
           <Route path="consultations" element={<ConsultationsPageGlass />} />
           <Route path="consultations/:consultationId" element={<ConsultationDetailsPage />} />
@@ -350,7 +351,7 @@ const AppContent = () => {
         } />
 
         <Route path="*" element={
-          isAuthenticated ? <Navigate to="/dashboard" /> : <Navigate to="/login" />
+          isAuthenticated ? <Navigate to="/start" /> : <Navigate to="/login" />
         } />
         </Routes>
       </Suspense>

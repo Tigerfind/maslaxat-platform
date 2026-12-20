@@ -305,3 +305,6 @@
   .MuiDialog-paper:not(.bk) .MuiButton-root { min-height: 48px; border-radius: 24px !important; }
   .MuiDialog-paper:not(.bk) .MuiButton-outlined { border: 0 !important; background: var(--aip-fill) !important; color: var(--text); }
 }
+
+/* беседу смахивают влево; удалить кнопкой можно в её меню сверху */
+.aip-chats .ai-conv-del:not(:focus-visible) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

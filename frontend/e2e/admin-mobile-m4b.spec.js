@@ -94,7 +94,7 @@ test('M4B promo dialog is reachable and mobile safe without mutating data', asyn
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
   expect(box.width).toBeLessThanOrEqual(320);
-  expect(box.height).toBeLessThanOrEqual(812);
+  expect(Math.round(box.height)).toBeLessThanOrEqual(812); // во время выезда бывает 812.00006
   await expectTouchTarget(dialog.getByRole('button', { name: 'Отмена' }));
   await dialog.getByRole('button', { name: 'Отмена' }).click();
   await expect(dialog).toBeHidden();

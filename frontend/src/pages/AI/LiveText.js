@@ -3,8 +3,13 @@ import MarkdownMessage from '../../components/MarkdownMessage';
 
 const STEP = 8; // знаков за шаг: ответ в тысячу знаков появляется секунды за четыре
 
-// оборванное на полуслове **выделение** закрываем, чтобы звёздочки не мелькали в тексте
-const closeBold = (part) => ((part.match(/\*\*/g) || []).length % 2 ? `${part}**` : part);
+// оборванное на полуслове **выделение** или *курсив* закрываем, чтобы звёздочки не мелькали в тексте
+const closeBold = (part) => {
+  const text = part.replace(/(?:^|\s)\*{1,2}$/, '');
+  const bold = (text.match(/\*\*/g) || []).length % 2 ? '**' : '';
+  const line = text.slice(text.lastIndexOf('\n') + 1).replace(/\*\*/g, '').replace(/^\s*\*\s/, '');
+  return `${text}${bold}${(line.match(/\*/g) || []).length % 2 ? '*' : ''}`;
+};
 
 /** Только что пришедший ответ появляется словами, как набираемый текст. Нажатие показывает его целиком. */
 export default function LiveText({ text, onDone, follow = true, ...rest }) {
