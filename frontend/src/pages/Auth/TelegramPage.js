@@ -7,6 +7,9 @@ import { initData, telegramReady } from '../../utils/telegram';
 import { notificationTarget } from '../../utils/notificationTarget';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
 
+// Куда можно попасть по кнопке бота: только свои страницы кабинета
+const SAFE = /^\/(documents|settings|cases\/[0-9a-f-]{36}|consultations\/chat\/[0-9a-f-]{36})$/;
+
 /** Первая страница мини-приложения: узнаёт человека по Telegram и ведёт в кабинет или к уведомлению, из которого он пришёл. */
 const TelegramPage = () => {
   const dispatch = useDispatch();
@@ -33,7 +36,8 @@ const TelegramPage = () => {
       const notification = data.notifications?.find((n) => n.id === id);
       const [path, options] = notification ? notificationTarget(notification, role) : [];
       if (notification && !notification.isRead) api.patch(`/notifications/${id}/read`).catch(() => {});
-      return navigate(path || (query.get('open') === 'settings' ? '/settings' : '/start'), { ...options, replace: true });
+      const to = query.get('open') === 'settings' ? '/settings' : query.get('to');
+      return navigate(path || (SAFE.test(to || '') ? to : '/start'), { ...options, replace: true });
     };
     open();
   }, [auth, dispatch, navigate, query]);

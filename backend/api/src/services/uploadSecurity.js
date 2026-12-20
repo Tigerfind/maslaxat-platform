@@ -55,23 +55,26 @@ const cleanupUploadedFiles = (req) => {
   }
 };
 
+/** Файл на диске и правда того формата, что в имени. Бросает ошибку, если нет. */
+const assertFileMatches = async ({ originalname, path: filePath, size }, allowedExtensions) => {
+  const ext = path.extname(originalname).toLowerCase();
+  const format = FORMATS[ext];
+  if (!allowedExtensions.includes(ext) || !format || !filePath) throw new Error('INVALID_FILE_TYPE');
+  if (ext === '.docx' && size > 5 * 1024 * 1024) throw new Error('DOCX_TOO_LARGE');
+  const buffer = Buffer.alloc(ext === '.docx' ? size : ext === '.txt' ? 4096 : 16);
+  const handle = await fs.promises.open(filePath, 'r');
+  let bytesRead;
+  try {
+    ({ bytesRead } = await handle.read(buffer, 0, buffer.length, 0));
+  } finally {
+    await handle.close();
+  }
+  if (!bytesRead || !format.matches(buffer.subarray(0, bytesRead))) throw new Error('INVALID_FILE_SIGNATURE');
+};
+
 const validateUploadSignatures = (allowedExtensions) => async (req, res, next) => {
   try {
-    for (const file of uploadedFiles(req)) {
-      const ext = path.extname(file.originalname).toLowerCase();
-      const format = FORMATS[ext];
-      if (!allowedExtensions.includes(ext) || !format || !file.path) throw new Error('INVALID_FILE_TYPE');
-      if (ext === '.docx' && file.size > 5 * 1024 * 1024) throw new Error('DOCX_TOO_LARGE');
-      const buffer = Buffer.alloc(ext === '.docx' ? file.size : ext === '.txt' ? 4096 : 16);
-      const handle = await fs.promises.open(file.path, 'r');
-      let bytesRead;
-      try {
-        ({ bytesRead } = await handle.read(buffer, 0, buffer.length, 0));
-      } finally {
-        await handle.close();
-      }
-      if (!bytesRead || !format.matches(buffer.subarray(0, bytesRead))) throw new Error('INVALID_FILE_SIGNATURE');
-    }
+    for (const file of uploadedFiles(req)) await assertFileMatches(file, allowedExtensions);
     next();
   } catch (error) {
     cleanupUploadedFiles(req);
@@ -87,6 +90,7 @@ module.exports = {
   AI_ATTACHMENT_EXTENSIONS,
   fileFilterFor,
   validateUploadSignatures,
+  assertFileMatches,
   cleanupUploadedFiles,
   safeOriginalName,
   createWithinUploadQuota,

@@ -41,3 +41,8 @@ test('/settings бота открывает настройки', async () => {
   api.post.mockResolvedValue({ data: { token: 't', role: 'client', user: {} } });
   expect(await open('/tg?open=settings')).toBe('/settings');
 });
+
+test.each([['/tg?to=/cases/11111111-2222-3333-4444-555555555555', '/cases/11111111-2222-3333-4444-555555555555'], ['/tg?to=/documents', '/documents'], ['/tg?to=//evil.test', '/start'], ['/tg?to=/admin/users', '/start']])('кнопка бота %s ведёт только на свои страницы', async (url, where) => {
+  api.post.mockResolvedValue({ data: { token: 't', role: 'client', user: {} } });
+  expect(await open(url)).toBe(where);
+});

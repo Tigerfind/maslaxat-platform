@@ -95,6 +95,18 @@ const checkAIRateLimit = async (req, res, next) => {
   }
 };
 
+/** Занять один вопрос ИИ вне запроса (кнопка в боте). { ok, refund }; ok: false — сегодня бесплатные кончились. */
+const reserveAi = async (userId) => {
+  const subscription = await Subscription.findOne({ where: { userId } });
+  if (subscription && subscription.plan !== 'free' && (!subscription.expiresAt || subscription.expiresAt > new Date())) return { ok: true, refund: () => {} };
+  const redis = getRedis() || pgCounter;
+  const key = `ai_limit:${userId}:${aiDay()}`;
+  const n = await redis.incr(key);
+  if (n === 1) await redis.expire(key, 86400);
+  if (n > PLAN_LIMITS.free) { await redis.decr(key); return { ok: false }; }
+  return { ok: true, refund: () => redis.decr(key).catch(() => {}) };
+};
+
 // Сколько бесплатных вопросов ушло сегодня: тот же счётчик, по которому работает лимит
 const aiUsedToday = async (userId) => {
   const key = `ai_limit:${userId}:${aiDay()}`;
@@ -104,4 +116,4 @@ const aiUsedToday = async (userId) => {
   return rows[0]?.count || 0;
 };
 
-module.exports = { checkAIRateLimit, aiDay, aiUsedToday, pgCounter, FREE_LIMIT: PLAN_LIMITS.free };
+module.exports = { checkAIRateLimit, reserveAi, aiDay, aiUsedToday, pgCounter, FREE_LIMIT: PLAN_LIMITS.free };

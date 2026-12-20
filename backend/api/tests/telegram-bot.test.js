@@ -1,6 +1,7 @@
 process.env.TELEGRAM_BOT_TOKEN = '123456:secret-part';
 process.env.FRONTEND_URL = 'https://site.test';
 process.env.TELEGRAM_BOT_USERNAME = 'test_bot';
+process.env.UPLOAD_DIR = require('path').join(require('os').tmpdir(), 'tg-bot-test');
 jest.mock('axios');
 // Redis в памяти: по умолчанию его нет, очередь живёт в процессе
 let mockRedis = null;
@@ -10,7 +11,11 @@ const memoryRedis = () => {
   const queue = new Map();
   return {
     queue,
-    set: async (k, v) => { kv.set(k, v); return 'OK'; },
+    set: async (k, v, o = {}) => { if (o.NX && kv.has(k)) return null; kv.set(k, v); return 'OK'; },
+    del: async (k) => Number(kv.delete(k)),
+    incr: async (k) => { kv.set(k, (kv.get(k) || 0) + 1); return kv.get(k); },
+    decr: async (k) => { kv.set(k, (kv.get(k) || 0) - 1); return kv.get(k); },
+    expire: async () => 1,
     getDel: async (k) => { const v = kv.get(k) ?? null; kv.delete(k); return v; },
     zAdd: async (_q, { score, value }) => { queue.set(value, score); },
     zRangeByScore: async (_q, _min, max) => [...queue].filter(([, score]) => score <= max).map(([id]) => id),
@@ -49,6 +54,8 @@ test('/start отвечает на языке человека и даёт кн�
   expect(ru.reply_markup.inline_keyboard[0][0].web_app.url).toBe('https://site.test/tg');
   expect((await hook(said('/start', { from: { id: 77, language_code: 'uz' } }))).body.text).toContain('Assalomu alaykum!');
   expect((await hook(said('у меня вопрос'))).body.text).toContain('в приложении');
+  // английский Telegram — по-русски: по задаче бот говорит на русском или узбекском
+  expect((await hook(said('/start', { from: { id: 77, first_name: 'Shaxzod', language_code: 'en' } }))).body.text).toContain('Здравствуйте, Shaxzod!');
 });
 
 test('вебхук без секрета закрыт, в группах бот молчит', async () => {
@@ -213,5 +220,105 @@ describe('очередь и привязка через бота', () => {
     const anna = await person('anna@test.uz', { settings: { [key]: false } });
     await queued(anna.id, type, 'Т'); await due();
     expect(sent()).toHaveLength(0);
+  });
+});
+
+describe('файл в бот → в досье', () => {
+  const fs = require('fs');
+  const legalAi = require('../src/services/legalAi');
+  const { reserveAi } = require('../src/middleware/aiLimit');
+  const PDF = Buffer.from('%PDF-1.4 test');
+  const calls = (method) => axios.post.mock.calls.filter(([url]) => url.endsWith(`/${method}`)).map(([, body]) => body);
+  const until = async (check) => { for (let i = 0; i < 100 && !check(); i += 1) await new Promise((r) => { setTimeout(r, 30); }); expect(check()).toBeTruthy(); };
+  const sent = (extra) => said(undefined, { document: { file_id: 'F1', file_name: 'Договор аренды.pdf', file_size: 2000 }, ...extra });
+  const press = (data, from = 77) => hook({ callback_query: { id: 'cb', data, from: { id: from, language_code: 'ru' }, message: { message_id: 5, chat: { id: 77, type: 'private' } } } });
+  const buttons = (body) => body.reply_markup.inline_keyboard.map(([b]) => b);
+  const person = async (email, make = makeClient) => { const made = await make(email); const user = made.user || made; await user.update({ telegramId: '77' }); return user; };
+  beforeEach(() => {
+    mockRedis = memoryRedis();
+    axios.post.mockImplementation(async (url) => ({ data: { result: url.endsWith('/getFile') ? { file_path: 'documents/file_1.pdf' } : true } }));
+    axios.get.mockReset().mockResolvedValue({ data: PDF });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  test('клиент: выбирает дело, файл ложится в него, «Разобрать» присылает итог', async () => {
+    const anna = await person('anna@test.uz');
+    const lease = await models.ClientCase.create({ clientId: anna.id, title: 'Спор с арендодателем' });
+    const asked = (await hook(sent())).body;
+    expect(asked.text).toBe('Куда положить «Договор аренды.pdf»?');
+    expect(buttons(asked).map((b) => b.text)).toEqual(['Спор с арендодателем', 'Просто в документы']);
+    expect((await press(buttons(asked)[0].callback_data)).body).toMatchObject({ method: 'answerCallbackQuery' });
+    await until(() => calls('editMessageText').some((b) => b.text.includes('в деле')));
+    const doc = await models.Document.findOne({ where: { userId: anna.id } });
+    expect(doc).toMatchObject({ clientCaseId: lease.id, name: 'Договор аренды.pdf', size: PDF.length });
+    expect(fs.readFileSync(doc.path)).toEqual(PDF);
+    expect(await models.CaseAuditEvent.count({ where: { clientCaseId: lease.id, eventType: 'document_linked' } })).toBe(1);
+    const last = calls('editMessageText').at(-1);
+    expect(last.text).toBe('«Договор аренды.pdf» в деле: Спор с арендодателем.');
+    expect(last.reply_markup.inline_keyboard[1][0].web_app.url).toBe(`https://site.test/tg?to=/cases/${lease.id}`);
+    expect(String(axios.get.mock.calls[0][0])).toBe('https://api.telegram.org/file/bot123456:secret-part/documents/file_1.pdf');
+    // та же кнопка второй раз — уже ничего не кладёт
+    expect((await press(buttons(asked)[0].callback_data)).body.text).toContain('устарела');
+
+    const analyze = jest.spyOn(legalAi, 'analyzeDocument').mockResolvedValue({ documentType: 'Договор аренды', risk: 'Высокий', score: 40, risks: ['п. 3: a', 'п. 4: b', 'п. 5: c', 'п. 6: d'] });
+    const [, again] = await Promise.all([press(last.reply_markup.inline_keyboard[0][0].callback_data), press(last.reply_markup.inline_keyboard[0][0].callback_data)]);
+    expect(again.body.text).toContain('Разбираю');
+    await until(() => calls('sendMessage').length === 1);
+    expect(analyze).toHaveBeenCalledTimes(1);
+    expect(calls('sendMessage')[0].text).toBe('«Договор аренды.pdf»: Договор аренды. Риск: Высокий, оценка 40 из 100.\n\n• п. 3: a\n• п. 4: b\n• п. 5: c\nи ещё 1 — в приложении');
+    expect((await doc.reload()).status).toBe('rejected');
+  });
+
+  test('бесплатные разборы кончились — вопрос не списывается, ИИ не зовём', async () => {
+    const anna = await person('anna@test.uz');
+    for (let i = 0; i < 3; i += 1) await reserveAi(anna.id);
+    const doc = await models.Document.create({ userId: anna.id, name: 'a.pdf', type: 'PDF', size: 1, path: '/nope', status: 'pending' });
+    const analyze = jest.spyOn(legalAi, 'analyzeDocument');
+    const { body } = await press(`a:${doc.id}`);
+    expect(body).toMatchObject({ show_alert: true });
+    expect(body.text).toContain('кончились');
+    expect(analyze).not.toHaveBeenCalled();
+  });
+
+  test('подменённый файл, чужой формат, большой файл, неподключённый человек', async () => {
+    const anna = await person('anna@test.uz');
+    axios.get.mockResolvedValue({ data: Buffer.from('MZ not a pdf') });
+    const kept = () => (fs.existsSync(process.env.UPLOAD_DIR) ? fs.readdirSync(process.env.UPLOAD_DIR).filter((f) => f.startsWith('tg-')).length : 0);
+    const before = kept();
+    const asked = (await hook(sent())).body;
+    await press(buttons(asked).at(-1).callback_data);
+    await until(() => calls('editMessageText').some((b) => b.text.includes('не подойдёт')));
+    expect(await models.Document.count()).toBe(0);
+    expect(kept()).toBe(before); // подменённый файл на диске не остался
+    expect((await hook(sent({ document: { file_id: 'F', file_name: 'virus.exe', file_size: 10 } }))).body.text).toContain('не подойдёт');
+    expect((await hook(sent({ document: { file_id: 'F', file_name: 'big.pdf', file_size: 50e6 } }))).body.text).toContain('больше 10 МБ');
+    await anna.update({ telegramId: null });
+    expect((await hook(sent())).body.text).toContain('подключите аккаунт');
+  });
+
+  test('чужая кнопка не срабатывает', async () => {
+    await person('anna@test.uz');
+    const asked = (await hook(sent())).body;
+    expect((await press(buttons(asked)[0].callback_data, 99)).body.text).toContain('устарела');
+    expect(await models.Document.count()).toBe(0);
+  });
+
+  test('юрист: фото кладётся в документы консультации, клиент получает уведомление', async () => {
+    const { makeLawyer } = require('./helpers');
+    const lawyer = await person('law@test.uz', makeLawyer);
+    const client = await makeClient('cl@test.uz');
+    await client.update({ name: 'Азиз Каримов' });
+    const consultation = await models.Consultation.create({ clientId: client.id, lawyerId: lawyer.id, type: 'video', status: 'accepted', question: 'q' });
+    await models.Consultation.create({ clientId: client.id, lawyerId: lawyer.id, type: 'video', status: 'completed', question: 'old' });
+    axios.post.mockImplementation(async (url) => ({ data: { result: url.endsWith('/getFile') ? { file_path: 'photos/p.jpg' } : true } }));
+    axios.get.mockResolvedValue({ data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0]) });
+    const asked = (await hook(said(undefined, { date: 1766300000, photo: [{ file_id: 'small', file_size: 10 }, { file_id: 'big', file_size: 900 }] }))).body;
+    expect(buttons(asked).map((b) => b.text)).toEqual(['Азиз Каримов', 'В мои документы']);
+    await press(buttons(asked)[0].callback_data);
+    await until(() => calls('editMessageText').some((b) => b.text.includes('в деле')));
+    expect(calls('getFile')[0]).toEqual({ file_id: 'big' });
+    const doc = await models.CaseDocument.findOne({ where: { consultationId: consultation.id } });
+    expect(doc.name).toMatch(/^Фото 2025-12-21\.jpg$/);
+    expect(await models.Notification.count({ where: { userId: client.id, type: 'case_document' } })).toBe(1);
   });
 });

@@ -4,6 +4,7 @@ const { Op, UniqueConstraintError } = require('sequelize');
 const logger = require('../config/logger');
 const { getRedis } = require('../config/redis');
 const { User, Notification, Message } = require('../models');
+const files = require('./telegramFiles');
 
 // Бот eMaslaXat: отвечает на команды, открывает сайт внутри Telegram, привязывает аккаунт и присылает уведомления.
 // Без TELEGRAM_BOT_TOKEN всё молчит.
@@ -29,10 +30,26 @@ async function call(method, body) {
 const TEXT = {
   ru: {
     hello: (name) => `Здравствуйте${name ? `, ${name}` : ''}!\n\neMaslaXat помогает с юридическими вопросами в Узбекистане:\n• спросить ИИ и получить ответ со ссылками на законы\n• проверить договор\n• записаться к юристу\n\nОткройте приложение кнопкой ниже, пароль не нужен. Сюда же придут напоминания о встречах, сроках и счетах.`,
-    other: 'Вопросы я принимаю в приложении: там видны статьи закона и ваши документы. В этом чате только уведомления.',
+    other: 'Вопросы я принимаю в приложении: там видны статьи закона и ваши документы. Сюда можно прислать файл — положу его в дело.',
+    needLink: 'Чтобы класть файлы в ваше досье, подключите аккаунт: «Настройки» → Telegram → «Подключить».',
+    badType: 'Такой файл не подойдёт. Пришлите PDF, Word, TXT или фото.',
+    tooBig: (mb) => `Файл больше ${mb} МБ. Загрузите его на сайте или пришлите частями.`,
+    noFiles: 'Сейчас не получается принять файл. Загрузите его в приложении.',
+    where: (name) => `Куда положить «${name}»?`,
+    noCase: 'Просто в документы', myDocs: 'В мои документы', docsPlace: 'документы',
+    saving: (name) => `Кладу «${name}»…`,
+    saved: (name, place) => `«${name}» в деле: ${place}.`,
+    analyze: 'Разобрать', analyzing: 'Разбираю, это около минуты. Пришлю сюда.',
+    result: (name, r) => `«${name}»${r.documentType ? `: ${r.documentType}` : ''}. Риск: ${r.risk || '—'}, оценка ${r.score ?? '—'} из 100.`,
+    more: (n) => `и ещё ${n} — в приложении`,
+    limit: 'Бесплатные разборы на сегодня кончились. Завтра будут снова, а с подпиской — без ограничений.',
+    stale: 'Кнопка устарела. Пришлите файл ещё раз.',
+    placeGone: 'Это дело уже закрыто или недоступно. Пришлите файл ещё раз.',
+    full: 'Место для документов закончилось. Удалите лишнее в приложении.',
+    failed: 'Не получилось. Попробуйте ещё раз или загрузите файл в приложении.',
     app: 'Приложение откроется кнопкой ниже.',
     settings: 'В настройках можно выбрать, о чём вам писать, или отключить Telegram.',
-    help: '/app — открыть приложение\n/settings — выбрать уведомления\n\nЧтобы связать бота с вашим аккаунтом, откройте на сайте «Настройки» и нажмите «Подключить» рядом с Telegram.',
+    help: '/app — открыть приложение\n/settings — выбрать уведомления\n\nПришлите сюда файл или фото — положу в нужное дело.\n\nЧтобы связать бота с вашим аккаунтом, откройте на сайте «Настройки» и нажмите «Подключить» рядом с Telegram.',
     linked: (who) => `Аккаунт подключён: ${who}. Уведомления будут приходить сюда.`,
     expired: 'Ссылка уже не действует. Откройте «Настройки» на сайте и нажмите «Подключить» ещё раз.',
     open: 'Открыть eMaslaXat', lawyer: 'Я юрист', toSettings: 'Открыть настройки',
@@ -40,27 +57,34 @@ const TEXT = {
   },
   uz: {
     hello: (name) => `Assalomu alaykum${name ? `, ${name}` : ''}!\n\neMaslaXat O‘zbekistondagi yuridik savollarda yordam beradi:\n• AIdan so‘rash va qonunlarga havolali javob olish\n• shartnomani tekshirish\n• yuristga yozilish\n\nIlovani quyidagi tugma orqali oching, parol kerak emas. Uchrashuv, muddat va hisoblar haqidagi eslatmalar ham shu yerga keladi.`,
-    other: 'Savollarni ilovada qabul qilaman: u yerda qonun moddalari va hujjatlaringiz ko‘rinadi. Bu chatda faqat bildirishnomalar.',
+    other: 'Savollarni ilovada qabul qilaman: u yerda qonun moddalari va hujjatlaringiz ko‘rinadi. Bu yerga fayl yuborsangiz, uni ishga qo‘yaman.',
+    needLink: 'Fayllarni dosyengizga qo‘yish uchun akkauntni ulang: «Sozlamalar» → Telegram → «Ulash».',
+    badType: 'Bunday fayl mos kelmaydi. PDF, Word, TXT yoki rasm yuboring.',
+    tooBig: (mb) => `Fayl ${mb} MB dan katta. Uni saytda yuklang yoki qismlarga bo‘lib yuboring.`,
+    noFiles: 'Hozir faylni qabul qila olmayapman. Uni ilovada yuklang.',
+    where: (name) => `«${name}» qayerga qo‘yilsin?`,
+    noCase: 'Shunchaki hujjatlarga', myDocs: 'Hujjatlarimga', docsPlace: 'hujjatlar',
+    saving: (name) => `«${name}» qo‘yilmoqda…`,
+    saved: (name, place) => `«${name}» ishda: ${place}.`,
+    analyze: 'Tahlil qilish', analyzing: 'Tahlil qilyapman, taxminan bir daqiqa. Shu yerga yuboraman.',
+    result: (name, r) => `«${name}»${r.documentType ? `: ${r.documentType}` : ''}. Xavf: ${r.risk || '—'}, baho ${r.score ?? '—'} / 100.`,
+    more: (n) => `yana ${n} ta — ilovada`,
+    limit: 'Bugungi bepul tahlillar tugadi. Ertaga yana bo‘ladi, obuna bilan esa cheklovsiz.',
+    stale: 'Tugma eskirgan. Faylni qayta yuboring.',
+    placeGone: 'Bu ish yopilgan yoki mavjud emas. Faylni qayta yuboring.',
+    full: 'Hujjatlar uchun joy tugadi. Ilovada keraksizlarini o‘chiring.',
+    failed: 'Bo‘lmadi. Qayta urinib ko‘ring yoki faylni ilovada yuklang.',
     app: 'Ilova quyidagi tugma orqali ochiladi.',
     settings: 'Sozlamalarda nima haqida yozishimni tanlashingiz yoki Telegramni uzib qo‘yishingiz mumkin.',
-    help: '/app — ilovani ochish\n/settings — bildirishnomalarni tanlash\n\nBotni akkauntingizga ulash uchun saytda «Sozlamalar»ni oching va Telegram yonidagi «Ulash» tugmasini bosing.',
+    help: '/app — ilovani ochish\n/settings — bildirishnomalarni tanlash\n\nBu yerga fayl yoki rasm yuboring — kerakli ishga qo‘yaman.\n\nBotni akkauntingizga ulash uchun saytda «Sozlamalar»ni oching va Telegram yonidagi «Ulash» tugmasini bosing.',
     linked: (who) => `Akkaunt ulandi: ${who}. Bildirishnomalar shu yerga keladi.`,
     expired: 'Havola endi ishlamaydi. Saytda «Sozlamalar»ni ochib, «Ulash» tugmasini yana bosing.',
     open: 'eMaslaXatni ochish', lawyer: 'Men yuristman', toSettings: 'Sozlamalarni ochish',
     commands: { start: 'Boshlash', app: 'Ilovani ochish', settings: 'Bildirishnomalarni sozlash', help: 'Bot nima qila oladi' },
   },
-  en: {
-    hello: (name) => `Hello${name ? `, ${name}` : ''}!\n\neMaslaXat helps with legal questions in Uzbekistan:\n• ask the AI and get an answer with links to the law\n• check a contract\n• book a lawyer\n\nOpen the app with the button below, no password needed. Reminders about meetings, deadlines and invoices will arrive here too.`,
-    other: 'Please ask your questions in the app: it shows the articles of law and your documents. This chat is for notifications only.',
-    app: 'Open the app with the button below.',
-    settings: 'In the settings you can choose what to be notified about or disconnect Telegram.',
-    help: '/app — open the app\n/settings — choose notifications\n\nTo link the bot to your account, open Settings on the website and press Connect next to Telegram.',
-    linked: (who) => `Account connected: ${who}. Notifications will arrive here.`,
-    expired: 'This link no longer works. Open Settings on the website and press Connect again.',
-    open: 'Open eMaslaXat', lawyer: 'I am a lawyer', toSettings: 'Open settings',
-  },
 };
-const textFor = (code) => TEXT[String(code || '').slice(0, 2)] || TEXT.ru;
+// По задаче бот говорит по-русски или по-узбекски: узбекский Telegram — по-узбекски, любой другой — по-русски
+const textFor = (code) => (String(code || '').startsWith('uz') ? TEXT.uz : TEXT.ru);
 const opens = (text, path) => ({ text, web_app: { url: `${site()}${path}` } });
 
 // ── Привязка аккаунта ──
@@ -116,12 +140,18 @@ async function acceptLink(code, telegramId, t) {
 
 /** Ответ на сообщение человека или null. Уходит прямо в ответе на вебхук, текст людей нигде не сохраняем. */
 async function reply(update) {
+  const query = update?.callback_query;
+  if (query) {
+    if (query.message?.chat?.type !== 'private') return { method: 'answerCallbackQuery', callback_query_id: query.id };
+    return files.onButton(query, { t: textFor(query.from.language_code), call, opens });
+  }
   const message = update?.message;
   if (message?.chat?.type !== 'private' || !message.from?.id) return null;
   const t = textFor(message.from.language_code);
   const telegramId = String(message.from.id);
   const [, command, arg] = /^\/([a-z]+)(?:@\w+)?(?:\s+(\S+))?/.exec(message.text || '') || [];
   const answer = (text, ...buttons) => ({ method: 'sendMessage', chat_id: message.chat.id, text, reply_markup: { inline_keyboard: buttons.map((b) => [b]) } });
+  if (files.fileOf(message)) return files.offer(message, { t, answer, opens });
 
   if (command === 'start') {
     // Человек снова открыл бота — писать ему опять можно
@@ -215,7 +245,7 @@ async function start() {
   if (process.env.NODE_ENV !== 'production' || !enabled()) return;
   setInterval(() => drain().catch((e) => logger.error(`[Telegram] ${e.message}`)), 5000).unref();
   if (!host) return;
-  await call('setWebhook', { url: `${host.replace(/\/$/, '')}/api/telegram/webhook`, secret_token: webhookSecret(), allowed_updates: ['message'] });
+  await call('setWebhook', { url: `${host.replace(/\/$/, '')}/api/telegram/webhook`, secret_token: webhookSecret(), allowed_updates: ['message', 'callback_query'] });
   await call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'eMaslaXat', web_app: { url: `${site()}/tg` } } });
   const commands = (lang) => Object.entries(TEXT[lang].commands).map(([command, description]) => ({ command, description }));
   await call('setMyCommands', { commands: commands('ru') });
