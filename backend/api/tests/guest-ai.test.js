@@ -6,6 +6,7 @@ const mockRedis = {
   expire: async () => 1,
   get: async (k) => (mockStore.has(k) ? String(mockStore.get(k)) : null),
   set: async (k, v, o = {}) => { if (o.NX && mockStore.has(k)) return null; mockStore.set(k, v); return 'OK'; },
+  del: async (k) => (mockStore.delete(k) ? 1 : 0),
 };
 jest.mock('../src/config/redis', () => ({ ...jest.requireActual('../src/config/redis'), getRedis: () => mockRedis }));
 const mockAsk = jest.fn();
@@ -69,4 +70,23 @@ test('после входа вопрос и ответ становятся бе
   expect((await claimAs(other, claim)).status).toBe(404);
   expect((await claimAs(owner, 'f'.repeat(48))).body.code).toBe('GUEST_CLAIM_GONE');
   expect(await models.AIConversation.count({ where: { userId: owner.id } })).toBe(1);
+});
+
+test('сбой записи беседы не запирает ключ: повтор тем же человеком создаёт беседу, сообщений-сирот нет', async () => {
+  const { claim } = (await guest()).body;
+  const owner = await makeClient('guest-retry@test.uz');
+  const spy = jest.spyOn(models.AIMessage, 'create').mockRejectedValueOnce(new Error('db down'));
+  expect((await claimAs(owner, claim)).status).toBe(500);
+  spy.mockRestore();
+  expect(await models.AIConversation.count({ where: { userId: owner.id } })).toBe(0);
+  expect((await claimAs(owner, claim)).status).toBe(201);
+});
+
+test('ответ не удалось сохранить — ключ не выдаём, ответ отдаём', async () => {
+  const set = mockRedis.set;
+  mockRedis.set = async () => { throw new Error('redis down'); };
+  const res = await guest();
+  mockRedis.set = set;
+  expect(res.status).toBe(200);
+  expect(res.body.claim).toBeNull();
 });

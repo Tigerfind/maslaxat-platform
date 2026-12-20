@@ -188,7 +188,9 @@ router.post('/guest', async (req, res, next) => {
   }
   const counter = getRedis() || pgCounter;
   const day = aiDay();
-  const ipKey = `ai_guest:ip:${crypto.createHash('sha256').update(String(req.ip)).digest('hex').slice(0, 24)}:${day}`; // сам адрес не храним
+  // На Railway req.ip — адрес промежуточного узла, он меняется от запроса к запросу (проверено на бою 21.12.2026); адрес посетителя узел кладёт в X-Real-IP
+  const ip = (process.env.NODE_ENV === 'production' && req.headers['x-real-ip']) || req.ip;
+  const ipKey = `ai_guest:ip:${crypto.createHash('sha256').update(String(ip)).digest('hex').slice(0, 24)}:${day}`; // сам адрес не храним
   const allKey = `ai_guest:all:${day}`;
   const taken = [];
   const refund = () => Promise.all(taken.splice(0).map((key) => counter.decr(key))).catch(() => {});
@@ -205,7 +207,8 @@ router.post('/guest', async (req, res, next) => {
     if (!await take(allKey, GUEST_CAP)) { await refund(); return res.status(503).json({ error: 'ИИ сейчас недоступен. Запишитесь к юристу.', code: 'GUEST_CAP' }); }
     if (live) res.status(200).set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
     const send = (status, body) => { if (!live) return res.status(status).json(body); line({ done: true, status, body }); return res.end(); };
-    res.on('close', () => { if (!res.writableEnded) { gone = true; stop.abort(); refund(); } });
+    // Гость оборвал соединение: вопрос уже ушёл в ИИ, поэтому попытку НЕ возвращаем — иначе обрывами можно жечь бюджет мимо лимита
+    res.on('close', () => { if (!res.writableEnded) { gone = true; stop.abort(); } });
     if (live) line({ stage: 'read' });
     let aiResponse;
     try {
@@ -219,8 +222,8 @@ router.post('/guest', async (req, res, next) => {
     if (gone) return undefined;
     // Обмен лежит у нас сутки: при получении беседы текст с сайта не принимаем, его можно подделать. Без Redis ключа нет — ответ всё равно отдаём.
     const redis = getRedis();
-    const claim = redis ? crypto.randomBytes(24).toString('hex') : null;
-    if (claim) await redis.set(guestKey(claim), JSON.stringify({ question: message, reply: aiResponse.reply, category: aiResponse.category, sources: aiResponse.sources, blocks: aiResponse.blocks }), { EX: CLAIM_TTL }).catch(() => {});
+    let claim = redis ? crypto.randomBytes(24).toString('hex') : null;
+    if (claim) await redis.set(guestKey(claim), JSON.stringify({ question: message, reply: aiResponse.reply, category: aiResponse.category, sources: aiResponse.sources, blocks: aiResponse.blocks }), { EX: CLAIM_TTL }).catch(() => { claim = null; }); // не сохранилось — ключ не выдаём
     return send(200, { message: aiResponse.reply, category: aiResponse.category, sources: aiResponse.sources, blocks: aiResponse.blocks, engine: aiResponse.engine, claim });
   } catch (err) {
     await refund();
@@ -244,9 +247,18 @@ router.post('/guest/claim', authenticate, async (req, res, next) => {
     const saved = JSON.parse(raw);
     if (saved.conversationId) return res.json({ conversationId: saved.conversationId });
     if (!mine) return res.status(409).json({ error: 'Беседа создаётся, повторите запрос', code: 'GUEST_CLAIM_BUSY' });
-    const conversation = await AIConversation.create({ userId: req.userId, title: saved.question.substring(0, 50) + (saved.question.length > 50 ? '...' : ''), category: saved.category || null });
-    await AIMessage.create({ conversationId: conversation.id, text: saved.question, isUser: true });
-    await AIMessage.create({ conversationId: conversation.id, text: saved.reply, isUser: false, category: saved.category, sources: saved.sources, blocks: saved.blocks });
+    let conversation;
+    try {
+      conversation = await AIConversation.sequelize.transaction(async (transaction) => {
+        const made = await AIConversation.create({ userId: req.userId, title: saved.question.substring(0, 50) + (saved.question.length > 50 ? '...' : ''), category: saved.category || null }, { transaction });
+        await AIMessage.create({ conversationId: made.id, text: saved.question, isUser: true }, { transaction });
+        await AIMessage.create({ conversationId: made.id, text: saved.reply, isUser: false, category: saved.category, sources: saved.sources, blocks: saved.blocks }, { transaction });
+        return made;
+      });
+    } catch (err) {
+      await redis.del(`${guestKey(claim)}:owner`).catch(() => {}); // не создалось — ключ свободен, человек повторит
+      throw err;
+    }
     await redis.set(guestKey(claim), JSON.stringify({ conversationId: conversation.id }), { EX: CLAIM_TTL });
     return res.status(201).json({ conversationId: conversation.id });
   } catch (err) {
