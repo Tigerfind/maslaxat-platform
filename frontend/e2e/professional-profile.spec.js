@@ -27,7 +27,7 @@ test('черновик профессионального профиля пер�
   await page.getByRole('textbox', { name: /^Город/ }).fill('Ташкент');
   await page.getByRole('textbox', { name: /^Телефон/ }).fill('+998901234568');
   await page.getByRole('button', { name: 'Сохранить' }).click();
-  await expect(page.getByText(/Профиль заполнен/)).toBeVisible();
+  await expect(page.getByText(/^Сохранено/)).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole('textbox', { name: /Профессиональное звание/ })).toHaveValue('Адвокат по договорному праву');

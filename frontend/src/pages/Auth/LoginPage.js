@@ -189,7 +189,7 @@ const LoginPage = () => {
 
         {socialLogin}
 
-        {!admin && !twoFA.required && !phoneMode && !noSocial && (
+        {social && !admin && !twoFA.required && !phoneMode && !noSocial && (
           <button type="button" className="login-link" aria-expanded={emailOpen} onClick={() => { setEmailOpen(!emailOpen); setEmailAsked(true); }}>{t('login.social.byEmail')}</button>
         )}
 
