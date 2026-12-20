@@ -1,0 +1,7 @@
+/* Главная юриста: что сделать, чтобы пошли заявки */
+.lawyer-todo { display: grid; gap: 26px; margin: 4px 0 34px; max-width: 620px; }
+.lawyer-todo h2 { margin: 0 0 4px; font-size: 19px; font-weight: 600; line-height: 1.3; color: var(--text); }
+.lawyer-todo p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text2); }
+.lawyer-todo button { min-height: 44px; margin-top: 6px; padding: 0; border: 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--accent); background: none; cursor: pointer; }
+.lawyer-todo section:first-child button { margin-top: 14px; padding: 0 22px; border-radius: 22px; color: var(--on-accent); background: var(--accent); }
+.lawyer-todo button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 22px; }

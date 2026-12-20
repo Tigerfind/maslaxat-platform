@@ -39,6 +39,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
 
     const activeTab = page.getByRole('tab', { name: /Предстоящие/ });
     await expect(activeTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /Предстоящие \([1-9]\d*\)/ })).toBeVisible(); // счётчики пришли, вкладки на месте
     await activeTab.press('End');
     // пустые вкладки скрыты, поэтому последняя — не всегда «Архив»
     await expect(page.getByRole('tab').last()).toHaveAttribute('aria-selected', 'true');

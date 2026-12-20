@@ -280,11 +280,11 @@ const ChatPage = () => {
   const locale = localeForLanguage(language);
 
   return (
-    <div ref={messagesScrollRef} className="talk" style={{ top: viewport.top, height: viewport.height }}>
+    <div ref={messagesScrollRef} className="duo" style={{ top: viewport.top, height: viewport.height }}>
       {/* лента идёт под стеклянными кнопками и полем, как в чате с ИИ */}
-      <header className="talk-top">
+      <header className="duo-top">
         <button type="button" className="aip-round" data-close aria-label={t('chat.back')} onClick={goBack}><ArrowBackOutlined /></button>
-        <div className="talk-who">
+        <div className="duo-who">
           {/* роль цветом и формой, как в знаке: юрист — бронзовый восьмиугольник, клиент — графитовый квадрат */}
           <i className={user?.role === 'lawyer' ? 'role-client' : 'role-lawyer knot-frame'} aria-hidden="true">{getInitials(partnerName)}</i>
           <span><b>{partnerName}</b>{typingUser && <small role="status">{t('chat.typing')}</small>}</span>
@@ -303,20 +303,20 @@ const ChatPage = () => {
       />
 
       {/* Messages */}
-      <div className="talk-lines" role="log" aria-live="polite" aria-relevant="additions" aria-label={t('chat.messagesLabel')}>
+      <div className="duo-lines" role="log" aria-live="polite" aria-relevant="additions" aria-label={t('chat.messagesLabel')}>
           {(hasMore || earlierError) && <Box sx={{ alignSelf: 'center', textAlign: 'center' }}>
             <Button size="small" onClick={loadEarlier} disabled={earlierLoading}>{earlierLoading ? t('chat.loadingEarlier') : earlierError ? t('chat.retryEarlier') : t('chat.loadEarlier')}</Button>
             {earlierError && <Typography role="alert" sx={{ color: '#B07070', fontSize: 12 }}>{t('chat.loadEarlierError')}</Typography>}
           </Box>}
           {messages.length === 0 ? (
-            <div className="talk-empty"><h2>{t('chat.startTitle')}</h2><p>{t('chat.startSub')}</p></div>
+            <div className="duo-empty"><h2>{t('chat.startTitle')}</h2><p>{t('chat.startSub')}</p></div>
           ) : (
             messages.map((msg, i) => {
               const isOwn = msg.senderId === user?.id || msg.sender?.id === user?.id;
               const next = messages[i + 1]; // время одно на подряд идущие сообщения, а не под каждым
               const last = !next || next.senderId !== msg.senderId || new Date(next.createdAt) - new Date(msg.createdAt) > 300000;
               return (
-                <div key={msg.id} className={isOwn ? 'talk-line mine' : 'talk-line'}>
+                <div key={msg.id} className={isOwn ? 'duo-line mine' : 'duo-line'}>
                   <p>{msg.text}</p>
                   {last && <time dateTime={msg.createdAt}>{new Date(msg.createdAt).toLocaleString(locale, { ...(new Date(msg.createdAt).toDateString() === new Date().toDateString() ? {} : { day: 'numeric', month: 'short' }), hour: '2-digit', minute: '2-digit' })}</time>}
                 </div>
@@ -326,8 +326,8 @@ const ChatPage = () => {
           <div ref={messagesEndRef} />
       </div>
 
-      {isReadOnly ? <p role="status" className="talk-do talk-closed">{t('chat.readOnly')}</p> : (
-        <div className="talk-do">
+      {isReadOnly ? <p role="status" className="duo-do duo-closed">{t('chat.readOnly')}</p> : (
+        <div className="duo-do">
           <TextField
             fullWidth
             multiline
@@ -349,7 +349,7 @@ const ChatPage = () => {
               '& textarea::placeholder': { color: 'var(--text3)', opacity: 1 },
             }}
           />
-          <button type="button" className="talk-send" aria-label={t('chat.send')} onClick={handleSend} disabled={!newMessage.trim() || sending || offline}>{sending ? <CircularProgress size={18} color="inherit" /> : <SendOutlined />}</button>
+          <button type="button" className="duo-send" aria-label={t('chat.send')} onClick={handleSend} disabled={!newMessage.trim() || sending || offline}>{sending ? <CircularProgress size={18} color="inherit" /> : <SendOutlined />}</button>
         </div>
       )}
     </div>

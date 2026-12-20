@@ -4,7 +4,7 @@ import { buzz } from './haptics';
  * Один жест на всё приложение: окно тянут вниз, переписку — вправо, и оно уходит за пальцем.
  * Закрываем тем же, чем и без жеста: кнопкой [data-close] или Escape — окно само решает, можно ли ему закрыться.
  */
-const SHEET = '.MuiDialog-paper:not(.MuiDialog-paperFullScreen, .ring), .meet-chat, .talk';
+const SHEET = '.MuiDialog-paper:not(.MuiDialog-paperFullScreen, .ring), .meet-chat, .duo';
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** Отпустили палец: уходит от взмаха или после трети размера, обратный взмах возвращает. */
@@ -57,7 +57,7 @@ export const startSheetPull = () => {
   };
   document.addEventListener('touchstart', (e) => {
     const el = e.touches.length === 1 && e.target.closest?.(SHEET);
-    const side = Boolean(el && el.matches('.talk'));
+    const side = Boolean(el && el.matches('.duo'));
     d = null;
     if (!el || (!side && window.innerWidth > 860) || busy(e.target, el, side)) return;
     const { clientX: x, clientY: y } = e.touches[0];

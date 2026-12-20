@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { CheckCircleOutline, VideocamOutlined, CallOutlined, ChatBubbleOutline, StarBorderOutlined, PaymentsOutlined, PeopleAltOutlined, SavingsOutlined, StarOutlined, PowerSettingsNewOutlined, HourglassEmptyOutlined, ErrorOutlineOutlined } from '../../components/UI/iconSet';
+import { CheckCircleOutline, VideocamOutlined, CallOutlined, ChatBubbleOutline, StarBorderOutlined, PaymentsOutlined, PeopleAltOutlined, SavingsOutlined, StarOutlined, PowerSettingsNewOutlined } from '../../components/UI/iconSet';
 import lawyerService from '../../services/lawyerService';
 import { launchConsultation } from '../../services/meetingLauncher';
 import OnboardingWizard from '../../components/Lawyer/OnboardingWizard';
@@ -13,6 +13,7 @@ import api from '../../services/api';
 import { useNews } from '../../utils/news';
 import { nearDate } from '../../utils/nearDate';
 import { useTranslation } from '../../i18n';
+import './lawyerTodo.css';
 
 /*
   ─────────────────────────────────────────────────────────────
@@ -159,59 +160,30 @@ const LawyerDashboardGlass = () => {
     ? t('lawyerPanel.subNotApproved')
     : (acceptingBookings ? t('lawyerPanel.subOnline') : t('lawyerPanel.subOffline'));
 
+  const status = stats?.verificationStatus;
+  const notices = [
+    stats?.scheduleComplete === false && [t('lawyerPanel.scheduleRequiredTitle'), t('lawyerPanel.scheduleRequiredText', { count: stats.scheduleSlots || 0, required: stats.requiredScheduleSlots || 3 }), t('lawyerPanel.scheduleRequiredCta'), '/lawyer/schedule'],
+    status === 'pending_review' && [t('lawyerPanel.verifyPendingTitle'), t('lawyerPanel.verifyPendingText'), t('lawyerPanel.verifyCta'), '/lawyer/profile/edit'],
+    status === 'rejected' && [t('lawyerPanel.verifyRejectedTitle'), [t('lawyerPanel.verifyRejectedText'), stats.rejectionReason].filter(Boolean).join(' '), t('lawyerPanel.verifyCtaFix'), '/lawyer/profile/edit'],
+  ].filter(Boolean);
+
   return (
     <GlassShell active="/lawyer/dashboard" title={t('lawyerPanel.title')} subtitle={subtitle} role="lawyer">
       <div className="lawyer-dashboard" style={{ maxWidth: 1180, minWidth: 0, margin: '0 auto' }}>
-        {stats?.scheduleComplete === false && (
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 18, padding: '16px 18px', borderRadius: 'var(--radius)', background: 'var(--nav-active)', border: '1px solid var(--accent)' }}>
-            <div>
-              <div style={{ fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>{t('lawyerPanel.scheduleRequiredTitle')}</div>
-              <div style={{ fontSize: 13, color: 'var(--text2)' }}>{t('lawyerPanel.scheduleRequiredText', { count: stats.scheduleSlots || 0, required: stats.requiredScheduleSlots || 3 })}</div>
-            </div>
-            <button type="button" onClick={() => navigate('/lawyer/schedule')} style={{ minHeight: 44, padding: '9px 16px', borderRadius: 10, border: 0, background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 600, cursor: 'pointer' }}>{t('lawyerPanel.scheduleRequiredCta')}</button>
-          </div>
-        )}
-        {/* Баннер модерации: на проверке / отклонён. Одобрен — баннера нет. */}
-        {stats?.verificationStatus === 'pending_review' && (
-          <div style={{
-            display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 18,
-            padding: '14px 18px', borderRadius: 'var(--radius)',
-            background: 'rgba(196,163,90,0.12)', border: '1px solid rgba(196,163,90,0.32)',
-          }}>
-            <HourglassEmptyOutlined sx={{ fontSize: 22, color: '#C4A35A', mt: '1px' }} />
-            <div>
-              <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text)', marginBottom: 3 }}>{t('lawyerPanel.verifyPendingTitle')}</div>
-              <div style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.45 }}>{t('lawyerPanel.verifyPendingText')}</div>
-              <button onClick={() => navigate('/lawyer/profile/edit')} style={{
-                marginTop: 10, background: 'rgba(196,163,90,0.18)', color: '#8A6D2E', border: '1px solid rgba(196,163,90,0.4)',
-                borderRadius: 10, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-              }}>{t('lawyerPanel.verifyCta')}</button>
-            </div>
-          </div>
-        )}
-        {stats?.verificationStatus === 'rejected' && (
-          <div style={{
-            display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 18,
-            padding: '14px 18px', borderRadius: 'var(--radius)',
-            background: 'rgba(192,73,47,0.10)', border: '1px solid rgba(192,73,47,0.30)',
-          }}>
-            <ErrorOutlineOutlined sx={{ fontSize: 22, color: '#C0492F', mt: '1px' }} />
-            <div>
-              <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text)', marginBottom: 3 }}>{t('lawyerPanel.verifyRejectedTitle')}</div>
-              <div style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.45 }}>
-                {stats?.rejectionReason
-                  ? `${t('lawyerPanel.verifyRejectedText')} ${stats.rejectionReason}`
-                  : t('lawyerPanel.verifyRejectedText')}
-              </div>
-              <button onClick={() => navigate('/lawyer/profile/edit')} style={{
-                marginTop: 10, background: 'rgba(192,73,47,0.14)', color: '#B23D28', border: '1px solid rgba(192,73,47,0.4)',
-                borderRadius: 10, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-              }}>{t('lawyerPanel.verifyCtaFix')}</button>
-            </div>
+        {/* Что мешает получать заявки: строками, без рамок; сплошная кнопка одна — у первого дела */}
+        {notices.length > 0 && (
+          <div className="lawyer-todo">
+            {notices.map(([title, text, cta, path]) => (
+              <section key={title}>
+                <h2>{title}</h2>
+                <p>{text}</p>
+                <button type="button" onClick={() => navigate(path)}>{cta}</button>
+              </section>
+            ))}
           </div>
         )}
         {/* Status toggle pill (no home in mockup — kept functional) */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
+        {stats?.verificationStatus === 'approved' && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
           <button
             onClick={handleStatusToggle}
             style={{
@@ -226,7 +198,7 @@ const LawyerDashboardGlass = () => {
             {acceptingBookings ? t('lawyerPanel.online') : t('lawyerPanel.offline')}
             <PowerSettingsNewOutlined sx={{ fontSize: 17, color: 'var(--text3)' }} />
           </button>
-        </div>
+        </div>}
 
         {/* Первый вход: заявок, встреч и клиентов ещё нет — вместо пустого пульта говорим, что будет и что сделать */}
         {!loading && stats && !Number(stats.activeClients) && !Number(stats.completedConsultations) && !consultations.length && !consultationRequests.length && (

@@ -1,30 +1,32 @@
-/* Переписка юриста и клиента (ChatPage.js): лента во весь экран, кнопки и поле парят над ней стеклом */
-.talk { --glass-blur: blur(22px) saturate(190%); position: fixed; left: 0; right: 0; z-index: 500; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 90px 0 104px; color: var(--text); background: var(--shell-bg, var(--canvas)); }
-.talk-top { position: sticky; top: 0; z-index: 2; flex: none; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; justify-items: center; gap: 10px; width: 100%; max-width: 860px; box-sizing: border-box; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 10px) 14px 8px; pointer-events: none; }
-.talk-top > * { pointer-events: auto; }
-.talk-who, .talk-do, .talk-top > p { border: 1px solid var(--aip-edge); background: var(--aip-glass); box-shadow: var(--aip-lift), inset 0 1px 1px var(--aip-edge); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
-.talk-who { max-width: 100%; min-height: 46px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 18px 0 7px; border-radius: 23px; }
-.talk-who i { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; font-style: normal; font-size: 12px; font-weight: 600; }
-.talk-who span { min-width: 0; line-height: 1.2; }
-.talk-who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
-.talk-who small { font-size: 12px; color: var(--success); }
-.talk-top > p { grid-column: 1 / -1; margin: 0; padding: 8px 16px; border-radius: 18px; font-size: 14px; }
-.talk-lines { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 860px; box-sizing: border-box; margin: 0 auto; padding: 14px 18px 20px; }
+/* Переписка юриста и клиента (ChatPage.js): лента во весь экран, под шапкой и полем она тает в бумагу */
+.duo { position: fixed; left: 0; right: 0; z-index: 500; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 90px 0 104px; color: var(--text); background: var(--canvas); }
+.duo-top { position: sticky; top: 0; z-index: 2; flex: none; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; justify-items: center; gap: 10px; width: 100%; max-width: 860px; box-sizing: border-box; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 10px) 14px 22px; pointer-events: none; background: linear-gradient(var(--canvas) 62%, transparent); }
+.duo-top > * { pointer-events: auto; }
+.duo-top .aip-round { border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.duo-do, .duo-top > p { background: var(--surface); box-shadow: var(--aip-lift); }
+.duo-who { max-width: 100%; min-height: 46px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+.duo-who i { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; font-style: normal; font-size: 12px; font-weight: 600; }
+.duo-who span { display: block; min-width: 0; margin: 0; padding: 0; line-height: 1.2; }
+.duo-who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
+.duo-who small { font-size: 12px; color: var(--success); }
+.duo-top > p { grid-column: 1 / -1; margin: 0; padding: 8px 16px; border-radius: 18px; font-size: 14px; }
+.duo-lines { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 860px; box-sizing: border-box; margin: 0 auto; padding: 14px 18px 20px; }
 /* собеседник — просто текст, своё — тихий пузырь: глазу есть за что держаться без двух цветов */
-.talk-line { align-self: flex-start; max-width: min(92%, 620px); font-size: 16.5px; line-height: 1.5; }
-.talk-line.mine { align-self: flex-end; max-width: min(84%, 560px); }
-.talk-line p { margin: 0; padding: 3px 2px; overflow-wrap: anywhere; white-space: pre-wrap; }
-.talk-line.mine p { width: fit-content; margin-left: auto; padding: 10px 17px; border-radius: 22px 22px 6px; background: color-mix(in srgb, var(--accent) 15%, var(--surface)); }
-.talk-line time { display: block; margin: 4px 2px 12px; font-size: 12.5px; color: var(--text3); font-variant-numeric: tabular-nums; }
-.talk-line.mine time { text-align: right; }
-.talk-empty { margin: auto; max-width: 320px; text-align: center; }
-.talk-empty h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
-.talk-empty p { margin: 0; color: var(--text2); }
-.talk-do { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 2; flex: none; display: flex; align-items: flex-end; gap: 8px; width: calc(100% - 24px); max-width: 836px; box-sizing: border-box; margin: 0 auto calc(env(safe-area-inset-bottom) + 10px); padding: 6px 6px 6px 20px; border-radius: 29px; }
-.talk-do:focus-within { box-shadow: var(--aip-lift), 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
-.talk-do .MuiTextField-root { align-self: center; }
-.talk-closed { justify-content: center; padding: 14px 20px; text-align: center; font-size: 14px; color: var(--text2); }
-.talk-send { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--on-accent); background: var(--accent); cursor: pointer; transition: transform .18s; }
-.talk-send:active { transform: scale(.92); }
-.talk-send:disabled { background: var(--aip-fill); color: var(--text3); cursor: default; }
-.talk-send:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.duo-line { align-self: flex-start; max-width: min(92%, 620px); font-size: 16.5px; line-height: 1.5; }
+.duo-line.mine { align-self: flex-end; max-width: min(84%, 560px); }
+.duo-line p { margin: 0; padding: 3px 2px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.duo-line.mine p { width: fit-content; margin-left: auto; padding: 10px 17px; border-radius: 22px 22px 6px; background: color-mix(in srgb, var(--accent) 15%, var(--surface)); }
+.duo-line time { display: block; margin: 4px 2px 12px; font-size: 12.5px; color: var(--text3); font-variant-numeric: tabular-nums; }
+.duo-line.mine time { text-align: right; }
+.duo-empty { margin: auto; max-width: 320px; text-align: center; }
+.duo-empty h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
+.duo-empty p { margin: 0; color: var(--text2); }
+.duo-do { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 2; flex: none; display: flex; align-items: flex-end; gap: 8px; width: calc(100% - 24px); max-width: 836px; box-sizing: border-box; margin: 0 auto calc(env(safe-area-inset-bottom) + 10px); padding: 6px 6px 6px 20px; border-radius: 29px; }
+.duo-do:focus-within { box-shadow: var(--aip-lift), 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.duo-do .MuiTextField-root { align-self: center; }
+.duo-do .MuiInputBase-root.MuiInputBase-root { padding: 0 !important; }
+.duo-closed { justify-content: center; padding: 14px 20px; text-align: center; font-size: 14px; color: var(--text2); }
+.duo-send { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--on-accent); background: var(--accent); cursor: pointer; transition: transform .18s; }
+.duo-send:active { transform: scale(.92); }
+.duo-send:disabled { background: var(--aip-fill); color: var(--text3); cursor: default; }
+.duo-send:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

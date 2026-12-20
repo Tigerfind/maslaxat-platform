@@ -758,10 +758,10 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
 .login-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; font-size: 14px; color: var(--text2); }
 .login-row label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .login-row input { width: 18px; height: 18px; accent-color: var(--accent); }
-.login-submit, .login-ghost { min-height: 48px; border-radius: 14px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.login-submit, .login-ghost { min-height: 48px; border-radius: 24px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
 .login-submit { border: 0; background: var(--accent); color: var(--on-accent, #fff); }
-.login-submit:disabled { background: transparent; border: 1px solid var(--border-strong); color: var(--text3); cursor: default; }
-.login-ghost { border: 1px solid var(--border-strong); background: none; color: var(--text); font-weight: 500; }
+.login-submit:disabled { opacity: .5; cursor: default; }
+.login-ghost { border: 0; background: none; color: var(--accent-dark); }
 .login-link { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--text2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .login-link:hover, .login-foot a { color: var(--accent-dark); }
 .login-demo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0; font-size: 14px; color: var(--text3); }
