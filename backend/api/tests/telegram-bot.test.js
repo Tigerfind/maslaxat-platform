@@ -260,9 +260,12 @@ describe('файл в бот → в досье', () => {
     // та же кнопка второй раз — уже ничего не кладёт
     expect((await press(buttons(asked)[0].callback_data)).body.text).toContain('устарела');
 
-    const analyze = jest.spyOn(legalAi, 'analyzeDocument').mockResolvedValue({ documentType: 'Договор аренды', risk: 'Высокий', score: 40, risks: ['п. 3: a', 'п. 4: b', 'п. 5: c', 'п. 6: d'] });
-    const [, again] = await Promise.all([press(last.reply_markup.inline_keyboard[0][0].callback_data), press(last.reply_markup.inline_keyboard[0][0].callback_data)]);
-    expect(again.body.text).toContain('Разбираю');
+    let finish;
+    const analyze = jest.spyOn(legalAi, 'analyzeDocument').mockImplementation(() => new Promise((r) => { finish = r; })); // разбор идёт, пока не отпустим
+    const both = await Promise.all([press(last.reply_markup.inline_keyboard[0][0].callback_data), press(last.reply_markup.inline_keyboard[0][0].callback_data)]);
+    expect(both.map((r) => r.body.text)).toEqual(['Разбираю, это около минуты. Пришлю сюда.', 'Разбираю, это около минуты. Пришлю сюда.']);
+    await until(() => finish);
+    finish({ documentType: 'Договор аренды', risk: 'Высокий', score: 40, risks: ['п. 3: a', 'п. 4: b', 'п. 5: c', 'п. 6: d'] });
     await until(() => calls('sendMessage').length === 1);
     expect(analyze).toHaveBeenCalledTimes(1);
     expect(calls('sendMessage')[0].text).toBe('«Договор аренды.pdf»: Договор аренды. Риск: Высокий, оценка 40 из 100.\n\n• п. 3: a\n• п. 4: b\n• п. 5: c\nи ещё 1 — в приложении');
