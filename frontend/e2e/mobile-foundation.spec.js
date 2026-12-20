@@ -60,7 +60,7 @@ test('fullscreen consultation routes do not mount mobile shell navigation', asyn
   await expect(page.getByTestId('mobile-bottom-nav')).toHaveCount(0);
 });
 
-for (const [role, quick, target] of [['client', 'Сообщения', 'Документы'], ['lawyer', 'Дела и часы', 'Расписание']]) {
+for (const [role, quick, target, title] of [['client', 'Сообщения', 'Документы', 'Документы'], ['lawyer', 'Дела и часы', 'Часы приёма', 'Расписание']]) {
   test(`mobile ${role} command line opens every cabinet destination`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page, role);
@@ -70,6 +70,6 @@ for (const [role, quick, target] of [['client', 'Сообщения', 'Доку�
     await bar.getByRole('button').first().click();
     await page.getByRole('combobox').fill(target.slice(0, 4));
     await page.getByRole('option', { name: target }).click();
-    await expect(page.getByRole('main', { name: target })).toBeVisible();
+    await expect(page.getByRole('main', { name: title })).toBeVisible();
   });
 }

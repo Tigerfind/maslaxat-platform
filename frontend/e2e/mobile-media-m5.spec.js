@@ -86,7 +86,7 @@ test('incoming call uses a trapped dialog and Escape does not decline', async ({
     await login(receiver, 'lawyer');
     await caller.goto(`/consultations/video/${VIDEO_CONSULTATION_ID}`);
     await caller.getByRole('button', { name: 'Войти в звонок' }).click();
-    const dialog = receiver.getByRole('dialog', { name: 'Входящий видеозвонок' });
+    const dialog = receiver.getByRole('dialog').filter({ has: receiver.getByRole('button', { name: 'Принять', exact: true }) });
     await expect(dialog).toBeVisible();
     await receiver.keyboard.press('Escape');
     await expect(dialog).toBeVisible();

@@ -91,6 +91,7 @@ app.use('/uploads', (req, res, next) => {
   if (!/^\/avatar-[\w.-]+$/.test(req.path)) {
     return res.status(403).json({ error: 'Доступ запрещён' });
   }
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin'); // фото юристов видно и в приложении: там другой адрес страницы
   next();
 }, express.static(process.env.UPLOAD_DIR || './uploads'));
 
@@ -134,6 +135,7 @@ app.use('/api/client', require('./routes/client-cabinet'));
 app.use('/api/laws', require('./routes/laws'));
 app.use('/api/client/users', require('./routes/users'));
 app.use('/api/lawyers', require('./routes/lawyers'));
+app.use('/api/consultations/:id/transcript', require('./routes/transcripts'));
 app.use('/api/consultations', require('./routes/consultations'));
 // Рабочие документы по делу (участник = клиент или юрист консультации). Отдельный
 // роутер: подпути /:id/documents не пересекаются с маршрутами consultations.js.

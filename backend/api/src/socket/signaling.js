@@ -1,3 +1,4 @@
+const { createHmac, randomUUID } = require('crypto');
 const jwt = require('jsonwebtoken');
 const { User, LawyerProfile, Consultation, Payment } = require('../models');
 const logger = require('../config/logger');
@@ -7,6 +8,8 @@ const { consultationAccess } = require('../services/consultationAccessService');
 const consultationPolicy = require('../services/consultationPolicy');
 const { normalizeClientMessageId, createIdempotentMessage } = require('../services/chatService');
 const { callProviderPolicy } = require('../services/callProviderPolicy');
+const { createCallRings } = require('./callRings');
+const phoneService = require('../services/phoneService');
 const { recordPeerConnected } = require('../services/webrtcEvidenceService');
 
 const socketUserId = (candidate) => candidate?.data?.userId;
@@ -15,6 +18,20 @@ const canonicalSocket = (sockets) => [...sockets].sort((left, right) => {
   const joinedDiff = Number(left.data?.callJoinedAt || 0) - Number(right.data?.callJoinedAt || 0);
   return joinedDiff || String(left.id).localeCompare(String(right.id));
 })[0];
+// Вкладку закрыли или вышли сами — сразу; связь мигнула — ждём, пока вернётся
+const BLINK_MS = 8000;
+const afterBlink = (reason, fn) => (reason === 'client namespace disconnect' || reason === 'server namespace disconnect' ? fn() : setTimeout(fn, BLINK_MS).unref?.());
+// Ключ один на встречу: телефон, получивший второй пуш или переживший перезапуск сервера, отклоняет тем же ключом.
+// Сработает он только при живом вызове, звонящий его не видит.
+const declineKey = (consultationId, calleeId) => createHmac('sha256', process.env.JWT_SECRET).update(`decline:${consultationId}:${calleeId}`).digest('hex').slice(0, 32);
+// Фото лежит на сервере, а экран звонка рисует телефон: ему нужен полный адрес
+const fullAvatar = (socket) => {
+  const avatar = socket.userAvatar || '';
+  if (!avatar.startsWith('/')) return avatar;
+  const { host, 'x-forwarded-proto': proto } = socket.handshake?.headers || {};
+  const base = process.env.PUBLIC_API_URL || (host ? `${String(proto || 'http').split(',')[0]}://${host}` : '');
+  return base ? base.replace(/\/$/, '') + avatar : '';
+};
 const hasUserSocket = (sockets, userId) => sockets.some((candidate) => socketUserId(candidate) === userId);
 
 /**
@@ -23,6 +40,27 @@ const hasUserSocket = (sockets, userId) => sockets.some((candidate) => socketUse
  * Each consultation room allows exactly 2 participants (client + lawyer).
  */
 function initSignaling(io) {
+  const leaveMissed = (consultationId, ring) => require('../services/notificationService').createNotification(
+    ring.calleeId, 'consultation_started', 'Пропущенный звонок', `${ring.callerName} пытался связаться с вами`, { consultationId, missedCall: true },
+  ).catch((err) => logger.error('[Socket] missed call', { error: err.message }));
+  const dropCall = (consultationId, ring) => {
+    io.to(`user:${ring.calleeId}`).emit('call-cancelled', { consultationId });
+    phoneService.hush(ring.calleeId, consultationId);
+    leaveMissed(consultationId, ring);
+  };
+  // Никто не взял трубку: звонящему — «не отвечает», собеседнику — снять окно и оставить пропущенный
+  const rings = createCallRings((consultationId, ring) => {
+    io.to(`user:${ring.callerId}`).emit('call-declined', { consultationId, noAnswer: true });
+    dropCall(consultationId, ring);
+  });
+  phoneService.onDecline = (consultationId, key, device) => {
+    const ring = rings.declined(consultationId, key);
+    if (!ring) return;
+    io.to(`user:${ring.calleeId}`).emit('call-cancelled', { consultationId });
+    phoneService.hush(ring.calleeId, consultationId, device);
+    io.to(`user:${ring.callerId}`).emit('call-declined', { consultationId, byUserId: ring.calleeId });
+  };
+
   // Authenticate socket connections via JWT
   io.use(async (socket, next) => {
     try {
@@ -83,8 +121,19 @@ function initSignaling(io) {
       }
     }
 
+    // Человек решил на одном устройстве — на остальных звонить перестаёт. device — телефон, на котором решил: его экран уже закрыт
+    const hushOthers = (consultationId, device) => {
+      if (!rings.answered(consultationId, socket.data.userId)) return false;
+      socket.to(`user:${socket.data.userId}`).emit('call-cancelled', { consultationId });
+      phoneService.hush(socket.data.userId, consultationId, device);
+      return true;
+    };
+    const ringing = rings.waiting(socket.data.userId);
+    if (ringing) socket.emit('incoming-call', ringing.payload);
+
     // Join a consultation video room
-    socket.on('join-room', async ({ consultationId }) => {
+    // seat — страница звонка: вернулась после обрыва, а её прежнее соединение сервер ещё считает живым
+    socket.on('join-room', async ({ consultationId, seat }) => {
       try {
         // Verify user is participant of this consultation
         const consultation = await Consultation.findByPk(consultationId, {
@@ -111,7 +160,16 @@ function initSignaling(io) {
         socket.consultationId = consultationId;
         socket.roomId = roomId;
         socket.data.consultationId = consultationId;
-        socket.data.callJoinedAt = Date.now();
+        socket.data.callJoinedAt = socket.data.callJoinedAt || Date.now();
+        socket.data.seat = seat;
+        for (const old of seat ? await io.in(roomId).fetchSockets() : []) {
+          if (old.id === socket.id || old.data.seat !== seat || socketUserId(old) !== socket.data.userId) continue;
+          socket.data.callJoinedAt = Math.min(socket.data.callJoinedAt, old.data.callJoinedAt);
+          rings.rejoin(consultationId, socket.data.userId, socket.id); // иначе уход старого соединения снял бы вызов
+          old.leave(roomId);
+          old.disconnect(true);
+        }
+        hushOthers(consultationId); // вошёл сам, без кнопки «Принять»
 
         // Get existing users in room
         const roomSockets = await io.in(roomId).fetchSockets();
@@ -131,11 +189,13 @@ function initSignaling(io) {
           })) : [];
 
         // Tell the new user who's already in the room
-        socket.emit('room-users', { users: usersInRoom, active: activeOwnSocket?.id === socket.id });
+        const pair = randomUUID(); // одно соединение двоих: сигналы прежнего не попадут в новое
+        socket.emit('room-users', { users: usersInRoom, active: activeOwnSocket?.id === socket.id, pair });
 
         // Tell existing users about the new participant
         if (activeOwnSocket?.id === socket.id && activeOppositeSocket) {
           io.to(activeOppositeSocket.id).emit('user-joined', {
+            pair,
             socketId: socket.id,
             userId: socket.data.userId,
             userName: socket.userName,
@@ -153,7 +213,7 @@ function initSignaling(io) {
 
     // Relay WebRTC signaling data between peers — только участнику ТОЙ ЖЕ комнаты
     // (раньше релеили на любой socketId; теперь проверяем принадлежность к комнате).
-    socket.on('signal', async ({ to, signal }) => {
+    socket.on('signal', async ({ to, signal, pair }) => {
       if (!socket.roomId || !to) return;
       const roomSockets = await io.in(socket.roomId).fetchSockets();
       const target = roomSockets.find((candidate) => candidate.id === to);
@@ -161,6 +221,7 @@ function initSignaling(io) {
       io.to(to).emit('signal', {
         from: socket.id,
         signal,
+        pair,
         userName: socket.userName,
         userRole: socket.userRole,
       });
@@ -202,6 +263,7 @@ function initSignaling(io) {
     // комнату другой стороны (доходит на любой странице, если пользователь онлайн).
     socket.on('call-user', async ({ consultationId }) => {
       try {
+        if (rings.rejoin(consultationId, socket.data.userId, socket.id)) return socket.emit('call-ringing', { consultationId });
         // Троттлинг: не чаще одного вызова раз в 3с с одного сокета (анти-спам
         // входящих/пропущенных, чтобы нельзя было завалить собеседника push/ring).
         const now = Date.now();
@@ -224,10 +286,13 @@ function initSignaling(io) {
           consultationId,
           callerId: socket.data.userId,
           callerName: socket.userName,
-          callerAvatar: socket.userAvatar,
+          callerAvatar: fullAvatar(socket),
           callerRole: socket.data.role,
           type: consultation.type,
+          startsAt: consultation.scheduledStartAt ? new Date(consultation.scheduledStartAt).toISOString() : null,
         };
+        const roomSockets = await io.in(`consultation:${consultationId}`).fetchSockets();
+        if (hasUserSocket(roomSockets, calleeId)) return; // уже в комнате: соединяемся, а не звоним
 
         // Web-push собеседнику — ловит звонок даже при свёрнутой/закрытой вкладке.
         // Service Worker сам не покажет системное уведомление, если вкладка открыта
@@ -242,22 +307,22 @@ function initSignaling(io) {
           })
           .catch(() => {});
 
-        // Онлайн ли собеседник (socket)? Если нет — оставляем уведомление (пропущенный).
-        const calleeSockets = await io.in(`user:${calleeId}`).fetchSockets();
-        if (calleeSockets.length > 0) {
-          io.to(`user:${calleeId}`).emit('incoming-call', payload);
-          socket.emit('call-ringing', { consultationId });
-        } else {
-          socket.emit('call-offline', { consultationId });
-          const notificationService = require('../services/notificationService');
-          await notificationService.createNotification(
-            calleeId,
-            'consultation_started',
-            'Пропущенный звонок',
-            `${socket.userName} пытался связаться с вами`,
-            { consultationId, missedCall: true }
-          );
+        // Вызов заводим до пуша: телефон звонит и может отказать раньше, чем Apple ответит нам
+        const key = declineKey(consultationId, calleeId);
+        rings.start(consultationId, { callerId: socket.data.userId, calleeId, callerName: socket.userName, socketId: socket.id, key, payload });
+        const online = hasUserSocket(await io.in(`user:${calleeId}`).fetchSockets(), calleeId);
+        if (online) io.to(`user:${calleeId}`).emit('incoming-call', payload);
+        const phones = phoneService.ring(calleeId, { ...payload, key }).catch(() => 0);
+        if (online || await phones) {
+          if (rings.live(consultationId)) socket.emit('call-ringing', { consultationId }); // не успели отклонить или отменить
+          return;
         }
+        // Ни окна, ни телефона — оставляем пропущенный
+        const ring = rings.cancelled(consultationId, socket.data.userId);
+        if (!ring) return;
+        socket.emit('call-offline', { consultationId });
+        io.to(`user:${calleeId}`).emit('call-cancelled', { consultationId });
+        await leaveMissed(consultationId, ring);
       } catch (err) {
         logger.error('[Socket] call-user error', { error: err.message });
       }
@@ -295,16 +360,34 @@ function initSignaling(io) {
     });
 
     // Собеседник принял вызов — сообщаем звонящему (оба идут в видео-комнату)
-    socket.on('call-accept', ({ consultationId }) => {
-      relayCall('call-accepted', consultationId).catch((err) => logger.error('[Socket] call-accept', { error: err.message }));
+    // ok: false — звонок уже снят (отменили в этот миг, ответили с другого устройства, пуш опоздал): в пустую комнату не ведём
+    socket.on('call-accept', async ({ consultationId, device } = {}, acknowledge) => {
+      const ack = typeof acknowledge === 'function' ? acknowledge : () => {};
+      try {
+        if (hushOthers(consultationId, device)) {
+          relayCall('call-accepted', consultationId).catch((err) => logger.error('[Socket] call-accept', { error: err.message }));
+          return ack({ ok: true });
+        }
+        // Вызов мог пропасть после 45 секунд или перезапуска сервера, а звонящий ещё ждёт в комнате
+        const { clientId, lawyerId } = await Consultation.findByPk(consultationId, { attributes: ['clientId', 'lawyerId'] }) || {};
+        if (![clientId, lawyerId].includes(socket.data.userId)) return ack({ ok: false });
+        const inRoom = await io.in(`consultation:${consultationId}`).fetchSockets();
+        return ack({ ok: inRoom.length > 0 && !hasUserSocket(inRoom, socket.data.userId) });
+      } catch (err) {
+        logger.error('[Socket] call-accept', { error: err.message });
+        return ack({ ok: false });
+      }
     });
     // Собеседник отклонил вызов
-    socket.on('call-decline', ({ consultationId }) => {
+    socket.on('call-decline', ({ consultationId, device }) => {
+      if (!hushOthers(consultationId, device)) return; // уже ответили с другого устройства или звонок снят
       relayCall('call-declined', consultationId).catch((err) => logger.error('[Socket] call-decline', { error: err.message }));
     });
     // Звонящий отменил вызов до ответа
     socket.on('call-cancel', ({ consultationId }) => {
-      relayCall('call-cancelled', consultationId).catch((err) => logger.error('[Socket] call-cancel', { error: err.message }));
+      const ring = rings.cancelled(consultationId, socket.data.userId);
+      if (ring) dropCall(consultationId, ring);
+      else relayCall('call-cancelled', consultationId).catch((err) => logger.error('[Socket] call-cancel', { error: err.message }));
     });
 
     // ─── CHAT EVENTS ─────────────────────────────────────────
@@ -396,11 +479,17 @@ function initSignaling(io) {
     });
 
     // Handle disconnection
-    socket.on('disconnect', async () => {
-      if (socket.roomId) {
+    socket.on('disconnect', (reason) => {
+      afterBlink(reason, () => {
+        const lost = rings.dropped(socket.id);
+        if (lost) dropCall(lost.consultationId, lost.ring);
+      });
+      if (socket.roomId) afterBlink(reason, async () => {
         const remaining = await io.in(socket.roomId).fetchSockets().catch(() => []);
-        const sameUserRemains = hasUserSocket(remaining, socket.data.userId);
-        if (!sameUserRemains) {
+        const same = canonicalSocket(remaining.filter((s) => socketUserId(s) === socket.data.userId));
+        if (same) {
+          if (same.data.callJoinedAt > socket.data.callJoinedAt) io.to(same.id).emit('seat-free'); // вторая вкладка ждала своей очереди
+        } else {
           io.in(socket.roomId).emit('user-left', {
             socketId: socket.id,
             userId: socket.data.userId,
@@ -408,7 +497,7 @@ function initSignaling(io) {
           });
         }
         logger.debug(`[Socket] ${socket.userName} left room ${socket.roomId}`);
-      }
+      });
       const presenceUpdate = socket.data.publicPresence ? presenceService.unregisterSocket(socket) : null;
       if (presenceUpdate && !isRedisAdapterAttached()) {
         io.emit('presence:update', presenceUpdate);

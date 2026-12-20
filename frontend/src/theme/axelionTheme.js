@@ -105,6 +105,7 @@ export const axelionTheme = createTheme({
     },
   },
 
+  // Цвета подписей — переменные темы: константы светлые, в тёмной теме имена в списках пропадали
   typography: {
     fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
 
@@ -114,7 +115,7 @@ export const axelionTheme = createTheme({
       fontWeight: 600,
       letterSpacing: 0,
       lineHeight: 1.2,
-      color: axelionColors.textDark,
+      color: 'var(--text)',
       textTransform: 'none',
     },
     h2: {
@@ -122,7 +123,7 @@ export const axelionTheme = createTheme({
       fontWeight: 600,
       letterSpacing: 0,
       lineHeight: 1.3,
-      color: axelionColors.textDark,
+      color: 'var(--text)',
       textTransform: 'none',
     },
     h3: {
@@ -130,67 +131,67 @@ export const axelionTheme = createTheme({
       fontWeight: 600,
       letterSpacing: 0,
       lineHeight: 1.4,
-      color: axelionColors.textDark,
+      color: 'var(--text)',
     },
     h4: {
       fontSize: '1.25rem',
       fontWeight: 600,
       letterSpacing: 0,
       lineHeight: 1.5,
-      color: axelionColors.textDark,
+      color: 'var(--text)',
     },
     h5: {
       fontSize: '1.125rem',
       fontWeight: 600,
       letterSpacing: 0,
       lineHeight: 1.5,
-      color: axelionColors.textDark,
+      color: 'var(--text)',
     },
     h6: {
       fontSize: '1rem',
       fontWeight: 500,
       letterSpacing: 0,
       lineHeight: 1.5,
-      color: axelionColors.textDark,
+      color: 'var(--text)',
     },
     subtitle1: {
       fontSize: '1rem',
       fontWeight: 400,
       letterSpacing: 0,
-      color: axelionColors.textSecondary,
+      color: 'var(--text2)',
     },
     subtitle2: {
       fontSize: '0.875rem',
       fontWeight: 400,
       letterSpacing: 0,
-      color: axelionColors.textSecondary,
+      color: 'var(--text2)',
     },
     body1: {
       fontSize: '1rem',
       fontWeight: 400,
       lineHeight: 1.6,
       letterSpacing: 0,
-      color: axelionColors.textPrimary,
+      color: 'var(--text)',
     },
     body2: {
       fontSize: '0.875rem',
       fontWeight: 400,
       lineHeight: 1.6,
       letterSpacing: 0,
-      color: axelionColors.textSecondary,
+      color: 'var(--text2)',
     },
     caption: {
       fontSize: '0.75rem',
       fontWeight: 400,
       letterSpacing: 0,
-      color: axelionColors.textMuted,
+      color: 'var(--text3)',
     },
     overline: {
       fontSize: '0.75rem',
       fontWeight: 500,
       letterSpacing: 0,
       textTransform: 'none',
-      color: axelionColors.gold,
+      color: 'var(--accent)',
     },
     button: {
       fontSize: '0.875rem',

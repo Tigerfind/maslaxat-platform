@@ -113,7 +113,7 @@ const LawyerDeadlinesPage = () => {
                   <li key={`c${d.id}`} className="chain-words" style={{ '--proof': 'var(--text)' }}>
                     <div style={{ ...text2, fontSize: 13 }}>{f.fullDay(d.at)}, {time(d.at)}</div>
                     <p style={{ margin: '2px 0', fontSize: 16, fontWeight: 500, color: 'var(--text)' }}>{t('ldl.meeting')}: {d.client}</p>
-                    <Link to="/lawyer/consultations" style={{ fontSize: 13, color: 'var(--accent-dark)', textUnderlineOffset: 3 }}>{t('ldl.openSchedule')}</Link>
+                    <Link to="/lawyer/consultations" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: 13, color: 'var(--accent-dark)', textUnderlineOffset: 3 }}>{t('ldl.openSchedule')}</Link>
                   </li>
                 );
                 return (

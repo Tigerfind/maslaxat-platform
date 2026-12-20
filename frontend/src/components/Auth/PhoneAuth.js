@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
-import { tokenColors as axelionColors } from '../../theme/tokenColors';
+import LegalNote from './LegalNote';
 import { LEGAL_VERSION } from '../../constants/legal';
 
 /**
@@ -17,12 +17,12 @@ export default function PhoneAuth({ onSuccess }) {
   const [name, setName] = useState('');
   const [needName, setNeedName] = useState(false);
   const [needLegal, setNeedLegal] = useState(false);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [devCode, setDevCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const requestCode = async () => {
+  const requestCode = async (e) => {
+    e.preventDefault();
     setError('');
     setLoading(true);
     try {
@@ -34,12 +34,13 @@ export default function PhoneAuth({ onSuccess }) {
     } finally { setLoading(false); }
   };
 
-  const verify = async () => {
+  const verify = async (e) => {
+    e.preventDefault();
     setError('');
     setLoading(true);
     try {
       const res = await api.post('/auth/phone/verify', {
-        phone, code, ...(name ? { name } : {}), acceptedTerms, legalVersion: LEGAL_VERSION,
+        phone, code, ...(name ? { name } : {}), acceptedTerms: needName || needLegal, legalVersion: LEGAL_VERSION,
       });
       onSuccess(res.data);
     } catch (e) {
@@ -55,35 +56,28 @@ export default function PhoneAuth({ onSuccess }) {
     } finally { setLoading(false); }
   };
 
-  const inputStyle = { width: '100%', boxSizing: 'border-box', padding: '13px 15px', borderRadius: 14, border: `1px solid ${axelionColors.borderLight}`, background: 'var(--canvas)', color: axelionColors.textDark, fontFamily: 'inherit', fontSize: 15, outline: 'none', marginBottom: 12 };
-  const btnStyle = { width: '100%', padding: '13px', borderRadius: 14, border: 'none', background: axelionColors.gold, color: 'var(--on-accent, #fff)', fontFamily: 'inherit', fontSize: 15, fontWeight: 600, cursor: loading ? 'default' : 'pointer', opacity: loading ? 0.7 : 1 };
-  const linkStyle = { background: 'none', border: 'none', color: axelionColors.textMuted, fontSize: 13, marginTop: 10, cursor: 'pointer', fontFamily: 'inherit', width: '100%' };
-
   if (step === 'phone') {
     return (
-      <div>
-        <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t('phoneAuth.phonePlaceholder')} style={inputStyle} />
-        {error && <div style={{ color: 'var(--error)', fontSize: 13, marginBottom: 10 }}>{error}</div>}
-        <button onClick={requestCode} disabled={loading || !phone.trim()} style={btnStyle}>{loading ? t('phoneAuth.sending') : t('phoneAuth.getCode')}</button>
-      </div>
+      <form onSubmit={requestCode}>
+        <label className="login-field"><span>{t('phoneAuth.phonePlaceholder')}</span>
+          <input type="tel" autoFocus autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" /></label>
+        {error && <p role="alert" className="login-error">{error}</p>}
+        <button type="submit" className="login-submit" disabled={loading || phone.replace(/\D/g, '').length < 9}>{loading ? t('phoneAuth.sending') : t('phoneAuth.getCode')}</button>
+      </form>
     );
   }
 
   return (
-    <div>
-      <div style={{ fontSize: 13, color: axelionColors.textMuted, marginBottom: 10 }}>{t('phoneAuth.sentTo')} {phone}</div>
-      {devCode && <div style={{ fontSize: 13, color: axelionColors.gold, marginBottom: 10 }}>{t('phoneAuth.devCode')}: <b>{devCode}</b></div>}
-      <input inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder={t('phoneAuth.codePlaceholder')} maxLength={6} style={inputStyle} />
-      {needName && <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('phoneAuth.namePlaceholder')} style={inputStyle} />}
-      {(needName || needLegal) && (
-        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: axelionColors.textMuted, marginBottom: 12 }}>
-          <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} />
-          <span>{t('phoneAuth.acceptLegal')} <a href="/terms" target="_blank" rel="noopener noreferrer">{t('phoneAuth.terms')}</a> / <a href="/privacy" target="_blank" rel="noopener noreferrer">{t('phoneAuth.privacy')}</a></span>
-        </label>
-      )}
-      {error && <div style={{ color: needName ? axelionColors.textMuted : 'var(--error)', fontSize: 13, marginBottom: 10 }}>{error}</div>}
-      <button onClick={verify} disabled={loading || code.length < 6 || (needName && name.trim().length < 2) || ((needName || needLegal) && !acceptedTerms)} style={btnStyle}>{loading ? t('phoneAuth.checking') : t('phoneAuth.verify')}</button>
-      <button onClick={() => { setStep('phone'); setCode(''); setNeedName(false); setNeedLegal(false); setAcceptedTerms(false); setError(''); }} style={linkStyle}>{t('phoneAuth.changeNumber')}</button>
-    </div>
+    <form onSubmit={verify}>
+      <p className="login-hint">{t('phoneAuth.sentTo')} {phone}</p>
+      {devCode && <p className="login-hint">{t('phoneAuth.devCode')}: <b>{devCode}</b></p>}
+      <label className="login-field login-code"><span>{t('phoneAuth.codePlaceholder')}</span>
+        <input autoFocus inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} maxLength={6} /></label>
+      {needName && <label className="login-field"><span>{t('phoneAuth.namePlaceholder')}</span><input autoFocus autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></label>}
+      {error && <p role={needName ? 'status' : 'alert'} className={needName ? 'login-hint' : 'login-error'}>{error}</p>}
+      <button type="submit" className="login-submit" disabled={loading || code.length < 6 || (needName && name.trim().length < 2)}>{loading ? t('phoneAuth.checking') : t('phoneAuth.verify')}</button>
+      {(needName || needLegal) && <LegalNote />}
+      <button type="button" className="login-link" onClick={() => { setStep('phone'); setCode(''); setNeedName(false); setNeedLegal(false); setError(''); }}>{t('phoneAuth.changeNumber')}</button>
+    </form>
   );
 }

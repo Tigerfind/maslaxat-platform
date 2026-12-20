@@ -13,7 +13,7 @@ const emptyExperience = { organization: '', position: '', startDate: '', endDate
 const emptyEducation = { university: '', faculty: '', specialty: '', degree: '', startYear: '', endYear: '', country: '', city: '' };
 const emptyCertificate = { title: '', organization: '', issuedAt: '', credentialUrl: '' };
 const field = { width: '100%', minHeight: 44, padding: '11px 13px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 16 };
-const btnPrimary = { minHeight: 44, padding: '0 22px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, color: '#fff', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))' };
+const btnPrimary = { minHeight: 44, padding: '0 22px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--on-accent)', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))' };
 const btnGhost = { minHeight: 44, padding: '0 18px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text2)' };
 const card = { background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0, padding: 18 };
 
@@ -185,7 +185,7 @@ const OnboardingWizard = ({ onComplete }) => {
       <div style={{ maxWidth: 900, minWidth: 0, margin: '0 auto' }}>
         <h1 id="lawyer-onboarding-title" style={{ fontWeight: 400 }}>{t('onboarding.title')}</h1>
         <div role="tablist" aria-label={t('onboarding.title')} style={{ display: 'flex', gap: 8, overflowX: 'auto', marginBottom: 24, paddingBottom: 4 }}>
-          {steps.map((title, index) => <button key={title} type="button" role="tab" aria-selected={index === step} onClick={() => setStep(index)} style={{ minHeight: 44, padding: '8px 14px', whiteSpace: 'nowrap', borderRadius: 999, border: '1px solid var(--border)', background: index === step ? 'var(--accent)' : 'var(--surface)', color: index === step ? '#fff' : 'var(--text2)' }}>{index + 1}. {title}</button>)}
+          {steps.map((title, index) => <button key={title} type="button" role="tab" aria-selected={index === step} onClick={() => setStep(index)} style={{ minHeight: 44, padding: '8px 14px', whiteSpace: 'nowrap', borderRadius: 999, border: '1px solid var(--border)', background: index === step ? 'var(--accent)' : 'var(--surface)', color: index === step ? 'var(--on-accent)' : 'var(--text2)' }}>{index + 1}. {title}</button>)}
         </div>
 
         {step === 0 && <div style={{ ...card, display: 'grid', gap: 14 }}>
@@ -224,7 +224,7 @@ const OnboardingWizard = ({ onComplete }) => {
         </div>}
 
         {step === 1 && <div style={{ ...card, display: 'grid', gap: 16 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{SPECIALIZATION_NAMES.map((spec) => <button type="button" key={spec} onClick={() => update('specializations', data.specializations.includes(spec) ? data.specializations.filter((item) => item !== spec) : [...data.specializations, spec])} style={{ minHeight: 44, borderRadius: 999, border: '1px solid var(--border)', background: data.specializations.includes(spec) ? 'var(--accent)' : 'var(--surface)', color: data.specializations.includes(spec) ? '#fff' : 'var(--text)' }}>{specLabel(t, spec)}</button>)}</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{SPECIALIZATION_NAMES.map((spec) => <button type="button" key={spec} onClick={() => update('specializations', data.specializations.includes(spec) ? data.specializations.filter((item) => item !== spec) : [...data.specializations, spec])} style={{ minHeight: 44, borderRadius: 999, border: '1px solid var(--border)', background: data.specializations.includes(spec) ? 'var(--accent)' : 'var(--surface)', color: data.specializations.includes(spec) ? 'var(--on-accent)' : 'var(--text)' }}>{specLabel(t, spec)}</button>)}</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 12 }}>
             <Labeled label={t('onboarding.lblLicenseNo')} required>
               <input style={field} value={data.licenseNumber || ''} onChange={(e) => update('licenseNumber', e.target.value)} />
@@ -267,7 +267,7 @@ const OnboardingWizard = ({ onComplete }) => {
                     key={v}
                     onClick={() => update('consultationFormats', on ? data.consultationFormats.filter((item) => item !== v) : [...data.consultationFormats, v])}
                     aria-pressed={on}
-                    style={{ minHeight: 44, padding: '0 16px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13.5, border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'var(--accent)' : 'var(--surface)', color: on ? '#fff' : 'var(--text2)' }}
+                    style={{ minHeight: 44, padding: '0 16px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13.5, border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'var(--accent)' : 'var(--surface)', color: on ? 'var(--on-accent)' : 'var(--text2)' }}
                   >{label}</button>
                 );
               })}
@@ -284,8 +284,8 @@ const OnboardingWizard = ({ onComplete }) => {
                     key={duration}
                     onClick={() => update('consultationDurations', on ? data.consultationDurations.filter((item) => item !== duration) : [...data.consultationDurations, duration])}
                     aria-pressed={on}
-                    style={{ minHeight: 44, padding: '0 16px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13.5, border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'var(--accent)' : 'var(--surface)', color: on ? '#fff' : 'var(--text2)' }}
-                  >{duration} {t('lawyers.perMin').replace('{n}', '').replace('за', '').trim() || 'мин'}</button>
+                    style={{ minHeight: 44, padding: '0 16px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13.5, border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'var(--accent)' : 'var(--surface)', color: on ? 'var(--on-accent)' : 'var(--text2)' }}
+                  >{duration} {t('lawyerProfileV2.min')}</button>
                 );
               })}
             </div>
@@ -371,7 +371,7 @@ const OnboardingWizard = ({ onComplete }) => {
           />
           <p style={{ margin: 0, fontSize: 13, color: 'var(--text3)' }}>{t('onboarding.uploadedDocs')}: {docs.length}</p>
         </div></div>}
-        {step === 5 && <div style={{ ...card, display: 'grid', gap: 12 }}><h2>{data.name}</h2><strong>{data.professionalTitle}</strong><p>{data.description}</p><p>{data.specializations.join(' · ')}</p><p>{data.location}{data.region ? `, ${data.region}` : ''} · {data.languages.join(', ')}</p><p>{Number(data.price).toLocaleString()} сум · {data.experience} лет</p><h3>Опыт</h3>{data.experiences.map((item) => <p key={`${item.organization}-${item.position}`}>{item.position} — {item.organization}</p>)}<h3>Образование</h3>{data.educations.map((item) => <p key={`${item.university}-${item.specialty}`}>{item.university}, {item.specialty}</p>)}</div>}
+        {step === 5 && <div style={{ ...card, display: 'grid', gap: 12 }}><h2>{data.name}</h2><strong>{data.professionalTitle}</strong><p>{data.description}</p><p>{data.specializations.map((s) => specLabel(t, s)).join(' · ')}</p><p>{data.location}{data.region ? `, ${data.region}` : ''} · {data.languages.join(', ')}</p><p>{Number(data.price).toLocaleString()} {t('lawyers.sum')} · {data.experience} {t('lawyerProfile.years')}</p><h3>{t('onboarding.experience')}</h3>{data.experiences.map((item) => <p key={`${item.organization}-${item.position}`}>{item.position} — {item.organization}</p>)}<h3>{t('lawyerProfile.education')}</h3>{data.educations.map((item) => <p key={`${item.university}-${item.specialty}`}>{item.university}, {item.specialty}</p>)}</div>}
 
         <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap', alignItems: 'center' }}>
           {step > 0 && <button type="button" onClick={() => setStep((current) => current - 1)} style={btnGhost}>{t('onboarding.back')}</button>}
@@ -388,12 +388,15 @@ const OnboardingWizard = ({ onComplete }) => {
   );
 };
 
-const Repeatable = ({ title, rows, add, remove, render }) => (
+const Repeatable = ({ title, rows, add, remove, render }) => {
+  const { t } = useTranslation();
+  return (
   <div style={{ display: 'grid', gap: 14 }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h2 style={{ margin: 0 }}>{title}</h2><button type="button" onClick={add} style={btnGhost}>+ Добавить</button></div>
-    {rows.map((row, index) => <div key={index} style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))', gap: 10 }}>{render(row, index)}<button type="button" onClick={() => remove(index)} style={{ ...btnGhost, justifySelf: 'start' }}>Удалить</button></div>)}
-    {!rows.length && <div style={card}>Раздел пока не заполнен</div>}
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h2 style={{ margin: 0 }}>{title}</h2><button type="button" onClick={add} style={btnGhost}>+ {t('onboarding.addRow')}</button></div>
+    {rows.map((row, index) => <div key={index} style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))', gap: 10 }}>{render(row, index)}<button type="button" onClick={() => remove(index)} style={{ ...btnGhost, justifySelf: 'start' }}>{t('onboarding.removeRow')}</button></div>)}
+    {!rows.length && <div style={card}>{t('onboarding.emptyRows')}</div>}
   </div>
-);
+  );
+};
 
 export default OnboardingWizard;

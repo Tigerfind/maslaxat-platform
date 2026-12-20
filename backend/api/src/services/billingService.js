@@ -14,12 +14,13 @@ const { Consultation, Payment, LawyerProfile } = require('../models');
 const logger = require('../config/logger');
 const notificationService = require('./notificationService');
 const { hasBilateralPeerEvidence } = require('./webrtcEvidenceService');
+const { paymentProvider, testPaymentsAllowed } = require('./paymeCheckout');
 
 const CAPTURE_AFTER_MS = 5 * 60 * 1000; // 5 минут разговора до захвата
 
 // Можно ли симулировать захват (без реального провайдера)? Только вне прода и без ключей.
 function canSimulate() {
-  return process.env.NODE_ENV !== 'production' && !process.env.PAYME_KEY;
+  return testPaymentsAllowed();
 }
 
 // Реальный захват через Payme — подключится, когда будут ключи и токен карты.
@@ -68,7 +69,7 @@ async function captureHold(consultationId) {
       return { captured: false, reason: 'no_provider' };
     }
     await Payment.create({
-      consultationId, userId: c.clientId, amount, currency: 'UZS', provider: 'payme',
+      consultationId, userId: c.clientId, amount, currency: 'UZS', provider: paymentProvider(),
       status: 'paid', escrowReleased: false,
       providerResponse: { simulated: true, model: 'hold-5min', capturedAt: Date.now() },
     }, { transaction: t });

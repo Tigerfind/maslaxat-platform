@@ -20,7 +20,8 @@ async function computeLoyalty(clientId, opts = {}) {
   // вызовы (GET /consultations/loyalty) зовут без аргумента — поведение не меняется.
   const transaction = opts.transaction;
   const paidCount = await Consultation.count({
-    where: { clientId, isFree: false, status: { [Op.notIn]: NOT_COUNTED } },
+    // переписка по делу — не консультация, приветственный бонус она не тратит
+    where: { clientId, isFree: false, status: { [Op.notIn]: NOT_COUNTED }, freeSource: { [Op.or]: [null, { [Op.ne]: 'matter' }] } },
     transaction,
   });
   const freeUsed = await Consultation.count({

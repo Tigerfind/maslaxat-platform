@@ -1,0 +1,31 @@
+/* Входящий звонок (IncomingCall.js). Кто звонит — крупно, кнопки — под большим пальцем, между ними нить с ромбом */
+.MuiPaper-root.ring { --yes: #4E7A46; --no: #A34C45; width: 400px; box-sizing: border-box; padding: 28px 28px 32px; overflow: hidden; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--text);
+  background: radial-gradient(480px 340px at 50% 26%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 72%), repeating-linear-gradient(45deg, color-mix(in srgb, var(--accent) 6%, transparent) 0 1px, transparent 1px 28px), var(--canvas); }
+[data-theme='dark'] .MuiPaper-root.ring { --yes: #5C8A4E; --no: #B25A51; }
+.ring h2 { margin: 18px 0 0; max-width: 100%; font: inherit; font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -.025em; overflow-wrap: anywhere; text-wrap: balance; }
+.ring p { margin: 10px 0 0; font-size: 17px; line-height: 1.4; color: var(--text2); }
+.ring button { border: 0; background: none; font: inherit; color: var(--text); cursor: pointer; }
+.ring .ring-sound { min-height: 44px; margin-top: 8px; padding: 0 8px; font-size: 16px; font-weight: 600; color: var(--accent-dark); }
+.ring-do { --pull: 0; --way: 0; width: 100%; margin-top: 40px; display: grid; grid-template-columns: 88px 1fr 88px; }
+.ring-do button { padding: 0; display: grid; justify-items: center; gap: 10px; font-size: 16px; font-weight: 500; white-space: nowrap; outline: none; }
+.ring-do button > span { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; color: #fff; transition: transform .16s; }
+.ring-do .no > span { background: var(--no); transform: scale(calc(1 + max(0, var(--pull) * -1) * .14)); }
+.ring-do .no svg { transform: rotate(135deg); }
+.ring-do .yes > span { background: var(--yes); transform: scale(calc(1 + max(0, var(--pull)) * .14)); }
+.ring-do button:active > span { transform: scale(.94); }
+.ring-do button:focus-visible > span { outline: 2px solid var(--text); outline-offset: 4px; }
+.call-line { position: relative; height: 76px; }
+.call-line::before { content: ''; position: absolute; left: 4px; right: 4px; top: 37px; height: 2px; background: linear-gradient(90deg, var(--no), var(--accent) 45% 55%, var(--yes)); }
+.call-line i { position: absolute; left: calc(50% - 28px); top: 10px; width: 56px; height: 56px; display: grid; place-items: center; cursor: grab; touch-action: none; transform: translateX(calc(var(--pull) * var(--way) * 1px)); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.call-line[data-held] i { cursor: grabbing; transition: none; }
+.call-line i::before, .call-line i::after { content: ''; grid-area: 1 / 1; transform: rotate(45deg); }
+.call-line i::before { width: 28px; height: 28px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 6px; background: var(--canvas); }
+.call-line i::after { width: 10px; height: 10px; border-radius: 2px; background: var(--accent); }
+/* На телефоне звонок занимает весь экран: ничего другого сейчас не решают */
+@media (max-width: 600px) {
+  .MuiDialog-container:has(> .ring) { align-items: stretch; }
+  .MuiDialog-container > .MuiPaper-root.ring.ring { width: 100% !important; max-width: none !important; height: 100%; max-height: none !important; margin: 0; border-radius: 0 !important; padding: max(5vh, env(safe-area-inset-top)) 24px calc(env(safe-area-inset-bottom) + 5vh); animation: none; }
+  .ring .call-sign { margin-top: auto; width: min(340px, 86vw, 42vh); }
+  .ring .ring-do { margin-top: auto; padding-top: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .call-line i, .ring-do span { transition: none; } }

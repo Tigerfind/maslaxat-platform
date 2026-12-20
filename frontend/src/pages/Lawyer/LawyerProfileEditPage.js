@@ -6,7 +6,9 @@ import { PhotoCameraOutlined, GavelOutlined, CheckRounded, SaveOutlined } from '
 import { toast } from 'react-toastify';
 import api from '../../services/api';
 import { updateProfile } from '../../store/slices/authSlice';
+import AccountPanel, { LogoutRow } from '../../components/Account/AccountPanel';
 import GlassShell from '../../components/GlassKit/GlassShell';
+import ErrorState from '../../components/UI/ErrorState';
 import VerificationDocuments from '../../components/Lawyer/VerificationDocuments';
 import { useTranslation } from '../../i18n';
 import { specLabel } from '../../utils/specLabel';
@@ -84,7 +86,7 @@ const LawyerProfileEditPage = () => {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
   const [verificationStatus, setVerificationStatus] = useState('draft');
   const [meta, setMeta] = useState({ rating: 0, cases: 0 }); // для мини-статистики шапки
 
@@ -104,8 +106,11 @@ const LawyerProfileEditPage = () => {
   });
 
   // Load current profile
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const load = async () => {
+      setLoading(true);
+      setError(null);
       try {
         const res = await api.get('/lawyer/profile');
         const p = res.data.profile || {};
@@ -127,14 +132,14 @@ const LawyerProfileEditPage = () => {
         });
         setVerificationStatus(p.verificationStatus || 'draft');
         setMeta({ rating: p.rating || 0, cases: p.completedCases || 0 });
-      } catch {
-        setError('lawyerPanel.loadProfileError');
+      } catch (err) {
+        setError(err);
       } finally {
         setLoading(false);
       }
     };
     load();
-  }, []);
+  }, [attempt]);
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -222,21 +227,24 @@ const LawyerProfileEditPage = () => {
     );
   }
 
+  // Без загруженного профиля форму не показываем: «Сохранить» затёрло бы настоящие часы и описание пустыми
+  if (error) {
+    return (
+      <GlassShell active="/lawyer/profile/edit" title={t('lawyerPanel.profileTitle')} subtitle={t('lawyerPanel.profileSub')} role="lawyer">
+        <ErrorState error={error} onRetry={() => setAttempt((n) => n + 1)} title={t('lawyerPanel.loadProfileError')} />
+      </GlassShell>
+    );
+  }
+
   const expLabel = form.experience === 0 ? t('lawyerPanel.noExperience') : `${form.experience} ${t('lawyerPanel.expYears')}`;
 
   return (
     <GlassShell active="/lawyer/profile/edit" title={t('lawyerPanel.profileTitle')} subtitle={t('lawyerPanel.profileSub')} role="lawyer">
       <div style={{ maxWidth: 820, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
-        {error && (
-          <div style={{ ...glassCard, padding: '14px 18px', color: 'var(--error)', border: '1px solid var(--error)', fontSize: 14 }}>
-            {error.startsWith?.('lawyerPanel.') ? t(error) : error}
-          </div>
-        )}
-
         {/* Photo — «Аврора-обложка» (вариант C) */}
         <div style={{ ...glassCard, padding: 0, overflow: 'hidden' }}>
           {/* Обложка: меш-градиент (аврора) + стеклянная кнопка «Сменить фото» */}
-          <div style={{
+          <div className="lp-cover" style={{
             height: 120, position: 'relative',
             background: 'radial-gradient(60% 140% at 12% 0%, color-mix(in srgb, var(--accent) 45%, transparent), transparent 62%), repeating-linear-gradient(45deg, color-mix(in srgb, var(--accent) 14%, transparent) 0 1px, transparent 1px 22px), var(--nav-active)',
           }}>
@@ -256,7 +264,7 @@ const LawyerProfileEditPage = () => {
             </label>
           </div>
           {/* Тело: квадратный аватар с наложением + имя + специализации + мини-статы */}
-          <div style={{ padding: '0 26px 24px', marginTop: -46, position: 'relative' }}>
+          <div className="lp-id" style={{ padding: '0 26px 24px', marginTop: -46, position: 'relative' }}>
             <div style={{ position: 'relative', width: 96, height: 96 }}>
               <div style={{
                 width: 96, height: 96, borderRadius: 26, border: '4px solid var(--surface)',
@@ -293,6 +301,8 @@ const LawyerProfileEditPage = () => {
             </div>
           </div>
         </div>
+
+        <AccountPanel role="lawyer" id={user?.id} />
 
         {/* Main info */}
         <div style={{ ...glassCard, padding: 26 }}>
@@ -389,13 +399,13 @@ const LawyerProfileEditPage = () => {
                 <Chip
                   key={spec}
                   label={specLabel(t, spec)}
-                  icon={<GavelOutlined sx={{ fontSize: 14, color: selected ? '#fff !important' : 'var(--accent) !important' }} />}
+                  icon={<GavelOutlined sx={{ fontSize: 14, color: selected ? 'var(--on-accent) !important' : 'var(--accent) !important' }} />}
                   onClick={toggleSpec}
                   sx={{
                     borderRadius: 'var(--radius)',
                     fontFamily: 'inherit',
                     background: selected ? 'var(--accent)' : 'var(--canvas)',
-                    color: selected ? '#fff' : 'var(--text2)',
+                    color: selected ? 'var(--on-accent)' : 'var(--text2)',
                     border: `1px solid ${selected ? 'var(--accent)' : 'var(--border)'}`,
                     '&:hover': { background: selected ? 'var(--accent-dark)' : 'var(--border)' },
                   }}
@@ -424,7 +434,7 @@ const LawyerProfileEditPage = () => {
                       borderRadius: 'var(--radius)',
                       fontFamily: 'inherit',
                       background: active ? 'var(--accent)' : 'var(--canvas)',
-                      color: active ? '#fff' : 'var(--text2)',
+                      color: active ? 'var(--on-accent)' : 'var(--text2)',
                       border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
                       '&:hover': { background: active ? 'var(--accent-dark)' : 'var(--border)' },
                     }}
@@ -469,7 +479,7 @@ const LawyerProfileEditPage = () => {
             alignItems: 'center',
             gap: 10,
             background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
-            color: '#FFFFFF',
+            color: 'var(--on-accent)',
             border: 'none',
             fontSize: 13,
             fontWeight: 500,
@@ -482,9 +492,10 @@ const LawyerProfileEditPage = () => {
             fontFamily: 'inherit',
           }}
         >
-          {saving ? <CircularProgress size={16} sx={{ color: '#fff' }} /> : <SaveOutlined sx={{ fontSize: 18 }} />}
+          {saving ? <CircularProgress size={16} sx={{ color: 'var(--on-accent)' }} /> : <SaveOutlined sx={{ fontSize: 18 }} />}
           {saving ? t('lawyerPanel.savingProfile') : t('lawyerPanel.saveChanges')}
         </button>
+        <LogoutRow />
       </div>
       <style>{`
         @media(max-width:600px){

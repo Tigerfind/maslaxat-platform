@@ -38,7 +38,7 @@ const CaseThread = ({ knot, nodes, aside, children, defaultOpen, onPull, pullLab
           const isOpen = open === n.id;
           const foldable = Boolean(n.text || n.body || n.actions?.length);
           return (
-            <li key={n.id} className={isOpen ? 'open' : undefined} style={{ '--i': i }}>
+            <li key={n.id} id={typeof n.id === 'string' ? n.id : undefined} className={isOpen ? 'open' : undefined} style={{ '--i': i }}>
               <button type="button" className="thread-node" onClick={() => { if (foldable) { setLast(open); setOpen(isOpen ? null : n.id); } }} aria-expanded={foldable ? isOpen : undefined}>
                 <span className="thread-node-main">
                   {n.when && <span className="thread-when">{n.when}</span>}

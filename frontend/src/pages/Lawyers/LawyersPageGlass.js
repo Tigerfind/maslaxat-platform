@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
   TextField,
@@ -17,12 +17,16 @@ import {
 } from '@mui/material';
 import { SearchOutlined, Close, StarRounded, FavoriteBorderOutlined, FavoriteRounded, TuneOutlined, CheckRounded, CloseRounded, CardGiftcardOutlined, ArrowUpwardRounded, ArrowDownwardRounded, AccessTimeRounded, VideocamRounded, CallRounded, ForumRounded, WorkspacePremiumOutlined } from '../../components/UI/iconSet';
 import clientService from '../../services/clientService';
+import { pageLabel } from '../../components/Client/CabinetUI';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
 import { specLabel } from '../../utils/specLabel';
 import BookingModal from '../../components/BookingModal';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
+import LawyerRow from './LawyerRow';
+import { PhoneSheet } from '../../components/GlassKit/PhoneChrome';
+import Icon from '../../components/UI/Icon';
 import { SkeletonCard } from '../../components/UI/Skeleton';
 import ErrorState from '../../components/UI/ErrorState';
 import { LAWYER_MAX_PRICE } from '../../services/clientService';
@@ -113,10 +117,14 @@ const glassSelectSx = {
 
 const LawyersPageGlass = () => {
   const navigate = useNavigate();
+  const location = useLocation(); // state.caseId — дело, для которого ищут юриста
   const { t } = useTranslation();
   const { specializations } = useSelector((state) => state.specializations);
   const authUserId = useSelector((state) => state.auth.user?.id);
   const isMobile = useMediaQuery('(max-width:900px)');
+  const isPhone = useMediaQuery('(max-width:600px)');
+  const [slot, setSlot] = useState(null); // время, выбранное прямо в списке
+  const [pick, setPick] = useState(null); // телефон: какое слово строки выбирают — spec, who, sort
 
   const [lawyers, setLawyers] = useState([]);
   const [allSpecs, setAllSpecs] = useState(false); // колонка специализаций: сначала шесть и выбранные
@@ -331,7 +339,8 @@ const LawyersPageGlass = () => {
     setCurrentPage(1);
   };
 
-  const handleBookConsultation = (lawyer) => {
+  const handleBookConsultation = (lawyer, slot = null) => {
+    setSlot(slot);
     setSelectedLawyer(lawyer);
     setBookingModalOpen(true);
   };
@@ -342,7 +351,7 @@ const LawyersPageGlass = () => {
   };
 
   const handleViewProfile = (lawyerId) => {
-    navigate(`/lawyers/${lawyerId}`);
+    navigate(`/lawyers/${lawyerId}`, { state: location.state });
   };
 
   const handleToggleFavorite = async (e, lawyerId) => {
@@ -393,6 +402,10 @@ const LawyersPageGlass = () => {
     if (el) row.scrollTo({ left: el.offsetLeft - row.offsetLeft - 16, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [isMobile, pickedSpecs, activeSpecs.length]);
 
+  const toggleSpec = (name) => {
+    const selected = filters.specializations || [];
+    handleFilterChange('specializations', !name ? [] : selected.includes(name) ? selected.filter((n) => n !== name) : [...selected, name]);
+  };
   // Специализации — ряд над списком (макет «Готовые подборы»): главный выбор виден сразу, без панели.
   // На телефоне — одна строка, которую листают (все специализации, без «Ещё N»): первый юрист остаётся на первом экране.
   const specRow = (
@@ -401,17 +414,11 @@ const LawyersPageGlass = () => {
         // Мультивыбор: храним ИМЕНА (так хранит/фильтрует бэкенд). «Все» = пустой список.
         const selected = filters.specializations || [];
         const checked = sp.id ? selected.includes(sp.name) : selected.length === 0;
-        const toggle = () => {
-          if (!sp.id) { handleFilterChange('specializations', []); return; }
-          handleFilterChange('specializations', selected.includes(sp.name)
-            ? selected.filter((n) => n !== sp.name)
-            : [...selected, sp.name]);
-        };
         return (
           <button
             key={sp.id || 'all'}
             type="button"
-            onClick={toggle}
+            onClick={() => toggleSpec(sp.id && sp.name)}
             style={{
               display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap', padding: '0 16px', borderRadius: 'var(--radius)', cursor: 'pointer',
               fontSize: 14, color: checked ? 'var(--text)' : 'var(--text2)', fontWeight: checked ? 500 : 400,
@@ -511,7 +518,7 @@ const LawyersPageGlass = () => {
                             <span style={{
                               flexShrink: 0, fontSize: 11.5, fontWeight: 700, padding: '3px 8px', borderRadius: 999,
                               background: active ? 'var(--accent)' : 'var(--border)',
-                              color: active ? '#fff' : 'var(--text3)',
+                              color: active ? 'var(--on-accent)' : 'var(--text3)',
                             }}>{o.count}</span>
                           </button>
                         );
@@ -591,7 +598,7 @@ const LawyersPageGlass = () => {
             },
             '& .MuiSlider-valueLabel': {
               background: 'var(--accent)',
-              color: '#FFFFFF', fontSize: 12, fontWeight: 600,
+              color: 'var(--on-accent)', fontSize: 12, fontWeight: 600,
               borderRadius: '10px', padding: '3px 10px', top: -2,
               boxShadow: '0 4px 12px rgba(184,149,110,0.24)', whiteSpace: 'nowrap',
               transition: 'transform 0.2s cubic-bezier(.4,0,.2,1)',
@@ -626,7 +633,7 @@ const LawyersPageGlass = () => {
                 minHeight: 44, fontSize: 13, padding: '9px 14px', borderRadius: 22, cursor: 'pointer', fontFamily: 'inherit',
                 border: `1px solid ${active ? 'transparent' : 'var(--border)'}`,
                 background: active ? 'linear-gradient(135deg, var(--accent), var(--accent-dark))' : 'transparent',
-                color: active ? '#FFFFFF' : 'var(--text2)',
+                color: active ? 'var(--on-accent)' : 'var(--text2)',
                 boxShadow: active ? '0 4px 12px rgba(184,149,110,0.3)' : 'none',
                 whiteSpace: 'nowrap',
                 transition: 'all 0.15s ease',
@@ -762,6 +769,45 @@ const LawyersPageGlass = () => {
       ? `${t('lawyers.hoursLabel')} ${days[0].from}–${days[0].to}`
       : t('lawyers.hoursNotSet');
 
+    const avatar = (
+  <button
+        type="button"
+        aria-label={t('lawyers.openProfileAria').replace('{name}', lawyer.name)}
+        onClick={() => handleViewProfile(lawyer.id)}
+        style={{
+          width: 60, height: 60, borderRadius: 16, flexShrink: 0, cursor: 'pointer', position: 'relative', border: 0, padding: 0,
+          background: grad,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF', fontSize: 19, fontWeight: 600,
+          boxShadow: '0 6px 16px rgba(26,26,26,0.14)',
+        }}
+      >
+        {initialsOf(lawyer.name)}
+        {lawyer.avatar && !failedAvatars.has(lawyer.id) && (
+          <img
+            src={lawyer.avatar}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            data-testid={`lawyer-avatar-${lawyer.id}`}
+            onError={() => setFailedAvatars((prev) => new Set(prev).add(lawyer.id))}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: 16, objectFit: 'cover' }}
+          />
+        )}
+        {lawyer.verificationStatus === 'approved' && (
+          <span style={{
+            position: 'absolute', bottom: -2, right: -2, width: 19, height: 19, borderRadius: '50%',
+            background: '#5AA06A', border: '3px solid var(--surface)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', color: '#FFFFFF',
+          }}>
+            <CheckRounded sx={{ fontSize: 10 }} />
+          </span>
+        )}
+      </button>
+    );
+    if (isPhone) {
+      return <LawyerRow key={lawyer.id} lawyer={lawyer} avatar={avatar} formats={formats} minutes={baseDuration} fav={isFav} canFav={favoritesReady && !favoritePending.has(lawyer.id)} onFav={handleToggleFavorite} onOpen={handleViewProfile} onBook={handleBookConsultation} />;
+    }
+
     return (
       <div
         key={lawyer.id}
@@ -797,40 +843,7 @@ const LawyersPageGlass = () => {
           {isFav ? <FavoriteRounded sx={{ fontSize: 21 }} /> : <FavoriteBorderOutlined sx={{ fontSize: 21 }} />}
         </button>
 
-        {/* avatar */}
-        <button
-          type="button"
-          aria-label={t('lawyers.openProfileAria').replace('{name}', lawyer.name)}
-          onClick={() => handleViewProfile(lawyer.id)}
-          style={{
-            width: 60, height: 60, borderRadius: 16, flexShrink: 0, cursor: 'pointer', position: 'relative', border: 0, padding: 0,
-            background: grad,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF', fontSize: 19, fontWeight: 600,
-            boxShadow: '0 6px 16px rgba(26,26,26,0.14)',
-          }}
-        >
-          {initialsOf(lawyer.name)}
-          {lawyer.avatar && !failedAvatars.has(lawyer.id) && (
-            <img
-              src={lawyer.avatar}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              data-testid={`lawyer-avatar-${lawyer.id}`}
-              onError={() => setFailedAvatars((prev) => new Set(prev).add(lawyer.id))}
-              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: 16, objectFit: 'cover' }}
-            />
-          )}
-          {lawyer.verificationStatus === 'approved' && (
-            <span style={{
-              position: 'absolute', bottom: -2, right: -2, width: 19, height: 19, borderRadius: '50%',
-              background: '#5AA06A', border: '3px solid var(--surface)', display: 'flex',
-              alignItems: 'center', justifyContent: 'center', color: '#FFFFFF',
-            }}>
-              <CheckRounded sx={{ fontSize: 10 }} />
-            </span>
-          )}
-        </button>
+        {avatar}
 
         {/* body */}
         <div className="lawyer-row-body" style={{ flex: 1, minWidth: 0 }}>
@@ -956,7 +969,7 @@ const LawyersPageGlass = () => {
           {/* footer: price + CTA */}
           <div className="lawyer-card-footer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
             <div style={{ fontSize: 12, color: 'var(--text3)' }}>
-              {t('lawyers.from')} <strong style={{ fontSize: 17, color: 'var(--text)', fontWeight: 600 }}>{(lawyer.priceFrom || 0).toLocaleString()}</strong> {t('lawyers.sum')}
+              {t('lawyers.from')} <strong style={{ fontSize: 17, color: 'var(--text)', fontWeight: 600 }}>{/* в профиле цена за час, а показываем за самую короткую встречу */ Math.round(((lawyer.priceFrom || 0) * (baseDuration || 60)) / 60).toLocaleString()}</strong> {t('lawyers.sum')}
               {/* Цена без единицы измерения не отвечает на «за что?» —
                   показываем минимальную длительность из профиля. */}
               {baseDuration && (
@@ -974,7 +987,7 @@ const LawyersPageGlass = () => {
               style={{
                 flexShrink: 0,
                 background: lawyer.isAvailable ? 'linear-gradient(135deg, var(--accent), var(--accent-dark))' : 'var(--border-strong)',
-                color: '#FFFFFF', border: 'none', fontSize: 12.5, fontWeight: 600,
+                color: 'var(--on-accent)', border: 'none', fontSize: 12.5, fontWeight: 600,
                 minHeight: 44, padding: '10px 20px', borderRadius: 11, cursor: lawyer.isAvailable ? 'pointer' : 'not-allowed', fontFamily: 'inherit', whiteSpace: 'nowrap',
                 boxShadow: '0 4px 12px rgba(184,149,110,0.3)', transition: 'transform 0.15s ease, box-shadow 0.15s ease',
               }}
@@ -993,6 +1006,7 @@ const LawyersPageGlass = () => {
   // Список отдаёт сервер уже отфильтрованным (в т.ч. по «только онлайн») —
   // повторная фильтрация на клиенте лишь ломала бы счётчик и пагинацию.
   const visibleLawyers = filters.onlineOnly ? lawyers.filter((lawyer) => lawyer.online) : lawyers;
+  const foundNow = totalFound - (lawyers.length - visibleLawyers.length); // ушёл из сети — убираем и из счёта
 
   // Порог «недорого» — из фасетов сервера; без них чип неактивен.
   const budgetMax = facets?.budget?.maxPrice ?? null;
@@ -1053,6 +1067,87 @@ const LawyersPageGlass = () => {
     return chips;
   })();
 
+  /* Быстрые фильтры.
+  Раньше три из четырёх были ярлыками СОРТИРОВКИ: перезаписывали друг
+  друга, не выключались и дублировали выпадающий список, а «Высокий
+  рейтинг» горел всегда. Теперь сортировка по умолчанию — рекомендуемая,
+  а это
+  настоящие независимые фильтры: комбинируются, снимаются повторным
+  нажатием, показывают, сколько юристов под них попадает, и гаснут,
+  если таких нет. Пороги приходят с сервера (фасеты) — «недорого»
+  считается от реальных цен каталога, а не от константы. */
+  const presets = [
+    {
+      // «Доступен сейчас» = принимает записи И идёт его рабочее время
+      // (или он реально в сети). Раньше чип смотрел только на живое
+      // socket-соединение и был вечным нулём: юрист, не держащий
+      // вкладку открытой, всё равно принимает записи.
+      k: 'presetOnline', chip: 'availableNow',
+      active: filters.availableNow,
+      count: facets?.availableNow,
+      hint: t('lawyers.presetOnlineHint'),
+      emptyHint: t('lawyers.presetNoneNow'),
+      apply: () => handleFilterChange('availableNow', !filters.availableNow),
+    },
+    // Пока оценок нет ни у кого, фильтр по рейтингу не может выбрать
+    // никого — вместо мёртвого чипа показываем рабочий: язык
+    // консультации. Как только появятся первые оценки, чип
+    // «Высокий рейтинг» вернётся сам.
+    facets?.hasRatings === false
+      ? {
+        k: 'presetEnglish', chip: 'lang',
+        active: filters.language === ENGLISH,
+        count: facets?.english?.count,
+        hint: t('lawyers.presetEnglishHint'),
+        apply: () => handleFilterChange('language', filters.language === ENGLISH ? '' : ENGLISH),
+      }
+      : {
+        k: 'presetTop', chip: 'rating',
+        active: filters.minRating === HIGH_RATING_FROM,
+        count: facets?.highRating?.count,
+        hint: t('lawyers.presetTopHint').replace('{n}', facets?.highRating?.from ?? HIGH_RATING_FROM),
+        emptyHint: t('lawyers.presetNoRatings'),
+        apply: () => handleFilterChange('minRating', filters.minRating === HIGH_RATING_FROM ? 0 : HIGH_RATING_FROM),
+      },
+    {
+      k: 'presetCheap', chip: 'priceTo',
+      active: budgetMax != null && filters.priceRange[1] === budgetMax,
+      count: facets?.budget?.count,
+      disabled: budgetMax == null,
+      hint: budgetMax != null ? t('lawyers.presetCheapHint').replace('{n}', budgetMax.toLocaleString()) : '',
+      apply: () => handleFilterChange(
+        'priceRange',
+        filters.priceRange[1] === budgetMax ? [filters.priceRange[0], MAX_PRICE] : [filters.priceRange[0], budgetMax],
+      ),
+    },
+    {
+      k: 'presetExperienced', chip: 'exp',
+      active: filters.experience === EXPERIENCED_PRESET,
+      count: facets?.experienced?.count,
+      hint: t('lawyers.presetExperiencedHint').replace('{n}', facets?.experienced?.from ?? 10),
+      apply: () => handleFilterChange('experience', filters.experience === EXPERIENCED_PRESET ? '' : EXPERIENCED_PRESET),
+    },
+  ];
+  // «Рекомендуем» — каталог без подборов: одно нажатие возвращает полный список
+  const none = !presets.some((p) => p.active);
+  const showAll = () => presets.filter((p) => p.active).forEach((p) => p.apply());
+
+  // Телефон: вместо четырёх рядов кнопок — одна строка слов «тема · кто · порядок». Слово нажимают и выбирают в листе снизу; поиск и фильтры — в нижнем поле.
+  const brief = (names, all) => (names.length ? names[0] + (names.length > 1 ? ` +${names.length - 1}` : '') : all);
+  const words = [
+    ['spec', t('lawyers.specialization'), brief((filters.specializations || []).map((n) => specLabel(t, n)), t('lawyers.anyTopic'))],
+    ['who', t('lawyers.whoToShow'), brief(presets.filter((p) => p.active).map((p) => t('lawyers.' + p.k)), t('lawyers.all'))],
+    ['sort', t('lawyers.sortLabel'), t('lawyers.' + (SORT_OPTS.find((o) => o.v === filters.sortBy) || SORT_OPTS[0]).k)],
+  ];
+  const choices = {
+    spec: [{ label: t('lawyers.anyTopic'), on: !pickedSpecs, onClick: () => toggleSpec() }, ...activeSpecs.map((sp) => ({ label: specLabel(t, sp.name), on: (filters.specializations || []).includes(sp.name), onClick: () => toggleSpec(sp.name) }))],
+    who: [{ label: t('lawyers.presetAll'), on: none, onClick: showAll }, ...presets.filter((p) => !p.disabled && p.count !== 0).map((p) => ({ label: t('lawyers.' + p.k), count: p.count, on: p.active, onClick: p.apply }))],
+    sort: SORT_OPTS.map((o) => ({ label: t('lawyers.' + o.k), on: filters.sortBy === o.v, onClick: () => handleFilterChange('sortBy', o.v) })),
+  };
+  // то, что уже сказано словами строки и нижним полем, ярлыками не повторяем
+  const said = (key) => key.startsWith('spec:') || key === 'search' || presets.some((p) => p.active && p.chip === key);
+  const chips = isPhone ? activeChips.filter((c) => !said(c.key)) : activeChips;
+
   const filtersButton = (
     <button type="button" className="console-btn" aria-label={t('lawyers.openFilters')} onClick={() => setFilterDrawerOpen(true)} style={{ flexShrink: 0, marginBottom: isMobile ? 0 : 6 }}>
       <TuneOutlined sx={{ fontSize: 18 }} /> {t('lawyers.allFilters')}{activeChips.length > 0 && ` · ${activeChips.length}`}
@@ -1060,7 +1155,9 @@ const LawyersPageGlass = () => {
   );
 
   return (
-    <GlassShell active="/lawyers" title={t('lawyers.title')} subtitle={t('lawyers.subtitle')}>
+    <GlassShell active="/lawyers" title={t('lawyers.title')} subtitle={t('lawyers.subtitle')}
+      dock={{ value: searchQuery, onChange: setSearchQuery, icon: 'settings', addLabel: t('lawyers.openFilters'), onAdd: () => setFilterDrawerOpen(true) }}>
+      <PhoneSheet open={Boolean(pick)} onClose={() => setPick(null)} label={words.find(([key]) => key === pick)?.[1]} rows={choices[pick]} />
       {/* Mobile filter drawer */}
       <Drawer
         anchor={isMobile ? 'bottom' : 'right'}
@@ -1081,7 +1178,7 @@ const LawyersPageGlass = () => {
         <div style={{ overflowY: 'auto', padding: 20, minHeight: 0 }}>{filtersPanel}</div>
         <div style={{ position: 'sticky', bottom: 0, display: 'flex', gap: 10, padding: '12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))', borderTop: '1px solid var(--border)', background: 'var(--surface)' }}>
           <button type="button" onClick={() => setFilterDrawerOpen(false)} style={{ flex: 1, minHeight: 44, border: '1px solid var(--border)', borderRadius: 10, background: 'transparent', color: 'var(--text)' }}>{t('lawyers.closeFilters')}</button>
-          <button type="button" onClick={() => setFilterDrawerOpen(false)} style={{ flex: 2, minHeight: 44, border: 0, borderRadius: 10, background: 'var(--accent)', color: '#fff', fontWeight: 600 }}>{t('lawyers.showResults')}</button>
+          <button type="button" onClick={() => setFilterDrawerOpen(false)} style={{ flex: 2, minHeight: 44, border: 0, borderRadius: 10, background: 'var(--accent)', color: 'var(--on-accent)', fontWeight: 600 }}>{t('lawyers.showResults')}</button>
         </div>
       </Drawer>
 
@@ -1131,8 +1228,13 @@ const LawyersPageGlass = () => {
       >
         {/* Content column */}
         <div>
+          {isPhone && (
+            <div className="law-words">
+              {words.map(([key, label, value]) => <button key={key} type="button" aria-haspopup="dialog" aria-label={`${label}: ${value}`} onClick={() => setPick(key)}><span>{value}</span><Icon name="chevron" size={15} /></button>)}
+            </div>
+          )}
           {/* search + sort row */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 22, flexWrap: 'wrap' }}>
+          {!isPhone && <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 22, flexWrap: 'wrap' }}>
             <TextField
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -1221,105 +1323,40 @@ const LawyersPageGlass = () => {
                 })}
               </Select>
             </FormControl>
+          </div>}
+
+          {!isPhone && (
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginBottom: 16, borderBottom: '1px solid var(--border)' }}>
+            <div className="console-tabs lawyer-presets" style={{ flex: 1, minWidth: 0, margin: 0 }}>
+              <button type="button" className="console-tab" aria-pressed={none} onClick={showAll}>{t('lawyers.presetAll')}</button>
+              {presets.map((p) => {
+                // Подбор без единого подходящего юриста бесполезен: гасим, чтобы клиент не получал пустой экран.
+                const empty = p.disabled || p.count === 0;
+                return (
+                  <button key={p.k} type="button" className="console-tab" onClick={empty ? undefined : p.apply} disabled={empty}
+                    title={empty ? (p.emptyHint || t('lawyers.presetNone')) : p.hint} aria-pressed={p.active}
+                    style={{ opacity: empty ? 0.45 : 1, cursor: empty ? 'not-allowed' : 'pointer' }}>
+                    {t('lawyers.' + p.k)}{p.count != null && <i>{p.count}</i>}
+                  </button>
+                );
+              })}
+            </div>
+            {!isMobile && filtersButton}
           </div>
+          )}
 
-          {/* Быстрые фильтры.
-              Раньше три из четырёх были ярлыками СОРТИРОВКИ: перезаписывали друг
-              друга, не выключались и дублировали выпадающий список, а «Высокий
-              рейтинг» горел всегда. Теперь сортировка по умолчанию — рекомендуемая,
-              а это
-              настоящие независимые фильтры: комбинируются, снимаются повторным
-              нажатием, показывают, сколько юристов под них попадает, и гаснут,
-              если таких нет. Пороги приходят с сервера (фасеты) — «недорого»
-              считается от реальных цен каталога, а не от константы. */}
-          {(() => {
-            const presets = [
-              {
-                // «Доступен сейчас» = принимает записи И идёт его рабочее время
-                // (или он реально в сети). Раньше чип смотрел только на живое
-                // socket-соединение и был вечным нулём: юрист, не держащий
-                // вкладку открытой, всё равно принимает записи.
-                k: 'presetOnline',
-                active: filters.availableNow,
-                count: facets?.availableNow,
-                hint: t('lawyers.presetOnlineHint'),
-                emptyHint: t('lawyers.presetNoneNow'),
-                apply: () => handleFilterChange('availableNow', !filters.availableNow),
-              },
-              // Пока оценок нет ни у кого, фильтр по рейтингу не может выбрать
-              // никого — вместо мёртвого чипа показываем рабочий: язык
-              // консультации. Как только появятся первые оценки, чип
-              // «Высокий рейтинг» вернётся сам.
-              facets?.hasRatings === false
-                ? {
-                  k: 'presetEnglish',
-                  active: filters.language === ENGLISH,
-                  count: facets?.english?.count,
-                  hint: t('lawyers.presetEnglishHint'),
-                  apply: () => handleFilterChange('language', filters.language === ENGLISH ? '' : ENGLISH),
-                }
-                : {
-                  k: 'presetTop',
-                  active: filters.minRating === HIGH_RATING_FROM,
-                  count: facets?.highRating?.count,
-                  hint: t('lawyers.presetTopHint').replace('{n}', facets?.highRating?.from ?? HIGH_RATING_FROM),
-                  emptyHint: t('lawyers.presetNoRatings'),
-                  apply: () => handleFilterChange('minRating', filters.minRating === HIGH_RATING_FROM ? 0 : HIGH_RATING_FROM),
-                },
-              {
-                k: 'presetCheap',
-                active: budgetMax != null && filters.priceRange[1] === budgetMax,
-                count: facets?.budget?.count,
-                disabled: budgetMax == null,
-                hint: budgetMax != null ? t('lawyers.presetCheapHint').replace('{n}', budgetMax.toLocaleString()) : '',
-                apply: () => handleFilterChange(
-                  'priceRange',
-                  filters.priceRange[1] === budgetMax ? [filters.priceRange[0], MAX_PRICE] : [filters.priceRange[0], budgetMax],
-                ),
-              },
-              {
-                k: 'presetExperienced',
-                active: filters.experience === EXPERIENCED_PRESET,
-                count: facets?.experienced?.count,
-                hint: t('lawyers.presetExperiencedHint').replace('{n}', facets?.experienced?.from ?? 10),
-                apply: () => handleFilterChange('experience', filters.experience === EXPERIENCED_PRESET ? '' : EXPERIENCED_PRESET),
-              },
-            ];
-            // «Рекомендуем» — каталог без подборов: одно нажатие возвращает полный список
-            const none = !presets.some((p) => p.active);
-            return (
-              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginBottom: 16, borderBottom: '1px solid var(--border)' }}>
-                <div className="console-tabs lawyer-presets" style={{ flex: 1, minWidth: 0, margin: 0 }}>
-                  <button type="button" className="console-tab" aria-pressed={none} onClick={() => presets.filter((p) => p.active).forEach((p) => p.apply())}>{t('lawyers.presetAll')}</button>
-                  {presets.map((p) => {
-                    // Подбор без единого подходящего юриста бесполезен: гасим, чтобы клиент не получал пустой экран.
-                    const empty = p.disabled || p.count === 0;
-                    return (
-                      <button key={p.k} type="button" className="console-tab" onClick={empty ? undefined : p.apply} disabled={empty}
-                        title={empty ? (p.emptyHint || t('lawyers.presetNone')) : p.hint} aria-pressed={p.active}
-                        style={{ opacity: empty ? 0.45 : 1, cursor: empty ? 'not-allowed' : 'pointer' }}>
-                        {t('lawyers.' + p.k)}{p.count != null && <i>{p.count}</i>}
-                      </button>
-                    );
-                  })}
-                </div>
-                {!isMobile && filtersButton}
-              </div>
-            );
-          })()}
-
-          {specRow}
+          {!isPhone && specRow}
 
           {!isMobile && pickBlock}
 
           {/* Активные фильтры: видно, что именно сужает выдачу, и каждый снимается
               по отдельности — раньше был только «сбросить всё». */}
-          {activeChips.length > 0 && (
+          {chips.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 16 }}>
               <span style={{ fontSize: 12, color: 'var(--text3)', letterSpacing: 0, textTransform: 'none' }}>
                 {t('lawyers.activeFilters')}
               </span>
-              {activeChips.map((c) => (
+              {chips.map((c) => (
                 <button
                   key={c.key}
                   type="button"
@@ -1357,9 +1394,9 @@ const LawyersPageGlass = () => {
 
           {/* Сколько всего нашлось — раньше количество нигде не показывалось */}
           {/* при пустой выдаче об этом говорит блок ниже — второй раз не повторяем */}
-          {!loading && !loadError && totalFound > 0 && (
+          {!loading && !loadError && foundNow > 0 && (
             <div style={{ fontSize: 13, color: 'var(--text3)', marginBottom: 14 }}>
-              {`${t('lawyers.found')}: ${totalFound}`}
+              {`${t('lawyers.found')}: ${foundNow}`}
             </div>
           )}
 
@@ -1390,6 +1427,7 @@ const LawyersPageGlass = () => {
                     count={totalPages}
                     page={currentPage}
                     siblingCount={isMobile ? 0 : 1}
+                    getItemAriaLabel={pageLabel(t)}
                     onChange={(e, page) => setCurrentPage(page)}
                     sx={{
                       '& .MuiPaginationItem-root': {
@@ -1398,7 +1436,7 @@ const LawyersPageGlass = () => {
                         '&:hover': { borderColor: 'var(--accent)' },
                       },
                       '& .Mui-selected': {
-                        background: 'var(--accent) !important', color: '#FFFFFF', borderColor: 'var(--accent)',
+                        background: 'var(--accent) !important', color: 'var(--on-accent)', borderColor: 'var(--accent)',
                       },
                     }}
                   />
@@ -1443,7 +1481,7 @@ const LawyersPageGlass = () => {
               <button
                 onClick={handleClearFilters}
                 style={{
-                  background: 'var(--accent)', color: '#FFFFFF', border: 'none', fontSize: 12, fontWeight: 500,
+                  background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 12, fontWeight: 500,
                   minHeight: 44, letterSpacing: 0, textTransform: 'none', padding: '12px 26px',
                   borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit',
                 }}
@@ -1455,7 +1493,7 @@ const LawyersPageGlass = () => {
         </div>
       </div>
 
-      <BookingModal open={bookingModalOpen} onClose={handleCloseBookingModal} lawyer={selectedLawyer} />
+      <BookingModal open={bookingModalOpen} onClose={handleCloseBookingModal} lawyer={selectedLawyer} caseId={location.state?.caseId} initialSlot={slot} />
 
       <style>{`
         /* ряд подборов шире телефона: правый край затухает — видно, что его можно листать */
@@ -1474,6 +1512,11 @@ const LawyersPageGlass = () => {
           .lawyer-card-footer { align-items: flex-start !important; flex-direction: column !important; }
           .lawyer-card-footer > button { width: 100%; }
         }
+        .law-words { display: flex; gap: 18px; margin: -6px 0 6px; }
+        .law-words button { flex: 0 1 auto; min-width: 0; min-height: 44px; display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; color: var(--text); cursor: pointer; }
+        .law-words button + button { flex-shrink: .25; font-weight: 500; color: var(--text2); }
+        .law-words span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .law-words svg { flex: none; color: var(--accent-dark); }
         .online-dot { animation: onlinePulse 2s ease-in-out infinite; }
         @keyframes onlinePulse { 0%,100%{ box-shadow: 0 0 0 0 rgba(90,160,106,0.5) } 50%{ box-shadow: 0 0 0 4px rgba(90,160,106,0) } }
         @media (prefers-reduced-motion: reduce){ .online-dot { animation: none } }

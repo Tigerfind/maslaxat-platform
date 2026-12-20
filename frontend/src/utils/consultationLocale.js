@@ -16,21 +16,16 @@ export const formatConsultationDateTime = (value, language, timezone = CONSULTAT
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   return new Intl.DateTimeFormat(localeForLanguage(language), {
-    timeZone: timezone,
+    timeZone: timezone || CONSULTATION_TIMEZONE, // у старых записей пояс пустой (null)
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);
 };
 
-export const formatConsultationCurrency = (value, language, currency = 'UZS') => new Intl.NumberFormat(
-  localeForLanguage(language),
-  { style: 'currency', currency, maximumFractionDigits: 0 },
-).format(Number(value) || 0);
-
-export const formatMoneyInput = (value, language) => new Intl.NumberFormat(
-  localeForLanguage(language),
-  { maximumFractionDigits: 0 },
-).format(Number(value) || 0).replace(/[\u00a0\u202f]/g, ' ');
+// через toLocaleString: узбекские разряды правит i18n/uzDates
+export const formatMoneyInput = (value, language) => (Number(value) || 0)
+  .toLocaleString(localeForLanguage(language), { maximumFractionDigits: 0 })
+  .replace(/[\u00a0\u202f]/g, ' ');
 
 export const parseMoneyInput = (value) => {
   const digits = String(value ?? '').replace(/\D/g, '');

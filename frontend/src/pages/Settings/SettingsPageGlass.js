@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Slider, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
-import { NotificationsNoneOutlined, LockOutlined, LanguageOutlined, DarkModeOutlined, CheckOutlined, CloseOutlined, PhoneOutlined, DownloadOutlined, TextFieldsOutlined, LogoutOutlined, RestartAltOutlined } from '../../components/UI/iconSet';
+import { Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
+import { NotificationsNoneOutlined, LockOutlined, LanguageOutlined, DarkModeOutlined, CheckOutlined, CloseOutlined, PhoneOutlined, DownloadOutlined, LogoutOutlined } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import { logout, updateProfile } from '../../store/slices/authSlice';
 import pushService from '../../services/pushService';
+import { isNative } from '../../utils/native';
 import TwoFactorSection from '../../components/Settings/TwoFactorSection';
 import ZoomConnectionSection from '../../components/Settings/ZoomConnectionSection';
 import { useTranslation } from '../../i18n';
@@ -19,10 +20,9 @@ import { getInstallEnvironment, requestInstallPrompt } from '../../utils/pwaInst
   ─────────────────────────────────────────────────────────────
   SETTINGS  (/settings)
   Ported 1:1 from ClaudeDesign → client/12_SETTINGS_light_stub.html.
-  Sections: Уведомления · Приватность · Язык · Тема · Отображение.
+  Sections: Уведомления · Приватность · Язык · Тема.
   Data wiring (kept from previous implementation):
-   • appSettings (email/push, privacy, showEmail/Phone, dataSharing,
-     fontSize, compactMode) ← сохраняются на СЕРВЕР (PUT /api/users/settings,
+   • appSettings (email/push, aiRetentionDays) ← сохраняются на СЕРВЕР (PUT /api/users/settings,
      GET при открытии — сервер источник истины), localStorage — лишь кэш для
      мгновенного применения и офлайна.
    • Тема toggle → same mechanism as GlassShell: localStorage 'theme'
@@ -119,12 +119,6 @@ const SettingsPageGlass = () => {
   const defaultSettings = {
     emailNotifications: true,
     pushNotifications: true,
-    profileVisibility: 'public',
-    dataSharing: false,
-    showEmail: true,
-    showPhone: false,
-    fontSize: 16,
-    compactMode: false,
   };
 
   const loadSettings = () => {
@@ -140,7 +134,6 @@ const SettingsPageGlass = () => {
   };
 
   const [settings, setSettings] = useState(loadSettings);
-  const [hasChanges, setHasChanges] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState(false);
   const [phoneInput, setPhoneInput] = useState(user?.phone || '');
   const [phoneCode, setPhoneCode] = useState('');
@@ -224,13 +217,6 @@ const SettingsPageGlass = () => {
       return next;
     });
 
-  useEffect(() => {
-    const saved = loadSettings();
-    setHasChanges(JSON.stringify(saved) !== JSON.stringify(settings));
-    // loadSettings is a synchronous localStorage snapshot; settings drives recalculation.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings]);
-
   // Загружаем настройки с сервера при открытии страницы (сервер — источник истины)
   const fetchSettings = () => {
     let ignore = false;
@@ -255,45 +241,21 @@ const SettingsPageGlass = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleToggle = (key) =>
-    setSettings((prev) => ({ ...prev, [key]: !prev[key] }));
-
-  const handleSaveSettings = async () => {
-    // Локальный кэш — чтобы настройки применялись мгновенно и работали офлайн
-    localStorage.setItem('appSettings', JSON.stringify(settings));
+  // Переключатель сохраняется сразу; не сохранился — возвращаем как было
+  const handleToggle = async (key) => {
+    const value = !settings[key];
+    const put = (v) => setSettings((prev) => { const next = { ...prev, [key]: v }; localStorage.setItem('appSettings', JSON.stringify(next)); return next; });
+    put(value);
     try {
-      await api.put('/users/settings', { settings });
-      setHasChanges(false);
+      await api.put('/users/settings', { settings: { [key]: value } });
       toast.success(t('settings.saved'), { position: 'bottom-center', autoClose: 2000 });
-    } catch (e) {
-      toast.error(t('settings.saveErrorLocal'), { position: 'bottom-center', autoClose: 3000 });
-    }
-  };
-
-  const handleResetToDefaults = () => {
-    setSettings(defaultSettings);
-    toast.success(t('settings.resetDefaults'), { position: 'bottom-center', autoClose: 2000 });
+    } catch (err) { put(!value); toast.error(err.response?.data?.error || t('common.error')); }
   };
 
   const handleLogout = () => {
     dispatch(logout());
     toast.success(t('settings.loggedOut'));
     navigate('/login');
-  };
-
-  const visOptions = [
-    { value: 'public', label: t('settings.visPublic'), desc: t('settings.visPublicDesc') },
-    { value: 'contacts', label: t('settings.visContacts'), desc: t('settings.visContactsDesc') },
-    { value: 'private', label: t('settings.visPrivate'), desc: t('settings.visPrivateDesc') },
-  ];
-
-  const accentSlider = {
-    color: 'var(--accent)',
-    '& .MuiSlider-thumb': { backgroundColor: 'var(--accent)', boxShadow: '0 2px 6px rgba(184,149,110,0.35)' },
-    '& .MuiSlider-track': { backgroundColor: 'var(--accent)', border: 'none' },
-    '& .MuiSlider-rail': { backgroundColor: 'var(--border)' },
-    '& .MuiSlider-mark': { backgroundColor: 'var(--text3)' },
-    '& .MuiSlider-markLabel': { color: 'var(--text3)', fontSize: '0.72rem', fontWeight: 500 },
   };
 
   const [wiping, setWiping] = useState(false);
@@ -350,7 +312,7 @@ const SettingsPageGlass = () => {
               last
             />
           )}
-          {devicePush.checked && !devicePush.supported && (
+          {devicePush.checked && !devicePush.supported && !isNative() && (
             <Row
               label={t('settings.pushDevice')}
               description={installEnvironment.ios && !installEnvironment.installed ? t('settings.pushInstallRequired') : t('settings.pushUnsupported')}
@@ -390,13 +352,14 @@ const SettingsPageGlass = () => {
               value={phoneInput}
               onChange={(event) => { setPhoneInput(event.target.value); setPhoneSent(false); setPhoneCode(''); }}
               placeholder="+998 90 123 45 67"
+              aria-label={t('profile.verifyPhoneTitle')}
               inputMode="tel"
               autoComplete="tel"
               disabled={phoneBusy}
               style={{ flex: 1, minWidth: 200, minHeight: 44, padding: '11px 13px', border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--canvas)', color: 'var(--text)', fontFamily: 'inherit', fontSize: 16 }}
             />
             {!phoneSent ? (
-              <button type="button" onClick={requestPhoneCode} disabled={phoneBusy || !phoneInput.trim()} style={{ minHeight: 44, padding: '10px 18px', border: 0, borderRadius: 'var(--radius)', background: 'var(--accent)', color: '#fff', fontFamily: 'inherit', cursor: 'pointer' }}>
+              <button type="button" onClick={requestPhoneCode} disabled={phoneBusy || !phoneInput.trim()} style={{ minHeight: 44, padding: '10px 18px', border: 0, borderRadius: 'var(--radius)', background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: 'inherit', cursor: 'pointer' }}>
                 {phoneBusy ? t('profile.saving') : t('profile.otpRequest')}
               </button>
             ) : (
@@ -405,13 +368,14 @@ const SettingsPageGlass = () => {
                   value={phoneCode}
                   onChange={(event) => setPhoneCode(event.target.value)}
                   placeholder={t('profile.otpPlaceholder')}
+                  aria-label={t('profile.otpPlaceholder')}
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
                   disabled={phoneBusy}
                   style={{ width: 150, minHeight: 44, padding: '11px 13px', border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--canvas)', color: 'var(--text)', fontFamily: 'inherit', fontSize: 16 }}
                 />
-                <button type="button" onClick={confirmPhone} disabled={phoneBusy || phoneCode.trim().length !== 6} style={{ minHeight: 44, padding: '10px 18px', border: 0, borderRadius: 'var(--radius)', background: 'var(--accent)', color: '#fff', fontFamily: 'inherit', cursor: 'pointer' }}>
+                <button type="button" onClick={confirmPhone} disabled={phoneBusy || phoneCode.trim().length !== 6} style={{ minHeight: 44, padding: '10px 18px', border: 0, borderRadius: 'var(--radius)', background: 'var(--accent)', color: 'var(--on-accent)', fontFamily: 'inherit', cursor: 'pointer' }}>
                   {phoneBusy ? t('profile.saving') : t('profile.otpConfirm')}
                 </button>
               </>
@@ -420,81 +384,12 @@ const SettingsPageGlass = () => {
         </Section>
 
         {/* ── Приватность ── */}
-        <Section
+        {(role || 'client') === 'client' && <Section
           icon={<LockOutlined sx={{ fontSize: 20 }} />}
           title={t('settings.privacy')}
           subtitle={t('settings.privacySub')}
         >
-          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text2)', marginBottom: 12 }}>
-            {t('settings.profileVisibility')}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {visOptions.map((o) => {
-              const active = settings.profileVisibility === o.value;
-              return (
-                <button
-                  key={o.value}
-                  type="button"
-                  onClick={() => setSettings((prev) => ({ ...prev, profileVisibility: o.value }))}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 14,
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '13px 15px',
-                    borderRadius: 'var(--radius)',
-                    cursor: 'pointer',
-                    fontFamily: 'inherit',
-                    background: active ? 'var(--canvas)' : 'transparent',
-                    border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 18,
-                      height: 18,
-                      flexShrink: 0,
-                      borderRadius: '50%',
-                      border: `2px solid ${active ? 'var(--accent)' : 'var(--border-strong)'}`,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    {active && (
-                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent)' }} />
-                    )}
-                  </span>
-                  <span style={{ minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{o.label}</span>
-                    <span style={{ display: 'block', fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>{o.desc}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div style={{ height: 18 }} />
-
           <Row
-            label={t('settings.showEmail')}
-            description={t('settings.showEmailDesc')}
-             control={<Toggle label={t('settings.showEmail')} on={settings.showEmail} onClick={() => handleToggle('showEmail')} />}
-          />
-          <Row
-            label={t('settings.showPhone')}
-            description={t('settings.showPhoneDesc')}
-             control={<Toggle label={t('settings.showPhone')} on={settings.showPhone} onClick={() => handleToggle('showPhone')} />}
-          />
-          <Row
-            label={t('settings.dataSharing')}
-            description={t('settings.dataSharingDesc')}
-             control={<Toggle label={t('settings.dataSharing')} on={settings.dataSharing} onClick={() => handleToggle('dataSharing')} />}
-            last={(role || 'client') !== 'client'}
-          />
-          {(role || 'client') === 'client' && <Row
             label={t('settings.aiKeep')}
             description={t('settings.aiKeepDesc')}
             control={<select value={settings.aiRetentionDays || 0} onChange={(e) => keepChats(Number(e.target.value))} aria-label={t('settings.aiKeep')}
@@ -503,14 +398,14 @@ const SettingsPageGlass = () => {
               <option value={30}>{t('settings.aiKeepDays', { n: 30 })}</option>
               <option value={90}>{t('settings.aiKeepDays', { n: 90 })}</option>
             </select>}
-          />}
-          {(role || 'client') === 'client' && <Row
+          />
+          <Row
             label={t('settings.aiChats')}
             description={t('settings.aiChatsDesc')}
             control={<button type="button" disabled={wiping} onClick={wipeChats} style={{ minHeight: 44, padding: '0 16px', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', background: 'none', font: 'inherit', fontSize: 14, color: 'var(--error)', cursor: 'pointer', whiteSpace: 'nowrap' }}>{t('settings.aiChatsDelete')}</button>}
             last
-          />}
-        </Section>
+          />
+        </Section>}
 
         {/* ── Язык интерфейса ── */}
         <Section
@@ -563,126 +458,6 @@ const SettingsPageGlass = () => {
           </div>
         </Section>
 
-        {/* ── Отображение ── */}
-        <Section
-          icon={<TextFieldsOutlined sx={{ fontSize: 20 }} />}
-          title={t('settings.display')}
-          subtitle={t('settings.displaySub')}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-            <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{t('settings.fontSize')}</div>
-            <div
-              style={{
-                background: 'var(--canvas)',
-                border: '1px solid var(--border)',
-                color: 'var(--accent)',
-                padding: '4px 12px',
-                borderRadius: 'var(--radius)',
-                fontWeight: 600,
-                fontSize: 13,
-              }}
-            >
-              {settings.fontSize}px
-            </div>
-          </div>
-          <div style={{ padding: '0 6px' }}>
-            <Slider
-              value={settings.fontSize}
-              onChange={(e, v) => setSettings((prev) => ({ ...prev, fontSize: v }))}
-              min={12}
-              max={24}
-              step={1}
-              marks={[
-                { value: 12, label: '12px' },
-                { value: 16, label: '16px' },
-                { value: 20, label: '20px' },
-                { value: 24, label: '24px' },
-              ]}
-              sx={accentSlider}
-            />
-          </div>
-          <div
-            style={{
-              marginTop: 12,
-              marginBottom: 6,
-              padding: 18,
-              borderRadius: 'var(--radius)',
-              background: 'var(--canvas)',
-              border: '1px solid var(--border)',
-            }}
-          >
-            <div style={{ fontSize: `${settings.fontSize}px`, color: 'var(--text)', fontWeight: 500 }}>
-              {t('settings.fontSizePreview')}
-            </div>
-          </div>
-
-          <Row
-            label={t('settings.compactMode')}
-            description={t('settings.compactModeDesc')}
-             control={<Toggle label={t('settings.compactMode')} on={settings.compactMode} onClick={() => handleToggle('compactMode')} />}
-            last
-          />
-        </Section>
-
-        {/* ── Действия: Сохранить / Сбросить ── */}
-        <div className={hasChanges ? 'settings-save-bar dirty' : 'settings-save-bar'} style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={handleSaveSettings}
-            disabled={!hasChanges}
-            style={{
-              flex: '1 1 240px',
-              padding: 15,
-              borderRadius: 'var(--radius)',
-              border: 'none',
-              cursor: hasChanges ? 'pointer' : 'default',
-              fontFamily: 'inherit',
-              fontSize: 13,
-              fontWeight: 500,
-              letterSpacing: 0,
-              textTransform: 'none',
-              color: '#FFFFFF',
-              background: hasChanges
-                ? 'linear-gradient(135deg, var(--accent), var(--accent-dark))'
-                : 'var(--border)',
-              opacity: hasChanges ? 1 : 0.7,
-              transition: 'all 0.2s',
-            }}
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <CheckOutlined sx={{ fontSize: 18 }} /> {t('settings.saveChanges')}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={handleResetToDefaults}
-            style={{
-              flexShrink: 0,
-              padding: '15px 24px',
-              borderRadius: 'var(--radius)',
-              border: '1px solid var(--border)',
-              background: 'transparent',
-              color: 'var(--text2)',
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              fontSize: 13,
-              fontWeight: 500,
-              letterSpacing: 0,
-              textTransform: 'none',
-              transition: 'all 0.2s',
-            }}
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <RestartAltOutlined sx={{ fontSize: 18 }} /> {t('settings.reset')}
-            </span>
-          </button>
-        </div>
-        {hasChanges && (
-          <div style={{ fontSize: 12, color: 'var(--accent)', textAlign: 'center', fontWeight: 500 }}>
-            {t('settings.unsaved')}
-          </div>
-        )}
-
         {/* ── Выход из аккаунта ── */}
         <div style={{ ...glassCard, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
           <div style={{ minWidth: 0 }}>
@@ -722,7 +497,6 @@ const SettingsPageGlass = () => {
           {t('settings.syncNote')}
         </div>
       </div>
-      <style>{`@media(max-width:600px){.settings-save-bar.dirty{position:sticky;bottom:calc(var(--mobile-bottom-nav-height,64px) + env(safe-area-inset-bottom));z-index:4;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;box-shadow:0 -8px 24px rgba(26,26,26,.1)}.settings-save-bar>button{flex:1 1 120px !important;min-width:0}.settings-save-bar+div{margin-bottom:8px}}`}</style>
 
       {/* ── Logout confirmation dialog ── */}
       <Dialog

@@ -533,7 +533,8 @@ const CASE_SCHEMA = obj({
   risks: list(obj({ level: { type: 'string', enum: ['high', 'medium', 'low'] }, title: str, why: str, fix: str, quote: str, refs: list(str) })),
   steps: list(obj({ what: str, where: str, deadline: str })),
   chain: list(obj({
-    id: str, kind: { type: 'string', enum: ['event', 'missing'] }, date: str, title: str, text: str, source: str, quote: str,
+    id: str, kind: { type: 'string', enum: ['event', 'duty', 'missing'] }, date: str, title: str, text: str, source: str, quote: str,
+    who: str, to: str, due: str, state: { type: 'string', enum: ['open', 'done', 'broken', ''] },
     from: list(obj({ id: str, why: str })),
   })),
   missing: list(str),
@@ -547,9 +548,11 @@ const CASE_FORMAT = `Разбери дело человека так, будто
 - position: сила позиции, positionReason: от чего она зависит.
 - risks: от самого опасного. high — можно проиграть или потерять деньги, срок, право; medium — исправимо; low — мелочь. why — чем грозит, fix — что сделать, quote — дословная цитата из документов человека или пустая строка, refs — ссылки на статьи.
 - steps: шаги по порядку. where — куда обращаться, deadline — срок словами или пустая строка.
-- chain: цепочка дела, 4–12 звеньев по порядку времени: как всё шло и на чём держится. id — e1, e2…
+- chain: цепочка дела, 4–16 звеньев по порядку времени: как всё шло, на чём держится и кто кому из-за этого что должен. id — e1, e2…
   kind=event — событие или документ. date — ДД.ММ.ГГГГ, только если дата прямо названа, иначе пустая строка. title — 2–6 слов, text — одно предложение.
   source — точное имя файла, из которого это известно, или «рассказ», если только со слов. quote — дословный отрывок 5–30 слов из этого файла, для рассказа пустая строка.
+  kind=duty — обязанность, которая вытекает из события, договора или закона. who — кто должен, to — кому, title — что сделать, due — до какого срока (ДД.ММ.ГГГГ или словами, если даты нет), state — open ждёт, done исполнена, broken срок прошёл и не исполнена. source и quote — где она записана; from для обязанности обязателен: из чего она вытекает. Бери обязанности всех сторон, не только нашего человека.
+  У остальных звеньев who, to, due и state — пустые строки.
   kind=missing — бумага, которая должна быть в этом месте цепочки, но её нет; text — почему без неё слабо и чем заменить.
   from — из каких прошлых звеньев это следует: id и why — почему, 3–10 слов («срок возврата прошёл»).
 - missing: каких документов и доказательств не хватает.

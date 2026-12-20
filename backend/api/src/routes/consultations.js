@@ -346,7 +346,12 @@ router.patch('/:id/summary', authenticate, authorize('lawyer'), async (req, res,
     if (!['in_progress', 'completed'].includes(consultation.status)) {
       return res.status(409).json({ error: 'Итог можно добавить после начала консультации' });
     }
+    const first = !consultation.lawyerSummary;
     await consultation.update({ lawyerSummary: summary });
+    if (first) {
+      await notificationService.createNotification(consultation.clientId, 'consultation_completion_requested', 'Юрист записал итог встречи',
+        summary.slice(0, 200), { consultationId: consultation.id });
+    }
     return res.json({ lawyerSummary: consultation.lawyerSummary });
   } catch (error) {
     return next(error);

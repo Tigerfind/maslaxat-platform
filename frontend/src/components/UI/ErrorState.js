@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography, Button } from '@mui/material';
 import { Refresh, ErrorOutline } from './iconSet';
-import { axelionColors } from '../../theme/axelionTheme';
+import { tokenColors as axelionColors } from '../../theme/tokenColors';
 import { useTranslation } from '../../i18n';
 
 /**
@@ -19,7 +19,6 @@ const ErrorState = ({ error, onRetry, title, subtitle }) => {
 
   // Сообщение бэкенда информативнее общего текста — показываем его, если есть.
   const serverMessage = error?.response?.data?.error;
-  const status = error?.response?.status;
 
   return (
     <Box sx={{ textAlign: 'center', py: 8, px: 3 }}>
@@ -46,7 +45,6 @@ const ErrorState = ({ error, onRetry, title, subtitle }) => {
 
       <Typography variant="body2" sx={{ color: axelionColors.textMuted, mb: 3, maxWidth: 420, mx: 'auto' }}>
         {subtitle || serverMessage || t('common.loadFailedHint')}
-        {status ? ` (HTTP ${status})` : ''}
       </Typography>
 
       {onRetry && (

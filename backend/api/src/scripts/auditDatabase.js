@@ -12,6 +12,7 @@ const EXPECTED_TABLES = [
   'consultation_meetings', 'zoom_webhook_events', 'lawyer_profile_status_histories',
   'client_cases', 'case_deadlines', 'deadline_reminders', 'case_document_analyses', 'case_audit_events', 'meeting_events',
   'ai_usage', 'matters', 'time_entries', 'invoices', 'law_articles', 'law_methods',
+  'sheet_requests', 'matter_invites', 'call_transcripts', 'device_tokens',
 ];
 
 const REQUIRED_INDEXES = [

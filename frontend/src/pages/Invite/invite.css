@@ -1,0 +1,22 @@
+/* Приглашение юриста: один лист бумаги на фоне кабинета */
+.inv { min-height: 100dvh; box-sizing: border-box; padding: calc(env(safe-area-inset-top) + 16px) 16px 48px; color: var(--text); background: var(--shell-bg, var(--canvas)); }
+.inv > header { display: flex; align-items: center; justify-content: space-between; max-width: 680px; margin: 0 auto 24px; }
+.inv-sheet { position: relative; max-width: 680px; box-sizing: border-box; margin: 0 auto; padding: clamp(26px, 6vw, 52px); background: var(--surface); border: 1px solid var(--border); border-radius: 24px; box-shadow: var(--sheet-shadow, 0 8px 28px rgba(26, 26, 26, .07)); animation: invSheet .45s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes invSheet { from { opacity: 0; transform: translateY(16px); } }
+.inv-sheet p { margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--text2); overflow-wrap: anywhere; }
+.inv-sheet .inv-who { font-size: 16.5px; } .inv-who b { color: var(--text); font-weight: 600; }
+.inv-sheet h1 { margin: 10px 0 10px; font-size: clamp(25px, 5.4vw, 34px); font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
+.inv-sheet h2 { margin: 26px 0 6px; font-size: 14px; font-weight: 600; }
+.inv-sheet .inv-about { font-size: 14px; } .inv-sheet .inv-scope { white-space: pre-wrap; color: var(--text); }
+.inv-sheet .inv-rate { margin: 28px 0 4px; font-size: 22px; color: var(--text); font-variant-numeric: tabular-nums; }
+.inv-sheet ul { position: relative; list-style: none; margin: 26px 0 0; padding: 0 0 0 26px; }
+.inv-sheet ul::before { content: ""; position: absolute; left: 5px; top: 10px; bottom: 12px; width: 1.5px; background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.inv-sheet li { position: relative; padding: 4px 0; font-size: 14.5px; line-height: 1.5; color: var(--text2); }
+.inv-sheet li::before { content: ""; position: absolute; left: -25px; top: 11px; width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--accent); background: var(--surface); transform: rotate(45deg); }
+.inv-sheet form { display: grid; gap: 14px; justify-items: start; margin-top: 30px; }
+.inv-sheet form label { display: grid; gap: 6px; width: 100%; font-size: 14px; font-weight: 500; }
+.inv-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+.inv-sheet .inv-note { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); }
+@media (max-width: 600px) { .inv-acts > button, .inv-sheet form > button { width: 100%; justify-content: center; min-height: 52px; } }
+@media (prefers-reduced-motion: reduce) { .inv-sheet { animation: none; } }
+.inv .menu-home { display: flex; padding: 6px; margin-left: -6px; background: none; border: 0; border-radius: 12px; cursor: pointer; }

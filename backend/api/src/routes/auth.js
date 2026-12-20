@@ -9,6 +9,7 @@ const { sequelize, User, LawyerProfile, PhoneOtp } = require('../models');
 const { isEmailConfigured, sendPasswordResetEmail, sendVerificationEmail } = require('../services/emailService');
 const smsService = require('../services/smsService');
 const { distributedRateLimit } = require('../middleware/distributedRateLimit');
+const { disconnectUserSockets } = require('../socket/io');
 const {
   OTP_MAX_ATTEMPTS,
   OTP_RESEND_COOLDOWN_MS,
@@ -557,8 +558,9 @@ router.post('/reset-password', resetTokenLimiter, async (req, res, next) => {
       user.resetTokenExpiry = null;
       user.passwordChangedAt = new Date();
       await user.save({ transaction });
-      return true;
+      return user.id;
     });
+    if (changed) disconnectUserSockets(changed);
     if (!changed) return res.status(400).json({ error: 'Недействительная или просроченная ссылка для сброса' });
 
     res.json({ message: 'Пароль успешно изменён' });

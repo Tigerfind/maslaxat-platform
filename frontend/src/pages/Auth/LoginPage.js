@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { returnPath } from '../../utils/returnPath';
 import { useDispatch, useSelector } from 'react-redux';
 import { CircularProgress } from '@mui/material';
 import { Visibility, VisibilityOff } from '../../components/UI/iconSet';
@@ -11,7 +12,7 @@ import SocialLogin from '../../components/Auth/SocialLogin';
 import PhoneAuth from '../../components/Auth/PhoneAuth';
 import Logo, { meetLogo } from '../../components/Brand/Logo';
 import useCabinetLook from '../../hooks/useCabinetLook';
-import PathLine from '../../components/Thread/PathLine';
+import AuthSide from '../../components/Auth/AuthSide';
 
 /**
  * MaslaXat Unified Login Page
@@ -26,7 +27,7 @@ const LoginPage = () => {
 
   const isDev = import.meta.env.DEV;
 
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useState(new URLSearchParams(location.search).get('role') === 'lawyer' ? 1 : 0);
   const [formData, setFormData] = useState({
     email: localStorage.getItem('rememberedEmail') || '',
     password: '',
@@ -84,7 +85,7 @@ const LoginPage = () => {
     if (rememberMe) localStorage.setItem('rememberedEmail', email);
     else localStorage.removeItem('rememberedEmail');
     dispatch(loginSuccess({ user, token, role }));
-    navigate(dashboardMap[role] || '/dashboard');
+    navigate(returnPath() || dashboardMap[role] || '/dashboard');
   };
 
   const finishAlternativeLogin = (data) => {
@@ -147,19 +148,12 @@ const LoginPage = () => {
   const lawyer = currentUserType.role === 'lawyer';
   useCabinetLook(lawyer);
   const pickRole = (index) => { setActiveTab(index); meetLogo(); };
-  const points = t('landing.lawyerPoints');
 
   return (
     <div className="login-page">
       <div className="login-lang"><LanguageSwitcher variant="dropdown" /></div>
 
-      <aside className="login-side">
-        <a href="/" aria-label="eMaslaXat"><Logo height={36} tile={lawyer} /></a>
-        <h1>{t(lawyer ? 'landing.forLawyersTitle' : 'landing.heroTitle')}</h1>
-        {lawyer
-          ? <ul>{(Array.isArray(points) ? points : []).slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ul>
-          : <PathLine step={0} />}
-      </aside>
+      <AuthSide lawyer={lawyer} />
 
       <main className="login-sheet">
         <a className="login-logo" href="/" aria-label="eMaslaXat"><Logo height={32} tile={lawyer} /></a>

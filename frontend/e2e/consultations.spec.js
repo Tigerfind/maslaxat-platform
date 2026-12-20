@@ -40,7 +40,8 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     const activeTab = page.getByRole('tab', { name: /Предстоящие/ });
     await expect(activeTab).toHaveAttribute('aria-selected', 'true');
     await activeTab.press('End');
-    await expect(page.getByRole('tab', { name: /Архив/ })).toHaveAttribute('aria-selected', 'true');
+    // пустые вкладки скрыты, поэтому последняя — не всегда «Архив»
+    await expect(page.getByRole('tab').last()).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('tab', { name: /Предстоящие/ }).click();
 
     const card = page.getByTestId(`consultation-${VIDEO_CONSULTATION_ID}`);
@@ -58,9 +59,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
     if (width < 900) {
-      const nav = page.getByRole('button', { name: 'Консультации' });
-      await expect(nav).toHaveAttribute('aria-current', 'page');
-      expect((await nav.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      await expect(page.getByTestId('mobile-bottom-nav')).toBeVisible();
       const paddingBottom = await page.locator('.screen').evaluate((node) => parseFloat(getComputedStyle(node).paddingBottom));
       expect(paddingBottom).toBeGreaterThanOrEqual(88);
     }

@@ -3,10 +3,11 @@ const { Op, fn, col, literal, where: sqlWhere } = require('sequelize');
 const { DateTime } = require('luxon');
 const {
   sequelize, User, LawyerProfile, LawyerExperience, LawyerEducation, LawyerCertificate,
-  ZoomConnection, Review, Consultation,
+  ZoomConnection, Review, Consultation, ClientCase,
 } = require('../models');
 const { authenticate, authorize } = require('../middleware/auth');
 const notifications = require('../services/notificationService');
+const { paymentsConfigured, testPaymentsAllowed } = require('../services/paymeCheckout');
 const { recomputeLawyerRating } = require('../services/ratingService');
 const tiers = require('../services/lawyerTiers');
 const presenceService = require('../services/presenceService');
@@ -613,8 +614,16 @@ router.post('/:id/book', authenticate, authorize('client'), async (req, res, nex
       });
       if (!zoom) throw availabilityService.slotError('ZOOM_NOT_CONNECTED', 'Zoom юриста не подключён', 409);
     };
+    // Запись сразу лежит в деле, из которого человек позвал юриста
+    let clientCaseId = null;
+    if (req.body.clientCaseId) {
+      const own = /^[0-9a-f-]{36}$/i.test(req.body.clientCaseId) && await ClientCase.findOne({ where: { id: req.body.clientCaseId, clientId: req.userId, archivedAt: null }, attributes: ['id'] });
+      if (!own) return res.status(404).json({ error: 'Дело не найдено' });
+      clientCaseId = own.id;
+    }
     const baseFields = {
       clientId: req.userId,
+      clientCaseId,
       lawyerId: lawyer.id,
       type: normalizedFormat === 'chat' ? 'chat' : normalizedFormat === 'audio' ? 'phone' : 'video',
       meetingProvider: normalizedFormat === 'zoom' ? 'zoom' : normalizedFormat === 'webrtc' ? 'webrtc' : 'none',
@@ -644,15 +653,19 @@ router.post('/:id/book', authenticate, authorize('client'), async (req, res, nex
 
     // Все платные форматы используют один prepayment-flow. До подтверждения оплаты
     // заявка резервирует слот, но не показывается юристу как новая работа.
-    const paidFields = () => ({
-      ...baseFields, price, isFree: price === 0, freeSource: null, notes,
-      promoCode: appliedPromo ? appliedPromo.code : null,
-      promoReservedAt: appliedPromo ? new Date() : null,
-      status: price > 0 ? 'payment_pending' : 'pending',
-      lifecycleStatus: price > 0 ? 'pending_payment' : 'confirmed',
-      billingStatus: 'none',
-      paymentExpiresAt: price > 0 ? new Date(Date.now() + availabilityService.PAYMENT_RESERVATION_MINUTES * 60000) : null,
-    });
+    const paidFields = () => {
+      // Платить нечем — говорим сразу, а не занимаем время бронью, которую нельзя оплатить
+      if (price > 0 && !paymentsConfigured() && !testPaymentsAllowed()) throw Object.assign(new Error('Оплата временно недоступна'), { status: 503 });
+      return {
+        ...baseFields, price, isFree: price === 0, freeSource: null, notes,
+        promoCode: appliedPromo ? appliedPromo.code : null,
+        promoReservedAt: appliedPromo ? new Date() : null,
+        status: price > 0 ? 'payment_pending' : 'pending',
+        lifecycleStatus: price > 0 ? 'pending_payment' : 'confirmed',
+        billingStatus: 'none',
+        paymentExpiresAt: price > 0 ? new Date(Date.now() + availabilityService.PAYMENT_RESERVATION_MINUTES * 60000) : null,
+      };
+    };
 
     if (!wantsFree) {
       await Consultation.sequelize.transaction(async (transaction) => {
@@ -681,7 +694,7 @@ router.post('/:id/book', authenticate, authorize('client'), async (req, res, nex
           await availabilityService.lockBookingParticipants(lawyer.id, req.userId, t);
           await assertZoomConnected(t);
           if (scheduledWindow) await availabilityService.assertAvailable({ lawyerId: lawyer.id, clientId: req.userId, window: scheduledWindow, transaction: t });
-          let fields = paidFields(); // если право не подтвердится под локом — платно
+          let fields = null; // если право не подтвердится под локом — платно
           if (req.body.useFreePromo) {
             const { computeLoyalty } = require('../services/loyaltyService');
             const loyalty = await computeLoyalty(req.userId, { transaction: t });
@@ -697,7 +710,7 @@ router.post('/:id/book', authenticate, authorize('client'), async (req, res, nex
               fields = { ...baseFields, price: 0, isFree: true, freeSource: 'subscription', promoCode: null, status: 'pending', lifecycleStatus: 'confirmed', billingStatus: 'none', notes: `Бесплатно по подписке «${benefit.plan === 'pro' ? 'Про' : 'Базовый'}»` };
             }
           }
-          consultation = await Consultation.create(fields, { transaction: t });
+          consultation = await Consultation.create(fields || paidFields(), { transaction: t });
         });
       } catch (e) {
         // Защита в глубину: если частичный уникальный индекс поймал вторую loyalty-бронь

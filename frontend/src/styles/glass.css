@@ -117,18 +117,47 @@
 .law-src-arrow { transition: transform 0.18s ease; flex-shrink: 0; }
 .law-src[open] .law-src-arrow { transform: rotate(180deg); }
 
-/* ---------- Цепочка дела: нить между событиями ---------- */
-.case-chain { list-style: none; margin: 0; padding: 0; }
-.case-chain > li { position: relative; padding: 0 0 24px 30px; }
+/* ---------- Цепочка дела: нить между событиями, дуги — что из чего вытекает ---------- */
+.chain-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 20px; }
+.chain-bar > div { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.chain-view { min-height: 44px; padding: 0; border: none; background: none; font: inherit; font-size: 15px; color: var(--text2); cursor: pointer; }
+.chain-view > span { font-size: 13px; color: var(--text3); font-variant-numeric: tabular-nums; }
+.chain-view[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+.chain-view[aria-pressed="true"]::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 9px 2px 2px; background: var(--accent); transform: rotate(45deg); }
+.chain-note { margin: 0 0 18px; font-size: 13px; color: var(--text2); }
+.case-chain { position: relative; list-style: none; margin: 0; padding: 0; }
+.case-chain > li { position: relative; padding: 0 0 22px 52px; transition: opacity .25s; }
 .case-chain > li:last-child { padding-bottom: 0; }
-.case-chain > li::before { content: ''; position: absolute; left: 1px; top: 6px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--proof); background: var(--proof); }
-.case-chain > li::after { content: ''; position: absolute; left: 6px; top: 24px; bottom: 0; border-left: 2px solid var(--proof); }
-.case-chain > li:last-child::after { display: none; }
-.case-chain > .chain-words::before, .case-chain > .chain-scan::before, .case-chain > .chain-check::before { background: transparent; }
+.case-chain > li::before { content: ''; position: absolute; z-index: 1; left: 26px; top: 8px; width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--proof); background: var(--proof); transform: rotate(45deg); transition: scale .25s; }
+.case-chain > li::after { content: ''; position: absolute; left: 30px; top: 24px; bottom: 0; border-left: 1px solid var(--proof); opacity: .6; }
+.case-chain > li:last-child::after, .case-chain > .chain-missing::after { display: none; }
+.case-chain > .chain-words::before, .case-chain > .chain-scan::before, .case-chain > .chain-check::before, .case-chain > .chain-missing::before { background: var(--canvas); }
 .case-chain > .chain-words::after, .case-chain > .chain-scan::after, .case-chain > .chain-check::after { border-left-style: dashed; }
-/* Бумаги нет: узел-прочерк, нить оборвана */
-.case-chain > .chain-missing::before { width: 12px; height: 0; left: 0; top: 10px; border-radius: 0; border-width: 2px 0 0; }
-.case-chain > .chain-missing::after { display: none; }
+.case-chain > .chain-missing::before { border-style: dashed; }
+.case-chain > [data-role="far"] { opacity: .35; }
+.case-chain > [data-role="far"]:is(:hover, :focus-within) { opacity: 1; }
+.case-chain > [data-role="here"]::before { scale: 1.5; }
+.chain-arcs { position: absolute; inset: 0 auto 0 0; width: 52px; height: 100%; overflow: visible; pointer-events: none; }
+.chain-arcs path { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 1; animation: chain-draw .5s cubic-bezier(.2, .7, .2, 1) both; }
+.chain-arcs .down { stroke: var(--accent-light); animation-delay: .18s; }
+@keyframes chain-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.chain-head { display: block; width: 100%; min-height: 28px; padding: 0; border: none; background: none; font: inherit; text-align: left; color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
+.chain-head > span { display: block; }
+.chain-date { font-size: 13px; line-height: 1.8; color: var(--text2); font-variant-numeric: tabular-nums; }
+.chain-title { font-size: 16px; font-weight: 500; line-height: 1.45; }
+.chain-duty { margin-top: 2px; font-size: 14px; line-height: 1.5; color: var(--text2); }
+.chain-duty > b { margin-left: 6px; font-weight: 600; color: var(--accent-dark); }
+.chain-duty > b[data-state="broken"] { color: var(--error); }
+.chain-duty > b[data-state="done"] { color: var(--success); }
+.chain-more { margin: 4px 0 8px; font-size: 15px; line-height: 1.6; color: var(--text); overflow-wrap: anywhere; animation: chain-in .3s both; }
+.chain-more p { margin: 0 0 4px; }
+.chain-more .chain-why { font-size: 14px; color: var(--text2); }
+.chain-more blockquote { margin: 10px 0 4px; line-height: 1.7; }
+@keyframes chain-in { from { opacity: 0; transform: translateY(-4px); } }
+.chain-proof { margin-top: 2px; font-size: 13px; line-height: 1.6; color: var(--text2); overflow-wrap: anywhere; }
+.chain-proof > span { color: var(--proof); font-weight: 600; }
+.chain-proof > .chain-link { margin-left: 10px; }
+@media (prefers-reduced-motion: reduce) { .chain-arcs path, .chain-more { animation: none; } .case-chain > li, .case-chain > li::before { transition: none; } }
 .chain-link { min-height: 0; padding: 4px 0; border: none; background: none; font: inherit; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
 
 /* ---------- Линейка часов по делу: деления — часы ---------- */
@@ -154,9 +183,9 @@
 /* ---------- Помета: ярлык статьи в тексте ответа и раскрытая по нему статья ---------- */
 /* ярлык статьи со скошенными под 45° углами — та же семья, что знак и маркер меню */
 .ai-answer .law-cite { clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px); display: inline-block; min-height: 0; min-width: 0; height: auto; line-height: inherit; vertical-align: baseline; margin: 0; padding: 0 7px; border: 0; border-radius: 0; font: inherit; font-weight: 500; color: var(--accent-dark); background: var(--nav-active); cursor: pointer; white-space: nowrap; transition: background-color .15s, color .15s; }
-.law-cite:hover { background: var(--accent); color: #fff; }
+.law-cite:hover { background: var(--accent); color: var(--on-accent); }
 /* контур обрезался бы скосом, поэтому фокус показываем заливкой и подчёркиванием */
-.law-cite:focus-visible { outline: none; background: var(--accent); color: #fff; text-decoration: underline; }
+.law-cite:focus-visible { outline: none; background: var(--accent); color: var(--on-accent); text-decoration: underline; }
 .law-cited { animation: lawCited 1.2s cubic-bezier(.4, 0, .2, 1); }
 @keyframes lawCited { 0%, 45% { box-shadow: inset 3px 0 0 var(--accent); background: var(--nav-active); } 100% { box-shadow: inset 0 0 0 var(--accent); } }
 /* Главный вывод ответа: линия проводится под ним один раз */
@@ -172,12 +201,13 @@
 @keyframes logoWeaveA { from { transform: rotate(-45deg); } }
 @keyframes logoWeaveB { from { transform: rotate(-45deg); } }
 
-/* ---------- Угол 45° из знака: маркер активного пункта и разделитель с выемкой ---------- */
-.nav-active::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; background: var(--accent); clip-path: polygon(0 0, 100% 4px, 100% calc(100% - 4px), 0 100%); }
+/* ---------- Угол 45° из знака: маркер активного раздела и разделитель с выемкой ---------- */
+.nav-active::before { content: ""; position: absolute; left: -3px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; background: var(--accent); transform: rotate(45deg); animation: navKnot .32s cubic-bezier(.3, 1.5, .6, 1) both; }
+@keyframes navKnot { from { transform: rotate(-45deg) scale(0); } }
 .rule-45 { display: flex; align-items: flex-start; height: 8px; color: var(--border); }
 .rule-45::before, .rule-45::after { content: ""; flex: 1; border-top: 1px solid currentColor; }
 .rule-45 > i { width: 16px; height: 8px; background: currentColor; clip-path: polygon(0 0, 2px 0, 8px 6px, 14px 0, 16px 0, 16px 1px, 15px 1px, 8px 8px, 1px 1px, 0 1px); }
-@media (prefers-reduced-motion: reduce) { .logo-lawyer { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .logo-lawyer, .nav-active::before { animation: none !important; } }
 
 /* ---------- Роли из знака: клиент — графит, юрист — бронза; портрет юриста в окне узла (восьмиугольник) ---------- */
 .role-client { background: var(--text); color: var(--surface); }
@@ -271,30 +301,30 @@
 }
 
 /* ---------- Пульт юриста: дуга дня, таймер в центре, дела со шкалой часов ---------- */
-.console { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 56px; margin-bottom: 32px; }
-.console-dial { position: relative; flex: 0 1 380px; width: 100%; max-width: 380px; aspect-ratio: 1; margin: 0 auto; container-type: inline-size; }
-.console-dial > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.console-dial > svg circle:last-child { transition: stroke-dasharray .6s ease; }
-.console-hour { position: absolute; width: 44px; margin: -8px 0 0 -22px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text3); }
-.console-mark { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.console { margin-bottom: 32px; }
+/* таймер юриста одной строкой и нить дня под ним */
+.day-timer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
+.day-timer p { margin: 0; }
+.day-clock { font-size: 38px; line-height: 1.1; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text3); }
+.day-clock.on { color: var(--accent-dark); }
+.day-what { flex: 1 1 240px; min-width: 0; }
+.day-what b { display: block; font-size: 17px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+.day-what span { font-size: 14px; color: var(--text2); overflow-wrap: anywhere; }
+.day-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.day-line { position: relative; height: 2px; margin: 34px 22px 58px; background: var(--border-strong); }
+.day-past { position: absolute; inset: 0 auto 0 0; background: var(--accent); transform-origin: left; animation: dayPast .9s cubic-bezier(.2, .8, .2, 1) both; }
+.day-now { position: absolute; top: -4px; width: 10px; height: 10px; margin-left: -5px; background: var(--accent); transform: rotate(45deg); animation: dayNow .4s .7s cubic-bezier(.3, 1.5, .6, 1) both; }
+.day-hour { position: absolute; top: 20px; width: 44px; margin-left: -22px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text3); }
+@keyframes dayPast { from { transform: scaleX(0); } }
+@keyframes dayNow { from { transform: rotate(-45deg) scale(0); } }
+.console-mark { position: absolute; width: 44px; height: 44px; top: 1px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .console-mark > i { width: 14px; height: 14px; box-sizing: border-box; border: 2.5px solid var(--accent); background: var(--canvas); transform: rotate(45deg); transition: width .2s, height .2s; }
 .console-mark.call > i { border-radius: 50%; background: var(--accent); }
 .console-mark.deadline > i { border-radius: 2px; }
 .console-mark.picked > i { width: 20px; height: 20px; }
-.console-mark:focus-visible, .console-go:focus-visible, .console-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.console-center { position: absolute; left: 19%; right: 19%; top: 27%; text-align: center; }
-.console-center p { margin: 0; }
-.console-label { font-size: 13px; color: var(--text2); }
-.console-clock { margin-top: 4px !important; font-size: clamp(30px, 11.5cqw, 44px); line-height: 1.15; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text3); }
-.console-clock.on { color: var(--accent-dark); }
-.console-matter { margin-top: 4px !important; font-size: 15px; line-height: 1.35; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.console-go { width: 60px; height: 60px; margin-top: 12px; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .15s; }
-.console-go:active { transform: scale(.94); } .console-go:disabled { opacity: .45; cursor: default; }
-.console-go svg { font-size: 30px; }
-.console-pair { display: inline-flex; align-items: center; gap: 12px; }
-.console-go.ghost { width: 48px; height: 48px; margin-top: 12px; background: transparent; border: 1px solid var(--border-strong); color: var(--text); } .console-go.ghost svg { font-size: 24px; }
+.console-mark:focus-visible, .console-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .console-worked { margin: 0 0 18px; font-size: 14px; color: var(--text2); font-variant-numeric: tabular-nums; } .console-worked b { font-weight: 600; color: var(--text); }
-.console-side { flex: 999 1 420px; min-width: 0; }
+.console-side { min-width: 0; }
 .console-event { margin: 0 0 22px; min-height: 26px; font-size: 17px; line-height: 1.45; color: var(--text); }
 .console-event a, .console-foot a, .console-empty a { color: var(--accent-dark); text-underline-offset: 3px; }
 .console-h { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--text2); }
@@ -308,7 +338,7 @@
 .console-meter { display: block; height: 3px; margin-top: 12px; border-radius: 2px; background: var(--border-strong); }
 .console-meter > i { display: block; height: 100%; border-radius: 2px; background: var(--accent); transition: width .4s ease; } .console-meter > i.hot { background: var(--warning); }
 .console-foot, .console-empty { margin: 14px 0 0; font-size: 14px; line-height: 1.5; color: var(--text2); }
-@media (prefers-reduced-motion: reduce) { .console-dial > svg circle:last-child, .console-meter > i, .console-mark > i, .console-go { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .console-meter > i, .console-mark > i { transition: none; } .day-past, .day-now { animation: none; } }
 
 /* Командная строка: нижняя «пилюля» на телефоне и окно команд (Ctrl/⌘K) */
 .cmdbar { position: fixed; z-index: 1200; left: env(safe-area-inset-left); right: env(safe-area-inset-right); bottom: 0;
@@ -443,7 +473,8 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
     --sheet-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   }
   :root:is([data-role="client"], [data-role="lawyer"]) .glass-shell-sheet { background: var(--sheet); }
-  :root:is([data-role="client"], [data-role="lawyer"]) .glass-shell .nav-active { background: var(--sheet) !important; box-shadow: var(--sheet-shadow); }
+  /* выбранный раздел — ромб на нити и тёмное слово; плашка под ним спорила с ромбами дел ниже */
+  :root:is([data-role="client"], [data-role="lawyer"]) :is(.glass-shell, .slide-menu) .nav-active { background: none !important; }
   /* Формы внутри листа повторяют его скругление: кнопки и поля — мягкий прямоугольник 14px, круглое только в шапке. */
   /* !important нужен из-за радиусов, заданных прямо в компонентах (8px в теме MUI и в style). */
   :root:is([data-role="client"], [data-role="lawyer"]) { --radius: 14px; }
@@ -703,7 +734,7 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
 /* Вход (19.12.2026): экран принимает вид кабинета выбранной роли — «Нить» или «Пульт»; форма на листе стекла. */
 .login-page { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); align-items: center; gap: clamp(24px, 6vw, 96px);
   padding: 24px clamp(16px, 6vw, 96px); background: var(--shell-bg, var(--canvas)); color: var(--text); transition: background-color .35s ease, color .35s ease; }
-.login-lang { position: fixed; top: 16px; right: 16px; z-index: 5; }
+.login-lang { position: fixed; top: calc(16px + env(safe-area-inset-top)); right: 16px; z-index: 5; }
 .login-side h1 { margin: 40px 0 28px; max-width: 520px; font-size: clamp(30px, 4vw, 48px); line-height: 1.12; font-weight: 600; letter-spacing: -0.01em; }
 .login-side > ul { list-style: none; margin: 0; padding: 0; max-width: 520px; }
 .login-side > ul > li { position: relative; padding: 12px 0 12px 26px; border-top: 1px solid var(--border); font-size: 15px; line-height: 1.5; color: var(--text2); }
@@ -744,10 +775,41 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
 .login-sheet .MuiOutlinedInput-notchedOutline { border-color: var(--border-strong); }
 @media (min-width: 1024px) { .login-sheet { -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); } }
 @media (max-width: 860px) {
-  .login-page { grid-template-columns: minmax(0, 460px); justify-content: center; align-items: start; padding-top: 72px; }
+  .login-page { grid-template-columns: minmax(0, 460px); justify-content: center; align-items: start; padding-top: calc(86px + env(safe-area-inset-top)); }
   .login-side { display: none; }
   .login-logo { display: block; }
 }
+.login-title { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; }
+.login-step, .login-social { display: flex; flex-direction: column; gap: 14px; }
+.login-social:has(> div) { align-items: center; }
+.login-social > .login-ghost { width: 100%; }
+.login-or { display: flex; align-items: center; gap: 12px; margin: 0; width: 100%; font-size: 13px; color: var(--text3); }
+.login-or::before, .login-or::after { content: ""; flex: 1; height: 1px; background: var(--border-strong); }
+.login-legal { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text2); }
+.login-legal a { color: inherit; text-underline-offset: 3px; }
+.login-code input { font-size: 24px; font-variant-numeric: tabular-nums; letter-spacing: .2em; }
+.login-specs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.login-specs button { position: relative; min-height: 44px; padding: 0 0 0 20px; border: 0; background: none; font: inherit; font-size: 15px; color: var(--text2); cursor: pointer; }
+.login-specs button::before { content: ""; position: absolute; left: 2px; top: 50%; width: 9px; height: 9px; margin-top: -5px; box-sizing: border-box; border: 1.5px solid var(--accent); transform: rotate(45deg); transition: background .2s; }
+.login-specs button[aria-pressed="true"] { color: var(--text); font-weight: 600; } .login-specs button[aria-pressed="true"]::before { background: var(--accent); }
+.login-page.auth-alone { grid-template-columns: minmax(0, 460px); justify-content: center; align-content: center; padding-top: calc(86px + env(safe-area-inset-top)); }
+/* первый экран приложения */
+.welcome-do { display: flex; flex-direction: column; gap: 12px; }
+.welcome-do .login-roles { margin-bottom: 12px; }
+.welcome-do > a { display: grid; place-items: center; text-decoration: none; }
+.welcome-say > * { animation: sayIn .45s cubic-bezier(.2, .8, .2, 1) both; } .welcome-say > :nth-child(2) { animation-delay: .07s; } .welcome-say > :nth-child(3) { animation-delay: .14s; }
+@keyframes sayIn { from { opacity: 0; transform: translateY(12px); } }
+@media (max-width: 900px) {
+  .login-page.welcome { grid-template-rows: 1fr auto; align-items: stretch; padding-top: calc(20px + env(safe-area-inset-top)); padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .welcome .welcome-say { display: flex; flex-direction: column; justify-content: center; }
+  .welcome-say h1 { margin: 28px 0 24px; }
+  /* путь целиком, сверху вниз: на первом экране человек видит все четыре шага */
+  .welcome .thread-stages { flex-direction: column; }
+  .welcome .thread-stages > li, .welcome .thread-stages > li:not(.now), .welcome .thread-stages > .now { flex: 0 0 auto; padding: 4px 0 18px 36px; font-size: 16px; }
+  .welcome .thread-stages > li:not(.now) > span { position: static; width: auto; height: auto; clip-path: none; }
+  .welcome .thread-stages > li::after { left: 10px; right: auto; top: 26px; bottom: -2px; border-top: 0; border-left: 1.5px dashed var(--border-strong); }
+}
+@media (prefers-reduced-motion: reduce) { .welcome-say > * { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .login-page { transition: none; } }
 
 /* Первый вход клиента: вместо пустой нити — «расскажите, что случилось» и путь, что будет дальше. */
@@ -846,3 +908,70 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
 .icon-acc { fill: var(--accent); }
 .console-btn.primary .icon-acc, .MuiButton-contained .icon-acc, .Mui-disabled .icon-acc, [data-on-accent] .icon-acc { fill: currentColor; }
 .console-tab i { font-style: normal; font-size: 12px; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: var(--nav-active); color: var(--accent); }
+
+/* Путь встречи: новые записи у юриста, беседы без дела, выбор дела при записи */
+.ask-list { margin: 0 0 28px; }
+.ask-list h2 { margin: 0 0 4px; font-size: 18px; font-weight: 600; color: var(--text); }
+.ask-list ul { list-style: none; margin: 0; padding: 0; }
+.ask-row { position: relative; padding: 16px 0 16px 24px; }
+.ask-row + .ask-row { border-top: 1px solid var(--border); }
+.ask-row::before { content: ""; position: absolute; left: 2px; top: 22px; width: 8px; height: 8px; background: var(--accent); transform: rotate(45deg); }
+.ask-row h3 { margin: 2px 0 4px; font-size: 16px; font-weight: 600; color: var(--text); }
+.ask-row p { margin: 0; }
+.ask-when { font-size: 13.5px; color: var(--accent-dark); font-weight: 500; }
+.ask-text { max-width: 70ch; font-size: 15px; line-height: 1.55; color: var(--text2); overflow-wrap: anywhere; }
+.ask-do { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 12px; }
+.ask-row form { max-width: 640px; margin-top: 12px; }
+.ask-row label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--text2); }
+.ask-row textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 10px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; resize: vertical; }
+.ask-row form .thread-action { margin-left: 20px; }
+.from-chat { margin: 0 0 26px; }
+.from-chat h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--text); }
+.from-chat p { margin: 0 0 8px; font-size: 14px; color: var(--text2); }
+.from-chat button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-top: 1px solid var(--border); background: none; font: inherit; font-size: 15px; text-align: left; color: var(--text); cursor: pointer; }
+.from-chat button:last-child { border-bottom: 1px solid var(--border); }
+.from-chat button:hover { background: var(--nav-hover); }
+.from-chat button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.from-chat button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.from-chat button > i { flex: none; font-style: normal; font-size: 14px; font-weight: 500; color: var(--accent-dark); }
+.word-tabs { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-bottom: 14px; }
+.word-tabs button { display: inline-flex; align-items: baseline; gap: 6px; min-height: 44px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-size: 15px; color: var(--text2); cursor: pointer; }
+.word-tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); font-weight: 600; }
+.word-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.word-tabs i { font-style: normal; font-size: 13px; font-weight: 400; color: var(--text3); }
+.meet-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; }
+.meet-row b { font-size: 16.5px; font-weight: 600; color: var(--text); }
+.meet-row em { display: inline-flex; align-items: center; gap: 8px; font-style: normal; font-size: 13.5px; color: var(--text2); }
+.meet-row em i { width: 8px; height: 8px; transform: rotate(45deg); }
+.meet-note { display: block; margin-top: 2px; font-size: 13.5px; color: var(--text3); }
+.meet-cats { color: var(--text3); }
+.meet-sum { max-width: 70ch; margin: 14px 0 0; padding-left: 14px; border-left: 2px solid var(--accent); font-size: 15px; line-height: 1.55; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.meet-sum b { display: block; font-size: 13px; font-weight: 500; color: var(--text3); }
+details .ask-text { margin: 0 0 10px; }
+@media (max-width: 600px) { .word-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .word-tabs button { flex: none; } }
+
+/* как проходят деньги: шаги на нити */
+.money-path > summary { font-size: 15px; font-weight: 600; color: var(--text); }
+.money-path ol { list-style: none; margin: 0; padding: 4px 0 0; }
+.money-path li { position: relative; padding: 0 0 18px 28px; font-size: 14px; line-height: 1.5; color: var(--text2); }
+.money-path li:last-child { padding-bottom: 4px; }
+.money-path li::before { content: ""; position: absolute; left: 3px; top: 6px; width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--accent); transform: rotate(45deg); }
+.money-path li:not(:last-child)::after { content: ""; position: absolute; left: 7px; top: 20px; bottom: 0; width: 1.5px; background: var(--border-strong); }
+.money-path li b { display: block; font-weight: 600; color: var(--text); }
+.invoice-paid { display: flex; align-items: center; gap: 14px; margin: 18px 4px 0; font-size: 17px; font-weight: 600; color: var(--accent-dark); }
+.invoice-paid > i { width: 14px; height: 14px; background: var(--accent); animation: paidKnot .6s cubic-bezier(.3, 1.5, .6, 1) both; }
+@keyframes paidKnot { from { transform: rotate(-135deg) scale(0); } to { transform: rotate(45deg) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .invoice-paid > i { animation: none; transform: rotate(45deg); } }
+
+/* ---------- Расшифровка разговора: два голоса на одной нити ---------- */
+.talk { list-style: none; max-width: 720px; margin: 0 0 24px; padding: 0; border-left: 1px solid var(--border-strong); }
+.talk > li { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); padding: 5px 0 5px 22px; }
+.talk b { grid-column: 1 / -1; margin-top: 14px; font-size: 14px; font-weight: 600; color: var(--text2); }
+.talk > li:has(b)::before { content: ''; position: absolute; left: -5px; top: 25px; width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--accent); background: var(--canvas); transform: rotate(45deg); }
+.talk > [data-role="lawyer"]:has(b)::before { background: var(--accent); }
+.talk time { padding-top: 3px; font-size: 13px; color: var(--text3); font-variant-numeric: tabular-nums; }
+.talk p { margin: 0; font-size: 16px; line-height: 1.6; color: var(--text); overflow-wrap: anywhere; }
+.talk-wait { display: flex; align-items: center; gap: 14px; }
+.talk-wait i { flex: none; width: 9px; height: 9px; background: var(--accent); transform: rotate(45deg); animation: talk-wait 1.4s ease-in-out infinite; }
+@keyframes talk-wait { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .talk-wait i { animation: none; } }

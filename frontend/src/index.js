@@ -3,8 +3,12 @@ import ReactDOM from 'react-dom/client';
 import * as Sentry from '@sentry/react';
 import './index.css';
 import './styles/glass.css';
+import './components/GlassKit/phone.css';
 import './i18n/uzDates';
 import App from './App';
+import { startNative } from './utils/native';
+import { startHaptics } from './utils/haptics';
+import { startSheetPull } from './utils/sheetPull';
 
 if (import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({
@@ -44,7 +48,18 @@ window.onerror = (message, ...args) => {
   return origError ? origError(message, ...args) : false;
 };
 
+// Выложили новую версию, а вкладка открыта со старой: нужной части страницы на сервере уже нет. Перечитываем, но не по кругу
+window.addEventListener('vite:preloadError', (event) => {
+  if (Date.now() - Number(sessionStorage.getItem('reloaded-at')) < 60000) return;
+  sessionStorage.setItem('reloaded-at', Date.now());
+  event.preventDefault();
+  window.location.reload();
+});
+
 const root = ReactDOM.createRoot(document.getElementById('root'));
+startNative();
+startHaptics();
+startSheetPull();
 root.render(
   <React.StrictMode>
     <App />

@@ -3,6 +3,9 @@ jest.mock('../src/services/emailService', () => ({ sendMail: jest.fn().mockResol
 
 const { resetDb, models } = require('./helpers');
 const { checkUpcomingReminders } = require('../src/services/reminderService');
+const { createNotification } = require('../src/services/notificationService');
+const { sendMail } = require('../src/services/emailService');
+const pushService = require('../src/services/pushService');
 
 const { User, LawyerProfile, Consultation, Notification } = models;
 
@@ -62,4 +65,21 @@ describe('reminderService.checkUpcomingReminders', () => {
     await checkUpcomingReminders();
     expect(await Notification.count({ where: { type: 'consultation_reminder' } })).toBe(after);
   });
+});
+
+test('выключатели в настройках: письмо и push не уходят, запись в ленте остаётся', async () => {
+  const { client, lawyer } = await consultationInMinutes(31);
+  await client.update({ settings: { emailNotifications: false, pushNotifications: false } });
+  sendMail.mockClear();
+  await checkUpcomingReminders();
+  const to = sendMail.mock.calls.map(([m]) => m.to);
+  expect(to).toContain(lawyer.email);
+  expect(to).not.toContain(client.email);
+
+  const push = jest.spyOn(pushService, 'sendToUser').mockResolvedValue();
+  expect(await createNotification(client.id, 'invoice', 'Счёт', '')).toBeTruthy();
+  await createNotification(lawyer.id, 'invoice', 'Счёт', '');
+  await new Promise((r) => { const wait = () => (push.mock.calls.some(([id]) => id === lawyer.id) ? r() : setTimeout(wait, 10)); wait(); });
+  expect(push.mock.calls.map(([id]) => id)).not.toContain(client.id);
+  push.mockRestore();
 });

@@ -1,3 +1,4 @@
+const { paymentProvider } = require('./paymeCheckout');
 const { Op } = require('sequelize');
 const {
   sequelize, User, Consultation, ClientCase, Matter, TimeEntry, Invoice, Payment, LawyerProfile, FinancialEvent, Document, CaseDeadline, CaseAuditEvent, DeadlineReminder,
@@ -67,12 +68,18 @@ const list = async (user, { caseId, clientId } = {}) => {
 })).map(view);
   // клиенту видно, когда юрист открывал материалы после того, как их открыли: журнал просмотров уже ведётся
   const sharedAt = new Map((await Matter.findAll({ where: { id: rows.filter((m) => m.caseShared && m.caseId).map((m) => m.id) }, attributes: ['id', 'clientCaseId', 'lawyerId', 'caseSharedAt'] })).map((m) => [m.id, m]));
-  return Promise.all(rows.map(async (m) => {
+  // одним запросом на все дела: меню спрашивает этот список раз в минуту
+  const seen = new Map((sharedAt.size ? await CaseAuditEvent.findAll({
+    where: { clientCaseId: [...sharedAt.values()].map((m) => m.clientCaseId), eventType: 'case_viewed_by_lawyer' },
+    attributes: ['clientCaseId', 'actorUserId', [sequelize.fn('MAX', sequelize.col('created_at')), 'at']], group: ['clientCaseId', 'actorUserId'], raw: true,
+  }) : []).map((e) => [`${e.clientCaseId} ${e.actorUserId}`, e.at]));
+  return rows.map((m) => {
     const row = sharedAt.get(m.id);
-    const caseSeenAt = row ? (await seenSince(row))?.createdAt || null : null;
+    const last = row && seen.get(`${row.clientCaseId} ${row.lawyerId}`);
+    const caseSeenAt = last && last >= row.caseSharedAt ? last : null;
     if (user.role === 'lawyer') return { ...m, caseWaitingSince: row && !caseSeenAt ? row.caseSharedAt : null }; // клиент открыл, юрист ещё не смотрел
     return { ...m, caseSeenAt, canNudge: Boolean(row && !caseSeenAt && Date.now() - new Date(row.caseSharedAt) >= NUDGE_DAYS * 86400000), entries: m.entries.map(({ offReport, offReason, ...e }) => e) };
-  }));
+  });
 };
 
 /** Изменение под блокировкой строки дела: таймер, счёт и потолок не разъедутся при двух вкладках. */
@@ -89,11 +96,21 @@ const tell = (userId, type, title, matter, message = matter.title) => createNoti
 // Дело можно предложить только своему клиенту: была принятая консультация
 const clients = async (lawyerId) => {
   const rows = await Consultation.findAll({
-    where: { lawyerId, status: ['accepted', 'in_progress', 'completed'] },
+    where: { lawyerId, status: ['accepted', 'in_progress', 'completed'], [Op.or]: [{ freeSource: null }, { freeSource: { [Op.ne]: THREAD } }] },
     attributes: ['id', 'question', 'createdAt'], include: [{ model: User, as: 'client', attributes: ['id', 'name'] }],
     order: [['createdAt', 'DESC']], limit: 200,
   });
   return rows.map((c) => ({ consultationId: c.id, question: c.question.slice(0, 160), createdAt: c.createdAt, client: c.client }));
+};
+
+/** Условия работы: одинаковы для предложения после консультации и для приглашения по ссылке. */
+const termsOf = (body) => {
+  const title = text(body.title, 200);
+  if (title.length < 3) throw fail(400, 'Назовите дело');
+  const rate = int(body.rate, 1000, MAX_RATE, 'Укажите ставку за час от 1 000 до 10 000 000 сум');
+  const hoursTo = int(body.hoursTo, 1, MAX_HOURS, 'Укажите потолок часов от 1 до 200');
+  const hoursFrom = int(body.hoursFrom, 1, hoursTo, 'Нижняя граница часов не может быть больше потолка');
+  return { title, scope: text(body.scope, 3000), rate, hoursFrom, hoursTo };
 };
 
 const offer = async (user, body) => {
@@ -101,20 +118,27 @@ const offer = async (user, body) => {
     where: { id: body.consultationId, lawyerId: user.id, status: ['accepted', 'in_progress', 'completed'] },
   });
   if (!consultation) throw fail(404, 'Начать дело можно с клиентом, чью консультацию вы приняли');
-  const title = text(body.title, 200);
-  if (title.length < 3) throw fail(400, 'Назовите дело');
-  const rate = int(body.rate, 1000, MAX_RATE, 'Укажите ставку за час от 1 000 до 10 000 000 сум');
-  const hoursTo = int(body.hoursTo, 1, MAX_HOURS, 'Укажите потолок часов от 1 до 200');
-  const hoursFrom = int(body.hoursFrom, 1, hoursTo, 'Нижняя граница часов не может быть больше потолка');
+  const terms = termsOf(body);
+  const { title, rate, hoursTo } = terms;
   const linked = consultation.clientCaseId && await ClientCase.findByPk(consultation.clientCaseId, { attributes: ['analysis'] });
   const matter = await Matter.create({
     lawyerId: user.id, clientId: consultation.clientId, consultationId: consultation.id, clientCaseId: consultation.clientCaseId,
-    title, scope: text(body.scope, 3000), category: linked?.analysis?.category || areaName(consultation.specialization), rate, hoursFrom, hoursTo,
+    ...terms, category: linked?.analysis?.category || areaName(consultation.specialization),
   });
   await tell(matter.clientId, 'matter_offer', `${user.name} предлагает вести ваше дело`, matter,
     `${title}: ${spaced(rate)} сум в час, не больше ${hoursTo} ч без вашего согласия`);
   return matter.id;
 };
+
+// Переписка на всё время ведения: чат консультации закрывается вместе с ней, а у приглашённого клиента его и не было.
+// shortcut: это та же запись Consultation с freeSource='matter', свою таблицу заводить, когда понадобятся групповые чаты
+const THREAD = 'matter';
+const openThread = async ({ lawyerId, clientId, clientCaseId, title }, transaction) => {
+  const where = { lawyerId, clientId, clientCaseId, freeSource: THREAD };
+  const [thread, created] = await Consultation.findOrCreate({ where, defaults: { ...where, type: 'chat', status: 'accepted', price: 0, isFree: false, question: title }, transaction });
+  if (!created) await thread.update({ archivedAt: null }, { transaction });
+};
+const closeThread = ({ lawyerId, clientId, clientCaseId }, transaction) => Consultation.update({ archivedAt: new Date() }, { where: { lawyerId, clientId, clientCaseId, freeSource: THREAD }, transaction });
 
 const answer = async (user, id, accept) => {
   const matter = await change(user, id, 'client', ['offered'], async (m, transaction) => {
@@ -126,6 +150,7 @@ const answer = async (user, id, accept) => {
       m.clientCaseId = created.id;
     }
     m.set({ status: 'active', acceptedAt: new Date() });
+    await openThread(m, transaction);
     return m.save({ transaction });
   });
   await tell(matter.lawyerId, 'matter_answer', accept ? 'Клиент согласился, можно начинать' : 'Клиент отказался от предложения', matter);
@@ -149,6 +174,14 @@ const nudgeCase = async (user, id) => {
   if (Date.now() - new Date(matter.caseSharedAt) < NUDGE_DAYS * 86400000 || await seenSince(matter)) throw fail(409, 'Напоминание пока не нужно', 'MATTER_STATE');
   if ((await toldRecently([matter.lawyerId], 'matter_case_nudge', user.id, 24)).size) throw fail(429, 'Сегодня уже напоминали. Повторить можно через сутки');
   await createNotification(matter.lawyerId, 'matter_case_nudge', 'Клиент просит посмотреть материалы дела', matter.title, { matterId: matter.id, caseId: matter.clientCaseId, by: user.id });
+};
+// После встречи клиент просит вести дело: её чат уже закрыт, поэтому просьба приходит юристу уведомлением
+const askLead = async (user, consultationId) => {
+  const c = await Consultation.findOne({ where: { id: consultationId, clientId: user.id } });
+  if (!c) throw fail(404, 'Встреча не найдена');
+  if (c.status !== 'completed' && !c.lawyerEndedAt) throw fail(409, 'Встреча ещё не закончилась', 'MATTER_STATE');
+  if ((await toldRecently([c.lawyerId], 'matter_ask', user.id, 24)).size) throw fail(429, 'Юрист уже получил вашу просьбу. Повторить можно через сутки');
+  await createNotification(c.lawyerId, 'matter_ask', `${user.name} просит вести дело`, c.question.slice(0, 160), { consultationId: c.id, by: user.id });
 };
 const sharedMatter = async (user, id) => {
   const matter = await Matter.findOne({ where: { id, lawyerId: user.id, status: 'active', caseSharedAt: { [Op.ne]: null } } });
@@ -293,7 +326,9 @@ const deadlines = async (user) => {
     where: { lawyerId: user.id, status: ['accepted', 'in_progress'], scheduledStartAt: { [Op.gte]: new Date(Date.now() - 86400000) } },
     attributes: ['id', 'scheduledStartAt'], include: [people[1]], order: [['scheduledStartAt', 'ASC']], limit: 200,
   });
+  const profile = await LawyerProfile.findOne({ where: { userId: user.id }, attributes: ['timezone'] });
   return {
+    timezone: profile?.timezone || 'Asia/Tashkent', // в нём же сервер понимает время переноса встречи
     consultations: meetings.map((c) => ({ id: c.id, startAt: c.scheduledStartAt, client: c.client?.name })),
     matters: open.map((m) => ({ id: m.id, title: m.title, client: m.client?.name })),
     deadlines: rows.map(({ id, title, dueAt, priority, source, clientCaseId }) => {
@@ -606,11 +641,14 @@ const start = (user, id) => change(user, id, 'lawyer', ['active'], async (matter
   await TimeEntry.create({ matterId: matter.id, lawyerId: user.id, startedAt: new Date() }, { transaction });
 });
 
-const pause = (user, id, on) => change(user, id, 'lawyer', ['active'], async (matter, transaction) => {
+// at — с какого момента человека не было: настольный таймер замечает это через пять минут и просит не считать их.
+const pause = (user, id, on, at) => change(user, id, 'lawyer', ['active'], async (matter, transaction) => {
   const entry = await TimeEntry.findOne({ where: { matterId: matter.id, minutes: null }, transaction });
   if (!entry) throw fail(409, 'Таймер уже остановлен');
   if (Boolean(entry.pausedAt) === on) return; // повторное нажатие ничего не меняет
-  await entry.update(on ? { pausedAt: new Date() } : { pausedAt: null, pausedSeconds: entry.pausedSeconds + Math.round((Date.now() - entry.pausedAt) / 1000) }, { transaction });
+  // Не раньше начала уже засчитанной работы и не в будущем: паузой нельзя ни приписать время, ни увести счёт в минус
+  const since = Math.min(Date.now(), Math.max(new Date(at || Date.now()).getTime() || Date.now(), +entry.startedAt + entry.pausedSeconds * 1000));
+  await entry.update(on ? { pausedAt: new Date(since) } : { pausedAt: null, pausedSeconds: entry.pausedSeconds + Math.round((Date.now() - entry.pausedAt) / 1000) }, { transaction });
 });
 
 const stop = async (user, id, body) => warnNear(await change(user, id, 'lawyer', ['active'], async (matter, transaction) => {
@@ -688,6 +726,7 @@ const close = async (user, id) => {
     if (m.status === 'offered') return m.update({ status: 'declined' }, { transaction });
     const entry = await TimeEntry.findOne({ where: { matterId: m.id, minutes: null }, transaction });
     if (entry) await entry.update({ minutes: Math.min(elapsed(entry), MAX_ENTRY_MINUTES), note: entry.note || 'Работа до закрытия дела' }, { transaction });
+    await closeThread(m, transaction);
     return m.update({ status: 'closed', closedAt: new Date(), requestedHoursTo: null, limitReason: null }, { transaction });
   });
   const other = user.id === matter.lawyerId ? matter.clientId : matter.lawyerId;
@@ -722,10 +761,14 @@ const dispute = async (user, id, reason) => {
 };
 
 /** Отмена возвращает часы в дело: их можно исправить и выставить заново. */
+// Click не всегда сообщает, что человек закрыл страницу оплаты: через час начатая оплата считается брошенной.
+// Опоздавший Complete получит отказ (платёж уже failed), и Click вернёт деньги
+const PAYING_MS = 60 * 60000;
+const paysNow = (p) => Boolean(p?.transactionId) && !(p.provider === 'click' && Date.now() - (p.providerResponse?.createTime || 0) > PAYING_MS);
 const cancelInvoice = async (user, id) => {
   const matter = await changeInvoice(user, id, 'lawyer', async (invoice, m, transaction) => {
     const paying = await Payment.findOne({ where: { invoiceId: invoice.id, status: 'pending' }, transaction, lock: transaction.LOCK.UPDATE });
-    if (paying?.transactionId) throw fail(409, 'Клиент сейчас оплачивает этот счёт');
+    if (paysNow(paying)) throw fail(409, 'Клиент сейчас оплачивает этот счёт');
     if (paying) await paying.update({ status: 'failed' }, { transaction });
     await invoice.update({ status: 'cancelled' }, { transaction });
     await TimeEntry.update({ invoiceId: null }, { where: { invoiceId: invoice.id }, transaction });
@@ -737,7 +780,8 @@ const cancelInvoice = async (user, id) => {
 /** Платёж по счёту: незавершённый переиспользуем, чтобы не плодить дубли. */
 const openPayment = (user, id) => changeInvoice(user, id, 'client', async (invoice, matter, transaction) => {
   const pending = await Payment.findOne({ where: { invoiceId: invoice.id, status: 'pending' }, transaction });
-  return pending || Payment.create({ invoiceId: invoice.id, userId: user.id, amount: invoice.amount, currency: 'UZS', provider: 'payme', status: 'pending' }, { transaction });
+  if (pending) return pending.transactionId ? pending : pending.update({ provider: paymentProvider() }, { transaction }); // начатую оплату не переносим в другую систему
+  return Payment.create({ invoiceId: invoice.id, userId: user.id, amount: invoice.amount, currency: 'UZS', provider: paymentProvider(), status: 'pending' }, { transaction });
 });
 
 /**
@@ -758,7 +802,7 @@ const settlePayment = async (paymentId, performTime = Date.now()) => {
     await invoice.update({ status: 'paid', paidAt: new Date(performTime) }, { transaction });
     await profile.increment('balance', { by: Number(payment.amount), transaction });
     await FinancialEvent.create({
-      paymentId: payment.id, actorUserId: matter.clientId, source: 'payme', type: 'invoice_paid', amount: payment.amount,
+      paymentId: payment.id, actorUserId: matter.clientId, source: payment.provider, type: 'invoice_paid', amount: payment.amount,
       idempotencyKey: `invoice_paid:${payment.id}`, metadata: { invoiceId: invoice.id, matterId: matter.id },
     }, { transaction });
     return { payment, performed: true, matter, invoice };
@@ -773,5 +817,5 @@ const settlePayment = async (paymentId, performTime = Date.now()) => {
 
 module.exports = {
   OPEN_INVOICE, OUTCOMES, STAGES, addDeadline, answerOutcome, conflicts, publicOutcomes, setOutcome, addEntry, answer, answerLimit, askLimit, bill, cancelInvoice, autoPreview, clientReport, clients, clientsOverview, planCant, planSeen, remindPayment, reportEntry, reportFile, sendReport, close, dispute, getInvoice, list, offer, openPayment, removeEntry,
-  settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, practice, practiceOf, sharedCase, sharedDocument, start, pause, stop,
+  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, sharedDocument, start, pause, stop,
 };

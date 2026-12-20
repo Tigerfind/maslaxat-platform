@@ -35,7 +35,7 @@ const useDone = (key) => {
   })];
 };
 
-export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, onBook, onDraft, onRemind, onStepDone }) {
+export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, onBook, onDraft, onRemind, onStepDone, paper, askLast = false }) {
   const { t: tr } = useTranslation();
   const t = (key, params) => tr(key, params, lang);
   const text = (value) => <MarkdownMessage {...md} text={String(value)} />;
@@ -46,26 +46,30 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
   const [reminded, setReminded] = useState([]);
   // в ленту уходит вопрос вместе с ответом: голое «сокращение штата» потом не прочесть
   const answer = (v) => onOption(`${b.clarify.question} — ${v}`);
+  // askLast: на телефоне вопрос ИИ стоит в конце — не вклинивается в текст, который уже читают, и ближе к пальцу
+  const ask = b.clarify && (
+    <section className="ai-cell">
+      <h3>{t('ai.clarifyTitle')}</h3>
+      <p className="ai-ask">{b.clarify.question}</p>
+      <div className="ai-options">
+        {b.clarify.options.map((o) => <button key={o} type="button" disabled={!onOption} onClick={() => answer(o)}>{cap(o)}</button>)}
+      </div>
+      {/* свой вариант — тут же, не уходя в нижнее поле */}
+      {onOption && (
+        <form className="ai-own" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get('own').trim(); if (v) answer(v); }}>
+          <input name="own" placeholder={t('ai.clarifyOwnField')} aria-label={t('ai.clarifyOwnField')} enterKeyHint="send" />
+          <button type="submit" className="thread-action">{t('ai.clarifySend')}</button>
+        </form>
+      )}
+    </section>
+  );
   return (
     <div className="ai-sheet">
       {!onlyAsks(b) && <div className="ai-verdict">{text(b.verdict)}</div>}
-      {b.clarify && (
-        <section className="ai-cell">
-          <h3>{t('ai.clarifyTitle')}</h3>
-          <p className="ai-ask">{b.clarify.question}</p>
-          <div className="ai-options">
-            {b.clarify.options.map((o) => <button key={o} type="button" disabled={!onOption} onClick={() => answer(o)}>{cap(o)}</button>)}
-          </div>
-          {/* свой вариант — тут же, не уходя в нижнее поле */}
-          {onOption && (
-            <form className="ai-own" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get('own').trim(); if (v) answer(v); }}>
-              <input name="own" placeholder={t('ai.clarifyOwnField')} aria-label={t('ai.clarifyOwnField')} enterKeyHint="send" />
-              <button type="submit" className="thread-action">{t('ai.clarifySend')}</button>
-            </form>
-          )}
-        </section>
-      )}
-      {b.why && <div className="ai-why">{text(b.why)}</div>}
+      {/* paper — строка документа: сам текст открывается листом, в печать беседы он идёт целиком */}
+      {paper}
+      {!askLast && ask}
+      {b.why && <div className={paper ? 'ai-why print-only' : 'ai-why'}>{text(b.why)}</div>}
       {b.example && (
         <details className="ai-fold" open={wide()}>
           <summary>{t('ai.cellExample')}</summary>
@@ -158,6 +162,7 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
           <button type="button" className="console-btn primary" onClick={() => onBook(b.lawyer.specialization)}>{t('ai.bookByTopic')}</button>
         </section>
       )}
+      {askLast && ask}
     </div>
   );
 }

@@ -86,7 +86,7 @@ const ResetPasswordPage = () => {
                 onClick={() => navigate('/login')}
                 sx={{
                   bgcolor: axelionColors.gold,
-                  color: 'white',
+                  color: 'var(--on-accent)',
                   px: 4,
                   borderRadius: '8px',
                   textTransform: 'none',
@@ -129,7 +129,7 @@ const ResetPasswordPage = () => {
                 disabled={loading}
                 sx={{
                   bgcolor: axelionColors.gold,
-                  color: 'white',
+                  color: 'var(--on-accent)',
                   py: 1.5,
                   borderRadius: '8px',
                   textTransform: 'none',

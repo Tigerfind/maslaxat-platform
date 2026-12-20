@@ -4,21 +4,33 @@ const { ClientCase, Consultation, LawyerProfile } = require('../models');
 const { authenticate, authorize } = require('../middleware/auth');
 const matters = require('../services/matterService');
 const sheets = require('../services/sheetService');
+const invites = require('../services/inviteService');
+const { menu } = require('../services/menuService');
 const { areaName, forecast, spent } = require('../services/costForecast');
-const { checkoutUrl, paymeConfigured, testPaymentsAllowed } = require('../services/paymeCheckout');
+const { sendChain } = require('../services/chainPdf');
+const { checkoutUrl, paymentsConfigured, testPaymentsAllowed } = require('../services/paymeCheckout');
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const missing = () => Object.assign(new Error('Не найдено'), { status: 404 });
 const run = (work) => async (req, res, next) => {
   try {
-    const bad = [req.params.id, req.params.entryId, req.params.deadlineId, req.query.caseId, req.query.consultationId, req.body?.consultationId, req.params.sheetId, req.params.clientId, req.body?.templateId].some((v) => v !== undefined && !UUID.test(v));
+    const bad = [req.params.id, req.params.entryId, req.params.deadlineId, req.query.caseId, req.query.consultationId, req.body?.consultationId, req.params.sheetId, req.params.clientId, req.body?.templateId, req.params.inviteId, req.body?.caseId || undefined].some((v) => v !== undefined && !UUID.test(v));
     if (bad || (req.params.invoiceId && !/^\d{1,9}$/.test(req.params.invoiceId))) throw missing();
     res.json(await work(req) ?? { ok: true });
   } catch (error) { next(error); }
 };
 
-router.use(authenticate, authorize('client', 'lawyer'));
+// Приглашение открывают до входа: по ссылке видно, кто зовёт и на каких условиях
+router.get('/invites/link/:token', run((req) => invites.preview(req.params.token)));
 
+router.use(authenticate, authorize('client', 'lawyer'));
+router.get('/menu', run((req) => menu(req.user)));
+router.post('/invites', authorize('lawyer'), run((req) => invites.create(req.user, req.body)));
+router.get('/invites', authorize('lawyer'), run((req) => invites.list(req.user)));
+router.delete('/invites/:inviteId', authorize('lawyer'), run((req) => invites.revoke(req.user, req.params.inviteId)));
+router.post('/invites/link/:token/accept', authorize('client'), run((req) => invites.accept(req.user, req.params.token, req.body.caseId)));
+
+router.post('/ask', authorize('client'), run((req) => matters.askLead(req.user, req.body.consultationId)));
 router.get('/', run((req) => matters.list(req.user, { caseId: req.query.caseId })));
 router.get('/clients', authorize('lawyer'), run(async (req) => {
   const profile = await LawyerProfile.findOne({ where: { userId: req.userId }, attributes: ['price', 'durationPrices'] });
@@ -69,6 +81,13 @@ router.post('/:id/decline', run((req) => matters.answer(req.user, req.params.id,
 router.post('/:id/share', run((req) => matters.share(req.user, req.params.id, req.body.share === true)));
 router.post('/:id/nudge-case', authorize('client'), run((req) => matters.nudgeCase(req.user, req.params.id)));
 router.get('/:id/case', authorize('lawyer'), run((req) => matters.sharedCase(req.user, req.params.id)));
+router.get('/:id/case/chain.pdf', authorize('lawyer'), async (req, res, next) => {
+  try {
+    const item = await matters.sharedCase(req.user, req.params.id);
+    if (!item.analysis?.chain?.length) return res.status(404).json({ error: 'Цепочки дела ещё нет' });
+    return await sendChain(res, item);
+  } catch (err) { return next(err); }
+});
 router.get('/:id/case/documents/:documentId', authorize('lawyer'), async (req, res, next) => {
   try {
     if (![req.params.id, req.params.documentId].every((v) => UUID.test(v))) throw missing();
@@ -86,7 +105,7 @@ router.post('/:id/deadlines', authorize('lawyer'), run((req) => matters.addDeadl
 router.delete('/:id/deadlines/:deadlineId', authorize('lawyer'), run((req) => matters.removeDeadline(req.user, req.params.id, req.params.deadlineId)));
 router.post('/:id/close', run((req) => matters.close(req.user, req.params.id)));
 router.post('/:id/start', run((req) => matters.start(req.user, req.params.id)));
-router.post('/:id/pause', run((req) => matters.pause(req.user, req.params.id, true)));
+router.post('/:id/pause', run((req) => matters.pause(req.user, req.params.id, true, req.body?.at)));
 router.post('/:id/resume', run((req) => matters.pause(req.user, req.params.id, false)));
 router.post('/:id/stop', run((req) => matters.stop(req.user, req.params.id, req.body)));
 router.post('/:id/entries', run((req) => matters.addEntry(req.user, req.params.id, req.body)));
@@ -102,9 +121,9 @@ router.post('/invoices/:invoiceId/dispute', run((req) => matters.dispute(req.use
 router.post('/invoices/:invoiceId/cancel', run((req) => matters.cancelInvoice(req.user, req.params.invoiceId)));
 router.post('/invoices/:invoiceId/pay', run(async (req) => {
   const test = testPaymentsAllowed();
-  if (!test && !paymeConfigured()) throw Object.assign(new Error('Оплата Payme временно недоступна'), { status: 503 });
+  if (!test && !paymentsConfigured()) throw Object.assign(new Error('Оплата временно недоступна'), { status: 503 });
   const payment = await matters.openPayment(req.user, req.params.invoiceId);
-  if (!test) return { checkoutUrl: checkoutUrl(payment) };
+  if (!test) return { checkoutUrl: checkoutUrl(payment, `/invoices/${req.params.invoiceId}?back=1`) };
   await matters.settlePayment(payment.id);
   return { paid: true };
 }));

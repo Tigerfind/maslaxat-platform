@@ -51,6 +51,16 @@ test('часы идут только после согласия клиента,
   expect((await as(lawyer).post(`/${id}/stop`, { minutes: 41, note: 'x' })).status).toBe(400);
   expect((await as(lawyer).post(`/${id}/resume`)).status).toBe(200);
   expect((await one(lawyer)).running).toMatchObject({ pausedAt: null, pausedSeconds: 300 });
+  // Пауза задним числом: время, пока юриста не было, не считается; раньше начала работы и в будущее уйти нельзя
+  const pausedFrom = async (at) => {
+    await as(lawyer).post(`/${id}/pause`, { at });
+    const { pausedAt, startedAt } = (await one(lawyer)).running;
+    await TimeEntry.update({ pausedAt: null }, { where: { matterId: id, minutes: null } });
+    return { ago: Math.round((Date.now() - new Date(pausedAt)) / 60000), fromStart: Math.round((new Date(pausedAt) - new Date(startedAt)) / 1000) };
+  };
+  expect((await pausedFrom(new Date(Date.now() - 12 * 60000).toISOString())).ago).toBe(12);
+  expect((await pausedFrom('2020-01-01')).fromStart).toBe(300);
+  expect((await pausedFrom('2999-01-01')).ago).toBe(0);
   expect((await as(lawyer).post(`/${id}/stop`, { minutes: 45 })).status).toBe(400); // без пояснения
   expect((await as(lawyer).post(`/${id}/stop`, { minutes: 40, note: 'Изучил договор' })).status).toBe(200);
   expect((await work(id, 50)).status).toBe(200);
@@ -169,6 +179,19 @@ test('материалы дела юрист видит только с согл
   await as(client).post(`/${id}/share`, { share: true });
   await as(client).post(`/${id}/close`);
   expect((await as(lawyer).get(`/${id}/case`)).status).toBe(404); // работа закончена — доступ закрыт
+});
+
+test('после встречи клиент просит вести дело: только свою, раз в сутки', async () => {
+  const body = { consultationId: consultation.id };
+  expect((await as(stranger).post('/ask', body)).status).toBe(404);
+  expect((await as(lawyer).post('/ask', body)).status).toBe(403);
+  await consultation.update({ status: 'accepted' });
+  expect((await as(client).post('/ask', body)).status).toBe(409);
+  await consultation.update({ status: 'completed' });
+  expect((await as(client).post('/ask', body)).status).toBe(200);
+  expect((await as(client).post('/ask', body)).status).toBe(429);
+  const told = await models.Notification.findAll({ where: { userId: lawyer.id, type: 'matter_ask' } });
+  expect(told.map((n) => n.metadata.consultationId)).toEqual([consultation.id]);
 });
 
 test('стадию ставит юрист, сроки по открытому делу общие и напоминают обоим', async () => {
@@ -343,7 +366,8 @@ test('отчёт за месяц, файл PDF клиенту и напомин�
   expect((await request(app).get('/api/documents?fromLawyer=true').set('Authorization', `Bearer ${tokenFor(client)}`)).body.map((d) => d.id)).toEqual([stored.id]);
   expect((await as(lawyer).get('/clients/overview')).body.find((c) => c.id === client.id).reportSentAt).toBeTruthy();
   expect(require('fs').readFileSync(stored.path).subarray(0, 5).toString()).toBe('%PDF-'); // текст внутри под jest не читается, сверен вручную
-  expect(await models.Message.count({ where: { consultationId: consultation.id, senderId: lawyer.id } })).toBe(1);
+  const thread = await Consultation.findOne({ where: { clientId: client.id, freeSource: 'matter' } }); // отчёт уходит в открытую переписку по делу
+  expect(await models.Message.count({ where: { consultationId: thread.id, senderId: lawyer.id } })).toBe(1);
   expect((await as(lawyer).post(`/clients/${client.id}/report/send`, { month })).status).toBe(429);
   expect((await as(lawyer).get(`/clients/${client.id}/report?month=${month}`)).body.period.sentAt).toBeTruthy(); // юрист видит, что отчёт за месяц ушёл
   expect((await as(lawyer).post(`/clients/${stranger.id}/report/send`)).status).toBe(404);
@@ -357,6 +381,48 @@ test('отчёт за месяц, файл PDF клиенту и напомин�
   expect((await as(lawyer).post(`/clients/${client.id}/remind-payment`)).status).toBe(429);
   expect(await models.Notification.count({ where: { userId: client.id, type: 'invoice', metadata: { by: lawyer.id, invoiceId: invoice } } })).toBe(1);
   expect((await as(client).post(`/clients/${client.id}/remind-payment`)).status).toBe(403);
+});
+
+test('клиент приходит по ссылке юриста: видит условия до входа, соглашается один раз, переписка и меню готовы', async () => {
+  const link = (path = '') => request(app).get(`/api/matters/invites/link/${path}`);
+  const terms = { clientName: 'Бобур Каримов', title: 'Развод и алименты', scope: 'Иск и суд', rate: 200000, hoursFrom: 2, hoursTo: 8 };
+  expect((await as(client).post('/invites', terms)).status).toBe(403);
+  expect((await as(lawyer).post('/invites', { ...terms, rate: 1 })).status).toBe(400);
+  const { id, token } = (await as(lawyer).post('/invites', terms)).body;
+
+  const seen = await link(token);
+  expect(seen.body).toMatchObject({ title: terms.title, rate: 200000, hoursTo: 8, lawyer: { name: lawyer.name } });
+  expect(JSON.stringify(seen.body)).not.toContain('Бобур'); // ссылку могли переслать
+  expect((await link('net-takoi')).status).toBe(404);
+  expect((await request(app).post(`/api/matters/invites/link/${token}/accept`)).status).toBe(401);
+  expect((await as(lawyer).post(`/invites/link/${token}/accept`)).status).toBe(403);
+
+  // чужое дело к приглашению не привязать
+  const foreign = await ClientCase.create({ clientId: stranger.id, title: 'Чужое' });
+  expect((await as(client).post(`/invites/link/${token}/accept`, { caseId: foreign.id })).status).toBe(404);
+
+  const both = await Promise.all([as(client).post(`/invites/link/${token}/accept`), as(client).post(`/invites/link/${token}/accept`)]);
+  expect(both.map((r) => r.status).sort()).toEqual([200, 410]);
+  const { caseId, matterId } = both.find((r) => r.status === 200).body;
+  expect((await link(token)).status).toBe(410);
+  expect((await as(stranger).post(`/invites/link/${token}/accept`)).status).toBe(410);
+  expect((await as(lawyer).del(`/invites/${id}`)).status).toBe(404); // принятое не отзывается
+  expect((await one(client))).toMatchObject({ id: matterId, status: 'active', caseShared: false });
+
+  // Чат открыт обеим сторонам, в меню дело лежит папкой
+  const menu = (await as(client).get('/menu')).body;
+  expect(menu.cases[0]).toMatchObject({ id: caseId, lawyer: lawyer.name, work: { status: 'active', hoursTo: 8 }, meeting: null });
+  const chat = menu.cases[0].chat.id;
+  const sent = await request(app).post(`/api/chat/${chat}/messages`).set('Authorization', `Bearer ${tokenFor(client)}`).send({ text: 'Здравствуйте' });
+  expect(sent.status).toBeLessThan(300);
+  const mine = (await as(lawyer).get('/menu')).body;
+  expect(mine).toMatchObject({ invites: [], clients: [{ id: client.id, chat: { id: chat, unread: 1 }, matters: [{ id: matterId, shared: false }] }] });
+  expect((await as(stranger).get('/menu')).body).toMatchObject({ meetings: [], offers: [] });
+
+  // Отозванная ссылка не работает
+  const second = (await as(lawyer).post('/invites', terms)).body;
+  expect((await as(lawyer).del(`/invites/${second.id}`)).status).toBe(200);
+  expect((await link(second.token)).status).toBe(410);
 });
 
 test('автоотчёт за прошлый месяц уходит клиенту один раз и только в первые дни месяца', async () => {

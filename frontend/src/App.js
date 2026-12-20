@@ -1,5 +1,6 @@
-import React, { lazy, Suspense, useEffect } from 'react';
+import React, { lazy, Suspense, useEffect, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { returnPath } from './utils/returnPath';
 import { Provider, useDispatch, useSelector } from 'react-redux';
 import { ThemeProvider } from '@mui/material/styles';
 import { CssBaseline, Box } from '@mui/material';
@@ -23,11 +24,15 @@ import EmailVerificationBanner from './components/Auth/EmailVerificationBanner';
 import PWAUpdatePrompt from './components/PWAUpdatePrompt';
 import PWAInstallPrompt from './components/PWAInstallPrompt';
 import ConnectivityStatus from './components/ConnectivityStatus';
+import { forgetPerson } from './utils/forgetPerson';
+import { pendingInvite } from './utils/pendingInvite';
 import { axelionTheme } from './theme/axelionTheme';
+import { isNative, setAppIcon } from './utils/native';
 
 // Pages
 const LoginPage = lazy(() => import('./pages/Auth/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/Auth/RegisterPage'));
+const WelcomePage = lazy(() => import('./pages/Auth/WelcomePage'));
 const LinkedInCallbackPage = lazy(() => import('./pages/Auth/LinkedInCallbackPage'));
 const DashboardPageGlass = lazy(() => import('./pages/Dashboard/DashboardPageGlass'));
 const LawyerDashboard = lazy(() => import('./pages/Lawyer/LawyerDashboardGlass'));
@@ -40,6 +45,7 @@ const AdminDashboard = lazy(() => import('./pages/Admin/AdminDashboardGlass'));
 const AIChatPageGlass = lazy(() => import('./pages/AI/AIChatPageGlass'));
 const ConsultationsPageGlass = lazy(() => import('./pages/Consultations/ConsultationsPageGlass'));
 const ConsultationDetailsPage = lazy(() => import('./pages/Consultations/ConsultationDetailsPage'));
+const TranscriptPage = lazy(() => import('./pages/Consultations/TranscriptPage'));
 const VideoCallPage = lazy(() => import('./pages/Consultations/VideoCallPage'));
 const ZoomMeetingPage = lazy(() => import('./pages/Consultations/ZoomMeetingPage'));
 const ChatPage = lazy(() => import('./pages/Consultations/ChatPage'));
@@ -76,6 +82,7 @@ const MyLawyersPage = lazy(() => import('./pages/Client/MyLawyersPage'));
 const MessagesPage = lazy(() => import('./pages/Client/MessagesPage'));
 const DeadlinesPage = lazy(() => import('./pages/Client/DeadlinesPage'));
 const CasesPage = lazy(() => import('./pages/Client/CasesPage'));
+const InvitePage = lazy(() => import('./pages/Invite/InvitePage'));
 const DraftPage = lazy(() => import('./pages/Client/DraftPage'));
 const CaseDetailsPage = lazy(() => import('./pages/Client/CaseDetailsPage'));
 
@@ -96,11 +103,20 @@ const queryClient = new QueryClient({
 const AppContent = () => {
   const dispatch = useDispatch();
   const { t } = useTranslation();
-  const { isAuthenticated, loading } = useSelector((state) => state.auth);
+  const { isAuthenticated, role } = useSelector((state) => state.auth);
 
   useEffect(() => {
     dispatch(initializeApp());
   }, [dispatch]);
+
+  const wasIn = useRef(isAuthenticated);
+  useEffect(() => {
+    if (wasIn.current && !isAuthenticated) forgetPerson(queryClient);
+    wasIn.current = isAuthenticated;
+  }, [isAuthenticated]);
+
+  // вошёл юрист — иконка на телефоне становится тёмной; вышел или вошёл клиент — светлой
+  useEffect(() => { setAppIcon(isAuthenticated ? role : null); }, [isAuthenticated, role]);
 
   useEffect(() => {
     const syncToken = (event) => {
@@ -109,20 +125,6 @@ const AppContent = () => {
     window.addEventListener('storage', syncToken);
     return () => window.removeEventListener('storage', syncToken);
   }, [dispatch]);
-
-  if (loading) {
-    return (
-      <Box
-        display="flex"
-        justifyContent="center"
-        alignItems="center"
-        minHeight="100vh"
-        sx={{ backgroundColor: '#F5F1EB' }}
-      >
-        <LoadingSpinner />
-      </Box>
-    );
-  }
 
   return (
     <Router>
@@ -134,23 +136,25 @@ const AppContent = () => {
       {isAuthenticated && <EmailVerificationBanner />}
       <div id="main-content" tabIndex="-1">
       <Suspense fallback={(
-        <Box display="flex" justifyContent="center" alignItems="center" minHeight="100vh">
+        <Box display="flex" justifyContent="center" alignItems="center" minHeight="100vh" bgcolor="var(--canvas)">
           <LoadingSpinner />
         </Box>
       )}>
         <Routes>
         <Route path="/" element={
-          isAuthenticated ? <Navigate to="/dashboard" /> : <LandingPage />
+          isAuthenticated ? <Navigate to="/dashboard" /> : isNative() ? <Navigate to="/welcome" replace /> : <LandingPage />
         } />
 
-        <Route path="/login" element={!isAuthenticated ? <LoginPage /> : <Navigate to="/dashboard" />} />
+        <Route path="/login" element={!isAuthenticated ? <LoginPage /> : <Navigate to={returnPath() || '/dashboard'} />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/welcome" element={isAuthenticated ? <Navigate to="/dashboard" /> : <WelcomePage />} />
         <Route path="/oauth/linkedin" element={<LinkedInCallbackPage />} />
         <Route path="/forgot-password" element={!isAuthenticated ? <ForgotPasswordPage /> : <Navigate to="/dashboard" />} />
         <Route path="/reset-password" element={!isAuthenticated ? <ResetPasswordPage /> : <Navigate to="/dashboard" />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/calculator" element={<CalcPage role="guest" />} />
         <Route path="/calculator/:court" element={<CalcPage role="guest" />} />
+        <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/terms" element={<LegalPage documentType="terms" />} />
         <Route path="/privacy" element={<LegalPage documentType="privacy" />} />
         <Route path="/refund-policy" element={<LegalPage documentType="refund" />} />
@@ -161,7 +165,7 @@ const AppContent = () => {
           </ProtectedRoute>
         }>
           {/* Черновик с главной: человек описал беду до входа и попадает сразу в форму дела */}
-          <Route path="dashboard" element={sessionStorage.getItem('caseDraft') ? <Navigate to="/cases" replace /> : <DashboardPageGlass />} />
+          <Route path="dashboard" element={pendingInvite() ? <Navigate to={pendingInvite()} replace /> : sessionStorage.getItem('caseDraft') ? <Navigate to="/cases" replace /> : <DashboardPageGlass />} />
           <Route path="ai-chat" element={<AIChatPageGlass />} />
           <Route path="consultations" element={<ConsultationsPageGlass />} />
           <Route path="consultations/:consultationId" element={<ConsultationDetailsPage />} />
@@ -266,6 +270,11 @@ const AppContent = () => {
         <Route path="/lawyer/matters/:id/case" element={
           <ProtectedRoute allowedRoles={['lawyer']}>
             <LawyerCasePage />
+          </ProtectedRoute>
+        } />
+        <Route path="/consultations/:consultationId/transcript" element={
+          <ProtectedRoute allowedRoles={['client', 'lawyer']}>
+            <TranscriptPage />
           </ProtectedRoute>
         } />
         <Route path="/invoices/:invoiceId" element={

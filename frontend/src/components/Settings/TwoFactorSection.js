@@ -14,7 +14,7 @@ const card = {
   background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0, padding: 24,
 };
 const goldBtn = {
-  background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: '#FFFFFF', border: 'none',
+  background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: 'var(--on-accent)', border: 'none',
   minHeight: 44, fontSize: 13, fontWeight: 600, letterSpacing: 0, padding: '10px 20px', borderRadius: 10,
   cursor: 'pointer', fontFamily: 'inherit',
 };

@@ -1,0 +1,47 @@
+/* Ход работы ИИ (Thinking.js): строка «что делаю сейчас» и нить сделанного под ней */
+.ai-thinking { align-self: flex-start; width: min(660px, 100%); padding: 4px 0; }
+.ai-thinking small { display: block; margin: 2px 0 0 36px; font-size: 12px; color: var(--text3); }
+.ai-thinking-now { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 15px; color: var(--text); text-align: left; cursor: pointer; }
+.ai-thinking-now b { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; }
+/* действие сменилось — новая строка приходит снизу, как следующая запись в журнале */
+.ai-thinking-now b > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: workNow .42s cubic-bezier(.2, .8, .2, 1) both; }
+.ai-thinking-now time { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text3); }
+:is(.ai-thinking-now, .ai-trace > button)::after { content: "›"; flex: none; color: var(--text3); transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+:is(.ai-thinking-now, .ai-trace > button)[aria-expanded="true"]::after { transform: rotate(90deg); }
+:is(.ai-thinking-now, .ai-trace > button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.ai-work-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .34s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
+.ai-work-fold.open { grid-template-rows: 1fr; opacity: 1; }
+.ai-work-fold > div { min-height: 0; overflow: hidden; }
+
+.ai-trace-steps { list-style: none; margin: 0; padding: 4px 0 8px 36px; font-size: 14px; line-height: 1.45; color: var(--text3); }
+.ai-trace-steps > li { position: relative; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 12px; padding: 5px 0 5px 20px; animation: workStep .4s cubic-bezier(.2, .8, .2, 1) both; }
+.ai-trace-steps > li > span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.ai-trace-steps > li > time { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text3); }
+.ai-trace-steps > li::before { content: ""; position: absolute; left: 0; top: 11px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--border-strong); transform: rotate(45deg); }
+/* нить от ромба к следующему: вытягивается, когда следующее действие появилось */
+.ai-trace-steps > li:not(:last-child)::after { content: ""; position: absolute; left: 3.25px; top: 23px; bottom: -8px; width: 1.5px; background: var(--border-strong); transform-origin: top; }
+.ai-trace-steps > li.done { color: var(--text2); }
+.ai-trace-steps > li.done::before { border-color: var(--accent); background: var(--accent); }
+.ai-trace-steps > li.done:not(:last-child)::after { background: color-mix(in srgb, var(--accent) 55%, transparent); animation: workThread .36s cubic-bezier(.2, .8, .2, 1) both; }
+.ai-trace-steps > li.now { color: var(--text); font-weight: 600; }
+.ai-trace-steps > li.now::before { border-color: var(--accent); animation: workBeat 1.3s ease-in-out infinite; }
+.ai-trace-steps .ai-found { flex: 0 0 100%; }
+
+.ai-trace { margin: 0 0 8px; max-width: 560px; color: var(--text3); }
+.ai-trace > button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
+.ai-trace > button::before { content: ""; width: 6px; height: 6px; background: var(--accent); transform: rotate(45deg); }
+.ai-trace > button:hover { color: var(--text); }
+.ai-trace .ai-trace-steps { margin: 0; padding: 4px 0 8px; font-size: 13px; }
+.ai-trace .ai-trace-steps > li { margin: 0; padding: 4px 0 4px 20px; }
+.ai-thinking-now .ai-knot { align-self: center; margin: 0; }
+
+@keyframes workNow { from { opacity: 0; transform: translateY(70%); } }
+@keyframes workStep { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes workThread { from { transform: scaleY(0); } }
+@keyframes workBeat { 50% { background: var(--accent); transform: rotate(45deg) scale(1.3); } }
+@media (max-width: 600px) { .ai-trace > button { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) {
+  .ai-thinking-now b > span, .ai-trace-steps > li, .ai-trace-steps > li::before, .ai-trace-steps > li::after { animation: none !important; }
+  .ai-work-fold, :is(.ai-thinking-now, .ai-trace > button)::after { transition: none; }
+}

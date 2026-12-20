@@ -77,7 +77,10 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     if (live) line({ stage: 'read' }); // первый байт сразу: шлюз не рвёт долгий ответ
     const aiResponse = await aiEngine.ask({
       onStage: (stage, data) => {
-        if (run.log[run.log.length - 1].stage !== stage) run.log.push({ stage, t: Date.now() - run.t0 });
+        // note — что именно делает ИИ своими словами; первая такая строка заменяет безымянное «Читаю вопрос»
+        const last = run.log[run.log.length - 1];
+        if (data?.note && last.stage === stage && !last.note) last.note = data.note;
+        else if (last.stage !== stage || (data?.note && last.note !== data.note)) run.log.push({ stage, t: Date.now() - run.t0, ...(data?.note && { note: data.note }) });
         if (data?.found != null) run.found = data.found;
         if (live) line({ stage, ...data });
       },

@@ -2,15 +2,15 @@ const { test, expect } = require('@playwright/test');
 const { login } = require('./helpers');
 
 const routes = [
-  { path: '/dashboard', action: (page) => page.getByRole('button', { name: /AI-помощник/i }) },
+  { path: '/dashboard', action: (page) => page.getByRole('button', { name: 'Составить документ' }) },
   { path: '/ai-chat', action: (page) => page.getByPlaceholder(/юридический вопрос/i) },
   { path: '/documents', action: (page) => page.getByRole('button', { name: /Загрузить документ/i }).first() },
   { path: '/portfolio', action: (page) => page.locator('main.screen').getByRole('button', { name: 'Документы', exact: true }) },
   { path: '/my-lawyers', action: (page) => page.getByRole('button', { name: /Профиль|Записаться снова/i }).first() },
   { path: '/payments', action: (page) => page.getByText(/Платежей пока нет|Консультация|Подписка/i).first() },
   { path: '/profile', action: (page) => page.getByRole('button', { name: /Редактировать/i }) },
-  { path: '/settings', action: (page) => page.getByRole('button', { name: /Сохранить изменения/i }) },
-  { path: '/help', action: (page) => page.getByRole('button', { name: /Создать обращение/i }) },
+  { path: '/settings', action: (page) => page.getByRole('button', { name: 'Push-уведомления', exact: true }) },
+  { path: '/help', action: (page) => page.getByRole('button', { name: /Отправить обращение/i }) },
 ];
 
 async function expectNoHorizontalOverflow(page) {
@@ -38,8 +38,10 @@ for (const width of [320, 375, 768]) {
     for (const route of routes) {
       await page.goto(route.path);
       await expect(page.locator('main.screen')).toBeVisible();
-      await expect(page.getByTestId('mobile-bottom-nav')).toBeVisible();
       await expectNoHorizontalOverflow(page);
+      // в чате и документах внизу своё поле, общей панели нет
+      if (['/ai-chat', '/documents'].includes(route.path)) { await expect(route.action(page)).toBeInViewport(); continue; }
+      await expect(page.getByTestId('mobile-bottom-nav')).toBeVisible();
       await expectAboveBottomNav(page, route.action(page));
     }
   });
@@ -52,11 +54,13 @@ test('M3 booking is a keyboard-accessible full-height mobile flow', async ({ pag
   await page.getByRole('button', { name: 'Фильтры' }).click();
   await expect(page.getByRole('button', { name: 'Показать результаты' })).toBeVisible();
   await page.getByRole('button', { name: 'Закрыть фильтры' }).last().click();
-  await page.locator('main.screen').getByRole('button', { name: 'Профиль', exact: true }).first().click();
-  await expect(page.getByRole('button', { name: 'Записаться на консультацию' })).toBeVisible();
+  await page.locator('main.screen').getByRole('button', { name: /^Открыть профиль/ }).first().click();
+  await expect(page.locator('.lpv2-mobile-book').getByRole('button', { name: 'Записаться' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
-  await page.getByRole('button', { name: 'Назад к каталогу' }).click();
-  const book = page.getByRole('button', { name: 'Записаться', exact: true }).first();
+  await page.getByRole('button', { name: 'Назад' }).click();
+  // у профиля есть своя «Записаться»: ждём, пока он уйдёт, иначе нажмём её
+  await expect(page.getByText(/Найдено: \d/)).toBeVisible();
+  const book = page.getByRole('button', { name: /^(Записаться|Другое время)$/ }).first();
   await expect(book).toBeVisible();
   await book.click();
 

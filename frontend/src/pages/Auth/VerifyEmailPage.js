@@ -7,6 +7,7 @@ import { ErrorOutline as ErrorOutlineIcon } from '../../components/UI/iconSet';
 import api from '../../services/api';
 import { updateProfile } from '../../store/slices/authSlice';
 import { useTranslation } from '../../i18n';
+import useCabinetLook from '../../hooks/useCabinetLook';
 import Logo from '../../components/Brand/Logo';
 
 const VerifyEmailPage = () => {
@@ -16,6 +17,7 @@ const VerifyEmailPage = () => {
   const dispatch = useDispatch();
   const { t } = useTranslation();
   const { isAuthenticated, role, user } = useSelector((state) => state.auth);
+  useCabinetLook(role === 'lawyer');
   const legacyToken = searchParams.get('token');
   const [code, setCode] = useState('');
   const [status, setStatus] = useState(legacyToken ? 'loading' : 'form');
@@ -95,59 +97,60 @@ const VerifyEmailPage = () => {
   };
 
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F5F1EB', px: 2, py: 4 }}>
-      <Box sx={{ maxWidth: 440, width: '100%', backgroundColor: '#fff', borderRadius: 3, border: '1px solid #E8E4DE', p: { xs: 3, sm: 5 }, textAlign: 'center' }}>
-        <Logo height={36} light style={{ margin: '0 auto 32px' }} />
+    <div className="login-page auth-alone">
+      <main className="login-sheet">
+        <Logo height={32} tile={role === 'lawyer'} />
 
-        {status === 'loading' && <><CircularProgress sx={{ color: '#B8956E', mb: 2 }} /><Typography color="text.secondary">{t('authFlow.verifyChecking')}</Typography></>}
+        {status === 'loading' && <><CircularProgress sx={{ color: 'var(--accent)', mb: 2 }} /><Typography color="var(--text2)">{t('authFlow.verifyChecking')}</Typography></>}
 
         {status === 'form' && !isAuthenticated && (
           <>
-            <ErrorOutlineIcon sx={{ fontSize: 64, color: '#B8956E', mb: 2 }} />
+            <ErrorOutlineIcon sx={{ fontSize: 64, color: 'var(--accent)', mb: 2 }} />
             <Typography variant="h6" sx={{ mb: 1 }}>{t('authFlow.verifyLoginTitle')}</Typography>
-            <Typography color="text.secondary" sx={{ mb: 3 }}>{t('authFlow.verifyLoginText')}</Typography>
-            <Button variant="contained" onClick={() => navigate('/login')} sx={{ backgroundColor: '#B8956E' }}>{t('authFlow.login')}</Button>
+            <Typography color="var(--text2)" sx={{ mb: 3 }}>{t('authFlow.verifyLoginText')}</Typography>
+            <Button variant="contained" onClick={() => navigate('/login')}>{t('authFlow.login')}</Button>
           </>
         )}
 
         {status === 'form' && isAuthenticated && (
           <Box component="form" onSubmit={handleSubmit}>
             <Typography variant="h6" sx={{ mb: 1 }}>{t('authFlow.verifyCodeTitle')}</Typography>
-            <Typography color="text.secondary" sx={{ mb: 3 }}>{t('authFlow.verifyCodeText')} <strong>{user?.email}</strong></Typography>
+            <Typography color="var(--text2)" sx={{ mb: 3 }}>{t('authFlow.verifyCodeText')} <strong>{user?.email}</strong></Typography>
             {message && <Alert severity={messageError ? 'error' : 'info'} sx={{ mb: 2, textAlign: 'left' }}>{message}</Alert>}
             <TextField autoFocus fullWidth label={t('authFlow.verifyCodeLabel')} value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
               autoComplete="one-time-code"
               inputProps={{ inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6, style: { textAlign: 'center', fontSize: '1.5rem', letterSpacing: 0 } }}
               sx={{ mb: 2 }} />
-            <Button type="submit" fullWidth variant="contained" disabled={submitting || code.length !== 6} sx={{ backgroundColor: '#B8956E', mb: 1.5 }}>
+            <Button type="submit" fullWidth variant="contained" disabled={submitting || code.length !== 6} sx={{ mb: 1.5 }}>
               {submitting ? <CircularProgress size={22} color="inherit" /> : t('authFlow.verifySubmit')}
             </Button>
             <Button type="button" fullWidth disabled={resending || cooldown > 0} onClick={handleResend}>
               {resending ? t('authFlow.sending') : cooldown > 0 ? `${t('authFlow.verifyResendIn')} ${cooldown}` : t('authFlow.verifyResend')}
             </Button>
+            <Button type="button" fullWidth onClick={goHome}>{t('register.later')}</Button>
           </Box>
         )}
 
         {status === 'success' && (
           <>
-            <CheckCircleOutlineIcon sx={{ fontSize: 64, color: '#4CAF50', mb: 2 }} />
+            <CheckCircleOutlineIcon sx={{ fontSize: 64, color: 'var(--accent)', mb: 2 }} />
             <Typography variant="h6" sx={{ mb: 1 }}>{t('authFlow.verifyOkTitle')}</Typography>
-            <Typography color="text.secondary" sx={{ mb: 3 }}>{message}</Typography>
-            <Button variant="contained" onClick={goHome} sx={{ backgroundColor: '#B8956E' }}>{isAuthenticated ? t('authFlow.goDashboard') : t('authFlow.login')}</Button>
+            <Typography color="var(--text2)" sx={{ mb: 3 }}>{message}</Typography>
+            <Button variant="contained" onClick={goHome}>{isAuthenticated ? t('authFlow.goDashboard') : t('authFlow.login')}</Button>
           </>
         )}
 
         {status === 'error' && (
           <>
-            <ErrorOutlineIcon sx={{ fontSize: 64, color: '#f44336', mb: 2 }} />
+            <ErrorOutlineIcon sx={{ fontSize: 64, color: 'var(--error)', mb: 2 }} />
             <Typography variant="h6" sx={{ mb: 1 }}>{t('authFlow.verifyErrTitle')}</Typography>
-            <Typography color="text.secondary" sx={{ mb: 3 }}>{message}</Typography>
-            <Button variant="outlined" onClick={goHome} sx={{ borderColor: '#B8956E', color: '#B8956E' }}>{isAuthenticated ? t('authFlow.goHome') : t('authFlow.login')}</Button>
+            <Typography color="var(--text2)" sx={{ mb: 3 }}>{message}</Typography>
+            <Button variant="outlined" onClick={goHome} >{isAuthenticated ? t('authFlow.goHome') : t('authFlow.login')}</Button>
           </>
         )}
-      </Box>
-    </Box>
+      </main>
+    </div>
   );
 };
 

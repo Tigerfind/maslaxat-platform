@@ -1,0 +1,15 @@
+/* Знак-рамка вокруг собеседника (CallSign.js): входящий звонок и сам разговор */
+.call-sign { width: min(300px, 78vw, 40vh); flex: none; aspect-ratio: 1; }
+.call-sign path { stroke-width: 6; }
+.call-sign .ours { stroke: var(--text); }
+.call-sign .theirs { stroke: var(--accent); }
+.call-sign .cut { stroke-width: 16; animation: call-cut 3s infinite; }
+.call-sign .ours, .call-sign .theirs { transform-origin: 128px 128px; animation: call-turn 3s infinite; }
+.call-sign .ours { animation-name: call-turn-back; }
+.call-sign text { fill: var(--text); font: 600 32px Inter, system-ui, sans-serif; letter-spacing: -.02em; text-anchor: middle; dominant-baseline: central; }
+/* звонок длится секунду из трёх: в эту секунду нити и оборачиваются */
+@keyframes call-turn { 0% { transform: none; animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 36%, 100% { transform: rotate(360deg); } }
+@keyframes call-turn-back { 0% { transform: none; animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 36%, 100% { transform: rotate(-360deg); } }
+@keyframes call-cut { 0%, 36%, 100% { stroke-width: 16; } 6%, 30% { stroke-width: 0; } }
+@media (prefers-reduced-motion: reduce) { .call-sign :is(.cut, .ours, .theirs) { animation: none; } }
+.call-sign.still :is(.cut, .ours, .theirs) { animation: none; }

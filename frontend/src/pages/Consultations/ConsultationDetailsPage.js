@@ -14,13 +14,18 @@ import ErrorState from '../../components/UI/ErrorState';
 import { SkeletonCard } from '../../components/UI/Skeleton';
 import clientService, { clientLawyerService } from '../../services/clientService';
 import api from '../../services/api';
+import matterService from '../../services/matterService';
+import TranscriptLink from '../../components/Call/TranscriptLink';
+import { tellNews, useNews } from '../../utils/news';
 import { launchConsultation } from '../../services/meetingLauncher';
 import { useTranslation } from '../../i18n';
+import { useBack } from '../../utils/useBack';
 import { getConsultationStatus, getServerOffset, isPaymentExpired, safeRequestError } from '../../utils/consultationPresentation';
-import { consultationDialogPaperSx, formatConsultationCurrency, formatConsultationDateTime, localeForLanguage } from '../../utils/consultationLocale';
+import { consultationDialogPaperSx, formatConsultationDateTime, localeForLanguage } from '../../utils/consultationLocale';
+import { matterFormat } from '../../components/Matters/matterUi';
 import { isAuthoritativeUnavailableLawyerError, joinPolicyRefreshKey, nextJoinPolicyRefreshDelay } from '../../utils/consultationRefresh';
 
-const section = { background: 'var(--card-glass)', border: '1px solid var(--card-brd)', borderRadius: 'var(--radius)', boxShadow: 'var(--card-shadow)', padding: 22 };
+const section = { color: 'var(--text)', borderTop: '1px solid var(--border)', paddingTop: 18 };
 
 const ConsultationDetailsPage = () => {
   const { consultationId } = useParams();
@@ -37,6 +42,8 @@ const ConsultationDetailsPage = () => {
   const [rebookLawyer, setRebookLawyer] = useState(null);
   const [ratingOpen, setRatingOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const [completeOpen, setCompleteOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [slotsState, setSlotsState] = useState({ loading: false, error: '', dates: [], timezone: '' });
@@ -59,10 +66,8 @@ const ConsultationDetailsPage = () => {
     lastRefreshRequestRef.current = requestedAt;
     setReloadToken((value) => value + 1);
   }, []);
-  const goBack = () => {
-    if (location.key !== 'default' && location.state?.from) navigate(-1);
-    else navigate(backTarget, { replace: true });
-  };
+  useNews(requestRefresh); // юрист ответил — страница обновляется сама
+  const goBack = useBack(backTarget);
 
   const load = useCallback(async (signal) => {
     if (loadedRef.current) setRefreshing(true); else setLoading(true);
@@ -104,7 +109,7 @@ const ConsultationDetailsPage = () => {
     if (actionLockRef.current) return;
     actionLockRef.current = key;
     setLoadingAction(key);
-    try { await request(); if (successKey) toast.success(t(`consultations.${successKey}`)); await load(); }
+    try { await request(); if (successKey) toast.success(t(`consultations.${successKey}`)); await load(); tellNews(); }
     catch (requestError) { toast.error(safeRequestError(requestError, t('consultations.actionError'), { language, t })); }
     finally { actionLockRef.current = ''; setLoadingAction(''); }
   };
@@ -118,6 +123,14 @@ const ConsultationDetailsPage = () => {
   const consultation = data.consultation;
   if (!consultation.policy && data.policy) consultation.policy = data.policy;
   if (!consultation.payment && data.payment) consultation.payment = data.payment;
+
+  const askLead = async () => {
+    setAsked(true);
+    try { await matterService.askLead(consultation.id); }
+    catch (err) { if (err.response?.status !== 429) { setAsked(false); toast.error(safeRequestError(err, t('consultations.actionError'))); } } // 429 — просьба уже у юриста
+  };
+
+  const over = consultation.status === 'completed' || Boolean(consultation.lawyerEndedAt);
 
   const addToCalendar = () => {
     const start = new Date(consultation.scheduledStartAt);
@@ -215,7 +228,7 @@ const ConsultationDetailsPage = () => {
       return;
     }
     if (action === 'complete') {
-      if (window.confirm(t('consultations.completeConfirm'))) await mutate(action, () => clientService.consultations.completeConsultation(consultation.id), 'completeSuccess');
+      setCompleteOpen(true);
       return;
     }
     if (action === 'archive' || action === 'unarchive') { await mutate(action, () => clientService.consultations.archive(consultation.id, action === 'archive'), action === 'archive' ? 'archiveSuccess' : 'unarchiveSuccess'); return; }
@@ -263,9 +276,17 @@ const ConsultationDetailsPage = () => {
         {error && <div role="alert" style={{ color: '#B07070' }}>{t('consultations.refreshError')} <Button onClick={() => load()}>{t('consultations.retry')}</Button></div>}
         <Button startIcon={<ArrowBackOutlined />} onClick={goBack} sx={{ justifySelf: 'start' }}>{t('consultations.backToList')}</Button>
         <ConsultationCard consultation={consultation} now={now} serverOffset={serverOffset} loadingAction={loadingAction} disabledActions={rebookUnavailable ? ['rebook'] : []} onAction={onAction} detail />
-        <section style={section}><h2 style={{ marginTop: 0, fontSize: 18 }}>{t('consultations.paymentTitle')}</h2><p>{t(`consultations.payment_${consultation.payment?.status || 'unpaid'}`)} · {formatConsultationCurrency(consultation.payment?.amount ?? consultation.price, language, consultation.payment?.currency || 'UZS')}</p>{consultation.payment?.paidAt && <p>{t('consultations.paymentDate')}: {formatConsultationDateTime(consultation.payment.paidAt, language, consultation.scheduleTimezone)}</p>}</section>
+        {over && <section style={section}><h2 style={{ marginTop: 0, fontSize: 18 }}>{t('trip.summary')}</h2>
+          {consultation.lawyerSummary ? <p className="meet-sum" style={{ marginTop: 0 }}>{consultation.lawyerSummary}</p> : <p>{t('trip.noSummary')}</p>}
+          <div className="ask-do">
+            <TranscriptLink id={consultation.id} />
+            {consultation.clientCaseId && <button type="button" className="thread-action" onClick={() => navigate(`/cases/${consultation.clientCaseId}`)}>{t('trip.openCase')}</button>}
+            <button type="button" className="thread-action" disabled={asked || actionBusy} onClick={askLead}>{t('trip.wantLead')}</button>
+          </div>
+          <p className="meet-note" role="status">{t(asked ? 'trip.askedLead' : 'trip.wantLeadHint')}</p>
+        </section>}
+        <section style={section}><h2 style={{ marginTop: 0, fontSize: 18 }}>{t('consultations.paymentTitle')}</h2><p>{t(`consultations.payment_${consultation.payment?.status || 'unpaid'}`)} · {matterFormat(t, language).money(consultation.payment?.amount ?? consultation.price)}</p>{consultation.payment?.paidAt && <p>{t('consultations.paymentDate')}: {formatConsultationDateTime(consultation.payment.paidAt, language, consultation.scheduleTimezone)}</p>}</section>
         <section style={section}><h2 style={{ marginTop: 0, fontSize: 18 }}>{t('consultations.yourQuestion')}</h2><p>{consultation.question || t('consultations.noQuestion')}</p>{consultation.description && <p style={{ whiteSpace: 'pre-wrap' }}>{consultation.description}</p>}</section>
-        {consultation.lawyerSummary && <section style={section}><h2 style={{ marginTop: 0, fontSize: 18 }}>{t('consultations.lawyerSummary')}</h2><p style={{ whiteSpace: 'pre-wrap' }}>{consultation.lawyerSummary}</p></section>}
         <section style={section}>
           <h2 style={{ marginTop: 0, fontSize: 18 }}>{t('consultations.historyTitle')}</h2>
           {(data.statusHistory || []).length ? (data.statusHistory || []).map((item, index) => {
@@ -277,6 +298,11 @@ const ConsultationDetailsPage = () => {
       <CaseDocuments consultationId={consultation.id} open={docsOpen} onClose={() => setDocsOpen(false)} currentUserId={user?.id} readOnly={!isConsultationWritable(consultation, 'documentsWritable')} />
       <BookingModal open={Boolean(rebookLawyer)} onClose={() => setRebookLawyer(null)} lawyer={rebookLawyer?.lawyer || rebookLawyer || {}} initialConsultation={rebookLawyer?.initialConsultation || null} />
       <RatingDialog open={ratingOpen} onClose={() => setRatingOpen(false)} onSubmit={submitRating} lawyerName={consultation.lawyer?.name} />
+      <Dialog open={completeOpen} onClose={() => setCompleteOpen(false)} aria-labelledby="detail-complete-title" maxWidth="xs" fullWidth PaperProps={{ sx: consultationDialogPaperSx }}>
+        <DialogTitle id="detail-complete-title">{t('trip.confirmEnd')}</DialogTitle>
+        <DialogContent>{t('trip.confirmEndText')}</DialogContent>
+        <DialogActions><Button onClick={() => setCompleteOpen(false)}>{t('trip.notYet')}</Button><Button variant="contained" disabled={actionBusy} onClick={async () => { setCompleteOpen(false); await mutate('complete', () => clientService.consultations.completeConsultation(consultation.id), 'completeSuccess'); }}>{t('trip.confirmYes')}</Button></DialogActions>
+      </Dialog>
       <Dialog open={cancelOpen} onClose={actionBusy ? undefined : () => setCancelOpen(false)} aria-labelledby="detail-cancel-consultation-title" maxWidth="sm" fullWidth PaperProps={{ sx: consultationDialogPaperSx }}>
         <DialogTitle id="detail-cancel-consultation-title" sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>{t('consultations.cancelModalTitle')}<IconButton aria-label={t('consultations.close')} onClick={() => setCancelOpen(false)} disabled={actionBusy}><CloseOutlined /></IconButton></DialogTitle>
         <DialogContent><TextField required autoFocus fullWidth multiline minRows={4} label={t('consultations.cancelReasonLabel')} value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} helperText={!cancelReason.trim() ? t('consultations.cancelReasonRequired') : ' '} /></DialogContent>

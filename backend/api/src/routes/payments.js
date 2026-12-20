@@ -8,7 +8,7 @@ const notificationService = require('../services/notificationService');
 const { isPaymentReservationExpired } = require('../services/availabilityService');
 const { expireLockedReservation, expireReservationById } = require('../services/reservationExpiryService');
 const { safePayment } = require('../services/clientCabinetSerializers');
-const { checkoutUrl: payUrl, paymeConfigured, testPaymentsAllowed } = require('../services/paymeCheckout');
+const { checkoutUrl: payUrl, clickConfigured, clickSigned, paymeConfigured, paymentProvider, paymentsConfigured, testPaymentsAllowed } = require('../services/paymeCheckout');
 const { OPEN_INVOICE, settlePayment } = require('../services/matterService');
 
 // ─── Payme JSON-RPC Error Codes ───────────────────────────────
@@ -23,6 +23,34 @@ const ERRORS = {
   ALREADY_CANCELLED:   { code: -31061, message: 'Transaction already cancelled' },
 };
 const paymentError = (status, error, code) => Object.assign(new Error(error), { status, code });
+
+/**
+ * Провести оплату брони: платёж оплачен, встреча ждёт ответа юриста, деньги в резерве. Одинаково для Payme и Click.
+ * { error: true } — проводить нельзя; повторный вызов ничего не начисляет.
+ */
+const settleConsultation = async (initial) => {
+  const outcome = await sequelize.transaction(async (transaction) => {
+    const locked = { transaction, lock: transaction.LOCK.UPDATE };
+    // Единый порядок блокировок во всех денежных сценариях уменьшает риск deadlock.
+    const consultation = await Consultation.findByPk(initial.consultationId, locked);
+    const payment = await Payment.findByPk(initial.id, locked);
+    if (!payment || !consultation) return { error: true };
+    if (payment.status === 'paid') return { payment };
+    if (payment.status === 'failed' || consultation.status !== 'payment_pending') return { error: true };
+    if (await expireLockedReservation(consultation, transaction)) return { error: true };
+    const lawyerProfile = await LawyerProfile.findOne({ where: { userId: consultation.lawyerId }, ...locked });
+    if (!lawyerProfile) return { error: true };
+    await payment.update({ status: 'paid', providerResponse: { ...payment.providerResponse, performTime: Date.now() } }, { transaction });
+    await consultation.update({ status: 'pending', lifecycleStatus: 'confirmed' }, { transaction });
+    await lawyerProfile.increment('pendingBalance', { by: Number(payment.amount), transaction });
+    return { payment, consultation };
+  });
+  if (outcome.consultation) {
+    await notificationService.createNotification(outcome.consultation.lawyerId, 'new_booking', 'Новая консультация', 'Клиент оплатил консультацию. Подтвердите или отклоните.', { consultationId: outcome.consultation.id })
+      .catch((e) => logger.error('Payment notification failed', { message: e.message }));
+  }
+  return outcome;
+};
 
 // ─── Payme Basic Auth Middleware ─────────────────────────────
 const verifyPayme = (req, res, next) => {
@@ -53,8 +81,8 @@ const verifyPayme = (req, res, next) => {
 router.post('/create', authenticate, authorize('client'), async (req, res, next) => {
   try {
     const { consultationId } = req.body;
-    if (!paymeConfigured()) {
-      return res.status(503).json({ error: 'Оплата Payme временно недоступна' });
+    if (!paymentsConfigured()) {
+      return res.status(503).json({ error: 'Оплата временно недоступна' });
     }
 
     const result = await sequelize.transaction(async (transaction) => {
@@ -65,7 +93,7 @@ router.post('/create', authenticate, authorize('client'), async (req, res, next)
       if (consultation.status === 'payment_expired') throw paymentError(410, 'Время резервирования слота истекло', 'PAYMENT_RESERVATION_EXPIRED');
       if (consultation.status !== 'payment_pending') throw paymentError(400, 'Консультация уже оплачена или отменена');
       let payment = await Payment.findOne({
-        where: { consultationId, provider: 'payme' }, order: [['createdAt', 'ASC']], transaction, lock: transaction.LOCK.UPDATE,
+        where: { consultationId }, order: [['createdAt', 'ASC']], transaction, lock: transaction.LOCK.UPDATE,
       });
       if (await expireLockedReservation(consultation, transaction)) {
         return { expired: true };
@@ -74,10 +102,12 @@ router.post('/create', authenticate, authorize('client'), async (req, res, next)
       const amount = consultation.price;
       const reused = Boolean(payment);
       if (payment?.status === 'failed') {
-        await payment.update({ status: 'pending', amount, transactionId: null, providerResponse: null }, { transaction });
+        await payment.update({ status: 'pending', amount, provider: paymentProvider(), transactionId: null, providerResponse: null }, { transaction });
+      } else if (payment && !payment.transactionId) {
+        await payment.update({ provider: paymentProvider() }, { transaction }); // начатую оплату в другой системе не трогаем
       } else if (!payment) {
         payment = await Payment.create({
-          consultationId, userId: req.userId, amount, currency: 'UZS', provider: 'payme', status: 'pending',
+          consultationId, userId: req.userId, amount, currency: 'UZS', provider: paymentProvider(), status: 'pending',
         }, { transaction });
       }
       return { payment, amount, reused };
@@ -89,7 +119,7 @@ router.post('/create', authenticate, authorize('client'), async (req, res, next)
     }
     const amountTiyin = amount * 100;  // Payme работает в тийинах
 
-    const checkoutUrl = payUrl({ id: payment.id, amount });
+    const checkoutUrl = payUrl({ id: payment.id, amount, provider: payment.provider }, `/consultations/${consultationId}`);
 
     res.json({ paymentId: payment.id, checkoutUrl, amount, amountTiyin, reused });
   } catch (err) {
@@ -118,7 +148,7 @@ router.post('/simulate', authenticate, authorize('client'), async (req, res, nex
       });
       if (!consultation) throw paymentError(404, 'Консультация не найдена');
       let payment = await Payment.findOne({
-        where: { consultationId, provider: 'payme' }, order: [['createdAt', 'ASC']], transaction, lock: transaction.LOCK.UPDATE,
+        where: { consultationId }, order: [['createdAt', 'ASC']], transaction, lock: transaction.LOCK.UPDATE,
       });
       if (consultation.status !== 'payment_pending') {
         if (consultation.status === 'payment_expired') throw paymentError(410, 'Время резервирования слота истекло', 'PAYMENT_RESERVATION_EXPIRED');
@@ -131,7 +161,7 @@ router.post('/simulate', authenticate, authorize('client'), async (req, res, nex
       if (!payment) {
         payment = await Payment.create({
           consultationId, userId: req.userId, amount: consultation.price,
-          currency: 'UZS', provider: 'payme', status: 'pending',
+          currency: 'UZS', provider: paymentProvider(), status: 'pending',
         }, { transaction });
       }
       if (payment.status === 'paid') {
@@ -164,6 +194,55 @@ router.post('/simulate', authenticate, authorize('client'), async (req, res, nex
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
     next(err);
+  }
+});
+
+// ─── POST /api/payments/click ─────────────────────────────────
+// Click SHOP-API: сначала Prepare (action=0, можно ли платить), потом Complete (action=1, деньги списаны)
+const CLICK = { OK: [0, 'Success'], SIGN: [-1, 'SIGN CHECK FAILED!'], AMOUNT: [-2, 'Incorrect parameter amount'], ACTION: [-3, 'Action not found'], PAID: [-4, 'Already paid'], NO_USER: [-5, 'User does not exist'], NO_TX: [-6, 'Transaction does not exist'], FAILED: [-7, 'Failed to update user'], CANCELLED: [-9, 'Transaction cancelled'] };
+router.post('/click', async (req, res) => {
+  const b = req.body || {};
+  const reply = ([error, error_note], more) => res.json({ click_trans_id: b.click_trans_id, merchant_trans_id: b.merchant_trans_id, ...more, error, error_note });
+  if (!clickConfigured()) return res.status(503).json({ error: -8, error_note: 'Not configured' });
+  if (!clickSigned(b)) return reply(CLICK.SIGN);
+  const action = String(b.action), tx = String(b.click_trans_id);
+  if (!['0', '1'].includes(action)) return reply(CLICK.ACTION);
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(String(b.merchant_trans_id))) return reply(CLICK.NO_USER);
+    const outcome = await sequelize.transaction(async (transaction) => {
+      const locked = { transaction, lock: transaction.LOCK.UPDATE };
+      const initial = await Payment.findOne({ where: { id: b.merchant_trans_id, provider: 'click' }, transaction });
+      if (!initial) return { code: CLICK.NO_USER };
+      const invoice = initial.invoiceId ? await Invoice.findByPk(initial.invoiceId, locked) : null;
+      const consultation = invoice || !initial.consultationId ? null : await Consultation.findByPk(initial.consultationId, locked);
+      const payment = await Payment.findByPk(initial.id, locked);
+      const prepareId = payment.providerResponse?.prepareId;
+      if (Math.abs(Number(b.amount) - Number(payment.amount)) > 0.01) return { code: CLICK.AMOUNT };
+      if (action === '1' && (payment.transactionId !== tx || String(prepareId) !== String(b.merchant_prepare_id))) return { code: CLICK.NO_TX };
+      // Click повторяет Complete, пока не получит ответ: уже проведённому тому же платежу отвечаем «готово»
+      if (payment.status === 'paid') return { code: action === '1' ? CLICK.OK : CLICK.PAID, prepareId };
+      if (payment.status !== 'pending') return { code: CLICK.CANCELLED };
+      if (action === '1') {
+        if (Number(b.error) < 0) {
+          // Человек передумал или не хватило денег: попытку освобождаем, счёт и бронь остаются, можно платить снова
+          await payment.update({ transactionId: null, providerResponse: { clickError: Number(b.error) } }, { transaction });
+          return { code: CLICK.CANCELLED };
+        }
+        return { payment, prepareId };
+      }
+      const payable = invoice ? OPEN_INVOICE.includes(invoice.status) : consultation?.status === 'payment_pending' && !(await expireLockedReservation(consultation, transaction));
+      if (!payable) return { code: CLICK.CANCELLED };
+      const next = payment.transactionId === tx && prepareId ? prepareId : crypto.randomInt(1, 2 ** 31 - 1);
+      await payment.update({ transactionId: tx, providerResponse: { prepareId: next, createTime: Date.now() } }, { transaction });
+      return { code: CLICK.OK, prepareId: next };
+    });
+    const ids = outcome.prepareId ? { merchant_prepare_id: outcome.prepareId, ...(action === '1' ? { merchant_confirm_id: outcome.prepareId } : {}) } : {};
+    if (outcome.code) return reply(outcome.code, ids);
+    const done = outcome.payment.invoiceId ? await settlePayment(outcome.payment.id) : await settleConsultation(outcome.payment);
+    return done.error ? reply(CLICK.CANCELLED) : reply(CLICK.OK, ids);
+  } catch (err) {
+    logger.error('Click webhook failed', { message: err.message });
+    return reply(CLICK.FAILED);
   }
 });
 
@@ -248,72 +327,9 @@ router.post('/webhook', verifyPayme, async (req, res) => {
             : reply({ perform_time: payment.providerResponse?.performTime || 0, transaction: payment.id, state: 2 });
         }
 
-        const outcome = await sequelize.transaction(async (transaction) => {
-          // Единый порядок блокировок во всех денежных сценариях уменьшает риск deadlock.
-          const consultation = await Consultation.findByPk(initial.consultationId, {
-            transaction, lock: transaction.LOCK.UPDATE,
-          });
-          const payment = await Payment.findOne({
-            where: { transactionId: params.id, provider: 'payme' },
-            transaction, lock: transaction.LOCK.UPDATE,
-          });
-          if (!payment || !consultation) return { error: ERRORS.TRANSACTION_NOT_FOUND };
-
-          if (payment.status === 'paid') {
-            return {
-              result: {
-                perform_time: payment.providerResponse?.performTime || 0,
-                transaction: payment.id,
-                state: 2,
-              },
-              performed: false,
-            };
-          }
-          if (payment.status === 'failed' || consultation.status !== 'payment_pending') {
-            return { error: ERRORS.CANT_PERFORM };
-          }
-          if (await expireLockedReservation(consultation, transaction)) {
-            return { error: ERRORS.CANT_PERFORM };
-          }
-
-          const lawyerProfile = await LawyerProfile.findOne({
-            where: { userId: consultation.lawyerId },
-            transaction, lock: transaction.LOCK.UPDATE,
-          });
-          if (!lawyerProfile) return { error: ERRORS.CANT_PERFORM };
-
-          const performTime = Date.now();
-          await payment.update({
-            status: 'paid',
-            providerResponse: { ...payment.providerResponse, performTime },
-          }, { transaction });
-          await consultation.update({ status: 'pending', lifecycleStatus: 'confirmed' }, { transaction });
-          await lawyerProfile.increment('pendingBalance', { by: Number(payment.amount), transaction });
-
-          return {
-            result: { perform_time: performTime, transaction: payment.id, state: 2 },
-            performed: true,
-            lawyerId: consultation.lawyerId,
-            consultationId: consultation.id,
-          };
-        });
-
-        if (outcome.error) return replyError(outcome.error);
-        if (outcome.performed) {
-          try {
-            await notificationService.createNotification(
-              outcome.lawyerId,
-              'new_booking',
-              'Новая консультация',
-              'Клиент оплатил консультацию. Подтвердите или отклоните.',
-              { consultationId: outcome.consultationId }
-            );
-          } catch (notificationError) {
-            logger.error('Payme payment notification failed', { message: notificationError.message });
-          }
-        }
-
-        return reply(outcome.result);
+        const { error, payment } = await settleConsultation(initial);
+        if (error) return replyError(ERRORS.CANT_PERFORM);
+        return reply({ perform_time: payment.providerResponse?.performTime || 0, transaction: payment.id, state: 2 });
       }
 
       // ── CancelTransaction ──────────────────────────────────

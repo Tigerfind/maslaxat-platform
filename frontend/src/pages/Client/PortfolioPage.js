@@ -34,7 +34,7 @@ const tabBtnStyle = (active) => ({
   borderRadius: 'var(--radius)',
   border: active ? '1px solid transparent' : '1px solid var(--border)',
   background: active ? 'var(--accent)' : 'var(--card-glass)',
-  color: active ? '#FFFFFF' : 'var(--text2)',
+  color: active ? 'var(--on-accent)' : 'var(--text2)',
   fontFamily: 'inherit',
   fontSize: 13,
   fontWeight: 500,
@@ -114,10 +114,10 @@ const PortfolioPage = () => {
   };
 
   const statCards = [
-    { value: documents.length, label: t('portfolio.statDocuments') },
-    { value: consultations.length, label: t('portfolio.statConsultations') },
-    { value: aiConversations.length, label: t('portfolio.statAiChats') },
-    { value: favorites.length, label: t('portfolio.statFavorites') },
+    { value: errors.documents ? '—' : documents.length, label: t('portfolio.statDocuments') },
+    { value: errors.consultations ? '—' : consultations.length, label: t('portfolio.statConsultations') },
+    { value: errors.ai ? '—' : aiConversations.length, label: t('portfolio.statAiChats') },
+    { value: errors.favorites ? '—' : favorites.length, label: t('portfolio.statFavorites') },
   ];
 
   const tabs = [t('portfolio.tabDocuments'), t('portfolio.tabMatters'), t('portfolio.tabAiAnswers'), t('portfolio.tabTimeline')];

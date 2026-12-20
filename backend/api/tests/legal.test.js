@@ -23,6 +23,7 @@ const CASE = {
     { id: 'e3', kind: 'missing', date: '', title: 'Приказ об увольнении', text: 'Его не показали', source: '', quote: '', from: [] },
     { id: 'e1', kind: 'event', date: '05.03.2025', title: 'Приняли на работу', text: 'Договор', source: 'договор.txt', quote: 'принят на должность бухгалтера', from: [] },
     { id: 'e4', kind: 'event', date: '', title: 'Долг признан', text: 'Письмо', source: 'договор.txt', quote: 'долг признаём полностью', from: [] },
+    { id: 'e5', kind: 'duty', date: '', title: 'Выплатить расчёт', text: 'Зарплата за два месяца', source: 'рассказ', quote: '', who: 'Работодатель', to: 'Работник', due: '10.11.2026', state: 'broken', from: [{ id: 'e2', why: 'день увольнения' }] },
   ],
   missing: ['Трудовой договор'], questions: [],
 };
@@ -150,10 +151,12 @@ describe('дела', () => {
     expect(ready.analysis.sources.map((s) => [s.ref, !!s.missing])).toEqual([['ст. 161 ТК РУз', false], ['ст. 9999 ТК РУз', true]]);
 
     // Цепочка: порядок по датам, источник и цитату подтвердил код, выдуманную цитату не показываем
-    expect(ready.analysis.chain.map((e) => [e.id, e.proof])).toEqual([['e1', 'document'], ['e4', 'check'], ['e2', 'words'], ['e3', 'missing']]);
+    expect(ready.analysis.chain.map((e) => [e.id, e.proof])).toEqual([['e1', 'document'], ['e4', 'check'], ['e2', 'words'], ['e3', 'missing'], ['e5', 'words']]);
     expect(ready.analysis.chain[0].source.name).toBe('договор.txt');
     expect(ready.analysis.chain[1].quote).toBeUndefined();
     expect(ready.analysis.chain[2].from).toEqual([{ id: 'e1', why: 'работал по договору' }]);
+    expect(ready.analysis.chain[4].duty).toEqual({ who: 'Работодатель', to: 'Работник', due: '10.11.2026', state: 'broken' });
+    expect(ready.analysis.chain[0].duty).toBeUndefined();
 
     // То же дело видно в кабинете: документ внутри, в списке — сводка без текстов законов
     expect((await api('get', `/api/client/cases/${id}`)).body.documents).toMatchObject([{ name: 'договор.txt' }]);

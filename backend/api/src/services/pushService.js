@@ -1,6 +1,7 @@
 const webpush = require('web-push');
 const logger = require('../config/logger');
 const { PushSubscription } = require('../models');
+const phoneService = require('./phoneService');
 
 // VAPID-ключи самогенерируемые (без сторонних сервисов). Если не заданы —
 // web-push просто отключён (fail-safe): подписка/отправка становятся no-op,
@@ -30,6 +31,7 @@ function getPublicKey() {
 // Отправляет push всем устройствам пользователя. Устаревшие подписки
 // (404/410 от push-сервиса) удаляются. Никогда не бросает наружу.
 async function sendToUser(userId, payload) {
+  if (payload.type !== 'incoming_call') phoneService.notify(userId, payload).catch((err) => logger.error('[Phone] notify', { error: err.message })); // звонок на телефон идёт своим путём, см. signaling.js
   if (!enabled) return;
   let subs;
   try {

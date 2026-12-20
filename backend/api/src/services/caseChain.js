@@ -43,10 +43,12 @@ const hasDate = (date, text) => {
 
 const keyOf = (date) => ((date || '').match(/^\d{2}\.\d{2}\.\d{4}$/) ? date.split('.').reverse().join('') : null);
 
-/** По датам; событие без даты остаётся сразу за тем, после которого его назвала модель. */
+/** По датам; без даты: обязанность — за событием, из которого вытекает, остальное — за тем, после которого его назвала модель. */
 const inOrder = (events) => {
   let last = '';
-  return events.map((e) => { last = keyOf(e.date) || last; return { e, key: last }; })
+  const dated = new Map(events.map((e) => [e.id, keyOf(e.date)]));
+  const origin = (e) => e.kind === 'duty' && e.from.map((f) => dated.get(f.id)).filter(Boolean).sort().pop();
+  return events.map((e) => { last = keyOf(e.date) || origin(e) || last; return { e, key: last }; })
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)).map(({ e }) => e);
 };
 
@@ -72,8 +74,8 @@ const prove = async (result, { files, description = '' }) => {
   const scans = docs.some((d) => !d.pages.length);
 
   const ids = new Map(result.chain.map((e) => [e.id, e.title]));
-  const chain = inOrder(result.chain).map(({ source, quote, kind, from, ...event }) => {
-    const base = { ...event, from: from.filter((f) => ids.has(f.id) && f.id !== event.id) };
+  const chain = inOrder(result.chain).map(({ source, quote, kind, from, who, to, due, state, ...event }) => {
+    const base = { ...event, ...(kind === 'duty' ? { duty: { who, to, due, state: state || 'open' } } : {}), from: from.filter((f) => ids.has(f.id) && f.id !== event.id) };
     if (kind === 'missing') return { ...base, proof: 'missing' };
     const named = docs.filter((d) => d.name === source);
     if (named.length && !named[0].pages.length) return { ...base, proof: 'scan', quote, source: { name: source } };

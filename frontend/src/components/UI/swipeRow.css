@@ -1,0 +1,12 @@
+/* Строка, которую смахивают влево (SwipeRow.js). --pull: 0 — на месте, 1 — дотянуто, действие сработает */
+.swipe-row { position: relative; overflow: hidden !important; touch-action: pan-y; }
+.swipe-body { position: relative; z-index: 1; display: flex; align-items: center; width: 100%; min-width: 0; will-change: transform; }
+.swipe-body > :first-child { flex: 1; min-width: 0; }
+.swipe-under { --tone: var(--accent-dark); position: absolute; inset: 0 0 0 auto; width: 112px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 14px; border: 0; background: none; color: var(--tone); font: inherit; font-size: 14.5px; font-weight: 600; opacity: 0; cursor: pointer; }
+.swipe-row[data-open] .swipe-under { opacity: 1; }
+.swipe-row.danger .swipe-under { --tone: var(--error); }
+.swipe-under > i { flex: none; width: 13px; height: 13px; box-sizing: border-box; border: 1.5px solid var(--tone); transform: rotate(45deg) scale(calc(1 + var(--pull, 0) * .35)); background: linear-gradient(to top left, var(--tone) calc(var(--pull, 0) * 100%), transparent 0); }
+.undo-toast { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.undo-toast button { min-height: 44px; padding: 0 6px; border: 0; background: none; color: #E4C89A; font: inherit; font-weight: 600; cursor: pointer; }
+.undo-toast button:focus-visible { outline: 2px solid #E4C89A; border-radius: 8px; }
+.swipe-row[data-open] :is(.ai-conv-del, .aip-mini) { visibility: hidden; }

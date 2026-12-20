@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
+import ErrorState from '../../components/UI/ErrorState';
 import matterService from '../../services/matterService';
 import { matterFormat } from '../../components/Matters/matterUi';
 import { useTranslation } from '../../i18n';
@@ -26,13 +27,14 @@ const LawyerClientPage = () => {
   const asked = /^\d{4}-\d{2}$/.test(search.get('month') || '') ? search.get('month') : null; // из строки предпросмотра автоотчёта
   const [month, setMonth] = useState(asked); // null — всё время, иначе «ГГГГ-ММ»
   const [busy, setBusy] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => { setMonth(asked); setData(null); setState('loading'); }, [id, asked]);
   useEffect(() => {
     let stale = false;
     // Смена месяца не гасит страницу: прежние цифры стоят, пока не пришли новые
     matterService.clientReport(id, month).then((r) => { if (!stale) { setData(r); setState('ready'); } }).catch((err) => { if (!stale) setState(err.response?.status === 404 ? 'missing' : 'error'); });
     return () => { stale = true; };
-  }, [id, month]);
+  }, [id, month, attempt]);
 
   const shift = (step) => setMonth((m) => { const [y, mo] = (m || thisMonth()).split('-').map(Number); return stamp(new Date(y, mo - 1 + step, 1)); });
   const act = async (name, work) => {
@@ -55,7 +57,7 @@ const LawyerClientPage = () => {
   });
 
   if (state !== 'ready') return <GlassShell active="/lawyer/clients" role="lawyer" title={t('clientReport.title')}>
-    <p className="console-empty" role="status">{t(state === 'loading' ? 'common.loading' : state === 'missing' ? 'clientReport.missing' : 'common.error')} {state !== 'loading' && <Link to="/lawyer/clients">{t('clientReport.back')}</Link>}</p>
+    {state === 'error' ? <ErrorState onRetry={() => { setState('loading'); setAttempt((n) => n + 1); }} /> : <p className="console-empty" role="status">{t(state === 'loading' ? 'common.loading' : 'clientReport.missing')} {state !== 'loading' && <Link to="/lawyer/clients">{t('clientReport.back')}</Link>}</p>}
   </GlassShell>;
 
   const { totals, matters, invoices, deadlines, sheets, meetings, period } = data;

@@ -14,6 +14,11 @@ const failed = (reason, status) => {
   return status === 429 ? new AiUnavailableError('ИИ сейчас занят другими вопросами. Попробуйте через минуту.') : new AiUnavailableError();
 };
 
+// Elex словами говорит, что делает сейчас («Ищу нормы в ТК: …»): по первому слову понятно, какой это из наших этапов
+const stageOf = (note) => (/^Сверяю ответ/.test(note) ? 'check'
+  : /^(Пишу|Собираю|Оформляю|Сравниваю|Составляю|Готовлю)/.test(note) ? 'write'
+    : /^Разбираю вопрос/.test(note) ? 'read' : 'search');
+
 const read = async (response, onStage) => {
   const decoder = new TextDecoder();
   let tail = '';
@@ -25,6 +30,7 @@ const read = async (response, onStage) => {
       if (line.startsWith('data:') && !line.includes('[DONE]')) {
         const frame = JSON.parse(line.slice(5));
         if (frame.error) throw failed(frame.error.code);
+        if (frame.elex?.phase) onStage(stageOf(frame.elex.phase), { note: String(frame.elex.phase).slice(0, 120) });
         if (frame.elex?.draft) onStage('write', { delta: frame.elex.draft });
         if (frame.elex?.message) answer = frame.elex;
       }
@@ -40,7 +46,6 @@ const ask = async (input) => {
   const { ELEX_URL, ELEX_KEY } = process.env;
   if (!ELEX_URL || !ELEX_KEY) throw failed('ELEX_URL or ELEX_KEY is not set');
 
-  onStage('search');
   let answer;
   try {
     const response = await fetch(`${ELEX_URL.trim().replace(/\/+$/, '')}/chat/completions`, {
@@ -59,7 +64,7 @@ const ask = async (input) => {
     reply: answer.message,
     category: null,
     sources: (answer.sources || []).map((s) => ({ ref: s.ref, title: s.title, text: s.excerpt, url: s.url, active: s.status !== 'repealed' })),
-    ...(answer.clarify ? { blocks: { clarify: answer.clarify } } : {}),
+    ...(answer.clarify || answer.document ? { blocks: { clarify: answer.clarify, document: answer.document } } : {}),
   };
 };
 

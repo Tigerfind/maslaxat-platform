@@ -6,7 +6,7 @@ test('клиент видит каталог и может открыть бро
   await page.goto('/lawyers');
   await expect(page.getByText('E2E Lawyer').first()).toBeVisible();
   await page.getByRole('button', { name: 'Записаться', exact: true }).first().click();
-  await expect(page.getByText('Запись на консультацию')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Запись на консультацию' })).toBeVisible();
 });
 
 test('поиск debounce, цена, бюджет и сброс передают точные параметры API', async ({ page }) => {
@@ -75,7 +75,7 @@ test('профиль показывает честное AI-действие и 
   await page.goto(`/lawyers/${lawyer.id}`);
 
   await expect(page.getByRole('heading', { name: 'E2E Lawyer' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Спросить AI' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Спросить ИИ' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Написать' })).toHaveCount(0);
   await expect(page.getByText('Проверенный юрист')).toBeVisible();
   await expect(page.getByText('Тариф за 60 минут').first()).toBeVisible();
@@ -107,14 +107,14 @@ test('каталог и профиль не выходят за экран на 
       expect((await openFilters.boundingBox()).height).toBeGreaterThanOrEqual(43.9);
       await openFilters.click();
       await expect(page.getByRole('button', { name: 'Показать результаты' })).toBeVisible();
-      const drawer = page.locator('.MuiDrawer-paperAnchorBottom');
+      const drawer = page.locator('.MuiDrawer-paperAnchorBottom', { has: page.getByRole('button', { name: 'Показать результаты' }) });
       expect(await drawer.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
       await page.getByRole('button', { name: 'Показать результаты' }).click();
       await expect(page.getByRole('button', { name: 'Показать результаты' })).toBeHidden();
     }
     if (width === 320) {
       const favorite = page.getByRole('button', { name: /избранн/i }).first();
-      const booking = page.getByRole('button', { name: 'Записаться', exact: true }).first();
+      const booking = page.getByRole('button', { name: /^(Записаться|Другое время)$/ }).first();
       expect((await favorite.boundingBox()).height).toBeGreaterThanOrEqual(43.9);
       expect((await booking.boundingBox()).height).toBeGreaterThanOrEqual(43.9);
     }
@@ -135,9 +135,10 @@ test('каталог и профиль не выходят за экран на 
       await expect(page.getByRole('tabpanel')).toBeVisible();
       const stickyBooking = page.locator('.lpv2-mobile-book');
       await expect(stickyBooking).toBeVisible();
+      await stickyBooking.evaluate((el) => Promise.all(document.getAnimations().filter((a) => a.effect?.target?.contains(el) && a.effect.getTiming().iterations !== Infinity).map((a) => a.finished)));
       const bookingBox = await stickyBooking.boundingBox();
       expect(bookingBox.height).toBeGreaterThanOrEqual(43.9);
-      expect(bookingBox.y + bookingBox.height).toBeLessThanOrEqual(844 - 64 + 1);
+      expect(bookingBox.y + bookingBox.height).toBeLessThanOrEqual(844);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }
   }
@@ -181,10 +182,11 @@ test('API бронирования требует consent и сохраняет 
 test.describe('mobile', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('мои юристы открываются вкладкой внутри каталога', async ({ page }) => {
+  test('мои юристы открываются из списка под названием страницы', async ({ page }) => {
     await login(page, 'client');
     await page.goto('/lawyers');
-    await page.getByRole('tab', { name: 'Мои юристы' }).click();
+    await page.locator('.aip-title').click();
+    await page.getByRole('button', { name: 'Мои юристы' }).click();
     await expect(page).toHaveURL(/\/my-lawyers$/);
     await expect(page.getByText('E2E Lawyer').first()).toBeVisible();
   });

@@ -28,10 +28,11 @@ test('готовый разбор: вывод, риски от высокого 
   clientService.cabinet.setCaseSteps.mockResolvedValue({});
   show();
   expect(await screen.findByText('Сильная позиция')).toBeVisible();
-  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Приняли на работу', 'Приказ', 'Срок', 'Мелочь']);
+  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Срок', 'Мелочь']);
   expect(screen.getByText('Документом подтверждено 1 из 2')).toBeVisible();
   expect(screen.getByText(/договор.pdf, стр. 2/)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Приняли на работу' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Приказ' }));
+  expect(screen.getByText(/увольнение оформляют приказом/)).toBeVisible();
   expect(screen.getByText(/такой статьи нет в нашей базе/)).toBeVisible();
   fireEvent.click(screen.getByRole('checkbox'));
   await waitFor(() => expect(clientService.cabinet.setCaseSteps).toHaveBeenCalledWith('c1', [0]));

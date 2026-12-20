@@ -14,7 +14,9 @@ import {
   isPaymentExpired,
 } from '../../utils/consultationPresentation';
 import { nearDate } from '../../utils/nearDate';
-import { formatConsultationCurrency, formatConsultationDateTime, localeForLanguage } from '../../utils/consultationLocale';
+import { formatConsultationDateTime, localeForLanguage } from '../../utils/consultationLocale';
+import { matterFormat } from '../Matters/matterUi';
+import { specLabel } from '../../utils/specLabel';
 
 const glassCard = {
   background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0, overflow: 'hidden',
@@ -66,8 +68,9 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
   const paymentExpired = isPaymentExpired(consultation, now, serverOffset);
   const format = getConsultationFormat(consultation);
   // главное действие (войти, оплатить) стоит первым, отмена — последней: её не нажимают по ошибке
-  const rank = (a) => (a === 'join' || a === 'pay' ? 0 : a === 'cancel' ? 2 : 1);
-  const actions = getConsultationActions(consultation).filter((action) => action !== 'reason' && (!detail || action !== 'view_details')).sort((a, b) => rank(a) - rank(b));
+  const ended = status.status === 'in_progress' && Boolean(consultation.lawyerEndedAt); // разговор закончился, ждём подтверждения клиента
+  const rank = (a) => (a === 'join' || a === 'pay' || a === 'complete' ? 0 : a === 'cancel' ? 2 : 1);
+  const actions = getConsultationActions(consultation).filter((action) => action !== 'reason' && !(ended && action === 'join') && (!detail || action !== 'view_details')).sort((a, b) => rank(a) - rank(b));
   if (paymentExpired) {
     const paymentAction = actions.indexOf('pay');
     if (paymentAction >= 0) actions.splice(paymentAction, 1, 'rebook');
@@ -75,12 +78,12 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
     if (rescheduleAction >= 0) actions.splice(rescheduleAction, 1);
   }
   const join = getJoinState(consultation, now, serverOffset);
-  if (join.visible && !actions.includes('join')) actions.splice(Math.min(1, actions.length), 0, 'join');
+  if (join.visible && !ended && !actions.includes('join')) actions.unshift('join');
   const FormatIcon = FORMAT_ICONS[format.icon] || ChatBubbleOutline;
   const lawyer = consultation.lawyer || {};
   const profile = lawyer.profile || {};
   const name = lawyer.name || t('consultations.lawyer');
-  const specialization = profile.specialization || profile.specializations?.[0] || lawyer.specialization || t('consultations.specializationUnknown');
+  const specialization = specLabel(t, profile.specialization || profile.specializations?.[0] || lawyer.specialization) || t('consultations.specializationUnknown');
   const rating = Number(profile.rating ?? lawyer.rating);
   const avatar = resolvePublicAssetUrl(lawyer.avatar || lawyer.photo);
   const start = consultation.scheduledStartAt ? new Date(consultation.scheduledStartAt) : null;
@@ -90,8 +93,7 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
     ? formatConsultationDateTime(start, language, timezone)
     : t('consultations.notScheduled');
   const amount = Number(consultation.payment?.amount ?? consultation.price ?? 0);
-  const currency = consultation.payment?.currency || 'UZS';
-  const price = formatConsultationCurrency(amount, language, currency);
+  const price = matterFormat(t, language).money(amount);
   const paymentStatus = consultation.payment?.status || 'unpaid';
   const review = consultation.consultationReview;
   const cancellation = consultation.policy?.cancellation;
@@ -124,14 +126,14 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
       {/* статус — строка с ромбом цвета статуса: слово читается и без цвета */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--text)', fontSize: 13, fontWeight: 600, flexWrap: 'wrap' }}>
         <i aria-hidden="true" style={{ width: 9, height: 9, flexShrink: 0, background: status.color, transform: 'rotate(45deg)' }} />
-        <span>{t(`consultations.${status.labelKey}`)}</span>
+        <span>{ended ? t('trip.ended') : t(`consultations.${status.labelKey}`)}</span>
         <span className="consultation-card-date" style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 400, color: 'var(--text2)' }}>
           <CalendarMonthOutlined sx={{ fontSize: 16 }} aria-hidden="true" /> {dateText}
         </span>
       </div>
       </>}
 
-      {status.status === 'in_progress' && (
+      {status.status === 'in_progress' && !ended && (
         <div role="status" style={{ marginTop: 8, color: 'var(--accent-dark)', fontSize: 17, fontWeight: 600 }}>
           {t('consultations.liveNow')}
         </div>
@@ -213,9 +215,8 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
         .consultation-action:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
         .consultation-action:disabled { cursor:not-allowed; opacity:.55; text-decoration:none; }
         /* одно главное действие — кнопкой, остальные — тихими ссылками в ряд */
-        .consultation-action-join, .consultation-action-pay { padding:0 18px; border-radius:22px; background:var(--accent); color:var(--on-accent); font-weight:600; }
+        .consultation-action-join, .consultation-action-pay, .consultation-action-complete { padding:0 18px; border-radius:22px; background:var(--accent); color:var(--on-accent); font-weight:600; }
         .consultation-action-join:hover, .consultation-action-pay:hover { background:var(--accent-dark); color:var(--on-accent); text-decoration:none; }
-        .consultation-action-complete { color:var(--success); }
         .consultation-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
         @media (max-width:600px) { .consultation-card-date { width:100%; margin-left:19px !important; } }
         @media (max-width:359px) { .consultation-card-person { gap:10px !important; } }

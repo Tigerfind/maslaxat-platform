@@ -196,7 +196,7 @@ const HelpPage = () => {
                   <button
                     key={c.k}
                     onClick={() => setSupCat(c.k)}
-                    style={{ padding: '9px 16px', borderRadius: 20, fontFamily: 'inherit', fontSize: 13, cursor: 'pointer', border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`, background: active ? 'var(--accent)' : 'transparent', color: active ? '#FFFFFF' : 'var(--text2)' }}
+                    style={{ padding: '9px 16px', borderRadius: 20, fontFamily: 'inherit', fontSize: 13, cursor: 'pointer', border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`, background: active ? 'var(--accent)' : 'transparent', color: active ? 'var(--on-accent)' : 'var(--text2)' }}
                   >
                     {t('help.' + c.k)}
                   </button>
@@ -221,7 +221,7 @@ const HelpPage = () => {
             <button
               onClick={handleSubmit}
               disabled={disabled || sending}
-              style={{ width: '100%', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: '#FFFFFF', border: 'none', fontSize: 14, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: 15, borderRadius: 'var(--radius)', cursor: (disabled || sending) ? 'default' : 'pointer', fontFamily: 'inherit', opacity: (disabled || sending) ? 0.5 : 1 }}
+              style={{ width: '100%', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: 'var(--on-accent)', border: 'none', fontSize: 14, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: 15, borderRadius: 'var(--radius)', cursor: (disabled || sending) ? 'default' : 'pointer', fontFamily: 'inherit', opacity: (disabled || sending) ? 0.5 : 1 }}
             >
               {sending ? t('help.sending') : t('help.submit')}
             </button>

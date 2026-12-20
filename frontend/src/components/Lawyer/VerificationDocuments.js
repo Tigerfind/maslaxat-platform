@@ -239,12 +239,12 @@ const VerificationDocuments = ({ initialStatus = 'pending' }) => {
             style={{
               marginTop: 16, display: 'inline-flex', alignItems: 'center', gap: 9,
               background: blocked ? 'var(--border-strong)' : 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
-              color: '#FFFFFF', border: 'none', fontSize: 13, fontWeight: 500, letterSpacing: 0, textTransform: 'none',
+              color: 'var(--on-accent)', border: 'none', fontSize: 13, fontWeight: 500, letterSpacing: 0, textTransform: 'none',
               padding: '13px 26px', borderRadius: 'var(--radius)', fontFamily: 'inherit',
               cursor: disabled ? 'default' : 'pointer', opacity: submitting ? 0.7 : 1,
             }}
           >
-            {submitting ? <CircularProgress size={15} sx={{ color: '#fff' }} /> : <VerifiedOutlined sx={{ fontSize: 18 }} />}
+            {submitting ? <CircularProgress size={15} sx={{ color: 'var(--on-accent)' }} /> : <VerifiedOutlined sx={{ fontSize: 18 }} />}
             {t('verification.submit')}
           </button>
         );

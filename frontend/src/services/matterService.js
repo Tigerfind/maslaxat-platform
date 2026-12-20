@@ -4,12 +4,19 @@ const post = async (url, body) => (await api.post(`/matters${url}`, body)).data;
 
 /** Ведение дела по часам: предложение, таймер, счета. Одни адреса для юриста и клиента. */
 const matterService = {
+  menu: async () => (await api.get('/matters/menu')).data,
+  invite: (body) => post('/invites', body),
+  askLead: (consultationId) => post('/ask', { consultationId }),
+  revokeInvite: async (id) => (await api.delete(`/matters/invites/${id}`)).data,
+  seeInvite: async (token) => (await api.get(`/matters/invites/link/${encodeURIComponent(token)}`)).data,
+  acceptInvite: (token, caseId) => post(`/invites/link/${encodeURIComponent(token)}/accept`, { caseId: caseId || undefined }),
   list: async (caseId) => (await api.get('/matters', { params: { caseId } })).data,
   clients: async () => (await api.get('/matters/clients')).data,
   forecast: async (params) => (await api.get('/matters/forecast', { params })).data,
   offer: (body) => post('', body),
   act: (id, action, body) => post(`/${id}/${action}`, body),
   sharedCase: async (id) => (await api.get(`/matters/${id}/case`)).data,
+  sharedChainPdf: async (id) => (await api.get(`/matters/${id}/case/chain.pdf`, { responseType: 'blob' })).data,
   sharedDocument: async (id, documentId) => (await api.get(`/matters/${id}/case/documents/${documentId}`, { responseType: 'blob' })).data,
   conflicts: async (params) => (await api.get('/matters/conflicts', { params })).data,
   deadlines: async () => (await api.get('/matters/deadlines')).data,

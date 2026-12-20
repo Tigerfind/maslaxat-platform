@@ -10,7 +10,9 @@ export const lastStage = (text) => {
   const found = stages.filter((x) => x.found != null).pop()?.found;
   // список найденных статей живёт так же: последний непустой, пустая строка этапа его не стирает
   const sources = stages.filter((x) => Array.isArray(x.sources) && x.sources.length).pop()?.sources;
-  return { ...stages[stages.length - 1], ...(found != null && { found }), ...(sources && { sources }) };
+  // строки «что делаю сейчас» могут прийти пачкой в одной порции: отдаём все, страница ведёт их счёт сама
+  const notes = stages.filter((x) => x.note).map((x) => ({ stage: x.stage, note: x.note }));
+  return { ...stages[stages.length - 1], ...(notes.length && { notes }), ...(found != null && { found }), ...(sources && { sources }) };
 };
 
 // Черновик ответа: порции {delta} подряд; {reset} — модель начала ответ заново, накопленное стираем.

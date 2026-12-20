@@ -21,7 +21,7 @@ const EmptyState = ({ icon, title, subtitle, actionLabel, onAction }) => (
       <Button
         variant="contained"
         onClick={onAction}
-        sx={{ background: 'var(--accent)', color: '#fff', px: 4, borderRadius: '8px', boxShadow: 'none', '&:hover': { background: 'var(--accent-dark)', boxShadow: 'none' } }}
+        sx={{ background: 'var(--accent)', color: 'var(--on-accent)', px: 4, borderRadius: '8px', boxShadow: 'none', '&:hover': { background: 'var(--accent-dark)', boxShadow: 'none' } }}
       >
         {actionLabel}
       </Button>

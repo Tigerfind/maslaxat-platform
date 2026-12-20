@@ -1,6 +1,7 @@
 import React from 'react';
 import { Dialog, IconButton } from '@mui/material';
 import { Close, StarRounded, CheckRounded } from '../UI/iconSet';
+import { specLabel } from '../../utils/specLabel';
 
 /*
   Модалка сравнения юристов (2–3 в ряд).
@@ -100,7 +101,7 @@ const CompareModal = ({ open, onClose, lawyers = [], onBook, onViewProfile, t })
             <Row label={t('compare.experience')} bestSet={bestExp} render={(l) => `${l.experience || 0} ${t('lawyers.years')}`} />
             <Row label={t('compare.completed')} bestSet={bestDone} render={(l) => l.completedConsultations || 0} />
             <Row label={t('compare.price')} bestSet={bestPrice} render={(l) => `${(l.priceFrom || 0).toLocaleString()} ${t('lawyers.sum')}`} />
-            <Row label={t('compare.specialization')} render={(l) => (l.specializations && l.specializations[0]) || '—'} />
+            <Row label={t('compare.specialization')} render={(l) => specLabel(t, l.specializations?.[0]) || '—'} />
             <Row label={t('compare.region')} render={(l) => l.region || '—'} />
             <Row label={t('compare.languages')} render={(l) => (l.languages && l.languages.length ? l.languages.join(', ') : '—')} />
             <Row label={t('compare.online')} render={(l) => (
@@ -115,7 +116,7 @@ const CompareModal = ({ open, onClose, lawyers = [], onBook, onViewProfile, t })
                   <button
                     onClick={() => { onBook(l); onClose(); }}
                     style={{
-                      width: '100%', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: '#FFF',
+                      width: '100%', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: 'var(--on-accent)',
                       border: 'none', fontSize: 11, fontWeight: 600, letterSpacing: 0, textTransform: 'none',
                       padding: '11px 12px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit',
                     }}

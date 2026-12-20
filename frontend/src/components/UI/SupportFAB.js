@@ -15,7 +15,7 @@ import {
 } from '@mui/material';
 import { Close, Email, HelpOutline, ExpandMore, Phone } from './iconSet';
 import { toast } from 'react-toastify';
-import { axelionColors } from '../../theme/axelionTheme';
+import { tokenColors as axelionColors } from '../../theme/tokenColors';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
 
@@ -116,7 +116,7 @@ const SupportFAB = () => {
                   textTransform: 'none',
                   borderRadius: '8px',
                   ...(tab === tb.key
-                    ? { background: axelionColors.gold, color: 'white', boxShadow: 'none', '&:hover': { background: axelionColors.bronze, boxShadow: 'none' } }
+                    ? { background: axelionColors.gold, color: 'var(--on-accent)', boxShadow: 'none', '&:hover': { background: axelionColors.bronze, boxShadow: 'none' } }
                     : { borderColor: axelionColors.borderLight, color: axelionColors.textMuted }),
                 }}
               >

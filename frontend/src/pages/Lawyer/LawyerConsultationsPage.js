@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button } from '@mui/material';
-import { VideocamOutlined, ChatBubbleOutline, CheckOutlined, CloseOutlined, FolderOpenOutlined, SearchOutlined, EditNoteOutlined, PlayArrowOutlined, PersonOutline } from '../../components/UI/iconSet';
+import { CheckOutlined, CloseOutlined, SearchOutlined, PersonOutline } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
 import { launchConsultation } from '../../services/meetingLauncher';
@@ -11,6 +11,9 @@ import GlassShell from '../../components/GlassKit/GlassShell';
 import CaseDocuments from '../../components/Consultations/CaseDocuments';
 import { isConsultationWritable } from '../../utils/chatMessages';
 import ConsultationTimeline from '../../components/Consultations/ConsultationTimeline';
+import { tellNews, useNews } from '../../utils/news';
+import { nearDate } from '../../utils/nearDate';
+import TranscriptLink from '../../components/Call/TranscriptLink';
 import { useTranslation } from '../../i18n';
 
 /*
@@ -24,10 +27,8 @@ const glassCard = {
   background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0,
 };
 
-const initials = (n = '') => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '—';
-
 const LawyerConsultationsPage = () => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
   const [items, setItems] = useState([]);
@@ -47,19 +48,20 @@ const LawyerConsultationsPage = () => {
   const [finishFor, setFinishFor] = useState(null);
   const [finishSummary, setFinishSummary] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const data = await lawyerService.consultation.getConsultationRequests('all');
       setItems(Array.isArray(data) ? data : []);
     } catch {
-      setItems([]);
+      if (!silent) toast.error(t('lawyerPanel.loadError')); // список не стираем: «заявок нет» вместо сбоя сети — неправда
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => { load(); }, [load]);
+  useNews(() => load(true));
   // Подтягиваем автоприветствие юриста — им пред-заполним сообщение при принятии.
   useEffect(() => {
     api.get('/lawyer/profile').then((r) => setGreeting(r.data?.profile?.greeting || '')).catch(() => {});
@@ -108,7 +110,7 @@ const LawyerConsultationsPage = () => {
       await lawyerService.consultation.acceptConsultationRequest(c.id, acceptMsg.trim());
       toast.success(t('lawyerPanel.requestAccepted'));
       setAcceptFor(null); setAcceptMsg('');
-      await load();
+      await load(true); tellNews();
     } catch { toast.error(t('lawyerPanel.acceptError')); }
     finally { setActing(null); }
   };
@@ -121,40 +123,33 @@ const LawyerConsultationsPage = () => {
       await lawyerService.consultation.rejectConsultationRequest(c.id, rejectMsg.trim());
       toast.info(t('lawyerPanel.requestRejected'));
       setRejectFor(null); setRejectMsg('');
-      await load();
+      await load(true); tellNews();
     } catch { toast.error(t('lawyerPanel.rejectError')); }
     finally { setActing(null); }
   };
   const start = async (consultation) => {
     setActing(consultation.id);
     try {
-      if (consultation.meetingProvider === 'zoom' || consultation.type === 'video') {
-        await launchConsultation(consultation, navigate);
-      } else {
-        await lawyerService.consultation.startConsultation(consultation.id);
-      }
-      await load();
+      if (consultation.type === 'chat') await lawyerService.consultation.startConsultation(consultation.id);
+      await launchConsultation(consultation, navigate);
+      tellNews();
     }
-    catch (error) { toast.error(error.code === 'POPUP_BLOCKED' ? 'Разрешите всплывающие окна, чтобы открыть Zoom' : t('lawyerPanel.genericError')); } finally { setActing(null); }
+    catch (error) { toast.error(error.code === 'POPUP_BLOCKED' ? t('consultations.popupBlocked') : t('lawyerPanel.genericError')); } finally { setActing(null); }
   };
   const finish = async () => {
     if (!finishFor) return;
     if (!finishSummary.trim()) { toast.error(t('lawyerConsult.summaryRequired')); return; }
     setActing(finishFor.id);
     try {
-      await lawyerService.consultation.endConsultation(finishFor.id, finishSummary.trim());
-      toast.success(t('lawyerConsult.awaitingConfirmation'));
+      // встреча уже закончилась — дописываем итог; идёт — завершаем вместе с итогом
+      if (finishFor.lawyerEndedAt || finishFor.status === 'completed') await lawyerService.consultation.saveSummary(finishFor.id, finishSummary.trim());
+      else await lawyerService.consultation.endConsultation(finishFor.id, finishSummary.trim());
+      toast.success(t('trip.summarySent'));
       setFinishFor(null);
       setFinishSummary('');
-      await load();
+      await load(true); tellNews();
     } catch { toast.error(t('lawyerPanel.genericError')); } finally { setActing(null); }
   };
-
-  const footBtn = (color) => ({
-    minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'transparent',
-    border: '1px solid var(--card-brd)', color, borderRadius: 10, padding: '8px 14px',
-    fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-  });
 
   // Поиск по имени клиента и тексту вопроса/проблем.
   const q = search.trim().toLowerCase();
@@ -192,24 +187,8 @@ const LawyerConsultationsPage = () => {
   return (
     <GlassShell active="/lawyer/consultations" title={t('lawyerConsult.title')} subtitle={t('lawyerConsult.subtitle')} role="lawyer">
       <div style={{ maxWidth: 980, margin: '0 auto' }}>
-        {/* Tabs */}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 22 }}>
-          {TABS.map((tb) => {
-            const on = tab === tb.key;
-            const n = countOf(tb.key);
-            return (
-              <button key={tb.key} onClick={() => setTab(tb.key)}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 16px', borderRadius: 999,
-                  border: `1px solid ${on ? 'var(--accent)' : 'var(--card-brd)'}`,
-                  background: on ? 'linear-gradient(135deg,var(--accent),var(--accent-dark))' : 'var(--card-glass)',
-                  color: on ? '#fff' : 'var(--text2)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-                }}>
-                {tb.label}
-                <span style={{ fontSize: 11, opacity: on ? 0.9 : 0.6, background: on ? 'rgba(255,255,255,0.2)' : 'var(--border)', borderRadius: 999, padding: '1px 7px' }}>{n}</span>
-              </button>
-            );
-          })}
+        <div className="word-tabs">
+          {TABS.map((tb) => <button key={tb.key} type="button" aria-pressed={tab === tb.key} onClick={() => setTab(tb.key)}>{tb.label}<i>{countOf(tb.key) || ''}</i></button>)}
         </div>
 
         {/* Поиск по клиенту/вопросу */}
@@ -231,141 +210,51 @@ const LawyerConsultationsPage = () => {
             <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text2)' }}>{t('lawyerConsult.empty')}</div>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
             {visible.map((c) => {
               const isVideo = c.consultationType === 'video';
               const sm = STATUS_META[c.status] || { label: c.status, c: 'var(--text3)', bg: 'var(--border)' };
               const busy = acting === c.id;
-              const secLabel = { fontSize: 11, fontWeight: 700, letterSpacing: 0, textTransform: 'none', color: 'var(--text3)', marginBottom: 10 };
-              const sec = { padding: '16px 20px', borderTop: '1px solid var(--border)' };
               return (
-                <details key={c.id} className="console-fold" open={['pending', 'accepted', 'in_progress'].includes(c.status)}>
-                  {/* ── Хедер: клиент · статус · тип/дата · цена ── */}
-                  <summary className="lawyer-consult-header" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '18px 20px' }}>
-                    <div style={{ width: 46, height: 46, flexShrink: 0, borderRadius: '50%', background: c.client?.avatar ? `center/cover url(${c.client.avatar})` : 'var(--nav-active)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-dark)', fontSize: 15, fontWeight: 600 }}>
-                      {!c.client?.avatar && initials(c.client?.name)}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: 15.5, fontWeight: 650, color: 'var(--text)' }}>{c.client?.name || t('lawyerPanel.clientFallback')}</span>
-                        {c.repeatCount > 0 && (
-                          <span title={t('lawyerConsult.repeatClient')} style={{ fontSize: 11, fontWeight: 600, color: '#7A9A6B', background: 'rgba(122,154,107,0.14)', padding: '3px 10px', borderRadius: 999 }}>
-                            ★ {t('lawyerConsult.repeatClient')} · {c.repeatCount}
-                          </span>
-                        )}
-                        <span style={{ fontSize: 11, fontWeight: 600, color: sm.c, background: sm.bg, padding: '3px 10px', borderRadius: 999 }}>{sm.label}</span>
-                      </div>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text3)', marginTop: 3 }}>
-                        {isVideo ? <VideocamOutlined sx={{ fontSize: 15 }} /> : <ChatBubbleOutline sx={{ fontSize: 15 }} />}
-                        {isVideo ? t('lawyerPanel.typeVideo') : t('lawyerPanel.typeChat')}
-                        {(c.preferredDate || c.preferredTime) && <span>· {c.preferredDate} {c.preferredTime}</span>}
-                      </div>
-                    </div>
-                    {c.price != null && (
-                      <div style={{ fontSize: 16, fontWeight: 650, color: 'var(--text)', whiteSpace: 'nowrap' }}>{(c.price || 0).toLocaleString()} <span style={{ fontSize: 12, color: 'var(--text3)', fontWeight: 400 }}>{t('lawyerPanel.sum')}</span></div>
-                    )}
+                <details key={c.id} className="console-fold padded" open={['pending', 'accepted', 'in_progress'].includes(c.status)}>
+                  <summary>
+                    <span className="meet-row"><b>{c.client?.name || t('lawyerPanel.clientFallback')}</b><em><i aria-hidden="true" style={{ background: sm.c }} />{c.lawyerEndedAt && c.status === 'in_progress' ? t('trip.endedLawyer') : sm.label}</em></span>
+                    <span className="meet-note">{[c.scheduledStartAt ? nearDate(c.scheduledStartAt, language) : c.preferredDate && nearDate(`${c.preferredDate}T${c.preferredTime || '00:00'}`, language), t(isVideo ? 'lawyerPanel.typeVideo' : 'lawyerPanel.typeChat'), c.price > 0 && `${c.price.toLocaleString('ru-RU')} ${t('lawyerPanel.sum')}`, c.repeatCount > 0 && `${t('lawyerConsult.repeatClient')}: ${c.repeatCount}`].filter(Boolean).join(' · ')}</span>
                   </summary>
 
-                  {/* ── Секция: Дело ── */}
-                  <div style={sec}>
-                    <div style={secLabel}>{t('lawyerConsult.secCase')}</div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {problemsOf(c).map((p, pi) => (
-                        <div key={pi} style={{ fontSize: 13.5, color: 'var(--text)', lineHeight: 1.5 }}>
-                          <span>{problemsOf(c).length > 1 ? `${pi + 1}. ` : ''}{p.text}</span>
-                          {p.categories.length > 0 && (
-                            <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 5, marginLeft: 6, verticalAlign: 'middle' }}>
-                              {p.categories.map((cid) => (
-                                <span key={cid} style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--accent-dark)', background: 'rgba(184,149,110,0.14)', padding: '2px 8px', borderRadius: 999 }}>{catLabel(cid)}</span>
-                              ))}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  {problemsOf(c).map((p) => <p key={p.text} className="ask-text">{p.text}{p.categories.length > 0 && <span className="meet-cats"> {p.categories.map(catLabel).join(', ')}</span>}</p>)}
+                  {['pending', 'accepted', 'in_progress'].includes(c.status) && !c.lawyerEndedAt && <ConsultationTimeline status={c.status} role="lawyer" />}
+                  {c.lawyerSummary && <p className="meet-sum"><b>{t('trip.summary')}</b>{c.lawyerSummary}</p>}
 
-                  {/* ── Секция: Статус ── */}
-                  <div style={sec}>
-                    <div style={secLabel}>{t('lawyerConsult.secStatus')}</div>
-                    <ConsultationTimeline status={c.status} role="lawyer" />
-                  </div>
-
-                  {/* ── Секция: Заметка по делу ── */}
-                  <div style={sec}>
-                    <div style={secLabel}>{t('lawyerConsult.noteAdd')}</div>
-                    {noteFor === c.id ? (
-                      <div>
-                        <textarea
-                          value={noteText}
-                          onChange={(e) => setNoteText(e.target.value)}
-                          placeholder={t('lawyerConsult.notePlaceholder')}
-                          rows={3}
-                          autoFocus
-                          style={{ width: '100%', boxSizing: 'border-box', borderRadius: 12, border: '1px solid var(--card-brd)', background: 'var(--surface)', color: 'var(--text)', fontFamily: 'inherit', fontSize: 16, padding: 12, resize: 'vertical' }}
-                        />
-                        <div style={{ display: 'flex', gap: 8, marginTop: 9 }}>
-                          <button onClick={saveNote} disabled={noteSaving} style={{ ...footBtn('#fff'), background: 'var(--accent)', border: 'none' }}>
-                            {noteSaving ? '…' : t('lawyerConsult.noteSave')}
-                          </button>
-                          <button onClick={() => setNoteFor(null)} style={footBtn('var(--text3)')}>{t('lawyerConsult.cancel')}</button>
-                        </div>
-                      </div>
-                    ) : c.lawyerNote ? (
-                      <button type="button" onClick={() => openNote(c)} title={t('lawyerConsult.noteEdit')} style={{ width: '100%', minHeight: 44, cursor: 'pointer', display: 'flex', gap: 11, alignItems: 'flex-start', textAlign: 'left', background: 'var(--surface)', color: 'inherit', border: '1px solid var(--card-brd)', borderRadius: 12, padding: '13px 15px', fontFamily: 'inherit' }}>
-                        <span style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 9, background: 'rgba(184,149,110,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <EditNoteOutlined sx={{ fontSize: 18, color: 'var(--accent-dark)' }} />
-                        </span>
-                        <div style={{ fontSize: 13, color: 'var(--text2)', lineHeight: 1.55, whiteSpace: 'pre-wrap', paddingTop: 4 }}>{c.lawyerNote}</div>
-                      </button>
-                    ) : (
-                      <button onClick={() => openNote(c)} style={{ width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, background: 'var(--surface)', border: '1px dashed var(--border-strong)', color: 'var(--text3)', borderRadius: 12, padding: '12px 13px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                        <EditNoteOutlined sx={{ fontSize: 18 }} /> {t('lawyerConsult.noteAddPrompt')}
-                      </button>
-                    )}
-                  </div>
+                  {noteFor === c.id ? (
+                    <div className="ask-row" style={{ padding: 0 }}><form onSubmit={(e) => { e.preventDefault(); saveNote(); }}>
+                      <label htmlFor={`note-${c.id}`}>{t('lawyerConsult.noteAdd')}</label>
+                      <textarea id={`note-${c.id}`} value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder={t('lawyerConsult.notePlaceholder')} rows={3} autoFocus />
+                      <button type="submit" className="console-btn primary" disabled={noteSaving}>{t('lawyerConsult.noteSave')}</button>
+                      <button type="button" className="thread-action" onClick={() => setNoteFor(null)}>{t('lawyerConsult.cancel')}</button>
+                    </form></div>
+                  ) : c.lawyerNote && <p className="meet-sum"><b>{t('lawyerConsult.noteAdd')}</b>{c.lawyerNote}</p>}
 
                   {/* ── Действия ── */}
-                  <div className="lawyer-consult-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '16px 20px', borderTop: '1px solid var(--border)', background: 'color-mix(in srgb, var(--accent) 4%, transparent)' }}>
-                    {c.status === 'pending' && (
-                      <>
-                        <button disabled={busy} onClick={() => openAccept(c)} style={{ ...footBtn('#fff'), background: 'var(--accent)', border: 'none' }}>
-                          <CheckOutlined sx={{ fontSize: 16 }} /> {t('lawyerPanel.accept')}
-                        </button>
-                        <button disabled={busy} onClick={() => openReject(c)} style={footBtn('var(--error, #C0492F)')}>
-                          <CloseOutlined sx={{ fontSize: 16 }} /> {t('lawyerPanel.reject')}
-                        </button>
-                      </>
+                  <div className="ask-do">
+                    {c.status === 'pending' && <>
+                      <button type="button" className="console-btn primary" disabled={busy} onClick={() => openAccept(c)}>{t('lawyerPanel.accept')}</button>
+                      <button type="button" className="thread-action" disabled={busy} onClick={() => openReject(c)}>{t('lawyerPanel.reject')}</button>
+                    </>}
+                    {['accepted', 'in_progress'].includes(c.status) && !c.lawyerEndedAt && (
+                      <button type="button" className="console-btn primary" disabled={busy} onClick={() => start(c)}>{t(isVideo ? 'trip.enter' : 'lawyerConsult.openChat')}</button>
                     )}
-                    {c.status === 'accepted' && (
-                      <button disabled={busy} onClick={() => start(c)} style={{ ...footBtn('#fff'), background: 'var(--accent)', border: 'none' }}>
-                        <PlayArrowOutlined sx={{ fontSize: 17 }} /> {t('lawyerConsult.start')}
-                      </button>
-                    )}
-                    {['accepted', 'in_progress'].includes(c.status) && (
-                      <button onClick={() => launchConsultation(c, navigate).catch(() => toast.error(t('lawyerPanel.genericError')))} style={footBtn('var(--accent-dark)')}>
-                        {isVideo ? <VideocamOutlined sx={{ fontSize: 16 }} /> : <ChatBubbleOutline sx={{ fontSize: 16 }} />}
-                        {isVideo ? t('lawyerConsult.openVideo') : t('lawyerConsult.openChat')}
-                      </button>
-                    )}
-                    {c.status === 'in_progress' && !c.lawyerEndedAt && (
-                      <button disabled={busy} onClick={() => { setFinishFor(c); setFinishSummary(''); }} style={footBtn('#7A9A6B')}>
-                        <CheckOutlined sx={{ fontSize: 16 }} /> {t('lawyerConsult.finish')}
-                      </button>
-                    )}
-                    {c.status === 'in_progress' && c.lawyerEndedAt && (
-                      <span style={{ fontSize: 12.5, color: 'var(--text3)' }}>{t('lawyerConsult.awaitingConfirmation')}</span>
-                    )}
-                    {c.status === 'completed' && (
-                      <button onClick={() => navigate(`/consultations/chat/${c.id}`)} style={footBtn('var(--text2)')}>
-                        <ChatBubbleOutline sx={{ fontSize: 16 }} /> {t('lawyerConsult.chatHistory')}
-                      </button>
-                    )}
-                    {['accepted', 'in_progress', 'completed'].includes(c.status) && (
-                      <button onClick={() => setDocsFor(c)} style={footBtn('var(--accent-dark)')}>
-                        <FolderOpenOutlined sx={{ fontSize: 16 }} /> {t('caseDocs.title')}
-                      </button>
-                    )}
+                    {c.status === 'in_progress' && !c.lawyerEndedAt && <button type="button" className="thread-action" disabled={busy} onClick={() => { setFinishFor(c); setFinishSummary(''); }}>{t('lawyerConsult.finish')}</button>}
+                    {((c.status === 'in_progress' && c.lawyerEndedAt) || c.status === 'completed') && <>
+                      {!c.lawyerSummary && <button type="button" className="console-btn primary" onClick={() => { setFinishFor(c); setFinishSummary(''); }}>{t('trip.writeSummary')}</button>}
+                      <button type="button" className={c.lawyerSummary ? 'console-btn primary' : 'thread-action'} onClick={() => navigate('/lawyer/matters', { state: { consultationId: c.id } })}>{t('trip.lead')}</button>
+                    </>}
+                    {['accepted', 'in_progress', 'completed'].includes(c.status) && <>
+                      {isVideo && c.status !== 'accepted' && <TranscriptLink id={c.id} />}
+                      {(isVideo || c.status === 'completed') && <button type="button" className="thread-action" onClick={() => navigate(`/consultations/chat/${c.id}`)}>{t('menu.chat')}</button>}
+                      <button type="button" className="thread-action" onClick={() => setDocsFor(c)}>{t('caseDocs.title')}</button>
+                    </>}
+                    {noteFor !== c.id && <button type="button" className="thread-action" onClick={() => openNote(c)}>{t(c.lawyerNote ? 'lawyerConsult.noteEdit' : 'lawyerConsult.noteAdd')}</button>}
                   </div>
                 </details>
               );
@@ -453,14 +342,15 @@ const LawyerConsultationsPage = () => {
       </Dialog>
 
       <Dialog open={Boolean(finishFor)} onClose={() => !acting && setFinishFor(null)} maxWidth="sm" fullWidth PaperProps={{ sx: { m: { xs: 1, sm: 4 }, maxHeight: { xs: 'calc(100dvh - 16px)', sm: 'calc(100% - 64px)' } } }}>
-        <DialogTitle>{t('lawyerConsult.finishConfirm')}</DialogTitle>
+        <DialogTitle>{t('trip.summaryAsk')}</DialogTitle>
         <DialogContent dividers>
           <TextField
             autoFocus
             fullWidth
             multiline
             minRows={4}
-            label={t('lawyerConsult.summaryPrompt')}
+            helperText={t('trip.summaryHint')}
+            aria-label={t('trip.summaryAsk')}
             value={finishSummary}
             onChange={(event) => setFinishSummary(event.target.value)}
             inputProps={{ maxLength: 4000 }}
@@ -469,19 +359,10 @@ const LawyerConsultationsPage = () => {
         <DialogActions sx={{ p: 2, flexWrap: 'wrap', pb: 'max(16px, env(safe-area-inset-bottom))' }}>
           <Button onClick={() => setFinishFor(null)} disabled={Boolean(acting)} sx={{ textTransform: 'none' }}>{t('lawyerConsult.cancel')}</Button>
           <Button onClick={finish} disabled={Boolean(acting) || !finishSummary.trim()} variant="contained" sx={{ textTransform: 'none', background: 'var(--accent)' }}>
-            {acting ? <CircularProgress size={16} sx={{ color: '#fff' }} /> : t('lawyerConsult.finish')}
+            {acting ? <CircularProgress size={16} sx={{ color: '#fff' }} /> : t('trip.summarySend')}
           </Button>
         </DialogActions>
       </Dialog>
-      <style>{`
-        @media(max-width:600px){
-          .lawyer-consult-header{align-items:flex-start !important;flex-wrap:wrap;padding:16px !important}
-          .lawyer-consult-header>div:nth-child(2){flex-basis:calc(100% - 60px) !important}
-          .lawyer-consult-header>div:last-child{margin-left:60px}
-          .lawyer-consult-actions{padding:14px 16px !important}
-          .lawyer-consult-actions>button{flex:1 1 130px;justify-content:center}
-        }
-      `}</style>
     </GlassShell>
   );
 };

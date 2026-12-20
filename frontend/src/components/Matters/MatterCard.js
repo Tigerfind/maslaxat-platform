@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from 'react-query';
 import { StopRounded, PlayArrowRounded } from '../UI/iconSet';
 import { toast } from 'react-toastify';
 import matterService from '../../services/matterService';
+import { tellNews } from '../../utils/news';
 import { useTranslation } from '../../i18n';
 import { daysAway } from '../../utils/nearDate';
 import { card, ghostBtn, goldBtn } from '../Client/caseUi';
@@ -115,7 +116,7 @@ const MatterCard = ({ matter: m, role, fold, share }) => {
   const lawyer = role === 'lawyer';
   const { clock, minutes: ticking } = useElapsed(m.running);
   const { mutate: act, isLoading: busy } = useMutation(({ action, body, entryId }) => (entryId ? matterService.removeEntry(m.id, entryId) : matterService.act(m.id, action, body)), {
-    onSuccess: () => { setForm(null); cache.invalidateQueries('matters'); cache.invalidateQueries('cost-forecast'); },
+    onSuccess: () => { setForm(null); tellNews(); cache.invalidateQueries('matters'); cache.invalidateQueries('cost-forecast'); },
     onError: (err) => { toast.error(errorText(err, t)); cache.invalidateQueries('matters'); },
   });
   const spent = m.minutes + (m.running ? ticking : 0);
@@ -125,7 +126,7 @@ const MatterCard = ({ matter: m, role, fold, share }) => {
   const finish = () => window.confirm(t(lawyer ? 'matters.finishConfirm' : 'matters.finishConfirmClient')) && act({ action: 'close' });
 
   return (
-    <Wrap {...(fold ? { className: 'console-fold padded', open: m.status !== 'closed' } : { style: { ...card, padding: 'clamp(18px, 3vw, 26px)', marginBottom: 16 } })}>
+    <Wrap {...(fold ? { id: `m-${m.id}`, className: 'console-fold padded', open: m.status !== 'closed' } : { style: { ...card, padding: 'clamp(18px, 3vw, 26px)', marginBottom: 16 } })}>
       <Head>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 16px' }}>
         <h2 style={{ margin: 0, fontSize: 18, fontWeight: 500, lineHeight: 1.4, color: 'var(--text)', overflowWrap: 'anywhere' }}>{m.title}</h2>
@@ -221,7 +222,7 @@ const MatterCard = ({ matter: m, role, fold, share }) => {
 
           {m.entries.length > 0 && (
             <details style={{ marginTop: 14 }}>
-              <summary style={{ cursor: 'pointer', fontSize: 14, color: 'var(--text2)', padding: '8px 0' }}>{t('matters.worksDone', { n: m.entries.length })}</summary>
+              <summary style={{ cursor: 'pointer', fontSize: 14, color: 'var(--text2)', padding: '12px 0' }}>{t('matters.worksDone', { n: m.entries.length })}</summary>
               <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                 {m.entries.map((e) => (
                   <li key={e.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, minHeight: 44, padding: '6px 0', borderTop: '1px solid var(--border)', fontSize: 14, color: 'var(--text)' }}>

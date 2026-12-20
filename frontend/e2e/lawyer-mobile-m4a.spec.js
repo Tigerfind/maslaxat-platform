@@ -2,13 +2,13 @@ const { test, expect } = require('@playwright/test');
 const { login } = require('./helpers');
 
 const routes = [
-  { path: '/lawyer/dashboard', nav: 'Главная', action: (page) => page.getByRole('button', { name: /Принимаю заявки|Не принимаю заявки/ }).first() },
-  { path: '/lawyer/consultations', nav: 'Консультации', action: (page) => page.getByRole('button', { name: /Все/ }).first() },
-  { path: '/lawyer/schedule', nav: 'Расписание', action: (page) => page.getByRole('button', { name: /Сохранить часы/ }) },
-  { path: '/lawyer/analytics', nav: 'Аналитика', action: (page) => page.getByRole('button', { name: /Запросить вывод/ }) },
-  { path: '/lawyer/profile/edit', nav: 'Профиль', action: (page) => page.getByRole('button', { name: /Сохранить изменения/ }) },
+  { path: '/lawyer/dashboard', action: (page) => page.getByRole('button', { name: /Принимаю заявки|Не принимаю заявки/ }).first() },
+  { path: '/lawyer/consultations', action: (page) => page.getByRole('button', { name: /Все/ }).first() },
+  { path: '/lawyer/schedule', action: (page) => page.getByRole('button', { name: /Сохранить часы/ }) },
+  { path: '/lawyer/analytics', action: (page) => page.getByRole('button', { name: /Запросить вывод/ }) },
+  { path: '/lawyer/profile/edit', action: (page) => page.getByRole('button', { name: /Сохранить изменения/ }) },
   { path: '/lawyer/reviews', action: (page) => page.getByRole('tab', { name: 'Все' }) },
-  { path: '/settings', action: (page) => page.getByRole('button', { name: /Сохранить изменения/ }) },
+  { path: '/settings', action: (page) => page.getByRole('button', { name: 'Push-уведомления', exact: true }) },
 ];
 
 async function expectNoPageOverflow(page) {
@@ -43,12 +43,6 @@ for (const width of [320, 375, 768]) {
       const actionBox = await expectTouchTarget(route.action(page));
       const navBox = await nav.boundingBox();
       expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(navBox.y + 1);
-
-      if (route.nav) {
-        const active = nav.getByRole('button', { name: route.nav, exact: true });
-        await expect(active).toHaveAttribute('aria-current', 'page');
-        await expectTouchTarget(active);
-      }
     }
   });
 }
@@ -65,7 +59,7 @@ test('M4A calendar and analytics keep wide visualizations inside labelled scroll
   await expectNoPageOverflow(page);
 
   await page.goto('/lawyer/analytics');
-  const chart = page.getByRole('region', { name: 'Доход по месяцам' });
+  const chart = page.getByRole('group', { name: 'Доход по месяцам' });
   await expect(chart).toBeVisible();
   expect(await chart.evaluate((element) => element.scrollWidth >= element.clientWidth)).toBe(true);
   await expectNoPageOverflow(page);

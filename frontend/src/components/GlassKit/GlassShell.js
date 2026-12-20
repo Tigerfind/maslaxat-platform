@@ -2,30 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Icon from '../UI/Icon';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { Drawer, useMediaQuery } from '@mui/material';
+import { useMediaQuery } from '@mui/material';
 import {
-  GridViewOutlined,
-  GavelOutlined,
-  CalendarMonthOutlined,
-  DescriptionOutlined,
-  WorkOutlineOutlined,
-  ReceiptLongOutlined,
-  InsightsOutlined,
-  ForumOutlined,
-  SettingsOutlined,
-  HelpOutlineOutlined,
-  LogoutOutlined,
-
-
-
-
-  AccountBalanceWalletOutlined,
-  EventNoteOutlined, CalculateOutlined, DifferenceOutlined, EditNoteOutlined,
-  FolderSharedOutlined,
-  TimerOutlined,
-  AutoAwesomeOutlined,
-  PeopleAltOutlined,
-  StarBorderOutlined,
+  GridViewOutlined, GavelOutlined, CalendarMonthOutlined, DescriptionOutlined, ReceiptLongOutlined, ForumOutlined, SettingsOutlined, HelpOutlineOutlined, LogoutOutlined, AccountBalanceWalletOutlined, PeopleAltOutlined, StarBorderOutlined,
 } from '../UI/iconSet';
 import { logout } from '../../store/slices/authSlice';
 import { useTranslation } from '../../i18n';
@@ -38,35 +17,30 @@ import { readStage, markStage, stageOf } from '../../utils/clientStage';
 import SupportFAB from '../UI/SupportFAB';
 import Logo from '../Brand/Logo';
 import RunningTimer from '../Matters/RunningTimer';
+import Splitter from '../UI/Splitter';
+import SlideMenu from '../UI/SlideMenu';
+import MenuTree, { RecentChats, useMenu } from './MenuTree';
+import InviteClient from '../Matters/InviteClient';
+import { PhoneDock, PhoneMenu, PhoneSheet, PhoneTop } from './PhoneChrome';
 
 /** Nav config per role. key = route, matched against location for active state. */
 export const NAV = {
-  // after: пункт появляется, когда он нужен — 'case' с первым досье, 'lawyer' с первой записью к юристу (utils/clientStage)
+  // place: где пункт стоит — home — знак сверху, ask — кнопка «Новый вопрос», tree — папки (MenuTree), foot — внизу; без place — обычная строка
+  // after: пункт появляется, когда он нужен — 'case' с первым делом (utils/clientStage)
   client: [
-    { key: '/dashboard', tKey: 'nav.overview', icon: <GridViewOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/ai-chat', tKey: 'nav.aiChat', icon: <AutoAwesomeOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyers', tKey: 'nav.findLawyer', icon: <GavelOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/calc', tKey: 'nav.groupTools', icon: <CalculateOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/cases', after: 'case', group: 'nav.groupCase', tKey: 'nav.cases', icon: <FolderSharedOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/documents', tKey: 'nav.documents', icon: <DescriptionOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/payments', after: 'lawyer', tKey: 'nav.payments', icon: <ReceiptLongOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/consultations', after: 'lawyer', group: 'nav.groupLawyer', tKey: 'nav.consultations', icon: <CalendarMonthOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/messages', after: 'lawyer', tKey: 'nav.messages', icon: <ForumOutlined sx={{ fontSize: 20 }} /> },
+    { key: '/dashboard', place: 'home', tKey: 'nav.overview' },
+    { key: '/ai-chat', place: 'ask', tKey: 'menu.ask' },
+    { key: '/cases', place: 'tree', after: 'case', tKey: 'nav.cases' },
+    { key: '/lawyers', place: 'foot', tKey: 'nav.findLawyer' },
+    { key: '/calc', place: 'foot', tKey: 'nav.groupTools' },
   ],
   lawyer: [
-    { key: '/lawyer/dashboard', group: 'nav.groupWork', tKey: 'nav.dashboard', icon: <GridViewOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyer/ai', tKey: 'nav.aiChat', icon: <AutoAwesomeOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyer/consultations', tKey: 'nav.consultations', icon: <ForumOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyer/matters', tKey: 'nav.matters', icon: <TimerOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyer/clients', tKey: 'nav.clients', icon: <PeopleAltOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyer/schedule', tKey: 'nav.schedule', icon: <CalendarMonthOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyer/deadlines', tKey: 'nav.deadlines', icon: <EventNoteOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyer/calc', tKey: 'nav.calc', icon: <CalculateOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyer/compare', tKey: 'nav.compare', icon: <DifferenceOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyer/templates', tKey: 'nav.templates', icon: <EditNoteOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyer/analytics', group: 'nav.groupResults', tKey: 'nav.analytics', icon: <InsightsOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyer/reviews', tKey: 'nav.reviews', icon: <StarBorderOutlined sx={{ fontSize: 20 }} /> },
-    { key: '/lawyer/profile/edit', group: 'nav.groupAccount', tKey: 'nav.profile', icon: <WorkOutlineOutlined sx={{ fontSize: 20 }} /> },
+    { key: '/lawyer/dashboard', tKey: 'menu.today' },
+    { key: '/lawyer/ai', tKey: 'nav.aiChat' },
+    { key: '/lawyer/consultations', tKey: 'menu.calendar' },
+    { key: '/lawyer/clients', place: 'tree', tKey: 'nav.clients' },
+    { key: '/lawyer/templates', place: 'foot', tKey: 'menu.tools' },
+    { key: '/lawyer/profile/edit', place: 'foot', tKey: 'menu.office' },
   ],
   admin: [
     { key: '/admin/dashboard', tKey: 'nav.dashboard', icon: <GridViewOutlined sx={{ fontSize: 20 }} /> },
@@ -85,7 +59,7 @@ export const NAV = {
 // У юриста своя запись темы: старый выбор «светлая» из общего кабинета не должен прятать тёмный пульт
 export const themeKey = () => (localStorage.getItem('role') === 'lawyer' ? 'theme-lawyer' : 'theme');
 export const storedDark = () => (localStorage.getItem(themeKey()) || (themeKey() === 'theme' ? 'light' : 'dark')) === 'dark';
-function useDarkMode() {
+export function useDarkMode() {
   const key = themeKey();
   const [dark, setDark] = useState(storedDark);
   useEffect(() => {
@@ -95,7 +69,7 @@ function useDarkMode() {
   return [dark, () => setDark((d) => !d)];
 }
 
-// Активный пункт: ступень поверхности и полоска акцента слева, без заливки и тени.
+// Активный пункт: ромб слева (styles/glass.css) и тёмное слово, без плашки у клиента и юриста.
 const navBtnStyle = (active) => ({
   position: 'relative',
   width: '100%',
@@ -125,32 +99,38 @@ const navHoverOut = (e, active) => {
   if (!active) e.currentTarget.style.background = 'transparent';
 };
 
-// Что видно в меню: у клиента пункты с after скрыты, пока ступень не открыта; страница, на которой человек стоит, видна всегда
-// У клиента пункт меню — раздел, а соседние страницы стоят вкладками внутри него: [путь, подпись, ступень клиента].
+// Пункт меню — раздел, а соседние страницы стоят вкладками внутри него: [путь, подпись, ступень клиента].
 export const SUBTABS = {
-  '/cases': [['/cases', 'nav.cases'], ['/deadlines', 'nav.deadlines', 'case']],
+  '/cases': [['/cases', 'nav.cases'], ['/deadlines', 'nav.deadlines', 'case'], ['/consultations', 'nav.consultations', 'lawyer'], ['/messages', 'nav.messages', 'lawyer'], ['/payments', 'nav.payments', 'lawyer']],
   '/lawyers': [['/lawyers', 'nav.findLawyer'], ['/my-lawyers', 'nav.myLawyers', 'lawyer']],
-  '/calc': [['/calc', 'nav.calc'], ['/compare', 'nav.compare'], ['/draft', 'draft.title']],
+  '/calc': [['/calc', 'nav.calc'], ['/compare', 'nav.compare'], ['/draft', 'draft.title'], ['/documents', 'nav.documents']],
+  '/lawyer/consultations': [['/lawyer/consultations', 'menu.meetings'], ['/lawyer/deadlines', 'nav.deadlines'], ['/lawyer/schedule', 'menu.officeHours']],
+  '/lawyer/clients': [['/lawyer/clients', 'nav.clients'], ['/lawyer/matters', 'nav.matters']],
+  '/lawyer/templates': [['/lawyer/templates', 'nav.templates'], ['/lawyer/calc', 'nav.calc'], ['/lawyer/compare', 'nav.compare']],
+  '/lawyer/profile/edit': [['/lawyer/profile/edit', 'nav.profile'], ['/lawyer/analytics', 'nav.analytics'], ['/lawyer/reviews', 'nav.reviews']],
 };
-export const sectionOf = (role, key) => (role === 'client' && Object.keys(SUBTABS).find((p) => SUBTABS[p].some(([k]) => k === key))) || key;
+export const sectionOf = (role, key) => Object.keys(SUBTABS).find((p) => SUBTABS[p].some(([k]) => k === key)) || key;
 export const tabsFor = (role, stage = {}, pageKey) => {
-  const tabs = role === 'client' ? (SUBTABS[sectionOf(role, pageKey)] || []).filter(([k, , after]) => !after || stage[after] || k === pageKey) : [];
+  const tabs = (SUBTABS[sectionOf(role, pageKey)] || []).filter(([k, , after]) => !after || stage[after] || k === pageKey);
   return tabs.length > 1 ? tabs : [];
 };
 
 // командная строка находит и страницы-вкладки, которых нет в меню
-const CLIENT_CMD = [...NAV.client, ...Object.values(SUBTABS).flatMap((tabs) => tabs.slice(1).map(([key, tKey]) => ({ key, tKey })))];
+const commandsOf = (role) => [...NAV[role], ...NAV[role].flatMap(({ key }) => (SUBTABS[key] || []).slice(1).map(([k, tKey]) => ({ key: k, tKey })))];
 
+// У клиента пункты с after скрыты, пока ступень не открыта; раздел, где человек стоит, виден всегда
 export const menuFor = (role, stage = {}, activeKey) => {
   const items = NAV[role] || NAV.client;
   return role === 'client' ? items.filter((n) => !n.after || stage[n.after] || n.key === activeKey) : items;
 };
 
+// side — своё содержимое под меню (беседы чата): меню тогда плотнее, ширину панели можно менять
+// Телефон клиента и юриста: views — виды страницы в листе под её названием, dock — поле внизу (null — внизу ничего)
 /**
  * GlassShell — persistent sidebar + topbar chrome from the ClaudeDesign mockups.
  * Every migrated client page renders its content inside <GlassShell>.
  */
-const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus = false, children }) => {
+const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus = false, bare = false, views = [], dock, side, children }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
@@ -162,8 +142,11 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
   const [dark, toggleDark] = useDarkMode();
   const role = authRole || roleProp;
   // Профиль по роли (у юриста своя страница, у клиента — /profile)
+  const small = useMediaQuery('(max-width:600px)');
+  const isPhone = small && role !== 'admin' && !bare;
   const profilePath = role === 'lawyer' ? '/lawyer/profile/edit' : role === 'admin' ? '/admin/dashboard' : '/profile';
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [viewsOpen, setViewsOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const openCmd = useCallback(() => setCmdOpen(true), []);
 
@@ -193,14 +176,15 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
   }, [user?.id]);
   useEffect(() => {
     if (role !== 'client' || !user?.id) return;
-    const here = navItems.find((n) => n.key === activeKey);
-    if (here?.after) { markStage(user.id, { [here.after]: true }); return; } // человек уже здесь — значит, раздел ему нужен
+    const after = SUBTABS[activeKey]?.find(([k]) => k === pageKey)?.[2] || navItems.find((n) => n.key === activeKey)?.after;
+    if (after && !stage[after]) { markStage(user.id, { [after]: true }); return; } // человек уже здесь — значит, раздел ему нужен
     // Обзор отмечает ступени сам; с других страниц спрашиваем сервер, но не чаще раза в минуту
     if ((stage.case && stage.lawyer) || activeKey === '/dashboard' || Date.now() - Number(sessionStorage.getItem('client-stage-at')) < 60000) return;
     sessionStorage.setItem('client-stage-at', Date.now());
     clientService.dashboard.getDashboard().then((d) => markStage(user.id, stageOf(d))).catch(() => {});
-  }, [role, user?.id, activeKey, navItems, stage.case, stage.lawyer]);
+  }, [role, user?.id, activeKey, pageKey, navItems, stage]);
   const menuItems = menuFor(role, stage, activeKey);
+  const [invite, setInvite] = useState(null); // у юриста: {} — новое приглашение, запись — уже отправленное
   // Число ближайших сроков на вкладке: один лёгкий запрос, только в разделе «Мои дела»
   const [due, setDue] = useState(0);
   useEffect(() => {
@@ -215,13 +199,32 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
   const auroraBg = 'var(--side-bg, var(--canvas))';
   const sideBorder = 'var(--side-brd, var(--border))';
 
-  const go = (key) => { navigate(key); setDrawerOpen(false); };
+  // на странице одного дела, встречи или клиента вкладки раздела не нужны: рядом раскрыта его папка
+  const sections = /^\/(cases|consultations|lawyer\/clients|lawyer\/matters)\/./.test(location.pathname) ? [] : tabsFor(role, stage, pageKey);
+  const view = views.find((v) => v.on);
+  // разделы и виды — одним списком; раздел, у которого есть свои виды, в списке заменён ими
+  const choices = [...views, ...sections.filter(([key]) => !(views.length && key === pageKey)).map(([key, tKey]) => ({ label: t(tKey), on: key === pageKey, count: key === '/deadlines' && due > 0 ? due : undefined, onClick: () => go(key) }))];
+
+  const go = (key, state) => { navigate(key, state ? { state } : undefined); setDrawerOpen(false); };
+  const ask = () => go('/ai-chat', { fresh: Date.now() });
+  const today = useMenu(role)?.requests || 0; // новые записи, на которые юрист ещё не ответил
+  const navRow = (n) => {
+    const isActive = activeKey === n.key;
+    return (
+      <button key={n.key} type="button" onClick={() => go(n.key)} className={isActive ? 'nav-active' : undefined} style={navBtnStyle(isActive)} aria-current={isActive ? 'page' : undefined}
+        onMouseEnter={(e) => navHoverIn(e, isActive)} onMouseLeave={(e) => navHoverOut(e, isActive)}>
+        {!plain && <span style={{ display: 'flex', width: 20, height: 20 }}>{n.icon}</span>}
+        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t(n.tKey)}</span>
+        {n.key === '/lawyer/dashboard' && today > 0 && <span style={{ color: 'var(--accent-dark)', fontWeight: 600 }} aria-label={t('menu.requests', { n: today })}>{today}</span>}
+      </button>
+    );
+  };
   const handleLogout = () => { dispatch(logout()); navigate('/login'); };
 
   const sidebar = (
     <aside
       style={{
-        zIndex: 3, width: wideNav ? 240 : '100%', flexShrink: 0,
+        zIndex: 3, width: !wideNav ? '100%' : side ? 'clamp(220px, var(--w-side, 264px), 420px)' : 240, flexShrink: 0,
         background: auroraBg,
         borderRight: `1px solid ${sideBorder}`, display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0,
         position: wideNav ? 'sticky' : 'relative', top: 0, left: 0,
@@ -230,30 +233,18 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
       }}
     >
       <div style={{ height: 64, flexShrink: 0, padding: '0 24px', borderBottom: `1px solid ${sideBorder}`, display: 'flex', alignItems: 'center' }}>
-        <Logo height={30} tile={role === 'lawyer'} />
+        {plain ? <button type="button" className="menu-home" onClick={() => go(navItems[0].key)} aria-label={t(role === 'lawyer' ? 'menu.today' : 'nav.overview')} aria-current={activeKey === navItems[0].key ? 'page' : undefined}><Logo height={30} tile={role === 'lawyer'} /></button> : <Logo height={30} />}
       </div>
-      <nav aria-label={t('nav.mainNavigation')} style={{ flex: 1, minHeight: 0, padding: '12px 12px 16px', display: 'flex', flexDirection: 'column', gap: 4, overflowY: 'auto' }}>
-        {menuItems.map((n) => {
-          const isActive = activeKey === n.key;
-          return (
-            <React.Fragment key={n.key}>
-            {n.group && <div style={groupLabelStyle}>{t(n.group)}</div>}
-            <button
-              onClick={() => go(n.key)}
-              className={isActive ? 'nav-active' : undefined}
-              style={navBtnStyle(isActive)}
-              onMouseEnter={(e) => navHoverIn(e, isActive)}
-              onMouseLeave={(e) => navHoverOut(e, isActive)}
-              aria-current={isActive ? 'page' : undefined}
-            >
-              {!plain && <span style={{ display: 'flex', width: 20, height: 20 }}>{n.icon}</span>}
-              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t(n.tKey)}</span>
-            </button>
-            </React.Fragment>
-          );
-        })}
+      {side && wideNav && <Splitter name="side" edge="right" min={220} max={420} keep={720} label={t('nav.resize')} />}
+      <nav aria-label={t('nav.mainNavigation')} className={side ? 'nav-tight' : undefined} style={{ flex: side ? '0 1 auto' : 1, minHeight: 0, padding: side ? '8px 12px' : '12px 12px 16px', display: 'flex', flexDirection: 'column', gap: side ? 0 : 4, overflowY: 'auto' }}>
+        {role === 'client' && <button type="button" className="menu-ask" data-close-menu onClick={ask}><Icon name="plus" size={18} />{t('menu.ask')}</button>}
+        {menuItems.filter((n) => !n.place).map((n) => <React.Fragment key={n.key}>{n.group && <div style={groupLabelStyle}>{t(n.group)}</div>}{navRow(n)}</React.Fragment>)}
+        {plain && <MenuTree role={role} go={go} onInvite={(i = {}) => { setDrawerOpen(false); setInvite(i); }} />}
+        {role === 'client' && !side && <div style={{ marginTop: 10 }}><RecentChats /></div>}
       </nav>
-      <div style={{ padding: '12px', borderTop: `1px solid ${sideBorder}`, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {side && <div className="nav-side" onClick={(e) => { if (e.target.closest('[data-close-menu]')) setDrawerOpen(false); }}>{side}</div>}
+      {plain && <div className="mt-foot" style={{ borderTop: `1px solid ${sideBorder}` }}>{menuItems.filter((n) => n.place === 'foot').map(navRow)}</div>}
+      <div className={plain ? 'nav-foot' : undefined} style={{ padding: '12px', borderTop: plain ? 0 : `1px solid ${sideBorder}`, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <button onClick={() => go('/settings')} aria-current={activeKey === '/settings' ? 'page' : undefined} style={navBtnStyle(activeKey === '/settings')}
           onMouseEnter={(e) => navHoverIn(e, activeKey === '/settings')} onMouseLeave={(e) => navHoverOut(e, activeKey === '/settings')}>
           {!plain && <span style={{ display: 'flex', width: 20, height: 20 }}><SettingsOutlined sx={{ fontSize: 20 }} /></span>}<span>{t('nav.settings')}</span>
@@ -275,34 +266,25 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
     </aside>
   );
 
+  const menu = { id: 'glass-shell-navigation', open: drawerOpen, onOpen: () => setDrawerOpen(true), onClose: () => setDrawerOpen(false) };
+
   return (
-    <div className="glass-shell" style={{ position: 'relative', display: 'flex', overflow: 'hidden', background: 'var(--shell-bg, var(--canvas))', '--mobile-bottom-nav-height': '64px' }}>
+    <div className={isPhone ? 'glass-shell aip-shell' : 'glass-shell'} style={{ position: 'relative', display: 'flex', overflow: 'hidden', background: 'var(--shell-bg, var(--canvas))', color: 'var(--text)', '--mobile-bottom-nav-height': '64px' }}>
       {wideNav && sidebar}
-      {!wideNav && (
-        <Drawer
-          id="glass-shell-navigation"
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          ModalProps={{ keepMounted: true }}
-          PaperProps={{
-            sx: {
-              width: 'min(280px, 100vw)',
-              boxSizing: 'border-box',
-              pt: 'env(safe-area-inset-top)',
-              pl: 'env(safe-area-inset-left)',
-              pr: 'env(safe-area-inset-right)',
-              pb: 'env(safe-area-inset-bottom)',
-              bgcolor: 'var(--canvas)',
-            },
-          }}
-        >
-          {sidebar}
-        </Drawer>
-      )}
+      {isPhone && <>
+        <PhoneTop title={view?.label || title} onTitle={choices.length > 1 ? () => setViewsOpen(true) : undefined} menuOpen={drawerOpen} onMenu={() => setDrawerOpen(true)} right={<span className="aip-right">{role === 'lawyer' && !['/lawyer/matters', '/lawyer/dashboard'].includes(activeKey) && <RunningTimer />}<NotificationCenter /></span>} />
+        <PhoneSheet open={viewsOpen} onClose={() => setViewsOpen(false)} label={title} rows={choices} />
+        {dock && <PhoneDock {...dock} />}
+      </>}
+      {/* bare: своё меню принесла страница (чат на телефоне) */}
+      {!wideNav && !bare && (small && plain
+        ? <PhoneMenu {...menu} role={role} active={activeKey} />
+        : <SlideMenu {...menu}>{sidebar}</SlideMenu>)}
 
       {/* MAIN COLUMN */}
       <div className="glass-shell-sheet" style={{ position: 'relative', zIndex: 2, flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-        <header className="glass-shell-header"
+        {/* bare: у страницы своя шапка и своё меню (чат ИИ на телефоне) */}
+        {!bare && !isPhone && <header className="glass-shell-header"
           style={{
             minHeight: 64, flexShrink: 0, background: 'var(--head-bg, var(--canvas))',
             borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -335,22 +317,23 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
               </div>
             </button>
           </div>
-        </header>
+        </header>}
 
         {/* SCROLLABLE CONTENT */}
         <main className="screen" aria-label={title} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', padding: '28px 32px 48px' }}>
-          {tabsFor(role, stage, pageKey).length > 0 && (
+          {!isPhone && sections.length > 0 && (
             <div className="console-tabs" role="tablist" style={{ maxWidth: 1180, margin: '0 auto 16px' }}>
-              {tabsFor(role, stage, pageKey).map(([key, tKey]) => <button key={key} type="button" role="tab" className="console-tab" aria-selected={key === pageKey} onClick={() => go(key)}>{t(tKey)}{key === '/deadlines' && due > 0 && <i>{due}</i>}</button>)}
+              {sections.map(([key, tKey]) => <button key={key} type="button" role="tab" className="console-tab" aria-selected={key === pageKey} onClick={() => go(key)}>{t(tKey)}{key === '/deadlines' && due > 0 && <i>{due}</i>}</button>)}
             </div>
           )}
           {children}
         </main>
       </div>
 
+      {invite && <InviteClient invite={invite.id ? invite : null} onClose={() => setInvite(null)} />}
       {(isDesktop || role === 'admin') && <SupportFAB />}
       {role === 'admin' && <MobileBottomNav />}
-      <CommandBar role={role} navItems={role === 'client' ? CLIENT_CMD : navItems} activeKey={pageKey} open={cmdOpen} onOpen={openCmd} onClose={() => setCmdOpen(false)} bar={role !== 'admin' && !/\/ai/.test(pageKey || '')} />
+      <CommandBar role={role} navItems={plain ? commandsOf(role) : navItems} activeKey={pageKey} open={cmdOpen} onOpen={openCmd} onClose={() => setCmdOpen(false)} bar={role !== 'admin' && !/\/ai/.test(pageKey || '') && !(isPhone && dock !== undefined)} />
 
       {/* На мобиле оставляем место под фиксированную нижнюю панель (MobileBottomNav ~64px),
           чтобы последний ряд контента не уходил под неё. */}

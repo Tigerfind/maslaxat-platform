@@ -110,6 +110,9 @@ export const lawyerConsultationService = {
     return response.data;
   },
   // Приватная заметка юриста по делу
+  // итог встречи для клиента, когда она уже прошла
+  saveSummary: async (consultationId, summary) => (await api.patch(`/consultations/${consultationId}/summary`, { summary })).data,
+
   saveNote: async (consultationId, note) => {
     const response = await api.put(`/lawyer/consultations/${consultationId}/note`, { note });
     return response.data;

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
+import ErrorState from '../../components/UI/ErrorState';
 import matterService from '../../services/matterService';
 import { matterFormat } from '../../components/Matters/matterUi';
 import { useTranslation } from '../../i18n';
@@ -14,9 +15,10 @@ const LawyerClientsPage = () => {
   const { t, language } = useTranslation();
   const f = matterFormat(t, language);
   const [rows, setRows] = useState(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(null);
   const [query, setQuery] = useState('');
-  useEffect(() => { matterService.clientsOverview().then((r) => setRows(Array.isArray(r) ? r : [])).catch(() => setFailed(true)); }, []);
+  const load = () => { setFailed(null); matterService.clientsOverview().then((r) => setRows(Array.isArray(r) ? r : [])).catch(setFailed); };
+  useEffect(load, []);
   const [busy, setBusy] = useState(null);
   const [auto, setAuto] = useState(null);
   useEffect(() => { matterService.autoPreview().then(setAuto).catch(() => {}); }, []);
@@ -43,7 +45,8 @@ const LawyerClientsPage = () => {
 
   return <GlassShell active="/lawyer/clients" role="lawyer" title={t('nav.clients')} subtitle={t('clientReport.listSubtitle')}>
     <div style={{ maxWidth: 1000, margin: '0 auto', color: 'var(--text)' }}>
-      {!rows ? <p className="console-empty" role="status">{t(failed ? 'common.error' : 'common.loading')}</p>
+      {failed ? <ErrorState error={failed} onRetry={load} />
+        : !rows ? <p className="console-empty" role="status">{t('common.loading')}</p>
         : !rows.length ? <p className="console-empty">{t('clientReport.listEmpty')} <Link to="/lawyer/consultations">{t('nav.consultations')}</Link></p>
         : <>
           {/* Что уйдёт клиентам первого числа: видно заранее, пока записи ещё можно поправить */}

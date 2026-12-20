@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import lawyerService from '../../services/lawyerService';
 import GlassShell from '../../components/GlassKit/GlassShell';
+import ErrorState from '../../components/UI/ErrorState';
 import CaseDocuments from '../../components/Consultations/CaseDocuments';
 import { isConsultationWritable } from '../../utils/chatMessages';
 import { useTranslation } from '../../i18n';
@@ -34,6 +35,7 @@ const LawyerSchedulePage = () => {
   });
   const [events, setEvents] = useState({});
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(null);
   const [docsFor, setDocsFor] = useState(null); // консультация, чью папку документов открыли
   const { user } = useSelector((state) => state.auth);
 
@@ -84,6 +86,7 @@ const LawyerSchedulePage = () => {
   const loadSchedule = useCallback(async () => {
     try {
       setLoading(true);
+      setFailed(null);
       const year = currentDate.getFullYear();
       const month = currentDate.getMonth() + 1;
       const data = await lawyerService.schedule.getSchedule(year, month);
@@ -91,6 +94,7 @@ const LawyerSchedulePage = () => {
     } catch (error) {
       console.error('Error loading schedule:', error);
       setEvents({});
+      setFailed(error);
     } finally {
       setLoading(false);
     }
@@ -206,7 +210,8 @@ const LawyerSchedulePage = () => {
         {/* Выбранный день: строки по времени */}
         <div style={{ minWidth: 0 }} aria-live="polite">
           <h2 style={{ margin: 0, fontSize: 20, fontWeight: 500, color: 'var(--text)' }}>{selectedLabel}</h2>
-          <p className="console-foot" style={{ margin: '4px 0 12px' }}>{loading ? t('common.loading') : selectedSub}</p>
+          <p className="console-foot" style={{ margin: '4px 0 12px' }}>{loading ? t('common.loading') : !failed && selectedSub}</p>
+          {failed && <ErrorState error={failed} onRetry={loadSchedule} />}
 
           {!loading && dayEvents.map((e) => {
             const isVideo = e.type === 'video';

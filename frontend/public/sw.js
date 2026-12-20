@@ -1,6 +1,6 @@
 // Only public app-shell files belong in Cache Storage. Authenticated API and
 // uploaded document responses are always left to the network/browser.
-const CACHE = 'maslaxat-shell-v6';
+const CACHE = 'maslaxat-shell-v7';
 const PRECACHE_FILES = [
   '/offline.html', '/manifest.json', '/favicon-64.png', '/app-icon.svg',
   '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png',

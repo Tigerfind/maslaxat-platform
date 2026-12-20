@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
   Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton, InputAdornment, LinearProgress, Pagination, TextField,
+  IconButton, InputAdornment, LinearProgress, TextField,
 } from '@mui/material';
 import { AddOutlined, CloseOutlined, SearchOutlined } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
@@ -11,6 +11,7 @@ import GlassShell from '../../components/GlassKit/GlassShell';
 import ConsultationCard from '../../components/Consultations/ConsultationCard';
 import CaseDocuments from '../../components/Consultations/CaseDocuments';
 import { isConsultationWritable } from '../../utils/chatMessages';
+import { PagePagination } from '../../components/Client/CabinetUI';
 import RatingDialog from '../../components/UI/RatingDialog';
 import BookingModal from '../../components/BookingModal';
 import { SkeletonCard } from '../../components/UI/Skeleton';
@@ -26,6 +27,7 @@ import {
 import { consultationQueryKey, parseConsultationQuery, serializeConsultationQuery } from '../../utils/consultationQuery';
 import { consultationDialogPaperSx, localeForLanguage } from '../../utils/consultationLocale';
 import { isAuthoritativeUnavailableLawyerError, joinPolicyRefreshKey, nextJoinPolicyRefreshDelay } from '../../utils/consultationRefresh';
+import { useNews } from '../../utils/news';
 
 const glassCard = {
   background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0,
@@ -118,6 +120,8 @@ const ConsultationsPageGlass = () => {
     document.addEventListener('visibilitychange', visible);
     return () => { clearInterval(tick); window.removeEventListener('online', online); window.removeEventListener('offline', wentOffline); document.removeEventListener('visibilitychange', visible); };
   }, [refetch]);
+
+  useNews(() => refetch());
 
   const fetchConsultations = useCallback(async (signal) => {
     const sameQuery = displayedQueryRef.current === queryKey;
@@ -403,7 +407,7 @@ const ConsultationsPageGlass = () => {
         <div role="tabpanel" id="consultation-panel" aria-labelledby={`consultation-tab-${currentTab}`} tabIndex={0}>
         {(initialLoading || (!showingCurrentQuery && !error)) ? <div style={{ display: 'grid', gap: 16 }}>{[1, 2, 3].map((key) => <SkeletonCard key={key} lines={3} />)}</div>
           : error && visibleConsultations.length === 0 ? <ErrorState error={t('consultations.loadError')} onRetry={refetch} />
-            : visibleConsultations.length ? <div className="on-thread">{visibleConsultations.map((consultation) => <ConsultationCard key={consultation.id} consultation={consultation} now={now} serverOffset={serverOffset} loadingAction={loadingActions} disabledActions={unavailableLawyers.has(consultation.lawyerId || consultation.lawyer?.id) ? ['rebook'] : []} onAction={handleAction} from={`${location.pathname}${location.search}`} fold defaultOpen={['payment_pending', 'accepted', 'in_progress'].includes(consultation.status)} />)}{totalPages > 1 && <Pagination page={page} count={totalPages} onChange={(_, value) => updateQuery({ page: value })} sx={{ justifySelf: 'center' }} />}</div>
+            : visibleConsultations.length ? <div className="on-thread">{visibleConsultations.map((consultation) => <ConsultationCard key={consultation.id} consultation={consultation} now={now} serverOffset={serverOffset} loadingAction={loadingActions} disabledActions={unavailableLawyers.has(consultation.lawyerId || consultation.lawyer?.id) ? ['rebook'] : []} onAction={handleAction} from={`${location.pathname}${location.search}`} fold defaultOpen={['payment_pending', 'accepted', 'in_progress'].includes(consultation.status)} />)}<PagePagination page={page} totalPages={totalPages} onChange={(value) => updateQuery({ page: value })} /></div>
               : <EmptyState title={t(`consultations.empty${emptyKey}Title`)} subtitle={t(`consultations.empty${emptyKey}Sub`)} actionLabel={emptyHasAction ? t('consultations.findLawyer') : undefined} onAction={emptyHasAction ? () => navigate('/lawyers') : undefined} />}
         {error && visibleConsultations.length > 0 && <div role="alert" style={{ marginTop: 12, color: '#B07070' }}>{t('consultations.refreshError')} <button type="button" onClick={refetch}>{t('consultations.retry')}</button></div>}
         </div>

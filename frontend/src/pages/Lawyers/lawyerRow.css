@@ -1,0 +1,36 @@
+/* Юрист в списке на телефоне (LawyerRow.js): время приёма — узлы на нити, как в делах и в дне юриста */
+.law-row { border-top: 1px solid var(--border); }
+.law-row article { padding: 20px 0 18px; cursor: pointer; }
+.law-row header { display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-items: center; gap: 14px; }
+.law-row p { margin: 0; }
+.law-row header p { font-size: 14.5px; line-height: 1.35; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.law-name { display: block; max-width: 100%; min-height: 28px; padding: 0; border: 0; background: none; font: inherit; font-size: 18px; font-weight: 600; letter-spacing: -.01em; color: var(--text); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.law-fav { width: 44px; height: 44px; margin-right: -8px; padding: 0; border: 0; background: none; display: grid; place-items: center; color: var(--text3); cursor: pointer; }
+.law-fav[aria-pressed="true"] { color: var(--accent); }
+.law-fav[aria-pressed="true"] svg { fill: color-mix(in srgb, var(--accent) 35%, transparent); animation: lawFav .35s cubic-bezier(.3, 1.6, .6, 1); }
+@keyframes lawFav { from { transform: scale(.6); } }
+.law-row .law-facts { margin-top: 12px; font-size: 14px; line-height: 1.5; color: var(--text2); }
+.law-facts b { font-weight: 600; color: var(--text); }
+.law-facts span::before { content: '·'; margin: 0 6px; color: var(--text3); }
+
+.law-time { margin-top: 14px; }
+.law-time > span { display: block; min-height: 20px; font-size: 14px; color: var(--text2); }
+.law-time ol { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.law-time ol::before { content: ''; position: absolute; left: 4px; right: 4px; top: 15px; border-top: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.law-time li { position: relative; min-height: 52px; }
+.law-time li::before { content: ''; position: absolute; left: 1px; top: 11px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--accent); background: var(--canvas); transform: rotate(45deg); transition: background-color .15s; pointer-events: none; z-index: 1; }
+.law-time li:has(button:active)::before { background: var(--accent); }
+.law-time li button { width: 100%; min-height: 52px; padding: 24px 0 4px; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: left; color: var(--accent-dark); cursor: pointer; }
+.law-time.wait li::before { border-color: var(--border-strong); }
+.law-time.wait li::after { content: ''; position: absolute; left: 0; top: 28px; width: 40px; height: 12px; border-radius: 6px; background: var(--aip-fill, var(--border)); }
+.law-row .law-none { margin-top: 12px; font-size: 14px; color: var(--text3); }
+
+.law-row footer { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.law-row footer p { min-width: 0; font-size: 14px; color: var(--text2); }
+.law-row footer b { font-size: 16px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.law-row footer small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--text3); }
+.law-book { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; font: inherit; font-size: 15px; font-weight: 600; color: var(--on-accent); background: var(--accent); cursor: pointer; }
+.law-time ~ footer .law-book { color: var(--text); background: var(--aip-fill, var(--nav-active)); }
+.law-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) { .law-fav[aria-pressed="true"] svg { animation: none; } }
+.law-row .swipe-under { width: auto; white-space: nowrap; }

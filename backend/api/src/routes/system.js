@@ -1,5 +1,7 @@
 const router = require('express').Router();
 const studio = require('../services/studio');
+const { paymentsConfigured, testPaymentsAllowed } = require('../services/paymeCheckout');
+const speech = require('../services/speech');
 const lawBase = require('../services/lawBase');
 
 const configured = (value) => Boolean(value && !String(value).includes('CHANGE_ME'));
@@ -10,11 +12,12 @@ router.get('/capabilities', (req, res) => {
     || (process.env.TURN_ALLOW_STATIC === '1' && process.env.TURN_USERNAME && process.env.TURN_CREDENTIAL);
   res.set('Cache-Control', 'public, max-age=60');
   res.json({
-    ai: studio.aiReady() || configured(process.env.ANTHROPIC_API_KEY),
+    ai: studio.aiReady() || configured(process.env.ANTHROPIC_API_KEY) || (process.env.AI_ENGINE === 'elex' && configured(process.env.ELEX_URL) && configured(process.env.ELEX_KEY)),
     laws: lawBase.available(),
+    transcription: speech.configured(),
     email: configured(process.env.SMTP_HOST),
-    payments: configured(process.env.PAYME_KEY) && configured(process.env.PAYME_MERCHANT_ID),
-    consultationExtensions: process.env.NODE_ENV !== 'production' && !process.env.PAYME_KEY,
+    payments: paymentsConfigured(),
+    consultationExtensions: testPaymentsAllowed(),
     turn: configured(turnUrl) && configured(turnAuth),
     zoomMeetingSdk: process.env.ZOOM_MEETING_SDK_ENABLED === '1'
       && configured(process.env.ZOOM_CLIENT_ID) && configured(process.env.ZOOM_CLIENT_SECRET)

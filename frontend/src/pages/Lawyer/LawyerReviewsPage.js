@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
+import ErrorState from '../../components/UI/ErrorState';
 import { useTranslation } from '../../i18n';
 import { lawyerReviewsService } from '../../services/lawyerService';
 
@@ -42,6 +43,7 @@ const LawyerReviewsPage = () => {
   const [reviews, setReviews] = useState([]);
   const [stats, setStats] = useState({ average: 0, total: 0, distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } });
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(null);
   const [tab, setTab] = useState('all');
   const [filterRating, setFilterRating] = useState(null);
   const [replyingId, setReplyingId] = useState(null);
@@ -50,16 +52,17 @@ const LawyerReviewsPage = () => {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setFailed(null);
     try {
       const data = await lawyerReviewsService.getReviews({ limit: 100 });
       setReviews(Array.isArray(data?.reviews) ? data.reviews : []);
       if (data?.stats) setStats(data.stats);
     } catch (err) {
-      toast.error(err.response?.data?.error || t('lawyerPanel.loadReviewsError'));
+      setFailed(err);
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
 
@@ -102,7 +105,7 @@ const LawyerReviewsPage = () => {
         <div style={{ position: 'sticky', top: 0, background: 'var(--canvas)' }}>
           <dl className="console-figures" style={{ marginBottom: 12, paddingLeft: 10 }}>
             <div>
-              <dt>{stats.total || 0} {t('lawyerPanel.reviewsCount')}</dt>
+              <dt>{t('lawyers.reviewsLabel')}: {stats.total || 0}</dt>
               <dd className="lead" style={{ fontSize: 52, lineHeight: 1.1 }}>{stats.total ? Number(stats.average || 0).toFixed(1) : '—'}</dd>
             </div>
           </dl>
@@ -135,6 +138,8 @@ const LawyerReviewsPage = () => {
 
           {loading ? (
             <p className="console-empty">{t('lawyerPanel.loadingReviews')}</p>
+          ) : failed ? (
+            <ErrorState error={failed} onRetry={load} title={t('lawyerPanel.loadReviewsError')} />
           ) : filtered.length === 0 ? (
             <p className="console-empty">
               {t('lawyerPanel.noReviews')}. {reviews.length ? (

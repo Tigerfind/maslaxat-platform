@@ -21,6 +21,9 @@ const pgCounter = {
 // AI_FREE_LIMIT — бесплатных вопросов в день; переменной нет — три
 const PLAN_LIMITS = { free: Number(process.env.AI_FREE_LIMIT) || 3, basic: Infinity, pro: Infinity };
 
+// Сутки считаем по Ташкенту (UTC+5 круглый год): иначе «завтра» наступало бы в пять утра
+const aiDay = (now = new Date()) => new Date(now.getTime() + 5 * 3600000).toISOString().slice(0, 10);
+
 const checkAIRateLimit = async (req, res, next) => {
   try {
     // Определяем план пользователя
@@ -42,7 +45,7 @@ const checkAIRateLimit = async (req, res, next) => {
     // Без Redis считаем в Postgres: лимит действует всегда, а ИИ не зависит от кэша.
     const redis = getRedis() || pgCounter;
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = aiDay();
     const key = `ai_limit:${req.userId}:${today}`;
     const limit = PLAN_LIMITS.free;
 
@@ -62,7 +65,7 @@ const checkAIRateLimit = async (req, res, next) => {
         error: 'Достигнут дневной лимит AI запросов (3/день для бесплатного плана)',
         limit,
         used: limit,
-        resetAt: `${today}T23:59:59`,
+        resetAt: `${today}T23:59:59+05:00`,
         upgradeTo: 'basic',
       });
     }
@@ -92,4 +95,13 @@ const checkAIRateLimit = async (req, res, next) => {
   }
 };
 
-module.exports = { checkAIRateLimit };
+// Сколько бесплатных вопросов ушло сегодня: тот же счётчик, по которому работает лимит
+const aiUsedToday = async (userId) => {
+  const key = `ai_limit:${userId}:${aiDay()}`;
+  const redis = getRedis();
+  if (redis) return parseInt(await redis.get(key), 10) || 0;
+  const [rows] = await sequelize.query('SELECT count FROM ai_usage WHERE key = :key', { replacements: { key } });
+  return rows[0]?.count || 0;
+};
+
+module.exports = { checkAIRateLimit, aiDay, aiUsedToday, FREE_LIMIT: PLAN_LIMITS.free };

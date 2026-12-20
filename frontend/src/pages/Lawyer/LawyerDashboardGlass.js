@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { CheckCircleOutline, VideocamOutlined, CallOutlined, ChatBubbleOutline, StarBorderOutlined, PaymentsOutlined, PeopleAltOutlined, SavingsOutlined, StarOutlined, PowerSettingsNewOutlined, HourglassEmptyOutlined, ErrorOutlineOutlined } from '../../components/UI/iconSet';
 import lawyerService from '../../services/lawyerService';
@@ -9,6 +8,10 @@ import OnboardingWizard from '../../components/Lawyer/OnboardingWizard';
 import DashboardExtras from '../../components/Lawyer/DashboardExtras';
 import DayConsole from '../../components/Lawyer/DayConsole';
 import GlassShell from '../../components/GlassKit/GlassShell';
+import NewRequests from '../../components/Lawyer/NewRequests';
+import api from '../../services/api';
+import { useNews } from '../../utils/news';
+import { nearDate } from '../../utils/nearDate';
 import { useTranslation } from '../../i18n';
 
 /*
@@ -48,17 +51,7 @@ const initialsOf = (name = '') =>
 
 const LawyerDashboardGlass = () => {
   const navigate = useNavigate();
-  const { specializations } = useSelector((state) => state.specializations);
-  // id категории → название (для показа категории каждой проблемы в заявке)
-  const specName = (id) => (specializations.find((s) => s.id === id)?.name || null);
-  // Проблема может быть строкой (legacy), { text, category } (старый) или { text, categories:[] }
-  const problemText = (p) => (typeof p === 'string' ? p : (p?.text || ''));
-  const problemCats = (p) => {
-    if (typeof p !== 'object' || !p) return [];
-    const ids = Array.isArray(p.categories) ? p.categories : (p.category != null ? [p.category] : []);
-    return ids.map(specName).filter(Boolean);
-  };
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const DAYS = t('lawyerPanel.days');
 
   const [stats, setStats] = useState(null);
@@ -75,9 +68,13 @@ const LawyerDashboardGlass = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const loadDashboardData = async () => {
+  useNews(() => loadDashboardData(true)); // новая запись появляется сама
+  const [greeting, setGreeting] = useState('');
+  useEffect(() => { api.get('/lawyer/profile').then((r) => setGreeting(r.data?.profile?.greeting || '')).catch(() => {}); }, []);
+
+  const loadDashboardData = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [statsData, consultationsData, requestsData, reviewsData] = await Promise.all([
         lawyerService.dashboard.getStats(),
         lawyerService.dashboard.getPendingConsultations(),
@@ -98,26 +95,6 @@ const LawyerDashboardGlass = () => {
     }
   };
 
-  const handleAcceptRequest = async (requestId) => {
-    try {
-      await lawyerService.consultation.acceptConsultationRequest(requestId);
-      toast.success(t('lawyerPanel.requestAccepted'));
-      loadDashboardData();
-    } catch (error) {
-      toast.error(t('lawyerPanel.acceptError'));
-    }
-  };
-
-  const handleRejectRequest = async (requestId) => {
-    try {
-      await lawyerService.consultation.rejectConsultationRequest(requestId);
-      toast.success(t('lawyerPanel.requestRejected'));
-      loadDashboardData();
-    } catch (error) {
-      toast.error(t('lawyerPanel.rejectError'));
-    }
-  };
-
   const handleStatusToggle = async () => {
     try {
       const newStatus = acceptingBookings ? 'offline' : 'online';
@@ -133,19 +110,12 @@ const LawyerDashboardGlass = () => {
     try {
       await launchConsultation(consultation, navigate);
     } catch (error) {
-      toast.error(error.code === 'POPUP_BLOCKED' ? 'Разрешите всплывающие окна, чтобы открыть Zoom' : error.response?.data?.error || t('lawyerPanel.genericError'));
+      toast.error(error.code === 'POPUP_BLOCKED' ? t('consultations.popupBlocked') : error.response?.data?.error || t('lawyerPanel.genericError'));
     }
   };
 
   const formatCurrency = (amount) =>
     new Intl.NumberFormat('ru-RU', { style: 'decimal', minimumFractionDigits: 0 }).format(amount || 0);
-
-  const formatWhen = (dateVal) => {
-    if (!dateVal) return '';
-    const d = new Date(dateVal);
-    if (Number.isNaN(d.getTime())) return String(dateVal);
-    return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  };
 
   // Показываем онбординг, пока профиль юриста не заполнен (нет описания). Раньше
   // сверялись поля stats.completedCases/reviewsCount, которых бэкенд НЕ отдаёт
@@ -269,6 +239,8 @@ const LawyerDashboardGlass = () => {
           </section>
         )}
 
+        <NewRequests items={consultationRequests} greeting={greeting} onDone={() => loadDashboardData(true)} />
+
         <DayConsole />
 
         {/* Цифры месяца: строкой без рамок, подробности в аналитике */}
@@ -285,70 +257,7 @@ const LawyerDashboardGlass = () => {
         {/* Финансы · Сила профиля · Поделиться профилем */}
         <DashboardExtras />
 
-        {/* Row: incoming requests + weekly activity */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.4fr) minmax(0,1fr)', gap: 20 }} className="ld-row">
-          {/* Incoming requests */}
-          <div style={{ ...glassCard, overflow: 'hidden' }}>
-            <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ fontSize: 15, fontWeight: 500, letterSpacing: 0, color: 'var(--text)' }}>{t('lawyerPanel.incomingRequests')}</div>
-              <span style={{ fontSize: 12, letterSpacing: 0, textTransform: 'none', color: 'var(--accent)', background: 'rgba(184,149,110,0.12)', padding: '5px 11px', borderRadius: 'var(--radius)' }}>{consultationRequests.length} {t('lawyerPanel.newCount')}</span>
-            </div>
-
-            {consultationRequests.length > 0 ? (
-              <div style={{ padding: 8 }}>
-                {consultationRequests.map((r, i) => {
-                  const name = r.client?.name || t('lawyerPanel.clientFallback');
-                  const chip = typeChip(r.consultationType === 'video');
-                  return (
-                    <div key={r.id} style={{ padding: 18, borderRadius: 'var(--radius)' }}>
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
-                        <div style={{ width: 44, height: 44, borderRadius: '50%', background: AV_BG[i % AV_BG.length], display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF', fontSize: 14, flexShrink: 0 }}>{initialsOf(name)}</div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                            <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)' }}>{name}</div>
-                            <span style={{ fontSize: 11, letterSpacing: 0, textTransform: 'none', color: chip.color, background: chip.bg, padding: '3px 9px', borderRadius: 'var(--radius)' }}>{chip.label}</span>
-                          </div>
-                          {Array.isArray(r.problems) && r.problems.length > 1 ? (
-                            <ol style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.5, margin: '8px 0', paddingLeft: 20 }}>
-                              {r.problems.map((p, i) => (
-                                <li key={i} style={{ marginBottom: 6 }}>
-                                  {problemText(p)}
-                                  {problemCats(p).map((cn, ci) => (
-                                    <span key={ci} style={{ marginLeft: 6, fontSize: 11, color: 'var(--accent-dark)', background: 'rgba(184,149,110,0.14)', padding: '2px 8px', borderRadius: 20, whiteSpace: 'nowrap', display: 'inline-block', marginTop: 2 }}>{cn}</span>
-                                  ))}
-                                </li>
-                              ))}
-                            </ol>
-                          ) : (
-                            <p style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.55, margin: '8px 0' }}>
-                              «{Array.isArray(r.problems) && r.problems.length ? problemText(r.problems[0]) : r.question}»
-                              {Array.isArray(r.problems) && r.problems.length === 1 && problemCats(r.problems[0]).map((cn, ci) => (
-                                <span key={ci} style={{ marginLeft: 6, fontSize: 11, color: 'var(--accent-dark)', background: 'rgba(184,149,110,0.14)', padding: '2px 8px', borderRadius: 20, whiteSpace: 'nowrap', display: 'inline-block' }}>{cn}</span>
-                              ))}
-                            </p>
-                          )}
-                          <div style={{ fontSize: 13, color: 'var(--text3)' }}>{formatWhen(r.createdAt)} · <span style={{ color: 'var(--text)' }}>{formatCurrency(r.price)} {t('lawyerPanel.sum')}</span></div>
-                        </div>
-                      </div>
-                      <div className="ld-request-actions" style={{ display: 'flex', gap: 10, marginTop: 14, paddingLeft: 58, flexWrap: 'wrap' }}>
-                        <button onClick={() => handleAcceptRequest(r.id)} style={{ minHeight: 44, background: '#1A1A1A', color: '#FFFFFF', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: '10px 20px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit' }}>{t('lawyerPanel.accept')}</button>
-                        <button onClick={() => handleRejectRequest(r.id)} style={{ minHeight: 44, background: 'transparent', color: 'var(--text2)', border: '1px solid var(--border)', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: '10px 20px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit' }}>{t('lawyerPanel.reject')}</button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div style={{ padding: '48px 24px', textAlign: 'center' }}>
-                <div style={{ width: 52, height: 52, margin: '0 auto 14px', borderRadius: '50%', background: 'rgba(122,154,107,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#7A9A6B' }}>
-                  <CheckCircleOutline sx={{ fontSize: 26 }} />
-                </div>
-                <div style={{ fontSize: 15, color: 'var(--text)', marginBottom: 4 }}>{loading ? t('common.loading') : t('lawyerPanel.allProcessed')}</div>
-                <div style={{ fontSize: 13, color: 'var(--text3)' }}>{t('lawyerPanel.newAutoAppear')}</div>
-              </div>
-            )}
-          </div>
-
+        <div style={{ marginTop: 20 }}>
           {/* Weekly activity */}
           <div style={{ ...glassCard, padding: 24, display: 'flex', flexDirection: 'column' }}>
             <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>{t('lawyerPanel.weeklyActivity')}</div>
@@ -412,11 +321,11 @@ const LawyerDashboardGlass = () => {
                     <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)' }}>{c.clientName}</div>
                     <div style={{ fontSize: 13, color: 'var(--text3)' }}>{c.topic}</div>
                   </div>
-                  <div className="ld-upcoming-date" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{[c.date, c.time].filter(Boolean).join(' · ')}</div>
+                  <div className="ld-upcoming-date" style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{c.date ? nearDate(`${c.date}T${c.time || '00:00'}`, language) : c.time}</div>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, letterSpacing: 0, textTransform: 'none', color: chip.color, background: chip.bg, padding: '6px 12px', borderRadius: 'var(--radius)' }}>
                     {isVideo ? <VideocamOutlined sx={{ fontSize: 15 }} /> : <ChatBubbleOutline sx={{ fontSize: 15 }} />}{chip.label}
                   </span>
-                  <button className="ld-upcoming-action" onClick={() => handleStartConsultation(c)} style={{ minHeight: 44, background: '#1A1A1A', color: '#FFFFFF', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: '10px 20px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  <button className="ld-upcoming-action" onClick={() => handleStartConsultation(c)} style={{ minHeight: 44, background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: '10px 20px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                     {isVideo && <CallOutlined sx={{ fontSize: 15 }} />}{isVideo ? t('call.callBtn') : t('lawyerPanel.start')}
                   </button>
                 </div>

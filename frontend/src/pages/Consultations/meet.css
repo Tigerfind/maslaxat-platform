@@ -1,0 +1,117 @@
+/* Видеовстреча: тёплый тёмный зал при любой теме кабинета, чтобы лица были главным светом на экране */
+.meet { --canvas: #171614; --surface: #211F1D; --accent: #C9A980; --accent-dark: #D4B78F; --on-accent: #171614; --text: #F4F1EB; --text2: #B8B0A5; --text3: #948D83; --border: rgba(255,255,255,.1); --border-strong: rgba(255,255,255,.18); --error: #E08A7A; --success: #9DBB8C; --aip-fill: rgba(255,255,255,.1);
+  color-scheme: dark; color: var(--text); }
+.meet-page { position: fixed; inset: 0; z-index: 9999; overflow: auto; background: radial-gradient(80% 70% at 50% 0%, #2B2621, #171614 70%); font-size: 15px; line-height: 1.55; }
+.meet :is(h1, h2, p) { margin: 0; color: var(--text); }
+.meet h1 { font-size: clamp(24px, 3vw, 34px); font-weight: 600; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
+.meet .dim { color: var(--text2); }
+.meet button { font: inherit; }
+.meet button:focus-visible, .meet summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.meet-go { min-height: 50px; padding: 0 30px; border: 0; border-radius: 25px; background: var(--accent); color: var(--on-accent); font-weight: 600 !important; cursor: pointer; }
+.meet-go:hover { background: var(--accent-dark); }
+.meet-go:disabled { background: rgba(255,255,255,.1); color: var(--text3); cursor: default; }
+.meet-link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text2); cursor: pointer; }
+.meet-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.meet-lobby .meet-link { display: block; }
+.meet-row-do { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin-top: 26px; }
+
+/* подготовка: слева своё зеркало, справа — с кем и о чём встреча */
+.meet-lobby { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); align-items: center; gap: 24px clamp(28px, 5vw, 72px); max-width: 1120px; min-height: 100dvh; box-sizing: border-box; margin: 0 auto; padding: 32px clamp(20px, 4vw, 48px); }
+.meet-mirror { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 28px; background: #0F0E0D; box-shadow: 0 0 0 1px var(--border), 0 30px 80px -30px rgba(0,0,0,.8); }
+.meet-mirror video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.meet-mirror-text { position: absolute; inset: 0 0 76px; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 0 28px; text-align: center; color: var(--text2); }
+.meet-mirror-do { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; align-items: center; gap: 12px; }
+.meet-level { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width .1s; }
+.meet-about { margin-top: 18px !important; padding-left: 14px; border-left: 2px solid var(--accent); color: var(--text2) !important; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.meet details { margin-top: 0; }
+.meet summary { width: fit-content; min-height: 44px; line-height: 44px; cursor: pointer; color: var(--text2); }
+.meet select, .meet textarea { display: block; width: 100%; box-sizing: border-box; min-height: 46px; margin-top: 8px; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
+.meet textarea { resize: vertical; line-height: 1.5; }
+
+/* сам звонок: видео во весь экран, управление парит над ним */
+.meet-call { position: fixed; inset: 0; z-index: 9999; display: flex; background: #0F0E0D; }
+.meet-stage { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; background: radial-gradient(70% 60% at 50% 40%, #2B2621, #171614); }
+.meet-top { position: absolute; inset: 0 0 auto; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 20px; padding: calc(14px + env(safe-area-inset-top)) 22px 30px; background: linear-gradient(rgba(0,0,0,.62), transparent); pointer-events: none; }
+.meet-top b { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; }
+.meet-top b::before { content: ""; width: 8px; height: 8px; background: var(--dot, var(--accent)); transform: rotate(45deg); }
+.meet-top span { font-size: 14px; color: #E6DFD4; font-variant-numeric: tabular-nums; }
+/* нить времени: сколько от записанного часа прошло; ромб доходит до конца — время вышло */
+.meet-time { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top); z-index: 7; height: 2px; background: rgba(255,255,255,.14); }
+.meet-time i { position: absolute; inset: 0 auto 0 0; background: var(--accent); transition: width 1s linear; }
+.meet-time i::after { content: ""; position: absolute; right: -4px; top: -3px; width: 8px; height: 8px; background: var(--accent); transform: rotate(45deg); }
+.meet-time.late i, .meet-time.late i::after { background: var(--error); }
+.meet-dock { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 8; display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 36px; transform: translateX(-50%); background: rgba(33,31,29,.72); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 16px 40px -12px rgba(0,0,0,.7); -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3); }
+.meet-btn { display: inline-grid; place-items: center; flex: none; width: 50px; height: 50px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.1); color: #F4F1EB; cursor: pointer; transition: background-color .18s, color .18s; }
+.meet-btn:hover { background: rgba(255,255,255,.2); }
+.meet-btn.off { background: #F4F1EB; color: #171614; }
+.meet-btn.on { background: var(--accent); color: var(--on-accent); }
+.meet-end { min-height: 50px; padding: 0 22px; border: 0; border-radius: 25px; background: #B4513F; color: #fff; font-weight: 600 !important; cursor: pointer; }
+.meet-end:hover { background: #9C4333; }
+.meet-self { position: absolute; right: 22px; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 5; width: 208px; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 20px; background: #2B2621; box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 14px 34px rgba(0,0,0,.5); }
+.meet-self video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.meet-self p { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--text2); }
+/* собеседник, пока нет его лица: ждём ответа, камера выключена, вышел */
+.meet-who { display: grid; justify-items: center; gap: 8px; max-width: 520px; padding: 0 24px 96px; text-align: center; }
+.meet-who .call-sign { width: min(280px, 64vw, 34vh); margin-bottom: 12px; }
+.meet-who p { font-size: 17px; }
+.meet-who .meet-go { margin-top: 18px; }
+.meet-who.over { position: absolute; inset: 0; max-width: none; align-content: center; }
+.meet-sound { position: absolute; z-index: 4; }
+.meet-muted { position: absolute; left: 14px; top: calc(54px + env(safe-area-inset-top)); z-index: 6; display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 10px; border-radius: 20px; background: rgba(33,31,29,.72); font-size: 14px; }
+.meet-note { position: absolute; left: 50%; top: calc(72px + env(safe-area-inset-top)); z-index: 30; transform: translateX(-50%); padding: 9px 18px; border-radius: 20px; background: rgba(33,31,29,.9); white-space: nowrap; }
+.MuiPaper-root.meet-ask { padding: 26px; border-radius: 28px; background: var(--surface) !important; }
+.meet-ask h2 { font-size: 21px; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.meet-ask h2 + p { margin-top: 8px; }
+.meet-ask .meet-sum { font-size: 17px; font-variant-numeric: tabular-nums; }
+.meet-keys { margin: 14px 0 0; }
+.meet-keys div { display: flex; align-items: center; gap: 14px; min-height: 40px; }
+.meet-keys dd { margin: 0; color: var(--text2); }
+.meet-keys kbd { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: rgba(255,255,255,.1); font: 600 14px Inter, system-ui, sans-serif; }
+/* чат лежит листом поверх видео: разговор продолжается, лица видно */
+.meet-chat { position: absolute; z-index: 20; inset: 14px 14px 14px auto; width: 372px; display: flex; flex-direction: column; overflow: hidden; border-radius: 30px; background: var(--surface); box-shadow: 0 16px 40px -12px rgba(0,0,0,.7); animation: meet-chat .32s cubic-bezier(.2, .9, .25, 1); }
+@keyframes meet-chat { from { opacity: 0; transform: translate(24px, 0); } }
+.meet-call :is(.meet-dock, .meet-self, .meet-who, [data-testid="remote-video"]) { transition: left .32s, right .32s, transform .32s cubic-bezier(.2, .9, .25, 1); }
+.meet-call:has(.meet-chat) .meet-dock { left: calc(50% - 193px); }
+.meet-call:has(.meet-chat) .meet-self { right: 408px; }
+.meet-call:has(.meet-chat) .meet-top { padding-right: 408px; }
+.meet-call:has(.meet-chat) .meet-who { transform: translateX(-193px); }
+.meet-chat header { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 6px 22px; }
+.meet-chat header h2 { font-size: 18px; font-weight: 600; }
+.meet-chat header .meet-btn { width: 44px; height: 44px; background: none; }
+.meet-lines { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 16px; }
+.meet-lines p { align-self: flex-start; max-width: 88%; padding: 6px; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
+.meet-lines p.mine { align-self: flex-end; max-width: 82%; padding: 10px 16px; border-radius: 20px 20px 6px; background: rgba(255,255,255,.1); }
+.meet-lines p.dim { margin: auto; }
+.meet-chat form { display: flex; align-items: center; gap: 8px; padding: 10px 12px 12px; }
+.meet-chat input { flex: 1; min-width: 0; height: 50px; box-sizing: border-box; padding: 0 18px; border: 0; border-radius: 25px; background: rgba(255,255,255,.08); color: var(--text); font: inherit; font-size: 16px; }
+.meet-chat input:focus-visible { outline: 2px solid var(--accent); }
+.meet-chat .meet-btn:disabled { opacity: .4; cursor: default; }
+.meet-over { max-width: 620px; min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; margin: 0 auto; padding: 40px 24px; }
+.meet-over h1 { display: flex; align-items: center; gap: 14px; }
+.meet-over h1::before { content: ""; width: 11px; height: 11px; background: var(--accent); transform: rotate(45deg); }
+@media (max-width: 860px) {
+  .meet-lobby { grid-template-columns: 1fr; align-content: center; gap: 22px; padding: calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom)); }
+  .meet-mirror { border-radius: 24px; }
+  .meet-lobby .meet-go { flex: 1 1 auto; }
+  .meet-self { width: 112px; aspect-ratio: 3 / 4; right: 14px; bottom: calc(102px + env(safe-area-inset-bottom)); border-radius: 18px; }
+  .meet-chat { inset: auto 8px calc(8px + env(safe-area-inset-bottom)); width: auto; height: 58%; border-radius: 34px; animation-name: meet-chat-up; }
+  .meet-chat header { padding-top: 16px; }
+  .meet-chat header::before { content: ""; position: absolute; left: calc(50% - 19px); top: 8px; width: 38px; height: 5px; border-radius: 3px; background: var(--border-strong); }
+  .meet-call:has(.meet-chat) .meet-dock { left: 50%; visibility: hidden; }
+  .meet-call:has(.meet-chat) .meet-self { right: 14px; bottom: auto; top: calc(58px + env(safe-area-inset-top)); width: 84px; }
+  .meet-call:has(.meet-chat) .meet-top { padding-right: 16px; }
+  .meet-call:has(.meet-chat) .meet-who { transform: translateY(-24dvh) scale(.72); }
+  .meet-call:has(.meet-chat) [data-testid="remote-video"] { transform: translateY(-24%); }
+  [data-keyboard] .meet-chat { height: calc(100% - 70px); }
+  .meet-top { padding-inline: 16px; }
+  .meet-muted { left: 8px; }
+  .meet-end { padding: 0 18px; }
+}
+@keyframes meet-chat-up { from { opacity: 0; transform: translateY(60px); } }
+@media (max-width: 400px) { .meet-dock { gap: 6px; } .meet-btn { width: 46px; height: 46px; } }
+@media (prefers-reduced-motion: reduce) { .meet * { transition: none !important; animation: none !important; } }
+
+/* запись идёт: знак всегда на виду у обоих */
+.meet-top .meet-rec { margin-left: 12px; color: #F0A79A; white-space: nowrap; }
+.meet-top .meet-rec::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 8px 1px 0; background: currentColor; transform: rotate(45deg); animation: meet-rec 1.6s ease-in-out infinite; }
+@keyframes meet-rec { 50% { opacity: .3; } }

@@ -1,0 +1,108 @@
+/* Чат ИИ на компьютере: слева меню с беседами, посередине разговор, справа лист. Обе границы двигаются (UI/Splitter). */
+.glass-shell-sheet:has(.ai-desk) > .screen { padding: 0 !important; overflow: hidden !important; }
+body:has(.ai-desk) .support-fab { display: none; } /* закрывала бы лист и поле; «Поддержка» есть в меню */
+.ai-desk { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; }
+.ai-desk.with-doc { grid-template-columns: minmax(0, 1fr) clamp(340px, var(--w-doc, 52%), calc(100% - 380px)); }
+.ai-desk.with-notes { grid-template-columns: minmax(0, 1fr) clamp(340px, var(--w-notes, 360px), calc(100% - 380px)); } /* законам и юристам хватает узкой; ширина помнится отдельно от листа */
+.ai-desk > * { min-width: 0; min-height: 0; }
+.ai-desk > .ai-chat { display: flex; flex-direction: column; overflow: hidden; }
+.ai-panel { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.ai-desk > .ai-panel { position: relative; border-left: 1px solid var(--border); animation: aiPanel .28s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes aiPanel { from { opacity: 0; transform: translateX(28px); } }
+
+/* ---------- меню и беседы одной панелью ---------- */
+.nav-tight > button { min-height: 36px !important; flex: none; }
+.nav-side { flex: 1 1 0; min-height: 220px; border-top: 1px solid var(--side-line, var(--border)); }
+.ai-chats { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+
+.ai-chats-head { padding: 12px 12px 4px; display: grid; gap: 8px; }
+.ai-new { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--accent-dark); cursor: pointer; text-align: left; }
+.ai-new:hover { background: var(--nav-hover); }
+.ai-chats-head label { display: flex; align-items: center; gap: 10px; padding: 0 12px; color: var(--text3); }
+:root:root .glass-shell-sheet .ai-chats-head input, .ai-chats-head input { flex: 1; min-width: 0; height: 38px; padding: 0; font: inherit; font-size: 14px !important; color: var(--text); background: none !important; border: 0 !important; border-radius: 0; box-shadow: none !important; outline: 0; }
+.ai-chats-head label:focus-within { box-shadow: inset 0 -1px 0 var(--accent); }
+.ai-chats-list { flex: 1; overflow-y: auto; padding: 0 12px 16px; scrollbar-width: thin; }
+.ai-conv-group { margin: 14px 12px 4px; font-size: 12.5px; font-weight: 500; color: var(--text3); }
+.ai-conv { display: flex; align-items: center; border-radius: 14px; }
+.ai-conv-open { flex: 1; min-width: 0; min-height: 38px; padding: 8px 12px; text-align: left; font: inherit; color: var(--text); background: none; border: 0; border-radius: 14px; cursor: pointer; }
+.ai-conv-open { display: flex; align-items: baseline; gap: 10px; }
+.ai-conv-open > div:first-child { flex: 1; min-width: 0; }
+.ai-conv-open > div { font-size: 13.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-conv-open > div + div { flex: none; font-size: 12px; color: var(--text3); }
+.ai-chats .ai-conv:hover { background: var(--nav-hover); }
+/* выбранная беседа — тот же ромб, что у раздела меню */
+.ai-chats .ai-conv-open[aria-current]::before { content: ""; position: absolute; left: 1px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; background: var(--accent); transform: rotate(45deg); }
+.ai-conv-open[aria-current] > div:first-child { font-weight: 600; }
+:is(.ai-new, .ai-conv-open, .ai-icon, .ai-doc-row):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ai-conv-del { flex: 0 0 40px; height: 38px; padding: 0; border: 0; background: none; color: var(--text3); cursor: pointer; display: grid; place-items: center; }
+@media (max-width: 1023px) { .ai-conv-open, .ai-conv-del, .nav-tight > button { min-height: 44px !important; } }
+/* в меню телефона дата под названием, как было */
+.aip-chats .ai-conv-open { display: block; }
+@media (hover: hover) and (min-width: 601px) { .ai-chats .ai-conv-del { opacity: 0; width: 0; min-width: 0 !important; flex-basis: 0; overflow: hidden; } .ai-chats .ai-conv:is(:hover, :focus-within) .ai-conv-del { opacity: .7; width: 40px; flex-basis: 40px; } .ai-chats .ai-conv .ai-conv-del:is(:hover, :focus-visible) { opacity: 1; } }
+
+/* ---------- строка над разговором ---------- */
+.ai-page:not(.aip) .ai-bar { display: flex; align-items: center; justify-content: flex-start; gap: 4px 18px; min-height: 48px; padding: 0 20px; }
+.ai-bar h2 { flex: 1; min-width: 0; margin: 0; font-size: 14.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-bar .ai-act { white-space: nowrap; flex: none; }
+.ai-icon { flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text2); display: grid; place-items: center; cursor: pointer; }
+.ai-icon:hover { background: var(--nav-hover); color: var(--text); }
+.ai-bar .ai-icon + .ai-icon { margin-left: -14px; }
+@media (max-width: 1023px) { .ai-icon { width: 44px; height: 44px; } }
+
+/* ---------- разговор ---------- */
+.ai-desk .ai-message-region, .ai-desk .ai-composer { padding-inline: max(24px, calc((100% - 820px) / 2)) !important; }
+.ai-desk .ai-message-region { padding-block: 12px 28px !important; scrollbar-width: thin; }
+.ai-desk .ai-pins { top: -12px; margin: -12px 0 0; padding-inline: 0; }
+.ai-desk .ai-composer { border-top: 0 !important; background: none !important; padding-bottom: 12px !important; }
+.ai-desk .ai-field { background: var(--surface) !important; border-radius: 22px !important; padding: 8px 8px 8px 12px !important; box-shadow: 0 8px 26px rgba(40, 28, 16, .08); }
+.ai-desk .ai-field > button { border-radius: 50% !important; }
+.ai-desk [data-msg]:not(.ai-msg) > div:last-child { background: color-mix(in srgb, var(--accent) 15%, var(--surface)) !important; color: var(--text) !important; border-radius: 20px 20px 6px 20px !important; font-size: 15px !important; }
+:root[data-theme="dark"] .ai-desk .ai-field { box-shadow: 0 8px 26px rgba(0, 0, 0, .35); }
+
+/* ---------- лист, законы, юристы ---------- */
+.ai-panel-head { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 10px 0 8px; border-bottom: 1px solid var(--border); }
+.ai-panel-head .console-tabs { flex: 1; min-width: 0; margin: 0; scrollbar-width: none; }
+.ai-panel-head .console-tab { min-height: 48px; }
+.ai-panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 24px; scrollbar-width: thin; }
+.ai-panel-empty { margin: 24px 0; font-size: 14px; line-height: 1.5; color: var(--text2); }
+.ai-man { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.ai-man > i { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 600; color: var(--accent-dark); background: var(--nav-active); }
+.ai-man > span { flex: 1; min-width: 0; font-size: 14px; color: var(--text); }
+.ai-man small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text2); }
+
+.ai-doc-bar { position: sticky; top: -16px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: -16px -20px 14px; padding: 10px 20px; background: var(--surface); }
+.ai-doc-bar > span { flex: 1; min-width: 130px; font-size: 14px; color: var(--text2); }
+.ai-doc-bar .console-btn { min-height: 40px; gap: 8px; }
+/* бумага белая и в тёмной теме: человек видит то, что распечатает */
+.ai-paper { max-width: 720px; margin: 0 auto; box-sizing: border-box; padding: clamp(22px, 8%, 56px) clamp(18px, 8%, 60px); background: #fff; color: #1d1a16; border-radius: 4px; box-shadow: 0 1px 2px rgba(30, 20, 10, .1), 0 10px 34px rgba(30, 20, 10, .14); font: 16px/1.5 "Times New Roman", Times, serif; overflow-wrap: anywhere; }
+.ai-paper p { margin: 0 0 8px; }
+.ai-paper .to { margin: 0 0 2px 34%; }
+.ai-paper :is(.title, .head) { text-align: center; font-weight: 700; margin-block: 16px 10px; }
+.ai-paper .title { text-transform: uppercase; }
+.ai-paper span { white-space: pre-wrap; border-radius: 3px; outline: 0; cursor: text; transition: background-color .15s; }
+.ai-paper span:hover { background: #f7f1e6; }
+.ai-paper span:focus { background: #fbf6ec; box-shadow: 0 0 0 3px #fbf6ec, 0 0 0 4.5px #b08d5b; }
+:root:root .glass-shell-sheet .ai-paper input, .ai-paper input { max-width: 100%; box-sizing: border-box; min-height: 0; padding: 2px 5px; font: inherit; color: #1d1a16 !important; background: #fff3cf !important; border: 0 !important; border-bottom: 1.5px solid #8a6630 !important; border-radius: 3px 3px 0 0 !important; box-shadow: none !important; outline: 0; }
+.ai-paper input::placeholder { color: #6d5a3b; opacity: 1; }
+:root:root .glass-shell-sheet .ai-paper input:not(:placeholder-shown), .ai-paper input:not(:placeholder-shown) { background: none !important; border-bottom-color: #b9b2a6 !important; }
+.ai-paper input:focus-visible { outline: 2px solid #8a6630; outline-offset: 1px; }
+.ai-doc-hint { max-width: 720px; margin: 14px auto 0; font-size: 13px; line-height: 1.5; color: var(--text2); }
+
+/* ---------- документ в беседе ---------- */
+.ai-doc-row { width: 100%; max-width: 520px; display: flex; align-items: flex-end; gap: 16px; margin: 4px 0 16px; padding: 0; overflow: hidden; text-align: left; font: inherit; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--border-strong); cursor: pointer; }
+.ai-doc-row > span:not(.ai-doc-mini) { flex: 1; min-width: 0; padding: 14px 0; }
+.ai-doc-row b { display: block; font-size: 16px; font-weight: 600; }
+.ai-doc-row small { display: block; margin-top: 2px; font-size: 13px; color: var(--text2); }
+.ai-doc-row i { padding: 14px 4px 15px 0; font-style: normal; font-size: 14px; font-weight: 600; color: var(--accent-dark); }
+.ai-doc-mini { flex: none; width: 62px; height: 66px; margin: 10px 0 -6px 8px; box-sizing: border-box; padding: 7px 6px; overflow: hidden; white-space: pre-wrap; font: 3.6px/1.45 "Times New Roman", Times, serif; color: #57503f; background: #fff; border-radius: 2px; box-shadow: 0 1px 8px rgba(40, 28, 16, .22); transform: rotate(-3deg); transition: transform .25s cubic-bezier(.3, 1.4, .6, 1); }
+.ai-doc-row:is(:hover, :focus-visible, [aria-expanded="true"]) .ai-doc-mini { transform: translateY(-5px); }
+.ai-sheet-notes { font-size: 14.5px; }
+
+/* выдвижная панель на планшете и телефоне */
+.ai-drawer { width: min(600px, 100vw); background: var(--surface) !important; }
+@media (max-width: 600px) { .ai-drawer { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; } .ai-panel-body { padding-inline: 14px; } .ai-doc-bar { margin-inline: -14px; padding-inline: 14px; } .ai-doc-bar .console-btn { min-height: 44px; } .ai-page.aip .ai-doc-row { min-height: 76px; } }
+@media (prefers-reduced-motion: reduce) { .ai-desk > .ai-panel { animation: none; } .ai-doc-mini, .ai-paper span { transition: none; } }
+.ai-doc-row[aria-expanded="true"] i { visibility: hidden; }
+
+.ai-panel .ai-found-text p { max-height: none; }
+.ai-panel .ai-found > li { padding-bottom: 10px; border-bottom: 1px solid var(--border); }

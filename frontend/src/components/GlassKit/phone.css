@@ -1,0 +1,307 @@
+/* Чат ИИ на телефоне: стекло только у того, что парит над лентой. Цвета — из темы кабинета. */
+:root { --aip-glass: var(--surface); --aip-edge: rgba(255, 255, 255, .85); --aip-lift: 0 1px 2px rgba(40, 28, 16, .06), 0 10px 30px rgba(40, 28, 16, .13); --aip-fill: rgba(40, 28, 16, .06); }
+:root[data-theme="dark"] { --aip-edge: rgba(255, 255, 255, .16); --aip-lift: 0 10px 30px rgba(0, 0, 0, .5); --aip-fill: rgba(255, 255, 255, .08); }
+/* старые iPhone без color-mix получают сплошные кнопки, а не прозрачные */
+@supports (color: color-mix(in srgb, red, blue)) { :root { --aip-glass: color-mix(in srgb, var(--surface) 58%, transparent); } :root[data-theme="dark"] { --aip-glass: color-mix(in srgb, var(--surface) 66%, transparent); } }
+
+.aip-round, .aip-title, .aip-search, .ai-page.aip .ai-field, .aip-end {
+  background: var(--aip-glass); border: 1px solid var(--aip-edge); box-shadow: var(--aip-lift), inset 0 1px 1px var(--aip-edge);
+  -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%);
+}
+.aip-round, .aip-title, .aip-end, .aip-mini, .aip-tile, .aip-row, .aip-me { font: inherit; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .18s cubic-bezier(.3, 1.5, .6, 1), background-color .18s; }
+.aip-round:active, .aip-title:active, .aip-end:active, .aip-mini:active, .aip-tile:active { transform: scale(.93); }
+:is(.aip-round, .aip-title, .aip-end, .aip-mini, .aip-tile, .aip-row, .aip-me):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.aip-round { flex: none; width: 46px; height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+
+/* ---------- экран ---------- */
+.glass-shell-sheet:has(.ai-page.aip) > .screen { padding: 0 !important; overflow: hidden !important; }
+.ai-page.aip { position: fixed; inset: var(--ai-top, 0) 0 auto; height: var(--ai-h, 100dvh) !important; max-width: none !important; margin: 0 !important; background: var(--shell-bg, var(--canvas)); }
+.ai-page.aip .ai-chat { position: relative; height: 100%; background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.ai-page.aip .ai-message-region {
+  --head: calc(env(safe-area-inset-top) + 68px);
+  padding: calc(var(--head) + 8px) 18px calc(var(--dock, 130px) + 20px) !important; gap: 22px !important; overscroll-behavior: contain; scroll-padding: var(--head) 0 var(--dock, 130px);
+  /* лента тает под кнопками и под полем, а не обрывается линией */
+  -webkit-mask: linear-gradient(transparent, rgba(0, 0, 0, .25) calc(var(--head) * .5), #000 calc(var(--head) + 6px), #000 calc(100% - var(--dock, 130px)), rgba(0, 0, 0, .3) calc(100% - var(--dock, 130px) * .45), transparent);
+  mask: linear-gradient(transparent, rgba(0, 0, 0, .25) calc(var(--head) * .5), #000 calc(var(--head) + 6px), #000 calc(100% - var(--dock, 130px)), rgba(0, 0, 0, .3) calc(100% - var(--dock, 130px) * .45), transparent);
+}
+/* меньше 16px iPhone сам приближает страницу при вводе */
+:root:root .ai-page.aip :is(input:not([type="checkbox"]):not([type="radio"]), textarea) { font-size: 16px !important; }
+:root:root .ai-page.aip .ai-field > textarea { font-size: 17px !important; }
+
+/* и на остальных страницах с окнами: своё поле в 17px есть только у нижней строки */
+@media (max-width: 600px) { :root:root :is(input:not([type="checkbox"], [type="radio"], .aip-dock input), textarea, select, .MuiSelect-select) { font-size: 16px !important; } }
+
+/* ---------- верх ---------- */
+.aip-top { position: absolute; z-index: 5; inset: 0 0 auto; display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; justify-items: center; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 10px) 14px 8px; pointer-events: none; }
+.aip-top > button { pointer-events: auto; }
+.aip-title { max-width: 100%; min-height: 46px; display: inline-flex; align-items: center; gap: 4px; padding: 0 12px 0 18px; border-radius: 23px; font-size: 15px; font-weight: 600; }
+.aip-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aip-title svg { flex: none; color: var(--text3); }
+
+/* ---------- лента ---------- */
+.ai-page.aip [data-msg]:not(.ai-msg) { max-width: 84% !important; }
+.ai-page.aip [data-msg]:not(.ai-msg) > div:last-child { background: color-mix(in srgb, var(--accent) 15%, var(--surface)) !important; color: var(--text) !important; border-radius: 22px 22px 6px 22px !important; padding: 12px 17px !important; font-size: 16px !important; }
+.ai-page.aip .ai-answer { font-size: 16.5px !important; line-height: 1.62 !important; }
+.ai-page.aip .ai-actions { border-top: 0 !important; padding-top: 0 !important; margin-top: 10px !important; gap: 8px !important; }
+.ai-page.aip .ai-actions .ai-pill, .ai-page.aip .ai-sheet .ai-pill { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--aip-fill); color: var(--text); font-size: 14.5px; font-weight: 500; }
+.ai-page.aip .console-btn, .ai-page.aip .ai-options button { border-radius: 22px !important; min-height: 44px !important; justify-content: center; }
+.aip-acts { display: flex; flex-basis: 100%; margin-left: -10px; }
+.aip-mini { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text2); display: grid; place-items: center; }
+.aip-mini[aria-pressed="true"] { color: var(--accent-dark); background: var(--aip-fill); }
+.ai-page.aip .ai-pins { top: 0 !important; margin: 0 !important; padding: 10px 16px !important; border: 1px solid var(--aip-edge) !important; border-radius: 22px; background: var(--aip-glass); -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); }
+.ai-page.aip .ai-pins input { font-size: 16px !important; }
+.ai-page.aip .ai-pins button { min-height: 44px; }
+
+/* ---------- пустой экран: приветствие по центру, подсказки у поля ---------- */
+.aip-hello { flex: 1; display: flex; flex-direction: column; }
+.aip-hello > div { margin: auto; padding: 12px 10px; text-align: center; }
+.aip-hello h1 { margin: 16px 0 8px; font-family: ui-serif, "New York", Georgia, "Times New Roman", serif; font-size: 31px; line-height: 1.18; font-weight: 500; letter-spacing: -.01em; color: var(--text); text-wrap: balance; }
+.aip-hello p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text2); text-wrap: balance; }
+.aip-hello ul { list-style: none; margin: 0 -18px; padding: 4px 18px; display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 18px; scrollbar-width: none; }
+.aip-hello ul::-webkit-scrollbar { display: none; }
+.aip-hello li { flex: 0 0 min(218px, 62vw); scroll-snap-align: start; display: flex; }
+.aip-hello li button { width: 100%; min-height: 74px; padding: 13px 16px; text-align: left; font: inherit; font-size: 15px; line-height: 1.35; color: var(--text); background: var(--aip-glass); border: 1px solid var(--aip-edge); border-radius: 22px; }
+.aip-hello li button:active { background: var(--aip-fill); }
+[data-keyboard] .aip-hello :is(p, .logo) { display: none; }
+
+/* ---------- поле ввода: текст сверху, кнопки под ним ---------- */
+.ai-page.aip .ai-composer { position: absolute !important; z-index: 4 !important; inset: auto 0 0; border: 0 !important; background: none !important; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)) !important; }
+[data-keyboard] .ai-page.aip .ai-composer { padding-bottom: 8px !important; }
+.ai-page.aip .ai-field { display: grid !important; grid-template: "text text text text" auto "add . mic send" 44px / 44px 1fr 44px 44px; gap: 4px 4px !important; padding: 10px 8px 8px !important; border-radius: 28px !important; transition: box-shadow .2s; }
+.ai-page.aip .ai-field:focus-within { box-shadow: var(--aip-lift), inset 0 1px 1px var(--aip-edge), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.ai-page.aip .ai-field > textarea { grid-area: text; width: 100%; box-sizing: border-box; padding: 6px 10px !important; font-size: 17px !important; }
+.ai-page.aip .ai-field > button { width: 44px !important; height: 44px !important; border-radius: 50% !important; color: var(--text2); }
+.ai-page.aip .ai-field > button:nth-of-type(1) { grid-area: add; background: var(--aip-fill) !important; color: var(--text) !important; }
+.ai-page.aip .ai-field > button:nth-of-type(2) { grid-area: mic; }
+.ai-page.aip .ai-field > .send-btn { grid-area: send; color: var(--on-accent, #fff) !important; transition: transform .2s cubic-bezier(.3, 1.5, .6, 1), opacity .2s; }
+:root[data-theme="dark"] .ai-page.aip .ai-field > .send-btn { color: #171614 !important; }
+.ai-page.aip .ai-field > .send-btn:active { transform: scale(.9); }
+.aip-end { position: absolute; left: 50%; bottom: 100%; width: 44px; height: 44px; margin: 0 0 4px -22px; padding: 0; border-radius: 50%; display: grid; place-items: center; animation: aipUp .25s ease both; }
+@keyframes aipUp { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---------- меню и листы ---------- */
+.aip-dim { background: rgba(30, 22, 14, .28) !important; }
+/* окна и меню — спокойный лист без рамки; на телефоне его тянут вниз (utils/sheetPull.js) */
+:is(.MuiDialog-paper:not(.MuiDialog-paperFullScreen, .ring), .MuiMenu-paper, .MuiPopover-paper, .aip-sheet).MuiPaper-root { color: var(--text); background: var(--canvas) !important; border: 0 !important; box-shadow: var(--aip-lift) !important; }
+.MuiDialog-root > .MuiBackdrop-root { background: rgba(30, 22, 14, .3); }
+/* лист поднимается и уходит вниз сам, фон только темнеет */
+.MuiDialog-container { opacity: 1 !important; }
+.MuiDialog-container > .MuiDialog-paper { transition: opacity .22s, transform .32s cubic-bezier(.2, .9, .25, 1); }
+.MuiDialog-container[style*="opacity: 0"] > .MuiDialog-paper { opacity: 0; transform: translateY(28px); }
+@media (prefers-reduced-motion: reduce) { .MuiDialog-container > .MuiDialog-paper { transition: opacity .01s; transform: none !important; } }
+/* меню лежит под страницей (UI/SlideMenu.js): список идёт на всю высоту и тает под стеклянными кнопками сверху и снизу */
+.slide-menu-body.aip-menu { position: relative; padding: 0 0 0 env(safe-area-inset-left); }
+.aip-menu-head, .aip-menu-foot { position: absolute; z-index: 2; left: calc(env(safe-area-inset-left) + 16px); right: 12px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+.aip-menu :is(.aip-menu-head, .aip-menu-foot) > * { pointer-events: auto; }
+.aip-menu-head { top: calc(env(safe-area-inset-top) + 10px); }
+.aip-menu-head .menu-home { margin-right: auto; }
+.aip-menu-foot { bottom: calc(env(safe-area-inset-bottom) + 10px); }
+[data-keyboard] .aip-menu-foot { bottom: 8px; }
+.aip-menu-foot > .aip-round { width: 52px; height: 52px; }
+.aip-menu-list { --head: calc(env(safe-area-inset-top) + 68px); --foot: calc(env(safe-area-inset-bottom) + 78px); height: 100%; box-sizing: border-box; padding: calc(var(--head) + 4px) 8px calc(var(--foot) + 8px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  -webkit-mask: linear-gradient(transparent, rgba(0, 0, 0, .2) calc(var(--head) * .6), #000 calc(var(--head) + 4px), #000 calc(100% - var(--foot)), rgba(0, 0, 0, .25) calc(100% - var(--foot) * .5), transparent);
+  mask: linear-gradient(transparent, rgba(0, 0, 0, .2) calc(var(--head) * .6), #000 calc(var(--head) + 4px), #000 calc(100% - var(--foot)), rgba(0, 0, 0, .25) calc(100% - var(--foot) * .5), transparent); }
+.aip-menu-list::-webkit-scrollbar { display: none; }
+.aip-menu-more { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 8px; }
+.aip-menu-more .aip-row { min-height: 44px; color: var(--text2); }
+.aip-menu nav .aip-row { min-height: 44px; }
+.aip-menu .aip-row { position: relative; }
+.aip-menu .aip-row > span { flex: 1; }
+.aip-menu .aip-row > i { font-style: normal; font-weight: 600; color: var(--accent-dark); }
+.aip-menu .aip-row[aria-current] { font-weight: 600; color: var(--accent-dark); }
+.aip-menu .aip-row[aria-current]::before { content: ''; position: absolute; left: -1px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; background: var(--accent); transform: rotate(45deg); }
+.aip-row { width: 100%; min-height: 50px; display: flex; align-items: center; gap: 14px; padding: 0 12px; text-align: left; font-size: 16px; background: none; border: 0; border-radius: 16px; }
+.aip-row:active { background: var(--aip-fill); }
+.aip-row svg { color: var(--text2); }
+.aip-row[aria-pressed="true"] svg { color: var(--accent); }
+.aip-row.danger, .aip-row.danger svg { color: var(--error); }
+.aip-search { flex: 1; min-width: 0; display: flex; align-items: center; height: 52px; box-sizing: border-box; padding: 0 18px; border-radius: 26px; color: var(--text3); }
+.aip-search input { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--text); background: none !important; border: 0 !important; box-shadow: none !important; outline: 0; padding: 0; }
+.aip-search:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.aip-chats .aip-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aip-chats { margin-top: 10px; }
+.aip-chats .ai-conv > button:first-child { border: 0 !important; border-radius: 16px !important; min-height: 54px !important; }
+.aip-chats .ai-conv > button[aria-current] { background: var(--aip-fill) !important; }
+.aip-chats .ai-conv > button > div:first-child { font-size: 15.5px !important; }
+.aip-chats .ai-conv > button > div + div { font-size: 12.5px !important; }
+.aip-me { color: var(--accent-dark); font-size: 17px; font-weight: 600; }
+.aip-menu .aip-ask { color: var(--on-accent); background: var(--accent); }
+.MuiPaper-root.aip-sheet { margin: 0 8px calc(env(safe-area-inset-bottom) + 8px); padding: 10px 12px 14px; border: 1px solid var(--aip-edge); border-radius: 34px; max-height: 80dvh; }
+.aip-grip { display: block; width: 38px; height: 5px; margin: 0 auto 12px; border-radius: 3px; background: var(--border-strong); }
+.aip-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.aip-tile { min-height: 92px; display: grid; place-content: center; justify-items: center; gap: 9px; font-size: 14.5px; background: var(--aip-fill); border: 0; border-radius: 24px; }
+.aip-sheet p { margin: 10px 12px 2px; font-size: 13px; line-height: 1.45; color: var(--text2); }
+
+@media (prefers-reduced-transparency: reduce) { :root { --aip-glass: var(--surface); } }
+@media (prefers-reduced-motion: reduce) { .aip-round, .aip-title, .aip-mini, .aip-tile, .aip-end, .ai-page.aip .send-btn { transition: none !important; animation: none; } }
+@media print { .aip-top, .aip-end { display: none !important; } .ai-page.aip { position: static; height: auto !important; } .ai-page.aip .ai-message-region { -webkit-mask: none; mask: none; padding: 0 !important; } }
+.aip-menu-head .MuiIconButton-root { width: 46px !important; height: 46px !important; border-radius: 50% !important; background: var(--aip-glass) !important; border: 1px solid var(--aip-edge) !important; box-shadow: var(--aip-lift) !important; }
+.ai-page.aip .ai-field > textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- ответ приходит: одна живая строка, текст растёт под неподвижным вопросом ---------- */
+.aip-tail { flex: none; margin-top: -22px; }
+.ai-page.aip [data-msg]:not(.ai-msg) > div[role="button"] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; padding-bottom: 0 !important; border-bottom: 12px solid transparent; background-clip: border-box !important; cursor: pointer; }
+.ai-page.aip .ai-thinking { padding: 0; }
+.ai-page.aip .ai-thinking-now { font-size: 15.5px; }
+
+.ai-page.aip .ai-thinking .ai-knot { display: grid; place-items: center; width: 24px; height: 24px; }
+.ai-page.aip .ai-draft .ai-sheet:has(> .ai-verdict:only-child) + .ai-caret { display: none; }
+.ai-page.aip .ai-own:has(input:placeholder-shown) .thread-action { display: none; }
+.ai-page.aip .ai-ask { margin-bottom: 12px; }
+.ai-page.aip .ai-thinking-now b > span { background: linear-gradient(90deg, var(--text) 35%, var(--accent-light) 50%, var(--text) 65%) 100% 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: workNow .42s cubic-bezier(.2, .8, .2, 1) both, aipShine 2.4s linear infinite; }
+@keyframes aipShine { to { background-position: 0 0; } }
+.ai-page.aip .ai-draft { margin-top: -22px; }
+/* ответ встаёт на место черновика, который уже читают: заново не проявляется */
+.ai-page.aip .ai-reveal > .ai-settled, .ai-page.aip .ai-settled :is(.ai-sheet, .ai-sheet > *, .ai-steps > li, .ai-steps > li::before, .ai-risk, .ai-risk::before, .ai-deadline > i) { animation: none !important; }
+.ai-page.aip .ai-trace { margin-bottom: 0; }
+
+/* ---------- что спросить дальше ---------- */
+.aip-next { display: grid; margin-top: 10px; }
+.aip-next button { min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 2px; text-align: left; font: inherit; font-size: 15.5px; line-height: 1.35; color: var(--text); background: none; border: 0; border-top: 1px solid var(--border); cursor: pointer; }
+.aip-next svg { flex: none; color: var(--text3); transform: rotate(45deg); }
+.aip-next button:active { color: var(--accent-dark); }
+.aip-next button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
+.aip-end.wide { left: 0; right: 0; width: max-content; margin-inline: auto; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px 0 18px; border-radius: 22px; font-size: 14.5px; font-weight: 600; }
+
+/* ---------- пустое поле в беседе — одна строка; нажали — раскрылось ---------- */
+.ai-page.aip .ai-field.slim:not(:has(textarea:focus)) { grid-template: "add text mic" 44px / 44px 1fr 44px; padding: 6px !important; align-items: center !important; }
+.ai-page.aip .ai-field.slim:not(:has(textarea:focus)) > textarea { padding: 0 6px !important; }
+/* пока писать нечего, серая кнопка отправки не нужна: на её месте микрофон */
+.ai-page.aip .ai-field > .send-btn.idle { display: none !important; }
+.ai-page.aip .ai-field:has(.send-btn.idle) > button:nth-of-type(2) { background: var(--accent) !important; color: var(--on-accent, #fff) !important; }
+:root[data-theme="dark"] .ai-page.aip .ai-field:has(.send-btn.idle) > button:nth-of-type(2) { color: #171614 !important; }
+.ai-page.aip .ai-field:not(.slim):has(.send-btn.idle), .ai-page.aip .ai-field.slim:has(textarea:focus):has(.send-btn.idle) { grid-template: "text text text" auto "add . mic" 44px / 44px 1fr 44px; }
+.ai-page.aip .ai-field.slim:not(:has(textarea:focus)):not(:has(.idle)) { grid-template: "add text mic send" 44px / 44px 1fr 44px 44px; }
+@media (prefers-reduced-motion: reduce) { .ai-page.aip .ai-thinking-now b > span { animation: none; } }
+
+/* ---------- остальные страницы кабинета: тот же лист под стеклом ---------- */
+.aip-shell .glass-shell-sheet { background: none !important; }
+.aip-shell .screen {
+  --head: calc(env(safe-area-inset-top) + 68px); --foot: calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom));
+  box-sizing: border-box; padding: calc(var(--head) + 12px) max(18px, env(safe-area-inset-right)) calc(var(--foot) + 28px) max(18px, env(safe-area-inset-left)) !important; scroll-padding: var(--head) 0 var(--foot);
+  -webkit-mask: linear-gradient(transparent, rgba(0, 0, 0, .25) calc(var(--head) * .5), #000 calc(var(--head) + 6px), #000 calc(100% - var(--foot)), rgba(0, 0, 0, .3) calc(100% - var(--foot) * .45), transparent);
+  mask: linear-gradient(transparent, rgba(0, 0, 0, .25) calc(var(--head) * .5), #000 calc(var(--head) + 6px), #000 calc(100% - var(--foot)), rgba(0, 0, 0, .3) calc(100% - var(--foot) * .45), transparent);
+}
+.aip-top .MuiIconButton-root { pointer-events: auto; width: 46px !important; height: 46px !important; border-radius: 50% !important; color: var(--text) !important; background: var(--aip-glass) !important; border: 1px solid var(--aip-edge) !important; box-shadow: var(--aip-lift), inset 0 1px 1px var(--aip-edge) !important; -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); }
+.aip-top span.aip-title { padding: 0 18px; cursor: default; }
+.aip-shell .cmdbar { background: none; padding-inline: 12px; }
+.aip-shell :is(.cmdbar-pill, .cmdbar-quick) { height: 54px; border-radius: 27px; color: var(--text2); background: var(--aip-glass); border: 1px solid var(--aip-edge); box-shadow: var(--aip-lift), inset 0 1px 1px var(--aip-edge); -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); }
+.aip-shell { --mobile-bottom-nav-height: 74px !important; }
+.aip-shell .cmdbar-pill { font-size: 16px; }
+.aip-shell .cmdbar-quick { width: 54px; color: var(--text); }
+.aip-shell .cmdbar-quick[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
+
+/* разделы внутри страницы — одна стеклянная полоска, выбранный приподнят */
+.aip-shell .console-tabs { gap: 2px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0 auto 20px !important; padding: 4px; border-radius: 24px; background: var(--aip-fill); scrollbar-width: none; }
+.aip-shell .console-tabs::-webkit-scrollbar { display: none; }
+.aip-shell .console-tab { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px !important; font-size: 14.5px; }
+.aip-shell .console-tab:is([aria-selected="true"], [aria-pressed="true"]) { background: var(--surface); box-shadow: 0 1px 6px rgba(40, 28, 16, .12); font-weight: 600; }
+
+/* заголовок страницы — тем же шрифтом, что приветствие чата */
+.aip-shell .screen .first-run > h2 { font-family: ui-serif, "New York", Georgia, "Times New Roman", serif; font-size: 31px !important; line-height: 1.16 !important; font-weight: 500 !important; letter-spacing: -.01em; text-wrap: balance; }
+.aip-shell .screen section > h2 { font-family: inherit !important; font-size: 18px !important; font-weight: 600 !important; line-height: 1.3 !important; letter-spacing: -.01em; }
+.aip-shell .screen section:has(> h2) { border-top: 0 !important; padding: 4px 0 !important; }
+
+/* поле, куда рассказывают: стекло, кнопка появляется, когда есть что отправить */
+.aip-shell :is(.first-run > form, .aip-case label) { border: 1px solid var(--aip-edge) !important; border-radius: 28px !important; background: var(--aip-glass) !important; box-shadow: var(--aip-lift), inset 0 1px 1px var(--aip-edge) !important; padding: 12px !important; }
+.aip-shell .first-run > form > div { display: block; }
+.aip-shell .first-run textarea { resize: none; min-height: 84px; }
+.aip-shell .first-run > form span { flex-wrap: nowrap; gap: 8px; margin: 0 -12px; padding: 2px 12px; overflow-x: auto; scrollbar-width: none; }
+.aip-shell .first-run > form span::-webkit-scrollbar { display: none; }
+.aip-shell .first-run > form span button { flex: 0 0 auto; max-width: 240px; min-height: 44px; padding: 8px 16px; border: 0; border-radius: 22px !important; background: var(--aip-fill); color: var(--text); font-size: 14.5px; line-height: 1.25; }
+.aip-shell .first-run > form .MuiButton-root { width: 100%; margin-top: 12px; min-height: 48px !important; border-radius: 24px !important; animation: aipUp .25s ease both; }
+.aip-shell :is(.first-run > form .MuiButton-root, .aip-case button[type="submit"]):disabled { display: none !important; }
+.aip-shell .first-run > h3 { margin-top: 36px; }
+.aip-shell .first-run > .first-or { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 28px; }
+.aip-shell .first-run > .first-or .thread-action { min-height: 44px; margin: 0; padding: 0 16px; border-radius: 22px; background: var(--aip-fill); color: var(--text); }
+.aip-shell .thread-ask { background: var(--aip-glass); border-color: var(--aip-edge); box-shadow: var(--aip-lift); }
+
+.aip-shell .aip-case label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.aip-shell .aip-case label { position: relative; }
+:root:root:root .aip-shell .aip-case textarea { display: block; resize: none !important; min-height: 132px; padding: 6px 8px !important; border: 0 !important; background: none !important; font-size: 17px !important; outline: 0; }
+.aip-shell .aip-case label:focus-within { box-shadow: var(--aip-lift), 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent) !important; }
+.aip-shell .aip-case button:not(li button) { border: 0 !important; border-radius: 24px !important; min-height: 48px !important; }
+.aip-shell .aip-case button[type="button"]:not(li button) { background: var(--aip-fill) !important; color: var(--text) !important; font-size: 14.5px !important; }
+.aip-shell .aip-case button[type="submit"] { width: 100%; animation: aipUp .25s ease both; }
+
+/* строка списка: название, подпись и «ещё» */
+.aip-list { list-style: none; margin: 0; padding: 0 0 0 30px; }
+.aip-list > li { padding: 0 !important; display: flex; align-items: center; border-top: 1px solid var(--border); animation: aipUp .3s ease both; }
+.aip-list > li:first-child { border-top: 0; }
+.aip-item { flex: 1; min-width: 0; min-height: 68px; padding: 13px 0; text-align: left; font: inherit; color: var(--text); background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.aip-item:active b { color: var(--accent-dark); }
+.aip-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.aip-item b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 16.5px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+.aip-item span { display: block; margin-top: 4px; font-size: 14px; line-height: 1.4; color: var(--text2); }
+.aip-item em { font-style: normal; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .aip-list > li, .aip-shell button { animation: none !important; } }
+@media print { .aip-shell .screen { -webkit-mask: none; mask: none; padding: 0 !important; } }
+/* скругления всех форм и кнопок страниц — как у поля чата */
+.aip-shell .screen { --radius: 22px; }
+:root:root:root .aip-shell .aip-case textarea { box-shadow: none !important; }
+/* спросить ИИ можно из нижней строки: второе такое же поле на главной не нужно */
+.aip-shell form.thread-ask:has(> #dash-ask) { display: none; }
+
+/* ---------- одно поле внизу: найти, спросить, добавить ---------- */
+.aip-shell { position: fixed !important; inset: var(--ai-top, 0) 0 auto; width: 100%; height: var(--ai-h, 100dvh) !important; }
+.aip-dock { position: absolute; z-index: 5; inset: auto 12px calc(10px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 28px; background: var(--aip-glass); border: 1px solid var(--aip-edge); box-shadow: var(--aip-lift), inset 0 1px 1px var(--aip-edge); -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); transition: box-shadow .2s; }
+[data-keyboard] .aip-dock { bottom: 8px; }
+.aip-dock:focus-within { box-shadow: var(--aip-lift), inset 0 1px 1px var(--aip-edge), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.aip-dock input { flex: 1; min-width: 0; height: 44px; padding: 0 8px; font: inherit; font-size: 17px; color: var(--text); background: none; border: 0; outline: 0; }
+.aip-dock input::placeholder { color: var(--text2); opacity: 1; }
+.aip-dock > button:not(.aip-end) { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--text2); background: none; cursor: pointer; transition: transform .18s cubic-bezier(.3, 1.5, .6, 1); }
+.aip-dock > .aip-add { color: var(--on-accent) !important; background: var(--accent) !important; }
+.aip-dock > button:active { transform: scale(.92); }
+.aip-dock > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.aip-dock .aip-end { max-width: calc(100% - 24px); margin-bottom: 8px; }
+.aip-dock .aip-end span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aip-dock .aip-end svg { flex: none; }
+.aip-sheet .aip-row i { margin-left: auto; display: flex; align-items: center; gap: 10px; font-style: normal; font-size: 15px; color: var(--text2); }
+.aip-sheet .aip-row:not(:has(> svg))[aria-pressed="true"] { font-weight: 600; }
+
+/* ---------- ни одной рамки: поля и второстепенные кнопки страниц — мягкая заливка ---------- */
+/* часть страниц задаёт рамки прямо в style, поэтому !important и выбор по атрибуту */
+.aip-right { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.aip-right .run-timer { border: 0 !important; border-radius: 22px !important; background: var(--aip-glass); box-shadow: var(--aip-lift); }
+.aip-shell .screen :is(.MuiButton-outlined, .MuiButton-text[class*="MuiButton"]:not(.thread-action), .console-btn:not(.primary), .consultation-select, button[style*="solid var(--"]:not([style*="background: var(--accent)"], [style*="border-bottom"]), label[style*="solid"], a[style*="solid var(--"]:not([style*="background: var(--accent)"])) { border: 0 !important; border-radius: 22px !important; background: var(--aip-fill) !important; box-shadow: none !important; color: var(--text) !important; }
+.aip-shell .screen .MuiButton-text:not([style*="solid"]):not([class*="outlined"]) { background: none !important; color: var(--accent-dark) !important; }
+.aip-shell .screen .console-btn { border: 0 !important; border-radius: 22px !important; }
+.aip-shell .screen .MuiOutlinedInput-notchedOutline { border-color: transparent !important; }
+:root:root:root:root .aip-shell .screen :is(.MuiOutlinedInput-root, input:not([type="checkbox"], [type="radio"], [type="range"], .MuiInputBase-input, .prof-bare), select:not(.MuiSelect-nativeInput), textarea:not(.MuiInputBase-input)) { border: 0 !important; border-radius: 22px !important; background: var(--aip-fill) !important; box-shadow: none !important; }
+.aip-shell .screen :is(.MuiOutlinedInput-root.Mui-focused, input:not(.MuiInputBase-input):focus-visible, select:focus-visible, textarea:not(.MuiInputBase-input):focus-visible) { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 0; }
+.aip-shell .screen .MuiChip-root { border: 0 !important; }
+.aip-shell .screen button[style*="linear-gradient"] { border-radius: 22px !important; background: var(--accent) !important; }
+.aip-shell .screen .MuiButton-text { padding-left: 0; padding-right: 0; }
+.aip-shell .screen .consult-fold.open { border-color: transparent !important; box-shadow: none !important; background: none !important; }
+.aip-shell .screen :is([style*="rgba(196, 163, 90, 0.1)"], [style*="rgba(184, 149, 110, 0.08)"]) { padding: 0 !important; border: 0 !important; background: none !important; }
+.aip-shell .screen .MuiOutlinedInput-root textarea { background: none !important; box-shadow: none !important; }
+.aip-shell .screen .consult-fold::after { display: none; }
+/* все нити страниц на одной оси, 18.75px; отсюда они съезжают на нить по краю меню (slideMenu.css) */
+.aip-shell .screen :is(.on-thread, .thread-nodes, .on-thread > *, .thread-nodes > li, .money-path li, .ask-row)::before, .aip-shell .screen .money-path li::after { transition: translate .38s cubic-bezier(.2, .9, .25, 1), background .25s, box-shadow .25s; }
+.aip-shell .screen .thread { padding-left: 0; }
+.aip-shell .screen .thread-nodes::before { left: 0; }
+.aip-shell .screen .thread-nodes > li::before { left: -5px; }
+.aip-shell .screen .ask-row::before { left: -3.25px; }
+.aip-shell .screen .money-path li::before { left: -3.75px; }
+.aip-shell .screen .money-path li::after { left: 0; }
+.aip-shell .screen div:has(> div > .money-path) { padding-left: 0 !important; }
+/* профиль юриста: без обложки, портрет и «Сменить фото» в одной строке */
+.aip-shell .screen .lp-cover { height: 96px !important; background: none !important; }
+.aip-shell .screen .lp-cover label { right: 0 !important; top: 24px !important; color: var(--text) !important; }
+.aip-shell .screen .lp-id { margin-top: -96px !important; padding: 0 0 8px !important; pointer-events: none; }
+.aip-shell .screen .lp-id > div:first-child > div:first-child { border: 0 !important; box-shadow: none !important; }
+/* страница и так с полями: второй отступ внутри раздела сдвигал строки вправо */
+.aip-shell .screen :is([style*="padding: 26px"], [style*="padding: 28px"], [style*="padding: 24px"], [style*="padding: 30px"]) { padding-left: 0 !important; padding-right: 0 !important; }
+/* окна поверх страницы — те же листы снизу */
+@media (max-width: 600px) {
+  .MuiDialog-paper:not(.ring, .MuiDialog-paperFullScreen)::before { content: ''; position: absolute; z-index: 3; left: calc(50% - 19px); top: 8px; width: 38px; height: 5px; border-radius: 3px; background: var(--border-strong); }
+  .MuiDialog-container[style*="opacity: 0"] > .MuiDialog-paper { opacity: 1; transform: translateY(calc(100% + 20px)); }
+  :root:is([data-role="client"], [data-role="lawyer"]) .MuiDialog-container:has(> .MuiDialog-paper:not(.bk, .ring)) { align-items: flex-end; }
+  :root:is([data-role="client"], [data-role="lawyer"]) .MuiDialog-paper:not(.bk, .ring, .MuiDialog-paperFullScreen) { width: calc(100% - 16px) !important; max-width: none !important; margin: 0 8px calc(env(safe-area-inset-bottom) + 8px) !important; border-radius: 34px !important; }
+  .MuiDialog-paper:not(.bk) .MuiOutlinedInput-notchedOutline { border-color: transparent !important; }
+  .MuiDialog-paper:not(.bk) :is(.MuiOutlinedInput-root, select) { border: 0 !important; border-radius: 22px !important; background: var(--aip-fill) !important; box-shadow: none !important; }
+  .MuiDialog-paper:not(.bk) .MuiDialogActions-root { padding: 8px 24px 18px; gap: 6px; }
+  .MuiDialog-paper:not(.bk) .MuiDialogActions-root > * { margin: 0 !important; width: 100% !important; box-sizing: border-box; }
+  .MuiDialog-paper:not(.bk) .MuiButton-root { min-height: 48px; border-radius: 24px !important; }
+  .MuiDialog-paper:not(.bk) .MuiButton-outlined { border: 0 !important; background: var(--aip-fill) !important; color: var(--text); }
+}

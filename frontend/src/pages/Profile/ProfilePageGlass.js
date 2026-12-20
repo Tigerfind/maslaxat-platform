@@ -6,6 +6,7 @@ import { PhotoCameraOutlined, HistoryOutlined } from '../../components/UI/iconSe
 import { updateProfile, updateToken } from '../../store/slices/authSlice';
 import api from '../../services/api';
 import clientService from '../../services/clientService';
+import AccountPanel, { LogoutRow } from '../../components/Account/AccountPanel';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import { useTranslation } from '../../i18n';
 
@@ -67,7 +68,7 @@ const inputStyle = {
 
 const primaryBtn = {
   background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
-  color: '#FFFFFF',
+  color: 'var(--on-accent)',
   border: 'none',
   fontSize: 13,
   fontWeight: 500,
@@ -86,7 +87,7 @@ const tabBtnStyle = (active) => ({
   background: active ? 'var(--accent)' : 'var(--card-glass)',
   backdropFilter: active ? 'none' : 'blur(24px) saturate(180%)',
   WebkitBackdropFilter: active ? 'none' : 'blur(24px) saturate(180%)',
-  color: active ? '#FFFFFF' : 'var(--text2)',
+  color: active ? 'var(--on-accent)' : 'var(--text2)',
   fontSize: 13,
   fontWeight: 500,
   letterSpacing: 0,
@@ -370,23 +371,24 @@ const ProfilePageGlass = () => {
             {isEditMode && (
               <button
                 onClick={handleAvatarClick}
+                aria-label={t('profile.changePhoto')}
                 style={{
                   position: 'absolute',
-                  bottom: 0,
-                  right: 0,
-                  width: 30,
-                  height: 30,
+                  bottom: -8,
+                  right: -8,
+                  width: 44,
+                  height: 44,
                   borderRadius: '50%',
                   border: '2px solid var(--surface)',
                   background: 'var(--accent)',
-                  color: '#FFFFFF',
+                  color: 'var(--on-accent)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
                 }}
               >
-                <PhotoCameraOutlined sx={{ fontSize: 15 }} />
+                <PhotoCameraOutlined sx={{ fontSize: 20 }} />
               </button>
             )}
             <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFileChange} />
@@ -397,16 +399,10 @@ const ProfilePageGlass = () => {
               {formData.name || t('profile.userFallback')}
             </div>
             <div style={{ fontSize: 14, color: 'var(--text2)', marginTop: 4, overflowWrap: 'anywhere' }}>{formData.email}</div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 11, letterSpacing: 0, textTransform: 'none', padding: '5px 12px', borderRadius: 20, background: 'rgba(122,154,107,0.16)', color: '#5E7A50' }}>
-                ● {t('profile.statusActive')}
-              </span>
-              <span style={{ fontSize: 11, letterSpacing: 0, textTransform: 'none', padding: '5px 12px', borderRadius: 20, background: 'rgba(184,149,110,0.14)', color: 'var(--accent-dark)' }}>
-                {t('profile.roleClient')}
-              </span>
-            </div>
           </div>
         </div>
+
+        <AccountPanel role="client" />
 
         {/* Tab buttons */}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -458,7 +454,7 @@ const ProfilePageGlass = () => {
                     <button
                       onClick={handleSaveEmail}
                       disabled={emailSaving || !emailInput.trim()}
-                      style={{ background: 'var(--accent)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 600, padding: '10px 20px', borderRadius: 'var(--radius)', cursor: emailSaving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: emailSaving ? 0.7 : 1 }}
+                      style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13, fontWeight: 600, padding: '10px 20px', borderRadius: 'var(--radius)', cursor: emailSaving ? 'default' : 'pointer', fontFamily: 'inherit', opacity: emailSaving ? 0.7 : 1 }}
                     >
                       {emailSaving ? t('profile.saving') : t('profile.attachEmailSave')}
                     </button>
@@ -472,10 +468,10 @@ const ProfilePageGlass = () => {
                   <div style={{ fontSize: 12.5, color: 'var(--text3)', marginBottom: 12 }}>{t('profile.verifyPhoneHint')}</div>
                   {!otpSent ? (
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                      <input value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} placeholder="+998 90 123 45 67"
+                      <input value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} placeholder="+998 90 123 45 67" inputMode="tel" aria-label={t('profile.phone')}
                         style={{ ...inputStyle, flex: 1, minWidth: 200, opacity: 1, cursor: 'text' }} />
                       <button onClick={requestOtp} disabled={otpSending || !phoneInput.trim()}
-                        style={{ background: 'var(--accent)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 600, padding: '10px 20px', borderRadius: 'var(--radius)', cursor: otpSending ? 'default' : 'pointer', fontFamily: 'inherit', opacity: otpSending ? 0.7 : 1 }}>
+                        style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13, fontWeight: 600, padding: '10px 20px', borderRadius: 'var(--radius)', cursor: otpSending ? 'default' : 'pointer', fontFamily: 'inherit', opacity: otpSending ? 0.7 : 1 }}>
                         {otpSending ? t('profile.saving') : t('profile.otpRequest')}
                       </button>
                     </div>
@@ -485,7 +481,7 @@ const ProfilePageGlass = () => {
                         <input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} placeholder={t('profile.otpPlaceholder')} inputMode="numeric" maxLength={6}
                           style={{ ...inputStyle, flex: 1, minWidth: 160, opacity: 1, cursor: 'text', letterSpacing: 0 }} />
                         <button onClick={confirmOtp} disabled={otpConfirming || otpCode.trim().length < 4}
-                          style={{ background: 'var(--accent)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 600, padding: '10px 20px', borderRadius: 'var(--radius)', cursor: otpConfirming ? 'default' : 'pointer', fontFamily: 'inherit', opacity: otpConfirming ? 0.7 : 1 }}>
+                          style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 13, fontWeight: 600, padding: '10px 20px', borderRadius: 'var(--radius)', cursor: otpConfirming ? 'default' : 'pointer', fontFamily: 'inherit', opacity: otpConfirming ? 0.7 : 1 }}>
                           {otpConfirming ? t('profile.saving') : t('profile.otpConfirm')}
                         </button>
                         <button onClick={() => { setOtpSent(false); setOtpCode(''); setDevCode(''); }}
@@ -507,6 +503,7 @@ const ProfilePageGlass = () => {
                     <div style={{ fontSize: 12, letterSpacing: 0, color: 'var(--text3)', marginBottom: 7 }}>{f.label}</div>
                     <input
                       name={f.name}
+                      aria-label={f.label}
                       type={f.type}
                       value={f.value}
                       onChange={handleInputChange}
@@ -623,13 +620,14 @@ const ProfilePageGlass = () => {
               </div>
               <button
                 onClick={() => navigate('/lawyers')}
-                style={{ background: 'var(--accent)', color: '#FFFFFF', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: '12px 22px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit' }}
+                style={{ background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: '12px 22px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit' }}
               >
                 {t('profile.findLawyer')} →
               </button>
             </div>
           )
         )}
+        <LogoutRow />
       </div>
 
       <style>{`

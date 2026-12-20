@@ -36,6 +36,8 @@ const cleanBlocks = (b) => {
     deadlines: rows(b.deadlines, (d) => { const x = pick(d, ['date', 'what', 'ifMissed']); return x && /^\d{4}-\d{2}-\d{2}$/.test(x.date || '') ? x : null; }),
     unverified: rows(b.unverified, (u) => str(u, 500)),
     clarify: (() => { const options = rows(b.clarify && b.clarify.options, (o) => str(o, 120)); const question = str(b.clarify && b.clarify.question, 300); return question && options && options.length >= 2 ? { question, options: options.slice(0, 5) } : undefined; })(),
+    // готовый документ: имя файла и сам Word в base64
+    document: b.document && str(b.document.filename, 120) && /^[A-Za-z0-9+/]{100,2000000}={0,2}$/.test(b.document.docx || '') ? { filename: b.document.filename, docx: b.document.docx } : undefined,
     lawyer: pick(b.lawyer, ['reason', 'specialization']),
   };
   Object.keys(out).forEach((k) => out[k] === undefined && delete out[k]);

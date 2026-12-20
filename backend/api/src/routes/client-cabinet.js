@@ -80,7 +80,7 @@ router.get('/dashboard', async (req, res, next) => {
   try {
     const now = new Date();
     const nextConsultationRow = await Consultation.findOne({
-      where: { clientId: req.userId, archivedAt: null, [Op.or]: [{ status: 'in_progress' }, { status: { [Op.in]: policy.ACTIVE_STATUSES.filter((status) => status !== 'in_progress') }, scheduledStartAt: { [Op.gte]: now } }] },
+      where: { clientId: req.userId, archivedAt: null, [Op.or]: [{ status: 'in_progress', lawyerEndedAt: null, scheduledEndAt: { [Op.gte]: new Date(now.getTime() - 3600000) } }, { freeSource: { [Op.or]: [null, { [Op.ne]: 'matter' }] }, status: { [Op.in]: policy.ACTIVE_STATUSES.filter((status) => status !== 'in_progress') }, scheduledStartAt: { [Op.gte]: now } }] },
       include: [lawyerInclude, { model: ConsultationMeeting, as: 'meeting', attributes: ['provider', 'status', 'scheduledAt', 'duration', 'startedAt', 'endedAt', 'lastSafeError'] }, { model: Payment, as: 'payments', attributes: ['id', 'status', 'refundStatus'], separate: true }],
       order: [[sequelize.literal(`CASE WHEN "Consultation"."status" = 'in_progress' THEN 0 ELSE 1 END`), 'ASC'], ['scheduledStartAt', 'ASC']],
     });
@@ -95,7 +95,7 @@ router.get('/dashboard', async (req, res, next) => {
       Document.findAll({ where: { userId: req.userId, archivedAt: null }, attributes: { exclude: ['path'] }, order: [['updatedAt', 'DESC']], limit: 5 }),
       Payment.findAll({ where: { userId: req.userId }, include: [{ model: Consultation, attributes: ['id', 'type', 'preferredDate', 'preferredTime'], include: [lawyerInclude] }], order: [['createdAt', 'DESC']], limit: 5 }),
       Document.count({ where: { userId: req.userId, archivedAt: null, status: { [Op.in]: ['issues', 'rejected'] } } }),
-      Consultation.count({ where: { clientId: req.userId } }),
+      Consultation.count({ where: { clientId: req.userId, freeSource: policy.NOT_THREAD } }),
       // Последние события по делам клиента: обзор показывает их на нити
       CaseAuditEvent.findAll({ attributes: ['id', 'eventType', 'createdAt', 'clientCaseId'], include: [{ model: ClientCase, as: 'clientCase', required: true, attributes: ['id', 'title'], where: { clientId: req.userId } }], order: [['createdAt', 'DESC']], limit: 6 }),
     ]);
@@ -183,7 +183,7 @@ router.get('/cases', async (req, res, next) => {
     const cases = await Promise.all(rows.map(async (clientCase) => {
       const [documentsCount, consultationsCount, nextDeadline, lastConsultation] = await Promise.all([
         Document.count({ where: { clientCaseId: clientCase.id, userId: req.userId } }),
-        Consultation.count({ where: { clientCaseId: clientCase.id, clientId: req.userId } }),
+        Consultation.count({ where: { clientCaseId: clientCase.id, clientId: req.userId, freeSource: policy.NOT_THREAD } }),
         CaseDeadline.findOne({ where: { clientCaseId: clientCase.id, status: 'pending' }, attributes: ['id', 'title', 'dueAt', 'timezone'], order: [['dueAt', 'ASC']] }),
         Consultation.findOne({ where: { clientCaseId: clientCase.id, clientId: req.userId }, include: [lawyerInclude], order: [['updatedAt', 'DESC']] }),
       ]);

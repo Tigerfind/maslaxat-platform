@@ -8,8 +8,12 @@ const availabilityService = require('../services/availabilityService');
 const { requireSupportedCall } = require('../services/callProviderPolicy');
 const { hasBilateralPeerEvidence } = require('../services/webrtcEvidenceService');
 const consultationPolicy = require('../services/consultationPolicy');
+const { paymentProvider, testPaymentsAllowed } = require('../services/paymeCheckout');
 
-const extensionPaymentsAvailable = () => process.env.NODE_ENV !== 'production' && !process.env.PAYME_KEY;
+const extensionPaymentsAvailable = () => testPaymentsAllowed();
+const EXTEND_MINUTES = [30];
+// Доплата за продление по ставке юриста. Одна на экран согласия и на начисление: человек платит ровно то, что видел
+const extensionAmount = (consultation, minutes = EXTEND_MINUTES[0]) => Math.round(((consultation.lawyer?.profile?.price || 0) * minutes) / 60);
 
 function buildIceServers(userId) {
   const servers = [
@@ -44,7 +48,7 @@ router.get('/consultation/:id', async (req, res, next) => {
           model: User,
           as: 'lawyer',
           attributes: ['id', 'name', 'avatar'],
-          include: [{ model: LawyerProfile, as: 'profile', attributes: ['specialization'] }],
+          include: [{ model: LawyerProfile, as: 'profile', attributes: ['specialization', 'price'] }],
         },
         { model: Payment, as: 'payments', separate: true, attributes: ['status', 'refundStatus'] },
       ],
@@ -74,10 +78,14 @@ router.get('/consultation/:id', async (req, res, next) => {
       question: consultation.question,
       preferredDate: consultation.preferredDate,
       preferredTime: consultation.preferredTime,
+      scheduledStartAt: consultation.scheduledStartAt,
+      // уже оплачено: предупреждать о списании в звонке не нужно
+      paid: (consultation.payments || []).some((p) => p.status === 'paid'),
       // нужны фронту: обратный отсчёт (duration), превью доплаты (price),
       // определение собеседника для отмены дозвона (clientId/lawyerId)
       duration: consultation.duration,
       price: consultation.price,
+      extensionAmount: extensionAmount(consultation),
       actualDuration: consultation.actualDuration,
       callStartedAt: consultation.callStartedAt,
       clientId: consultation.clientId,
@@ -204,7 +212,6 @@ router.post('/consultation/:id/end', async (req, res, next) => {
 // POST /api/video/consultation/:id/extend — продлить идущую консультацию
 // Доплата резервируется на эскроу юриста (в dev — тест-оплата; реальный Payme —
 // Фаза 6). Только участник, только in_progress.
-const EXTEND_MINUTES = [30];
 router.post('/consultation/:id/extend', async (req, res, next) => {
   try {
     const consultation = await Consultation.findByPk(req.params.id, {
@@ -222,9 +229,11 @@ router.post('/consultation/:id/extend', async (req, res, next) => {
     const minutes = parseInt(req.body?.minutes, 10);
     if (!EXTEND_MINUTES.includes(minutes)) return res.status(400).json({ error: 'Допустимо продление на 30 минут' });
 
-    // Доплата = базовая ставка юриста × минуты/60 (на сервере, клиенту не доверяем)
-    const basePrice = consultation.lawyer?.profile?.price || 0;
-    const addAmount = Math.round((basePrice * minutes) / 60);
+    const addAmount = extensionAmount(consultation, minutes);
+    // Ставку сменили, пока шёл разговор: человек соглашался на другую сумму — показываем новую и спрашиваем снова
+    if (req.body.amount !== undefined && Number(req.body.amount) !== addAmount) {
+      return res.status(409).json({ error: 'Сумма продления изменилась', code: 'EXTENSION_AMOUNT_CHANGED', extensionAmount: addAmount });
+    }
 
     // Реальная оплата продления через Payme — Фаза 6; сейчас тест-режим.
     if (!extensionPaymentsAvailable()) {
@@ -263,7 +272,7 @@ router.post('/consultation/:id/extend', async (req, res, next) => {
           consultationId: locked.id,
           amount: addAmount,
           currency: 'UZS',
-          provider: 'payme',
+          provider: paymentProvider(),
           status: 'paid',
           providerResponse: { test: true, extension: minutes, paidAt: Date.now() },
         }, { transaction: t });

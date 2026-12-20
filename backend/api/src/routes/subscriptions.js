@@ -1,11 +1,12 @@
 const router = require('express').Router();
 const { Subscription, Payment } = require('../models');
 const { authenticate } = require('../middleware/auth');
-const { getRedis } = require('../config/redis');
+const { aiUsedToday, FREE_LIMIT } = require('../middleware/aiLimit');
 const { computeSubscriptionBenefit } = require('../services/subscriptionService');
+const { paymentProvider, testPaymentsAllowed } = require('../services/paymeCheckout');
 
 const PLANS = {
-  free:  { price: 0,      aiLimit: 3,        consultations: 0, label: 'Бесплатный' },
+  free:  { price: 0,      aiLimit: FREE_LIMIT,        consultations: 0, label: 'Бесплатный' },
   basic: { price: 99000,  aiLimit: Infinity,  consultations: 1, label: 'Базовый'    },
   pro:   { price: 299000, aiLimit: Infinity,  consultations: 3, label: 'Про'        },
 };
@@ -32,15 +33,7 @@ router.get('/my', authenticate, async (req, res, next) => {
     const activePlan = isExpired ? 'free' : plan;
 
     // Остаток AI запросов для free
-    let aiUsedToday = 0;
-    if (activePlan === 'free') {
-      const redis = getRedis();
-      if (redis) {
-        const today = new Date().toISOString().split('T')[0];
-        const count = await redis.get(`ai_limit:${req.userId}:${today}`);
-        aiUsedToday = parseInt(count) || 0;
-      }
-    }
+    const used = activePlan === 'free' ? await aiUsedToday(req.userId) : 0;
 
     // Остаток бесплатных консультаций по подписке в этом месяце
     const benefit = await computeSubscriptionBenefit(req.userId);
@@ -50,7 +43,7 @@ router.get('/my', authenticate, async (req, res, next) => {
       expiresAt: subscription.expiresAt,
       isExpired,
       aiLimit: PLANS[activePlan].aiLimit === Infinity ? null : PLANS[activePlan].aiLimit,
-      aiUsedToday,
+      aiUsedToday: Math.min(used, FREE_LIMIT),
       consultationsPerMonth: PLANS[activePlan].consultations,
       consultationsLeft: benefit.remaining,
       consultationsUsed: benefit.used,
@@ -74,7 +67,7 @@ router.post('/upgrade', authenticate, async (req, res, next) => {
     }
 
     // В проде подписка активируется только после реальной оплаты Payme (Фаза 6).
-    if (process.env.NODE_ENV === 'production' || process.env.PAYME_KEY) {
+    if (!testPaymentsAllowed()) {
       return res.status(501).json({ error: 'Оплата подписки через Payme ещё не подключена' });
     }
 
@@ -86,7 +79,7 @@ router.post('/upgrade', authenticate, async (req, res, next) => {
       consultationId: null,
       amount: price,
       currency: 'UZS',
-      provider: 'payme',
+      provider: paymentProvider(),
       status: 'paid',
       providerResponse: { test: true, subscription: plan, paidAt: Date.now() },
     });

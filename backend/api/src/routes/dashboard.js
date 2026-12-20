@@ -21,7 +21,7 @@ const monthKey = (date) => {
 const { authenticate, authorize } = require('../middleware/auth');
 const { withLawyerCounts } = require('../services/specializationStats');
 const { computeProfileCompleteness } = require('../services/lawyerProfileCompleteness');
-const { ACTIVE_STATUSES } = require('../services/consultationPolicy');
+const { ACTIVE_STATUSES, NOT_THREAD } = require('../services/consultationPolicy');
 const { expireDueReservations } = require('../services/reservationExpiryService');
 
 // GET /api/dashboard/client/stats
@@ -29,7 +29,7 @@ router.get('/client/stats', authenticate, authorize('client'), async (req, res, 
   try {
     await expireDueReservations(new Date(), { clientId: req.userId });
     const [active, completed, documents, unreadNotifications, aiChats] = await Promise.all([
-      Consultation.count({ where: { clientId: req.userId, archivedAt: null, status: { [Op.in]: ACTIVE_STATUSES } } }),
+      Consultation.count({ where: { clientId: req.userId, archivedAt: null, freeSource: NOT_THREAD, status: { [Op.in]: ACTIVE_STATUSES } } }),
       Consultation.count({ where: { clientId: req.userId, status: 'completed' } }),
       Document.count({ where: { userId: req.userId } }),
       Notification.count({ where: { userId: req.userId, isRead: false } }),
@@ -54,7 +54,7 @@ router.get('/lawyer/stats', authenticate, authorize('lawyer'), async (req, res, 
     await expireDueReservations(new Date(), { lawyerId: req.userId });
     const [pending, active, completed, reviews, unreadNotifications] = await Promise.all([
       Consultation.count({ where: { lawyerId: req.userId, status: 'pending' } }),
-      Consultation.count({ where: { lawyerId: req.userId, archivedAt: null, status: { [Op.in]: ['accepted', 'in_progress'] } } }),
+      Consultation.count({ where: { lawyerId: req.userId, archivedAt: null, freeSource: NOT_THREAD, status: { [Op.in]: ['accepted', 'in_progress'] } } }),
       Consultation.count({ where: { lawyerId: req.userId, status: 'completed' } }),
       Review.count({ where: { lawyerId: req.userId } }),
       Notification.count({ where: { userId: req.userId, isRead: false } }),
@@ -70,6 +70,7 @@ router.get('/lawyer/stats', authenticate, authorize('lawyer'), async (req, res, 
     const weeklyRaw = await Consultation.findAll({
       where: {
         lawyerId: req.userId,
+        freeSource: NOT_THREAD,
         createdAt: { [Op.gte]: sevenDaysAgo },
       },
       attributes: [
@@ -94,7 +95,7 @@ router.get('/lawyer/stats', authenticate, authorize('lawyer'), async (req, res, 
     // Принятой считается заявка, дошедшая до accepted/in_progress/completed (а не только
     // ровно 'accepted' — иначе принятые, но уже идущие/завершённые не попадали в расчёт).
     const [acceptedCount, rejectedCount] = await Promise.all([
-      Consultation.count({ where: { lawyerId: req.userId, status: { [Op.in]: ['accepted', 'in_progress', 'completed'] }, updatedAt: { [Op.gte]: thirtyDaysAgo } } }),
+      Consultation.count({ where: { lawyerId: req.userId, freeSource: NOT_THREAD, status: { [Op.in]: ['accepted', 'in_progress', 'completed'] }, updatedAt: { [Op.gte]: thirtyDaysAgo } } }),
       Consultation.count({ where: { lawyerId: req.userId, status: 'rejected', updatedAt: { [Op.gte]: thirtyDaysAgo } } }),
     ]);
     const totalResponded = acceptedCount + rejectedCount;
@@ -102,7 +103,7 @@ router.get('/lawyer/stats', authenticate, authorize('lawyer'), async (req, res, 
 
     // Calculate active clients (unique clients with active consultations)
     const activeClients = await Consultation.count({
-      where: { lawyerId: req.userId, archivedAt: null, status: { [Op.in]: ACTIVE_STATUSES } },
+      where: { lawyerId: req.userId, archivedAt: null, freeSource: NOT_THREAD, status: { [Op.in]: ACTIVE_STATUSES } },
       distinct: true,
       col: 'clientId',
     });
@@ -181,8 +182,8 @@ router.get('/lawyer/analytics', authenticate, authorize('lawyer'), async (req, r
 
     // Воронка конверсии (за всё время)
     const [requests, accepted, completedTotal, rejected] = await Promise.all([
-      Consultation.count({ where: { lawyerId: req.userId, status: { [Op.notIn]: ['payment_pending'] } } }),
-      Consultation.count({ where: { lawyerId: req.userId, status: { [Op.in]: ['accepted', 'in_progress', 'completed'] } } }),
+      Consultation.count({ where: { lawyerId: req.userId, freeSource: NOT_THREAD, status: { [Op.notIn]: ['payment_pending'] } } }),
+      Consultation.count({ where: { lawyerId: req.userId, freeSource: NOT_THREAD, status: { [Op.in]: ['accepted', 'in_progress', 'completed'] } } }),
       Consultation.count({ where: { lawyerId: req.userId, status: 'completed' } }),
       Consultation.count({ where: { lawyerId: req.userId, status: 'rejected' } }),
     ]);

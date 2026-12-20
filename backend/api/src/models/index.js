@@ -1046,7 +1046,7 @@ const Matter = sequelize.define('Matter', {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   lawyerId: { type: DataTypes.UUID, allowNull: false },
   clientId: { type: DataTypes.UUID, allowNull: false },
-  consultationId: { type: DataTypes.UUID, allowNull: false },
+  consultationId: { type: DataTypes.UUID }, // null — клиент пришёл по приглашению юриста, без консультации
   clientCaseId: { type: DataTypes.UUID },
   title: { type: DataTypes.STRING(200), allowNull: false },
   scope: { type: DataTypes.TEXT, allowNull: false, defaultValue: '' },
@@ -1067,6 +1067,37 @@ const Matter = sequelize.define('Matter', {
   outcomeAnswer: { type: DataTypes.STRING(12) }, // ответ клиента: confirmed | disputed
   outcomeAnsweredAt: { type: DataTypes.DATE },
 }, { tableName: 'matters', indexes: [{ name: 'matters_lawyer_idx', fields: ['lawyer_id'] }, { name: 'matters_client_idx', fields: ['client_id'] }] });
+
+// Приглашение своего клиента по ссылке: становится делом (matterId), когда клиент согласится
+const MatterInvite = sequelize.define('MatterInvite', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  token: { type: DataTypes.STRING(64), allowNull: false },
+  lawyerId: { type: DataTypes.UUID, allowNull: false },
+  clientName: { type: DataTypes.STRING(120), allowNull: false },
+  title: { type: DataTypes.STRING(200), allowNull: false },
+  scope: { type: DataTypes.TEXT, allowNull: false, defaultValue: '' },
+  rate: { type: DataTypes.INTEGER, allowNull: false },
+  hoursFrom: { type: DataTypes.INTEGER, allowNull: false },
+  hoursTo: { type: DataTypes.INTEGER, allowNull: false },
+  matterId: { type: DataTypes.UUID },
+  expiresAt: { type: DataTypes.DATE, allowNull: false },
+  revokedAt: { type: DataTypes.DATE },
+}, { tableName: 'matter_invites', indexes: [{ name: 'matter_invites_lawyer_idx', fields: ['lawyer_id'] }, { name: 'matter_invites_token_key', unique: true, fields: ['token'] }] });
+MatterInvite.belongsTo(User, { foreignKey: 'lawyerId', as: 'lawyer' });
+
+// Расшифровка разговора: появляется, только когда записать согласились оба
+const CallTranscript = sequelize.define('CallTranscript', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  consultationId: { type: DataTypes.UUID, allowNull: false },
+  status: { type: DataTypes.STRING(16), allowNull: false }, // asked | declined | recording | processing | ready | failed
+  askedBy: { type: DataTypes.UUID, allowNull: false },
+  language: { type: DataTypes.STRING(2), allowNull: false, defaultValue: 'ru' },
+  startedAt: { type: DataTypes.DATE },
+  stoppedAt: { type: DataTypes.DATE },
+  segments: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] }, // [{ role, at (сек), text }]
+  error: { type: DataTypes.STRING },
+}, { tableName: 'call_transcripts', indexes: [{ name: 'call_transcripts_consultation_id_key', unique: true, fields: ['consultation_id'] }] });
+CallTranscript.belongsTo(Consultation, { foreignKey: 'consultationId', onDelete: 'CASCADE' });
 
 // Лист шаблона, который юрист отправил клиенту на заполнение
 const SheetRequest = sequelize.define('SheetRequest', {
@@ -1284,6 +1315,15 @@ const PushSubscription = sequelize.define('PushSubscription', {
   indexes: [{ name: 'push_subscriptions_endpoint_key', unique: true, fields: ['endpoint'] }],
 });
 
+// Телефон с приложением: ios — уведомления, ios_voip — звонки, android — всё сразу
+const DeviceToken = sequelize.define('DeviceToken', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  token: { type: DataTypes.STRING(512), allowNull: false },
+  kind: { type: DataTypes.STRING(12), allowNull: false },
+}, {
+  indexes: [{ name: 'device_tokens_token_key', unique: true, fields: ['token'] }],
+});
+
 // ─── ASSOCIATIONS ───────────────────────────────────────────
 
 // User <-> LawyerProfile (1:1 for lawyers)
@@ -1408,6 +1448,11 @@ Notification.belongsTo(User, { foreignKey: 'userId' });
 // User <-> PushSubscription (web-push устройства)
 User.hasMany(PushSubscription, { foreignKey: 'userId', as: 'pushSubscriptions' });
 PushSubscription.belongsTo(User, { foreignKey: 'userId' });
+DeviceToken.belongsTo(User, { foreignKey: 'userId', onDelete: 'CASCADE' });
+// Сменили пароль или закрыли доступ — прежние входы недействительны, и их телефоны больше не звонят; действующий запишется снова
+User.addHook('afterUpdate', 'forgetPhones', async (user, { transaction }) => {
+  if (user.changed('passwordChangedAt') || (user.changed('isActive') && !user.isActive)) await DeviceToken.destroy({ where: { userId: user.id }, transaction });
+});
 
 // Consultation <-> Message (chat)
 Consultation.hasMany(Message, { foreignKey: 'consultationId', as: 'messages' });
@@ -1483,6 +1528,8 @@ module.exports = {
   FavoriteLawyer,
   Payment,
   Matter,
+  MatterInvite,
+  CallTranscript,
   SheetRequest,
   TimeEntry,
   Invoice,
@@ -1492,6 +1539,7 @@ module.exports = {
   Withdrawal,
   FinancialEvent,
   PushSubscription,
+  DeviceToken,
   PhoneOtp,
   ClientCase,
   AiUsage,

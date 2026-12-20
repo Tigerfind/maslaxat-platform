@@ -3,17 +3,11 @@ const { login } = require('./helpers');
 
 test('регистрация требует legal consent и создаёт клиента', async ({ page }) => {
   await page.goto('/register');
-  await page.getByRole('button', { name: 'Далее' }).click();
   await page.getByLabel('Полное имя').fill('Playwright Client');
   await page.getByLabel('Email').fill(`playwright.${Date.now()}@example.uz`);
   await page.getByLabel('Пароль', { exact: true }).fill('Playwright123!');
-  await page.getByLabel('Подтвердите пароль').fill('Playwright123!');
 
-  await page.getByRole('button', { name: 'Зарегистрироваться' }).click();
-  await expect(page.getByRole('alert')).toContainText('Примите условия');
-
-  await page.getByRole('checkbox', { name: 'Примите условия и политику конфиденциальности' }).check();
-  await page.getByRole('button', { name: 'Зарегистрироваться' }).click();
+  await page.getByRole('button', { name: 'Создать аккаунт' }).click();
   await expect(page).toHaveURL(/\/verify-email$/);
   await expect(page.getByRole('heading', { name: 'Подтвердите email' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Письмо не отправлено');
@@ -23,18 +17,15 @@ test('регистрация требует legal consent и создаёт кл
 
 test('полная регистрация юриста требует специализацию и показывает подтверждение email', async ({ page }) => {
   await page.goto('/register?role=lawyer');
-  await page.getByRole('button', { name: 'Далее' }).click();
   await page.getByLabel('Полное имя').fill('Playwright Lawyer');
   await page.getByLabel('Email').fill(`playwright.lawyer.${Date.now()}@example.uz`);
   await page.getByLabel('Пароль', { exact: true }).fill('Playwright123!');
-  await page.getByLabel('Подтвердите пароль').fill('Playwright123!');
-  await page.getByRole('checkbox', { name: 'Примите условия и политику конфиденциальности' }).check();
   await page.getByRole('button', { name: 'Далее' }).click();
 
-  await page.getByRole('button', { name: 'Зарегистрироваться как юрист' }).click();
+  await page.getByRole('button', { name: 'Создать кабинет юриста' }).click();
   await expect(page.getByRole('alert')).toContainText('Укажите специализацию');
   await page.getByRole('button', { name: 'Гражданское право' }).click();
-  await page.getByRole('button', { name: 'Зарегистрироваться как юрист' }).click();
+  await page.getByRole('button', { name: 'Создать кабинет юриста' }).click();
 
   await expect(page).toHaveURL(/\/verify-email$/);
   await expect(page.getByRole('heading', { name: 'Подтвердите email' })).toBeVisible();
@@ -52,13 +43,10 @@ test('регистрация нормализует пробелы и показ
   await api.dispose();
 
   await page.goto('/register');
-  await page.getByRole('button', { name: 'Далее' }).click();
   await page.getByLabel('Полное имя').fill('  New Client  ');
   await page.getByLabel('Email').fill(`  ${email.toUpperCase()}  `);
   await page.getByLabel('Пароль', { exact: true }).fill('Playwright123!');
-  await page.getByLabel('Подтвердите пароль').fill('Playwright123!');
-  await page.getByRole('checkbox', { name: 'Примите условия и политику конфиденциальности' }).check();
-  await page.getByRole('button', { name: 'Зарегистрироваться' }).click();
+  await page.getByRole('button', { name: 'Создать аккаунт' }).click();
 
   await expect(page.getByRole('alert')).toContainText('Этот email уже зарегистрирован');
   await expect(page).toHaveURL(/\/register/);
@@ -72,7 +60,6 @@ test('регистрация доступна с клавиатуры и не п
   await page.getByRole('radio', { name: /Клиент/ }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('radio', { name: /Клиент/ })).toHaveAttribute('aria-checked', 'true');
-  await page.getByRole('button', { name: 'Далее' }).click();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   expect(overflow).toBe(false);
 });

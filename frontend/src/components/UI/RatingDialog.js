@@ -9,7 +9,7 @@ import {
   Rating,
 } from '@mui/material';
 import { Close, Star } from './iconSet';
-import { axelionColors } from '../../theme/axelionTheme';
+import { tokenColors as axelionColors } from '../../theme/tokenColors';
 import { useTranslation } from '../../i18n';
 import { consultationDialogPaperSx } from '../../utils/consultationLocale';
 
@@ -162,7 +162,7 @@ const RatingDialog = ({ open, onClose, onSubmit, lawyerName }) => {
             disabled={rating === 0 || submitting}
             sx={{
               background: `linear-gradient(135deg, ${axelionColors.gold}, ${axelionColors.bronze})`,
-              color: '#FFFFFF',
+              color: 'var(--on-accent)',
               textTransform: 'none',
               fontWeight: 600,
               px: 3.5,

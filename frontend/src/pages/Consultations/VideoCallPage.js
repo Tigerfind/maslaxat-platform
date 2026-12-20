@@ -1,28 +1,30 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
-  Box,
-  Typography,
-  IconButton,
-  CircularProgress,
   Badge,
   Dialog,
+  useMediaQuery,
   Menu,
   MenuItem,
-  keyframes,
 } from '@mui/material';
-import { MicOutlined, MicOffOutlined, VideocamOutlined, VideocamOffOutlined, CallEndOutlined, ScreenShareOutlined, StopScreenShareOutlined, FullscreenExitOutlined, FullscreenOutlined, ChatBubbleOutline, SendOutlined, CloseOutlined, CallOutlined, MoreTimeOutlined, PictureInPictureAltOutlined, KeyboardOutlined, MoreVertOutlined, PlayArrowOutlined } from '../../components/UI/iconSet';
+import { MicOutlined, MicOffOutlined, VideocamOutlined, VideocamOffOutlined, ScreenShareOutlined, StopScreenShareOutlined, ChatBubbleOutline, SendOutlined, CloseOutlined, CallOutlined, MoreVertOutlined } from '../../components/UI/iconSet';
 import { io } from 'socket.io-client';
 import Peer from 'simple-peer';
-import { axelionColors } from '../../theme/axelionTheme';
+import CallSign from '../../components/Call/CallSign';
+import { resolvePublicAssetUrl } from '../../services/clientService';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
-import Logo, { meetLogo } from '../../components/Brand/Logo';
+import { useCallRecord } from '../../components/Call/callRecord';
+import { meetLogo } from '../../components/Brand/Logo';
 import { createClientMessageId, mergeChatMessages, normalizeMessagePage, sendChatMessage } from '../../utils/chatMessages';
 import { callElapsedSeconds, mediaConstraintsForCall, remoteCallEndAction, safeEndError, videoAccessState } from './videoCallLifecycle';
 import { consultationDialogPaperSx, localeForLanguage } from '../../utils/consultationLocale';
+import { nearDate } from '../../utils/nearDate';
+import CallOver from './CallOver';
+import { createRing } from '../../utils/ring';
+import './meet.css';
 import { safeRequestError } from '../../utils/consultationPresentation';
 import { classifyMediaError, playMediaElement, reconcileMediaSelection } from '../../utils/mediaSession';
 
@@ -45,25 +47,17 @@ function beep() {
   } catch (e) { /* автоплей заблокирован */ }
 }
 
-const fadeIn = keyframes`
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
-`;
-
-const pulse = keyframes`
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-`;
-
 // Derive Socket.IO server URL: strip /api suffix from API URL if present
 const API_URL = (import.meta.env.VITE_API_URL || `${window.location.origin}/api`).replace(/\/api\/?$/, '');
 
 const VideoCallPage = () => {
   const { consultationId } = useParams();
   const navigate = useNavigate();
+  const { state: arrived } = useLocation();
   const { user, token: authToken } = useSelector((state) => state.auth);
   const { t, language } = useTranslation();
   const locale = localeForLanguage(language);
+  const wideScreen = useMediaQuery('(min-width:861px)');
 
   // State
   const [consultation, setConsultation] = useState(null);
@@ -72,7 +66,6 @@ const VideoCallPage = () => {
   const [connected, setConnected] = useState(false);
   const [peerConnected, setPeerConnected] = useState(false);
   const [remoteName, setRemoteName] = useState('');
-  const [remoteRole, setRemoteRole] = useState('');
   const [remoteMedia, setRemoteMedia] = useState({ audio: true, video: true }); // состояние камеры/микрофона собеседника
   const [endSummary, setEndSummary] = useState(null); // { seconds } — сводка после завершения
   const [endPending, setEndPending] = useState(false);
@@ -106,7 +99,7 @@ const VideoCallPage = () => {
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [videoEnabled, setVideoEnabled] = useState(true);
   const [screenSharing, setScreenSharing] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [, setIsFullscreen] = useState(false);
   const [moreAnchor, setMoreAnchor] = useState(null);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
 
@@ -116,14 +109,24 @@ const VideoCallPage = () => {
   // Биллинг (модель B): когда ОБА в звонке — сервер шлёт billing:call-started с моментом
   // старта и окном до захвата (5 мин). Ранний выход → billing:call-paused (сброс).
   const [billing, setBilling] = useState(null); // { startedAt(ms), captureAfterMs } | null
-  const [ringStatus, setRingStatus] = useState(null); // null|'ringing'|'offline'|'declined'
+  const [ringStatus, setRingStatus] = useState(null); // null|'ringing'|'offline'|'declined'|'silent'
+  const ringStatusRef = useRef(null);
+  useEffect(() => { ringStatusRef.current = ringStatus; }, [ringStatus]);
+  const lastCallRef = useRef(0); // когда звонили в последний раз; 0 — ещё не звонили
+  const [shaky, setShaky] = useState(false); // соединение было, сейчас прервалось и восстанавливается: держим последний кадр
+  // Пока вызываем — гудки, как в телефоне
+  useEffect(() => {
+    if (ringStatus !== 'ringing') return undefined;
+    const tone = createRing('outgoing');
+    tone.start();
+    return tone.stop;
+  }, [ringStatus]);
   const [quality, setQuality] = useState(null); // null|'good'|'ok'|'poor' — качество связи
   const [extendOpen, setExtendOpen] = useState(false);
   const [extending, setExtending] = useState(false);
-  const [extendMin, setExtendMin] = useState(15); // выбор длительности продления
   const [extendWaiting, setExtendWaiting] = useState(false); // ждём ответ собеседника
   const [incomingExtend, setIncomingExtend] = useState(null); // { minutes, from }
-  const EXTEND_MIN = 15;
+  const EXTEND_MIN = 30; // сервер принимает только 30 (EXTEND_MINUTES в routes/video.js)
   const extendWaitRef = useRef(null);
   const extendWaitingRef = useRef(false);
   const endedRef = useRef(false);
@@ -153,7 +156,8 @@ const VideoCallPage = () => {
   const callStartedRef = useRef(false);
   const calleeIdRef = useRef(null); // id другой стороны — чтобы отменить ring при отбое
   const peerConnectedRef = useRef(false);
-  const peerSocketIdRef = useRef(null);
+  const seatRef = useRef(createClientMessageId()); // эта страница: после обрыва сервер вернёт ей её место
+  const pairRef = useRef(null); // номер соединения: сигналы прежнего в новое не пускаем
   const acknowledgedPeersRef = useRef(new Set());
   const iceServersRef = useRef([
     { urls: 'stun:stun.l.google.com:19302' },
@@ -164,9 +168,12 @@ const VideoCallPage = () => {
   const lastAccessRefreshRef = useRef(0);
   const accessRolloverRef = useRef(new Set());
 
-  const loadConsultation = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const record = useCallRecord({ consultationId, streamRef: localStreamRef, live: peerConnected });
+  const { apply: applyRecord, act: recordAct } = record;
+
+  // quiet — обновить, не трогая экран: крутилка или ошибка посреди разговора убрали бы видео
+  const loadConsultation = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) { setLoading(true); setError(null); }
     try {
       const response = await api.get(`/video/consultation/${consultationId}`);
       const cons = response.data;
@@ -175,9 +182,9 @@ const VideoCallPage = () => {
       if (cons.callStartedAt) setCallStartTime(new Date(cons.callStartedAt).getTime());
       if (cons && user?.id) calleeIdRef.current = cons.clientId === user.id ? cons.lawyerId : cons.clientId;
     } catch (err) {
-      setError('videoCall.loadError');
+      if (!quiet) setError('videoCall.loadError');
       console.error('Load consultation error:', err);
-    } finally { setLoading(false); }
+    } finally { if (!quiet) setLoading(false); }
   }, [consultationId, user?.id]);
 
   // Load consultation details
@@ -190,7 +197,7 @@ const VideoCallPage = () => {
       const now = Date.now();
       if (now - lastAccessRefreshRef.current < 500) return;
       lastAccessRefreshRef.current = now;
-      loadConsultation();
+      loadConsultation({ quiet: Boolean(consultation) });
     };
     const visible = () => { if (document.visibilityState === 'visible') refresh(); };
     const retryAt = consultation?.access?.retryAt || consultation?.access?.joinAvailableAt;
@@ -332,28 +339,30 @@ const VideoCallPage = () => {
   };
 
   // Create WebRTC peer connection
-  const createPeer = useCallback((targetSocketId, stream, initiator) => {
+  const createPeer = useCallback((targetSocketId, stream, initiator, pair) => {
     // Забираем накопленные ранние сигналы (пришли до создания peer) в локальную
     // переменную ДО очистки буфера — чтобы прогнать их после создания peer.
     // Раньше буфер очищался здесь, а flush ниже видел уже пустой массив → ранние
     // WebRTC-сигналы (offer/answer) молча терялись.
-    const buffered = pendingSignalsRef.current;
+    const buffered = pendingSignalsRef.current.filter((early) => early.pair === pair);
     pendingSignalsRef.current = [];
+    pairRef.current = pair;
 
-    if (peerRef.current) {
-      peerRef.current.destroy();
-    }
+    const previous = peerRef.current;
+    peerRef.current = null; // прежнее закрывается молча, экран остаётся на последнем кадре
+    previous?.destroy();
+    if (wasConnectedRef.current) setShaky(true);
+    const screen = screenStreamRef.current?.getVideoTracks()[0];
 
     const peer = new Peer({
       initiator,
       trickle: true,
-      stream,
+      stream: screen ? new MediaStream([...stream.getAudioTracks(), screen]) : stream, // показ экрана переживает переподключение
       config: {
         iceServers: iceServersRef.current,
         iceCandidatePoolSize: 10,
       },
     });
-    peerSocketIdRef.current = targetSocketId;
 
     const acknowledgePeer = () => {
       if (acknowledgedPeersRef.current.has(targetSocketId)) return;
@@ -369,7 +378,7 @@ const VideoCallPage = () => {
     };
 
     peer.on('signal', (signal) => {
-      socketRef.current?.emit('signal', { to: targetSocketId, signal });
+      socketRef.current?.emit('signal', { to: targetSocketId, signal, pair });
     });
 
     peer.on('stream', (remoteStream) => {
@@ -379,10 +388,8 @@ const VideoCallPage = () => {
       remoteStreamRef.current = remoteStream;
       if (remoteVideoRef.current) {
         remoteVideoRef.current.srcObject = remoteStream;
+        playMediaElement(remoteVideoRef.current).then((played) => setPlaybackBlocked(!played));
       }
-      setPeerConnected(true);
-      wasConnectedRef.current = true;
-      acknowledgePeer();
       // Синхронизируем своё состояние камеры/микрофона с собеседником при соединении
       const s = localStreamRef.current;
       socketRef.current?.emit('media-state', {
@@ -391,30 +398,34 @@ const VideoCallPage = () => {
       });
     });
 
+    // Только здесь связь доказана. Поток ('stream') приходит раньше, ещё до соединения: по нему нельзя ни показать разговор, ни начать счёт
     peer.on('connect', () => {
+      if (peerRef.current !== peer) return;
+      setShaky(false);
       setPeerConnected(true);
       wasConnectedRef.current = true;
       acknowledgePeer();
     });
 
+    peer.on('iceStateChange', (ice) => {
+      if (peerRef.current !== peer || !peer.connected) return;
+      setShaky(ice === 'disconnected');
+    });
+
     peer.on('close', () => {
-      setPeerConnected(false);
+      if (peerRef.current === peer) setShaky(true); // соединит заново сторож ниже
     });
 
     peer.on('error', (err) => {
       console.error('Peer error:', err);
-      // Don't show error for non-critical peer issues during negotiation
-      if (err.code === 'ERR_DATA_CHANNEL' || err.code === 'ERR_CONNECTION_FAILURE') {
-        setError('videoCall.peerError');
-      }
     });
 
     peerRef.current = peer;
 
     // Прогоняем ранние сигналы, пришедшие до создания peer
-    buffered.forEach((sig) => {
+    buffered.forEach(({ signal }) => {
       try {
-        peer.signal(sig);
+        peer.signal(signal);
       } catch (e) {
         console.error('Error applying pending signal:', e);
       }
@@ -438,6 +449,50 @@ const VideoCallPage = () => {
     endedRef.current = true;
   }, [consultationId]);
 
+  // Позвонить собеседнику. Сервер не принимает вызов чаще раза в 3 секунды — ждём сами, чтобы нажатие не пропало
+  const callOther = useCallback(() => {
+    setRingStatus('ringing');
+    const wait = lastCallRef.current ? Math.max(0, lastCallRef.current + 3100 - Date.now()) : 0;
+    lastCallRef.current = Date.now() + wait;
+    setTimeout(() => socketRef.current?.emit('call-user', { consultationId }), wait);
+  }, [consultationId]);
+
+  // Заменить камеру или микрофон на ходу, не разрывая разговор
+  const swapTrack = useCallback(async (kind, wanted) => {
+    const stream = localStreamRef.current;
+    const old = stream?.getTracks().find((track) => track.kind === kind);
+    if (!old) return;
+    old.onended = null;
+    old.stop(); // телефон не отдаст вторую камеру, пока занята первая
+    try {
+      const take = (constraint) => navigator.mediaDevices.getUserMedia({ [kind]: constraint });
+      const [fresh] = (await take(wanted).catch(() => take(true))).getTracks();
+      if (localStreamRef.current !== stream) { fresh.stop(); return; }
+      fresh.enabled = old.enabled;
+      fresh.onended = () => swapTrack(kind, true);
+      stream.removeTrack(old);
+      stream.addTrack(fresh);
+      if (kind === 'video' && screenStreamRef.current) return; // идёт показ экрана: камера вернётся после него
+      await peerRef.current?._pc?.getSenders().find((sender) => sender.track?.kind === kind)?.replaceTrack(fresh);
+    } catch (mediaFailure) {
+      if (localStreamRef.current !== stream) return;
+      const { reason } = classifyMediaError(mediaFailure);
+      toast.error(t(`videoCall.media_${kind === 'audio' ? 'microphone' : 'camera'}_${reason}`));
+      old.enabled = false;
+      (kind === 'audio' ? setAudioEnabled : setVideoEnabled)(false);
+      socketRef.current?.emit('media-state', {
+        audio: stream.getAudioTracks()[0]?.enabled ?? false, video: stream.getVideoTracks()[0]?.enabled ?? false,
+      });
+    }
+  }, [t]);
+
+  const switchCamera = async () => {
+    const cameras = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === 'videoinput');
+    const now = localStreamRef.current?.getVideoTracks()[0]?.getSettings().deviceId;
+    const next = cameras[(cameras.findIndex((d) => d.deviceId === now) + 1) % cameras.length];
+    if (next && next.deviceId !== now) await swapTrack('video', { deviceId: { exact: next.deviceId } });
+  };
+
   // End call. Only an explicit client action settles the consultation.
   const handleEndCall = useCallback(async (emitEvent = true) => {
     if (endPending) return;
@@ -451,6 +506,8 @@ const VideoCallPage = () => {
       return;
     }
 
+    if (record.status === 'recording') recordAct('stop').catch(() => {}); // не дошло — сервер закончит сам, когда звук перестанет приходить
+
     // Mark consultation as completed + фактическая длительность звонка
     const seconds = callDurationRef.current;
     try {
@@ -462,15 +519,15 @@ const VideoCallPage = () => {
     } finally {
       setEndPending(false);
     }
-  }, [consultationId, endPending, navigate, stopCallTransport, user?.role]);
+  }, [consultationId, endPending, navigate, record.status, recordAct, stopCallTransport, user?.role]);
+
+  const recordDo = (action, body) => recordAct(action, body)
+    .then(() => { if (action === 'ask') toast.info(t('record.asked')); })
+    .catch((err) => toast.error(err.response?.data?.error || t('common.error')));
 
   const requestEndCall = () => {
     if (user?.role === 'client' && wasConnectedRef.current) setCompletionRequested(true);
     else handleEndCall(true);
-  };
-
-  const leaveSummary = () => {
-    navigate(user?.role === 'lawyer' ? '/lawyer/dashboard' : '/consultations');
   };
 
   // ─── Лобби: превью камеры, список устройств, уровень микрофона ───
@@ -597,6 +654,11 @@ const VideoCallPage = () => {
     setInLobby(false); // init-эффект поднимет звонок с выбранными устройствами
   };
 
+  // Нажал «Принять» — он уже в разговоре; подготовку видит, только если камера или микрофон не дались
+  const joinRef = useRef(joinCall);
+  joinRef.current = joinCall;
+  useEffect(() => { if (arrived?.answered && inLobby && mediaStatus === 'granted') joinRef.current(); }, [arrived, inLobby, mediaStatus]);
+
   const retryMedia = (withMeter = true) => {
     meterRequestedRef.current = withMeter;
     setMeterState(withMeter ? 'checking' : 'idle');
@@ -611,6 +673,19 @@ const VideoCallPage = () => {
     retryMedia(true);
   };
 
+  // Экран телефона не гаснет, пока идёт звонок. Система снимает запрет при каждом сворачивании, поэтому берём заново
+  useEffect(() => {
+    if (inLobby || endSummary || !navigator.wakeLock) return undefined;
+    let lock, over = false;
+    const hold = () => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.wakeLock.request('screen').then((l) => { if (over) l.release(); else lock = l; }).catch(() => {});
+    };
+    hold();
+    document.addEventListener('visibilitychange', hold);
+    return () => { over = true; document.removeEventListener('visibilitychange', hold); lock?.release().catch(() => {}); };
+  }, [inLobby, endSummary]);
+
   // Initialize media and socket connection.
   // Init-эффект зависит от булевых флагов (загружено/не в лобби), а НЕ от объекта
   // consultation: иначе setConsultation (продление) пересоздавал бы эффект → обрыв.
@@ -623,6 +698,13 @@ const VideoCallPage = () => {
     let socket = null;
     let stream = null;
     let cancelled = false;
+    let guard = null;
+    let silence = null;
+    const online = () => {
+      if (socket?.connected) socket.io.engine?.close(); // сеть сменилась: прежнее соединение уже мёртвое, хотя об этом ещё не знает
+      else socket?.connect();
+    };
+    const leave = () => socket?.disconnect(); // закрыли вкладку: собеседник узнаёт сразу, а не через время ожидания обрыва
 
     const init = async () => {
       try {
@@ -642,6 +724,7 @@ const VideoCallPage = () => {
         setAudioEnabled(prefs.mic);
 
         localStreamRef.current = stream;
+        stream.getTracks().forEach((track) => { track.onended = () => swapTrack(track.kind, true); }); // наушники вынули, камеру забрали
         if (localVideoRef.current) {
           localVideoRef.current.srcObject = stream;
         }
@@ -655,14 +738,43 @@ const VideoCallPage = () => {
           transports: ['websocket', 'polling'],
         });
         socketRef.current = socket;
+        window.addEventListener('online', online);
+        window.addEventListener('pagehide', leave);
+
+        // Войти в комнату заново: сервер сведёт обоих новым соединением
+        const join = () => {
+          socket.emit('join-room', { consultationId, seat: seatRef.current });
+          clearTimeout(silence);
+          silence = setTimeout(() => { if (socket.connected) socket.io.engine?.close(); }, 5000); // сервер молчит — связь с ним только кажется живой
+        };
+        // Сторож: соединения нет или оно застыло — сводим заново. Первым пробует тот, кто звал, второй ждёт, чтобы не мешать
+        let badSince = 0;
+        let nextTry = 0;
+        let tries = 0;
+        guard = setInterval(() => {
+          const peer = peerRef.current;
+          const now = Date.now();
+          const frozen = peer?.connected && peer._pc?.iceConnectionState === 'disconnected';
+          if (!peer || (peer.connected && !peer.destroyed && !frozen)) { badSince = 0; tries = 0; return; }
+          badSince = badSince || now;
+          const limit = (peer.destroyed ? 0 : frozen ? 5000 : 15000) + (peer.initiator ? 0 : 4000);
+          if (now - badSince < limit || now < nextTry || !socket.connected) return;
+          nextTry = now + 8000;
+          tries += 1;
+          if (tries > 3 && !wasConnectedRef.current) { stopCallTransport(false); setError('videoCall.peerError'); return; }
+          join();
+        }, 1000);
+        socket.on('seat-free', join);
 
         socket.on('connect', () => {
           if (cancelled) return;
           setConnected(true);
-          socket.emit('join-room', { consultationId });
+          join();
           socket.emit('join-chat', { consultationId }); // чат в звонке — та же комната
         });
         socket.on('disconnect', (reason) => {
+          clearTimeout(silence);
+          if (!cancelled) setConnected(false);
           if (reason === 'io server disconnect' && !cancelled) setTimeout(() => socket.connect(), 250);
         });
 
@@ -671,6 +783,13 @@ const VideoCallPage = () => {
           if (cancelled || !msg) return;
           setChatMessages((prev) => mergeChatMessages(prev, [msg]));
           if (!chatOpenRef.current && msg.senderId !== user?.id) setChatUnread((u) => u + 1);
+        });
+
+        // Запись разговора: просьба, согласие, стоп
+        socket.on('transcript', ({ consultationId: about, ...next }) => {
+          if (cancelled || about !== consultationId) return;
+          applyRecord(next);
+          if (next.status === 'declined' && next.askedBy === user?.id) toast.info(t('record.declined'));
         });
 
         // Состояние медиа собеседника (камера/микрофон вкл/выкл)
@@ -710,46 +829,56 @@ const VideoCallPage = () => {
 
         socket.on('connect_error', (err) => {
           console.error('Socket connection error:', err.message);
-          if (!cancelled) {
-            setError(t('videoCall.connectError'));
+          if (!cancelled && !socket.active) { // сервер не принял вход; обрыв сети socket.io переждёт сам
+            stopCallTransport(false);
+            setError('videoCall.connectError');
           }
         });
 
         // When other user is already in the room — we initiate the peer connection
-        socket.on('room-users', ({ users, active = true }) => {
+        socket.on('room-users', ({ users, active = true, pair }) => {
+          clearTimeout(silence);
           if (cancelled) return;
           if (!active) return;
           if (users.length > 0) {
             const remoteUser = users[0];
             setRemoteName(remoteUser.userName);
-            setRemoteRole(remoteUser.userRole);
-            createPeer(remoteUser.socketId, stream, true);
-          } else {
-            // Мы зашли первыми — «звоним» собеседнику (ему прилетит ring)
-            socket.emit('call-user', { consultationId });
-            setRingStatus('ringing');
+            setRingStatus(null);
+            setRemoteLeft(false);
+            createPeer(remoteUser.socketId, stream, true, pair);
+          } else if (!wasConnectedRef.current && (!lastCallRef.current || ringStatusRef.current === 'ringing')) {
+            // Мы зашли первыми — «звоним» собеседнику. Вернулись после обрыва — сами не перезваниваем: он мог отказаться или уже говорил с нами
+            callOther();
           }
         });
 
         // Статус дозвона другой стороне
         socket.on('call-ringing', () => { if (!cancelled) setRingStatus('ringing'); });
         socket.on('call-offline', () => { if (!cancelled) setRingStatus('offline'); });
-        socket.on('call-declined', () => { if (!cancelled) setRingStatus('declined'); });
+        socket.on('call-declined', ({ noAnswer } = {}) => { if (!cancelled) setRingStatus(noAnswer ? 'silent' : 'declined'); });
+
+        socket.on('call-error', ({ code }) => { if (!cancelled && !wasConnectedRef.current) setError(`videoCall.access_${code}`); });
+        // Взяли трубку: гудки прекращаются. Не дошёл до комнаты за минуту — снова можно позвонить
+        socket.on('call-accepted', () => {
+          if (cancelled) return;
+          setRingStatus(null);
+          setTimeout(() => { if (!cancelled && !peerRef.current && !wasConnectedRef.current) setRingStatus((status) => status || 'silent'); }, 60000);
+        });
 
         // When another user joins — they will initiate, we respond
-        socket.on('user-joined', ({ socketId, userName, userRole }) => {
+        socket.on('user-joined', ({ socketId, userName, userRole, pair }) => {
           if (cancelled) return;
           setRingStatus(null); // дозвонились — собеседник в комнате
           setRemoteLeft(false); // вернулся/подключился
           setRemoteName(userName);
-          setRemoteRole(userRole);
-          createPeer(socketId, stream, false);
+          createPeer(socketId, stream, false, pair);
         });
 
         // Relay WebRTC signals — buffer if peer not ready yet
-        socket.on('signal', ({ from, signal }) => {
+        socket.on('signal', ({ signal, pair }) => {
           if (cancelled) return;
-          if (peerRef.current && !peerRef.current.destroyed) {
+          if (pair === pairRef.current && peerRef.current) {
+            if (peerRef.current.destroyed) return;
             try {
               peerRef.current.signal(signal);
             } catch (e) {
@@ -757,7 +886,7 @@ const VideoCallPage = () => {
             }
           } else {
             // Buffer signal until peer is created
-            pendingSignalsRef.current.push(signal);
+            pendingSignalsRef.current.push({ pair, signal });
           }
         });
 
@@ -765,6 +894,7 @@ const VideoCallPage = () => {
         socket.on('user-left', () => {
           if (cancelled) return;
           setPeerConnected(false);
+          setShaky(false);
           setRemoteName('');
           setRemoteLeft(true); // собеседник вышел (не краткий обрыв)
           // Собеседник ушёл — закрываем диалоги продления (нельзя принять/ждать
@@ -774,10 +904,9 @@ const VideoCallPage = () => {
           if (remoteVideoRef.current) {
             remoteVideoRef.current.srcObject = null;
           }
-          if (peerRef.current) {
-            peerRef.current.destroy();
-            peerRef.current = null;
-          }
+          const gone = peerRef.current;
+          peerRef.current = null;
+          gone?.destroy();
         });
 
         // Call ended by other party
@@ -790,7 +919,7 @@ const VideoCallPage = () => {
         });
 
         socket.on('error', () => {
-          if (!cancelled) setError(t('videoCall.connectError'));
+          if (!cancelled && !wasConnectedRef.current) setError('videoCall.connectError'); // идущий разговор из-за ответа сервера не убираем
         });
 
         // Биллинг: оба в звонке → пошёл отсчёт до списания; кто-то вышел раньше 5 мин → сброс.
@@ -823,6 +952,10 @@ const VideoCallPage = () => {
     return () => {
       cancelled = true;
       callStartedRef.current = false;
+      clearInterval(guard);
+      clearTimeout(silence);
+      window.removeEventListener('online', online);
+      window.removeEventListener('pagehide', leave);
 
       if (stream) {
         stream.getTracks().forEach((tr) => tr.stop());
@@ -920,15 +1053,13 @@ const VideoCallPage = () => {
 
   // Перезвонить — повторный вызов собеседника после отклонения/недозвона
   const retryCall = () => {
-    if (!socketRef.current) return;
-    socketRef.current.emit('call-user', { consultationId });
-    setRingStatus('ringing');
+    if (socketRef.current) callOther();
   };
 
   // Предлагаем продление собеседнику (применяется только после его согласия)
   const proposeExtend = () => {
     if (!socketRef.current || !extensionAvailable) return;
-    socketRef.current.emit('extend-request', { minutes: extendMin });
+    socketRef.current.emit('extend-request', { minutes: EXTEND_MIN });
     setExtendOpen(false);
     setExtendWaiting(true);
     clearTimeout(extendWaitRef.current);
@@ -952,11 +1083,13 @@ const VideoCallPage = () => {
     if (!incomingExtend || !extensionAvailable) return;
     setExtending(true);
     try {
-      const res = await api.post(`/video/consultation/${consultationId}/extend`, { minutes: incomingExtend.minutes });
+      const res = await api.post(`/video/consultation/${consultationId}/extend`, { minutes: incomingExtend.minutes, amount: consultation?.extensionAmount });
       applyExtendResult(res.data || {});
       socketRef.current?.emit('extend-accept', res.data || {});
       setIncomingExtend(null);
     } catch (e) {
+      // ставка сменилась посреди разговора: показываем новую сумму, решать снова человеку
+      if (e.response?.data?.code === 'EXTENSION_AMOUNT_CHANGED') setConsultation((prev) => ({ ...prev, extensionAmount: e.response.data.extensionAmount }));
       toast.error(safeRequestError(e, t('videoCall.extendErr'), { language, t }));
     } finally {
       setExtending(false);
@@ -1119,86 +1252,35 @@ const VideoCallPage = () => {
       ? consultation.client?.name
       : consultation.lawyer?.name
     : '';
-  const expectedRemoteRole = user?.role === 'lawyer' ? 'client' : 'lawyer';
-  const displayedRemoteRole = remoteRole || expectedRemoteRole;
 
-  // Loading state
-  if (loading) {
-    return (
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          height: '100dvh',
-          bgcolor: '#1A1A1A',
-        }}
-      >
-        <CircularProgress sx={{ color: axelionColors.gold }} />
-      </Box>
-    );
-  }
+  const person = otherPartyName || remoteName || t('videoCall.participant');
+  const otherParty = user?.role === 'lawyer' ? consultation?.client : consultation?.lawyer;
+  const surcharge = consultation?.extensionAmount || 0; // сумму считает сервер: по ней же он и начислит
 
-  // Error state
+  if (loading) return <div className="meet meet-page"><div className="meet-over"><p className="dim" role="status">{t('videoCall.connecting')}</p></div></div>;
+
   if (error) {
-    const errorText = error.startsWith?.('videoCall.') ? t(error) : error;
     return (
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          alignItems: 'center',
-          height: '100dvh',
-          bgcolor: '#1A1A1A',
-          color: 'white',
-          gap: 3,
-          px: 3,
-          textAlign: 'center',
-        }}
-      >
-        <Typography variant="h5" sx={{ color: axelionColors.error }}>
-          {t('videoCall.connectionError')}
-        </Typography>
-        <Typography variant="body1" sx={{ color: axelionColors.textMuted, maxWidth: 400 }}>
-          {errorText}
-        </Typography>
-        <Box
-          component="button"
-          onClick={() => navigate(-1)}
-          sx={{
-            mt: 2,
-            bgcolor: axelionColors.gold,
-            color: 'white',
-            px: 4,
-            py: 1.5,
-            borderRadius: '12px',
-            border: 'none',
-            cursor: 'pointer',
-            fontSize: '0.9rem',
-            fontWeight: 500,
-            '&:hover': { bgcolor: axelionColors.goldDark },
-          }}
-        >
-          {t('videoCall.goBack')}
-        </Box>
-      </Box>
+      <div className="meet meet-page"><div className="meet-over">
+        <h1>{t('videoCall.connectionError')}</h1>
+        <p className="dim" role="alert" style={{ marginTop: 10 }}>{error.startsWith?.('videoCall.') ? t(error) : error}</p>
+        <div className="meet-row-do"><button type="button" className="meet-go" onClick={() => navigate(-1)}>{t('videoCall.goBack')}</button></div>
+      </div></div>
     );
   }
 
-  if (consultation && !accessState.allowed) {
+  if (consultation && !accessState.allowed && inLobby) {
     const key = `videoCall.access_${accessState.code}`;
     const translated = t(key);
-    const explanation = translated === key ? t('videoCall.access_UNAVAILABLE') : translated;
     return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100dvh', bgcolor: '#1A1A1A', color: '#fff', gap: 2, px: 3, textAlign: 'center' }}>
-        <Typography variant="h5">{t('videoCall.accessTitle')}</Typography>
-        <Typography sx={{ color: axelionColors.textMuted, maxWidth: 520 }}>{explanation}</Typography>
-        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button onClick={() => navigate(-1)} style={{ padding: '12px 24px', borderRadius: 10, border: '1px solid #555', background: 'transparent', color: '#fff', cursor: 'pointer' }}>{t('videoCall.goBack')}</button>
-          <button onClick={loadConsultation} style={{ padding: '12px 24px', borderRadius: 10, border: 0, background: '#B8956E', color: '#fff', cursor: 'pointer' }}>{t('videoCall.retryAccess')}</button>
-        </Box>
-      </Box>
+      <div className="meet meet-page"><div className="meet-over">
+        <h1>{t('videoCall.accessTitle')}</h1>
+        <p className="dim" style={{ marginTop: 10 }}>{translated === key ? t('videoCall.access_UNAVAILABLE') : translated}</p>
+        <div className="meet-row-do">
+          <button type="button" className="meet-go" onClick={loadConsultation}>{t('videoCall.retryAccess')}</button>
+          <button type="button" className="meet-link" onClick={() => navigate(-1)}>{t('videoCall.goBack')}</button>
+        </div>
+      </div></div>
     );
   }
 
@@ -1207,6 +1289,8 @@ const VideoCallPage = () => {
     ? t('call.calleeOffline')
     : ringStatus === 'declined'
     ? t('call.calleeDeclined')
+    : ringStatus === 'silent'
+    ? t('call.calleeSilent')
     : ringStatus === 'ringing'
     ? t('call.calling')
     : null;
@@ -1224,8 +1308,8 @@ const VideoCallPage = () => {
   const billingCharged = billing && billingRemainingMs === 0;
 
   // Различаем «собеседник вышел» (насовсем) и краткий обрыв («переподключение»)
-  const reconnecting = !peerConnected && wasConnectedRef.current && connected && !remoteLeft;
-  const statusText = peerConnected
+  const reconnecting = wasConnectedRef.current && !remoteLeft && (!peerConnected || shaky);
+  const statusText = peerConnected && !reconnecting
     ? timeText
     : remoteLeft
     ? t('videoCall.remoteLeft')
@@ -1234,251 +1318,70 @@ const VideoCallPage = () => {
     : connected
     ? (ringText || t('videoCall.waiting'))
     : t('videoCall.connecting');
-  const statusDotColor = peerConnected ? (overtime ? '#D9534F' : '#7A9A6B') : (remoteLeft || reconnecting) ? '#D9534F' : '#C4A35A';
+  const statusDotColor = peerConnected && !reconnecting ? (overtime ? '#D9534F' : '#7A9A6B') : (remoteLeft || reconnecting) ? '#D9534F' : '#C4A35A';
 
-  // Shared control-button recipe
-  const controlBtnSx = (active) => ({
-    width: { xs: 46, sm: 52 },
-    height: { xs: 46, sm: 52 },
-    borderRadius: '50%',
-    bgcolor: active ? '#B07070' : 'rgba(255,255,255,0.08)',
-    color: '#FFFFFF',
-    border: `1px solid ${active ? 'transparent' : 'rgba(255,255,255,0.12)'}`,
-    '&:hover': {
-      bgcolor: active ? '#9A5F5F' : 'rgba(255,255,255,0.16)',
-    },
-    transition: 'all 0.2s ease',
-  });
-
-  // ─── Экран сводки после завершения ───
-  if (endSummary) {
-    const planned = (consultation?.duration || 60) * 60;
-    return (
-      <Box sx={{ position: 'fixed', inset: 0, bgcolor: '#1A1A1A', color: '#FFF', zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 2, pt: 'max(16px, env(safe-area-inset-top))', pb: 'max(16px, env(safe-area-inset-bottom))', overflowY: 'auto', animation: `${fadeIn} 0.3s ease-out` }}>
-        <Box sx={{ width: 72, height: 72, mb: 2.5, borderRadius: '50%', bgcolor: 'rgba(90,160,106,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <CallEndOutlined sx={{ fontSize: 34, color: '#5AA06A' }} />
-        </Box>
-        <Typography sx={{ fontSize: 20, fontWeight: 600, mb: 1 }}>{t(endSummary.awaitingClientConfirmation ? 'videoCall.completionRequestedTitle' : 'videoCall.callEnded')}</Typography>
-        {endSummary.awaitingClientConfirmation && <Typography sx={{ color: '#C9C4BC', maxWidth: 460, textAlign: 'center', mb: 2 }}>{t('videoCall.completionRequestedLawyer')}</Typography>}
-        <Typography sx={{ fontSize: 32, fontWeight: 400, color: '#C9A980', mb: 0.5 }}>{formatDuration(endSummary.seconds)}</Typography>
-        <Typography sx={{ fontSize: 13, color: '#9A9A9A', mb: 3 }}>
-          {t('videoCall.callDurationOf').replace('{planned}', Math.round(planned / 60))}
-        </Typography>
-        <button onClick={leaveSummary} style={{ background: 'linear-gradient(135deg,#B8956E,#8B7355)', border: 'none', color: '#FFF', padding: '12px 40px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600 }}>
-          {t('videoCall.done')}
-        </button>
-      </Box>
-    );
-  }
+  // ─── После встречи: юрист пишет итог, клиент знает, где он появится ───
+  if (endSummary) return <CallOver consultation={consultation} seconds={endSummary.seconds} lawyer={user?.role === 'lawyer'} />;
 
   // ─── Экран подготовки (лобби) ───
   if (inLobby) {
-    const selStyle = { width: '100%', marginTop: 6, padding: '9px 10px', borderRadius: 8, background: '#2C2C2C', color: '#EEE', border: '1px solid #3A3A3A', fontSize: 13, fontFamily: 'inherit' };
     const permissionKey = permError ? `videoCall.media_${permError.device}_${permError.reason}` : '';
+    const startAt = consultation?.scheduledStartAt;
+    const picks = [
+      !audioOnly && devices.cameras.length > 1 && ['videoCall.selectCamera', selectedCam, setSelectedCam, devices.cameras, 'videoCall.camera'],
+      devices.mics.length > 1 && ['videoCall.selectMic', selectedMic, setSelectedMic, devices.mics, 'videoCall.mic'],
+      devices.speakers.length > 1 && typeof document.createElement('video').setSinkId === 'function' && ['videoCall.selectSpeaker', selectedSpeaker, setSelectedSpeaker, devices.speakers, 'videoCall.speaker'],
+    ].filter(Boolean);
     return (
-      <Box sx={{ position: 'fixed', inset: 0, bgcolor: '#1A1A1A', color: '#FFF', zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 2, pt: 'max(16px, env(safe-area-inset-top))', pb: 'max(16px, env(safe-area-inset-bottom))', overflowY: 'auto', animation: `${fadeIn} 0.3s ease-out` }}>
-        <Typography sx={{ fontSize: 20, fontWeight: 600, mb: 0.5 }}>{audioOnly ? t('videoCall.audioCall') : t('videoCall.lobbyTitle')}</Typography>
-        <Typography sx={{ fontSize: 13, color: '#9A9A9A', mb: 2.5 }}>
-          {t('videoCall.lobbyWith')} {otherPartyName || t('videoCall.participant')}
-        </Typography>
-        <Typography role="status" data-testid="media-permission-state" sx={{ fontSize: 12, color: mediaStatus === 'granted' ? '#8FBF7F' : '#C9A980', mb: 1 }}>
-          {audioOnly && mediaStatus === 'granted' ? t('videoCall.audioCall') : t(`videoCall.permission_${mediaStatus}`)}
-        </Typography>
-
-        {/* Превью камеры */}
-        <Box sx={{ position: 'relative', width: 'min(440px, 92vw)', aspectRatio: '16/9', bgcolor: '#000', borderRadius: '14px', overflow: 'hidden', mb: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {!audioOnly && <video data-testid="lobby-video" ref={lobbyVideoRef} autoPlay playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)', visibility: lobbyCamOn && !permError ? 'visible' : 'hidden' }} />}
-          {audioOnly && <CallOutlined sx={{ fontSize: 56, color: '#C9A980' }} />}
-           {permError && (
-             <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, px: 3, textAlign: 'center' }}>
-               {permError.device === 'microphone' ? <MicOffOutlined sx={{ fontSize: 40, color: '#E06B6B' }} /> : <VideocamOffOutlined sx={{ fontSize: 40, color: '#E06B6B' }} />}
-               <Typography role="alert" sx={{ fontSize: 14, color: '#E0E0E0' }}>{t(permissionKey)}</Typography>
-               <Typography sx={{ fontSize: 12, color: '#9A9A9A' }}>{t('videoCall.permHint')}</Typography>
-             </Box>
-          )}
-           {!audioOnly && !permError && !lobbyCamOn && (
-            <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
-              <VideocamOffOutlined sx={{ fontSize: 36, color: '#888' }} />
-              <Typography sx={{ fontSize: 13, color: '#888' }}>{t('videoCall.camOff')}</Typography>
-            </Box>
-          )}
-          {/* индикатор уровня микрофона */}
-           {!permError && (
-            <Box role="progressbar" aria-label={t('videoCall.micLevel')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={lobbyMicOn ? micLevel : 0} sx={{ position: 'absolute', bottom: 10, left: 10, display: 'flex', alignItems: 'center', gap: 0.75, bgcolor: 'rgba(0,0,0,0.5)', px: 1, py: 0.5, borderRadius: '12px' }}>
-              {lobbyMicOn ? <MicOutlined sx={{ fontSize: 15, color: '#FFF' }} /> : <MicOffOutlined sx={{ fontSize: 15, color: '#E06B6B' }} />}
-              <Box sx={{ width: 60, height: 5, bgcolor: 'rgba(255,255,255,0.15)', borderRadius: 3, overflow: 'hidden' }}>
-                <Box sx={{ width: `${lobbyMicOn ? micLevel : 0}%`, height: '100%', bgcolor: micLevel > 60 ? '#E0A24A' : '#5AA06A', transition: 'width 0.1s' }} />
-              </Box>
-            </Box>
-          )}
-        </Box>
-
-        {/* Кнопки микрофон/камера */}
-        <Box sx={{ display: 'flex', gap: 1.5, mb: 2 }}>
-          <IconButton aria-label={t('videoCall.toggleMic')} aria-pressed={!lobbyMicOn} onClick={toggleLobbyMic} sx={controlBtnSx(!lobbyMicOn)}>
-            {lobbyMicOn ? <MicOutlined /> : <MicOffOutlined />}
-          </IconButton>
-          {!audioOnly && <IconButton aria-label={t('videoCall.toggleCamera')} aria-pressed={!lobbyCamOn} onClick={toggleLobbyCam} sx={controlBtnSx(!lobbyCamOn)}>
-            {lobbyCamOn ? <VideocamOutlined /> : <VideocamOffOutlined />}
-          </IconButton>}
-        </Box>
-
-        {!permError && meterState !== 'active' && (
-          <button onClick={() => retryMedia(true)} style={{ minHeight: 44, marginBottom: 12, padding: '9px 16px', borderRadius: 10, border: '1px solid #555', background: 'transparent', color: '#DDD', cursor: 'pointer' }}>
-            {meterState === 'suspended' ? t('videoCall.meterSuspended') : meterState === 'unsupported' ? t('videoCall.meterUnsupported') : t('videoCall.testMic')}
-          </button>
-        )}
-
-        {/* Выбор устройств */}
-        {!permError && (
-          <Box sx={{ width: 'min(440px, 92vw)', mb: 2 }}>
-            {!audioOnly && devices.cameras.length > 1 && (
-              <select aria-label={t('videoCall.selectCamera')} value={selectedCam} onChange={(e) => setSelectedCam(e.target.value)} style={selStyle}>
-                {devices.cameras.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `${t('videoCall.camera')} ${i + 1}`}</option>)}
-              </select>
-            )}
-            {devices.mics.length > 1 && (
-              <select aria-label={t('videoCall.selectMic')} value={selectedMic} onChange={(e) => setSelectedMic(e.target.value)} style={selStyle}>
-                {devices.mics.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `${t('videoCall.mic')} ${i + 1}`}</option>)}
-              </select>
-            )}
-            {devices.speakers.length > 1 && typeof document.createElement('video').setSinkId === 'function' && (
-              <select aria-label={t('videoCall.selectSpeaker')} value={selectedSpeaker} onChange={(e) => setSelectedSpeaker(e.target.value)} style={selStyle}>
-                <option value="">{t('videoCall.speakerDefault')}</option>
-                {devices.speakers.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `${t('videoCall.speaker')} ${i + 1}`}</option>)}
-              </select>
-            )}
-          </Box>
-        )}
-
-        {/* Войти */}
-        {permError && (
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'center', mb: 1.5 }}>
-            <button onClick={() => retryMedia(true)} style={{ minHeight: 44, padding: '10px 18px', borderRadius: 10, border: '1px solid #666', background: '#2C2C2C', color: '#FFF', cursor: 'pointer' }}>{t('videoCall.retryMedia')}</button>
-            {permError.canUseAudioOnly && !nativeAudioOnly && <button onClick={continueAudioOnly} style={{ minHeight: 44, padding: '10px 18px', borderRadius: 10, border: 0, background: '#B8956E', color: '#FFF', cursor: 'pointer' }}>{t('videoCall.continueAudioOnly')}</button>}
-          </Box>
-        )}
-        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button onClick={() => navigate(-1)} style={{ background: 'transparent', border: '1px solid #444', color: '#DDD', padding: '12px 24px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14 }}>
-            {t('videoCall.cancel')}
-          </button>
-          <button disabled={Boolean(permError) || !lobbyStreamRef.current?.getAudioTracks().length} onClick={joinCall} style={{ background: 'linear-gradient(135deg,#B8956E,#8B7355)', border: 'none', color: '#FFF', padding: '12px 32px', borderRadius: 12, cursor: permError ? 'not-allowed' : 'pointer', opacity: permError ? 0.5 : 1, fontFamily: 'inherit', fontSize: 14, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <CallOutlined sx={{ fontSize: 18 }} /> {t('videoCall.joinCall')}
-          </button>
-        </Box>
-      </Box>
+      <div className="meet meet-page"><div className="meet-lobby">
+        <div className="meet-mirror">
+          {!audioOnly && <video data-testid="lobby-video" ref={lobbyVideoRef} autoPlay playsInline muted style={{ visibility: lobbyCamOn && !permError ? 'visible' : 'hidden' }} />}
+          {permError
+            ? <div className="meet-mirror-text"><p role="alert">{t(permissionKey)}</p><p className="dim">{t('videoCall.permHint')}</p></div>
+            : (audioOnly || !lobbyCamOn) && <div className="meet-mirror-text">{audioOnly ? <CallOutlined sx={{ fontSize: 44 }} /> : <VideocamOffOutlined sx={{ fontSize: 36 }} />}{!audioOnly && t('videoCall.camOff')}</div>}
+          {!permError && <div className="meet-level" role="progressbar" aria-label={t('videoCall.micLevel')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={lobbyMicOn ? micLevel : 0} style={{ width: `${lobbyMicOn ? micLevel : 0}%` }} />}
+          <div className="meet-mirror-do">
+            <button type="button" className={`meet-btn${lobbyMicOn ? '' : ' off'}`} aria-label={t('videoCall.toggleMic')} aria-pressed={!lobbyMicOn} onClick={toggleLobbyMic}>{lobbyMicOn ? <MicOutlined /> : <MicOffOutlined />}</button>
+            {!audioOnly && <button type="button" className={`meet-btn${lobbyCamOn ? '' : ' off'}`} aria-label={t('videoCall.toggleCamera')} aria-pressed={!lobbyCamOn} onClick={toggleLobbyCam}>{lobbyCamOn ? <VideocamOutlined /> : <VideocamOffOutlined />}</button>}
+          </div>
+        </div>
+        <div>
+          <p className="dim">{audioOnly ? t('videoCall.audioCall') : t('videoCall.lobbyTitle')}</p>
+          <h1>{t('trip.with', { name: otherPartyName || t('videoCall.participant') })}</h1>
+          <p className="dim" style={{ marginTop: 8 }}>{[startAt && t('trip.starts', { when: nearDate(startAt, language).toLowerCase() }), `${consultation?.duration || 60} ${t('videoCall.min')}`].filter(Boolean).join(' · ')}</p>
+          {consultation?.question && <p className="meet-about" title={consultation.question}>{consultation.question}</p>}
+          <p role="status" data-testid="media-permission-state" className="dim" style={{ marginTop: 18 }}>{mediaStatus === 'granted' && !audioOnly ? t('trip.allReady') : t(`videoCall.permission_${mediaStatus}`)}</p>
+          {!permError && meterState !== 'active' && <button type="button" className="meet-link" onClick={() => retryMedia(true)}>{meterState === 'suspended' ? t('videoCall.meterSuspended') : meterState === 'unsupported' ? t('videoCall.meterUnsupported') : t('videoCall.testMic')}</button>}
+          {!permError && picks.length > 0 && <details><summary>{t('trip.devices')}</summary>{picks.map(([label, value, set, list, name]) => (
+            <select key={label} aria-label={t(label)} value={value} onChange={(e) => set(e.target.value)}>
+              {name === 'videoCall.speaker' && <option value="">{t('videoCall.speakerDefault')}</option>}
+              {list.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `${t(name)} ${i + 1}`}</option>)}
+            </select>))}</details>}
+          <div className="meet-row-do">
+            {permError && <button type="button" className="meet-go" onClick={() => retryMedia(true)}>{t('videoCall.retryMedia')}</button>}
+            {permError?.canUseAudioOnly && !nativeAudioOnly && <button type="button" className="meet-link" onClick={continueAudioOnly}>{t('videoCall.continueAudioOnly')}</button>}
+            {!permError && <button type="button" className="meet-go" disabled={!lobbyStreamRef.current?.getAudioTracks().length} onClick={joinCall}>{t('videoCall.joinCall')}</button>}
+            <button type="button" className="meet-link" onClick={() => navigate(-1)}>{t('videoCall.cancel')}</button>
+          </div>
+        </div>
+      </div></div>
     );
   }
 
   return (
-    <Box
-      ref={containerRef}
-      sx={{
-        position: 'fixed',
-        inset: 0,
-        bgcolor: '#1A1A1A',
-        display: 'flex',
-        flexDirection: 'column',
-        zIndex: 9999,
-        animation: `${fadeIn} 0.3s ease-out`,
-      }}
-    >
-      {/* Top bar */}
-      <Box
-        sx={{
-          height: 68,
-          flexShrink: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          px: { xs: 2, sm: 3.5 },
-          borderBottom: '1px solid #3A3A3A',
-        }}
-      >
-        {/* Brand */}
-        <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-          <Logo height={26} style={{ '--text': '#FFFFFF', '--accent': '#D0AA7D' }} />
-        </Box>
-
-        {/* Status */}
-        <Box aria-live="off" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 0, flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
-          <Box
-            sx={{
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              bgcolor: statusDotColor,
-              animation: !peerConnected ? `${pulse} 2s ease-in-out infinite` : 'none',
-            }}
-          />
-          <Typography
-            sx={{
-              color: peerConnected ? timeColor : '#C9A980',
-              fontSize: 13,
-              fontWeight: peerConnected && remaining <= 300 ? 700 : 400,
-              letterSpacing: 0,
-              whiteSpace: { xs: 'normal', sm: 'nowrap' },
-              textAlign: 'center',
-            }}
-          >
+    <div ref={containerRef} className="meet meet-call">
+      <div className="meet-stage">
+        {peerConnected && <div className={`meet-time${overtime ? ' late' : ''}`} role="progressbar" aria-label={t('trip.progress', { n: Math.floor(callDuration / 60), of: Math.round(bookedSeconds / 60) })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((callDuration / bookedSeconds) * 100))}><i style={{ width: `${Math.min(100, (callDuration / bookedSeconds) * 100)}%` }} /></div>}
+        {peerConnected && <div className="meet-top" style={{ '--dot': statusDotColor }}>
+          <b>{person}</b>
+          <span aria-live="off" style={overtime || remaining <= 300 ? { color: timeColor, fontWeight: 600 } : undefined}>
             {statusText}
-          </Typography>
-
-          {/* Биллинг: таймер до списания / факт списания (модель B) */}
-          {billing && (
-            <Box
-              sx={{
-                display: 'inline-flex', alignItems: 'center', gap: 0.7, ml: 0.5,
-                px: 1.1, py: 0.4, borderRadius: '999px', whiteSpace: 'nowrap',
-                bgcolor: billingCharged ? 'rgba(110,154,95,0.18)' : 'rgba(196,163,90,0.18)',
-                border: `1px solid ${billingCharged ? 'rgba(110,154,95,0.5)' : 'rgba(196,163,90,0.5)'}`,
-              }}
-              title={billingCharged ? t('videoCall.billCharged') : t('videoCall.billPending')}
-            >
-              {billingCharged && <span style={{ fontSize: 12 }}>✓</span>}
-              <Typography sx={{ fontSize: 12, fontWeight: 600, color: billingCharged ? '#8FBF7F' : '#E0C069', letterSpacing: 0 }}>
-                {billingCharged
-                  ? t('videoCall.billCharged')
-                  : `${t('videoCall.billIn')} ${formatDuration(Math.ceil(billingRemainingMs / 1000))}`}
-              </Typography>
-            </Box>
-          )}
-
-          {/* Индикатор качества связи (полоски сигнала) */}
-          {peerConnected && quality && (() => {
-            const qColor = quality === 'good' ? '#5AA06A' : quality === 'ok' ? '#C4A35A' : '#D9534F';
-            const bars = quality === 'good' ? 3 : quality === 'ok' ? 2 : 1;
-            const qLabel = t(quality === 'good' ? 'videoCall.qGood' : quality === 'ok' ? 'videoCall.qOk' : 'videoCall.qPoor');
-            return (
-              <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 0.75, ml: 1.25 }} title={qLabel} aria-label={qLabel}>
-                <Box sx={{ display: 'flex', gap: '2px', alignItems: 'flex-end', height: 13 }}>
-                  {[1, 2, 3].map((n) => (
-                    <Box key={n} sx={{ width: 3, height: 3 + n * 3, borderRadius: '1px', bgcolor: n <= bars ? qColor : 'rgba(255,255,255,0.22)' }} />
-                  ))}
-                </Box>
-                <Typography sx={{ color: qColor, fontSize: 11, letterSpacing: 0 }}>{qLabel}</Typography>
-              </Box>
-            );
-          })()}
-        </Box>
-
-        {/* Right spacer to keep status centred */}
-        <Box sx={{ flex: 1 }} />
-      </Box>
-
-      {/* Main video area */}
-      <Box
-        sx={{
-          flex: 1,
-          minHeight: 0,
-          position: 'relative',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-          background: 'radial-gradient(circle at 50% 40%, #2D2D2D, #1A1A1A)',
-        }}
-      >
+            {/* предупреждаем о списании, только когда оплата ещё впереди */}
+            {billing && !consultation?.paid && consultation?.price > 0 && ` · ${billingCharged ? t('videoCall.billCharged') : `${t('videoCall.billIn')} ${formatDuration(Math.ceil(billingRemainingMs / 1000))}`}`}
+            {record.status === 'recording' && <span className="meet-rec" role="status">{t('record.on')}</span>}
+            {quality === 'poor' && ` · ${t('videoCall.qPoor')}`}
+          </span>
+        </div>}
         {/* Remote video (fills area) */}
         {peerConnected ? (
           <>
@@ -1496,448 +1399,129 @@ const VideoCallPage = () => {
               onPlaying={() => setPlaybackBlocked(false)}
             />
             {playbackBlocked && (
-              <button type="button" onClick={recoverRemotePlayback} style={{ position: 'absolute', zIndex: 4, minHeight: 48, padding: '12px 18px', borderRadius: 12, border: 0, background: '#B8956E', color: '#fff', font: 'inherit', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                <PlayArrowOutlined /> {t('videoCall.playRemoteMedia')}
-              </button>
+              <button type="button" className="meet-go meet-sound" onClick={recoverRemotePlayback}>{t('videoCall.playRemoteMedia')}</button>
             )}
             {/* Камера собеседника выключена → аватар вместо чёрного кадра */}
             {(audioOnly || !remoteMedia.video) && (
-              <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1.5 }}>
-                <Box className={expectedRemoteRole === 'lawyer' ? 'knot-frame' : undefined} sx={{ width: 120, height: 120, borderRadius: '24px', background: expectedRemoteRole === 'lawyer' ? '#8A623C' : '#3A3835', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFF', fontSize: 44, fontWeight: 400 }}>
-                  {(otherPartyName || remoteName)?.charAt(0) || '?'}
-                </Box>
-                <Typography sx={{ color: '#FFF', fontSize: 18 }}>{otherPartyName || remoteName || t('videoCall.participant')}</Typography>
-                {!audioOnly && <Typography sx={{ color: '#9A9A9A', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
-                  <VideocamOffOutlined sx={{ fontSize: 16 }} /> {t('videoCall.remoteCameraOff')}
-                </Typography>}
-              </Box>
+              <div className="meet-who over">
+                <CallSign still name={person} photo={resolvePublicAssetUrl(otherParty?.avatar)} />
+                {!audioOnly && <p className="dim">{t('videoCall.remoteCameraOff')}</p>}
+              </div>
             )}
-            {/* Плашка с именем + индикатор выключенного микрофона собеседника */}
-            <Box sx={{ position: 'absolute', bottom: 16, left: 16, display: 'flex', alignItems: 'center', gap: 0.75, bgcolor: 'rgba(0,0,0,0.55)', px: 1.5, py: 0.75, borderRadius: '20px', backdropFilter: 'blur(6px)' }}>
-              {!remoteMedia.audio && <MicOffOutlined sx={{ fontSize: 16, color: '#E06B6B' }} />}
-              <Typography sx={{ color: '#FFF', fontSize: 13, fontWeight: 500 }}>{otherPartyName || remoteName || t('videoCall.participant')}</Typography>
-            </Box>
+            {!remoteMedia.audio && <div className="meet-muted" role="status"><MicOffOutlined />{t('videoCall.remoteMicOff')}</div>}
           </>
         ) : (
-          <Box sx={{ textAlign: 'center', animation: `${fadeIn} 0.5s ease-out` }}>
-            <Box
-              className={expectedRemoteRole === 'lawyer' ? 'knot-frame' : undefined}
-              sx={{
-                width: 140,
-                height: 140,
-                mx: 'auto',
-                mb: 2.5,
-                borderRadius: '28px',
-                background: expectedRemoteRole === 'lawyer' ? '#8A623C' : '#3A3835',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#FFFFFF',
-                fontSize: 48,
-                fontWeight: 400,
-              }}
-            >
-              {(otherPartyName || remoteName)?.charAt(0) || '?'}
-            </Box>
-            <Typography sx={{ color: '#FFFFFF', fontSize: 20, fontWeight: 400 }}>
-              {otherPartyName || remoteName || t('videoCall.participant')}
-            </Typography>
-            <Typography
-              sx={{
-                color: '#9A9A9A',
-                fontSize: 13,
-                letterSpacing: 0,
-                textTransform: 'none',
-                mt: 0.75,
-              }}
-            >
-              {displayedRemoteRole === 'client' ? t('videoCall.roleClient') : t('videoCall.roleLawyer')}
-            </Typography>
-            {remoteLeft ? (
-              <>
-                <Typography sx={{ color: '#E06B6B', fontSize: 14, mt: 2 }}>{t('videoCall.remoteLeft')}</Typography>
-                <button
-                  onClick={() => handleEndCall(true)}
-                  style={{
-                    marginTop: 16, display: 'inline-flex', alignItems: 'center', gap: 8,
-                    background: '#B07070', color: '#FFFFFF', border: 'none', fontSize: 14, fontWeight: 600,
-                    padding: '12px 24px', borderRadius: 24, cursor: 'pointer', fontFamily: 'inherit',
-                  }}
-                >
-                  <CallEndOutlined sx={{ fontSize: 20 }} /> {t('videoCall.finish')}
-                </button>
-              </>
-            ) : ringStatus === 'declined' || ringStatus === 'offline' ? (
-              <button
-                onClick={retryCall}
-                style={{
-                  marginTop: 24, display: 'inline-flex', alignItems: 'center', gap: 8,
-                  background: '#5AA06A', color: '#FFFFFF', border: 'none', fontSize: 14, fontWeight: 600,
-                  padding: '12px 24px', borderRadius: 24, cursor: 'pointer', fontFamily: 'inherit',
-                  boxShadow: '0 6px 18px rgba(90,160,106,0.4)',
-                }}
-              >
-                <CallOutlined sx={{ fontSize: 20 }} /> {t('call.callBack')}
-              </button>
-            ) : (
-              <CircularProgress size={28} thickness={2} sx={{ color: '#C9A980', mt: 3 }} />
-            )}
-          </Box>
+          <div className="meet-who">
+            <CallSign still={remoteLeft || ['declined', 'offline', 'silent'].includes(ringStatus)} name={person} photo={resolvePublicAssetUrl(otherParty?.avatar)} />
+            <h1>{person}</h1>
+            <p className="dim" role="status">{statusText}</p>
+            {remoteLeft
+              ? <button type="button" className="meet-go" onClick={() => handleEndCall(true)}>{t('videoCall.finish')}</button>
+              : ['declined', 'offline', 'silent'].includes(ringStatus) && <button type="button" className="meet-go" onClick={retryCall}>{t('call.callBack')}</button>}
+          </div>
         )}
 
-        {/* Local video (picture-in-picture) */}
-        {!audioOnly && <Box
-          sx={{
-            position: 'absolute',
-            bottom: 24,
-            right: 24,
-            width: { xs: 130, sm: 200 },
-            height: { xs: 86, sm: 132 },
-            borderRadius: 'var(--radius, 8px)',
-            overflow: 'hidden',
-            border: '2px solid rgba(255,255,255,0.15)',
-            background: 'linear-gradient(135deg, #6B5A45, #3A3A3A)',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
-            zIndex: 5,
-          }}
-        >
-          <video
-            data-testid="local-video"
-            ref={localVideoRef}
-            autoPlay
-            playsInline
-            muted
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              transform: 'scaleX(-1)',
-              display: videoEnabled ? 'block' : 'none',
-            }}
-          />
-          {!videoEnabled && (
-            <Box
-              sx={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'rgba(255,255,255,0.45)',
-                fontSize: 12,
-              }}
-            >
-              {t('videoCall.cameraOff')}
-            </Box>
-          )}
-          <Typography
-            sx={{
-              position: 'absolute',
-              bottom: 6,
-              left: 10,
-              color: 'rgba(255,255,255,0.85)',
-              fontSize: 12,
-              textShadow: '0 1px 4px rgba(0,0,0,0.8)',
-            }}
-          >
-            {t('videoCall.you')}
-          </Typography>
-        </Box>}
-      </Box>
+        {!audioOnly && <div className="meet-self">
+          <video data-testid="local-video" ref={localVideoRef} autoPlay playsInline muted aria-label={t('videoCall.you')} style={{ display: videoEnabled ? 'block' : 'none' }} />
+          {!videoEnabled && <p>{t('videoCall.cameraOff')}</p>}
+        </div>}
 
-      {/* Controls bar */}
-      <Box
-        sx={{
-          minHeight: 96,
-          flexShrink: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexWrap: 'nowrap',
-          gap: { xs: 1.25, sm: 2 },
-          px: { xs: 1, sm: 2 },
-          pt: 1.5,
-          pb: 'max(12px, env(safe-area-inset-bottom))',
-          borderTop: '1px solid #3A3A3A',
-        }}
-      >
-        {/* Mic toggle */}
-        <IconButton aria-label={t('videoCall.toggleMic')} aria-pressed={!audioEnabled} onClick={toggleAudio} sx={controlBtnSx(!audioEnabled)}>
-          {audioEnabled ? <MicOutlined /> : <MicOffOutlined />}
-        </IconButton>
+        <div className="meet-dock" role="toolbar" aria-label={t('videoCall.moreControls')}>
+          <button type="button" className={`meet-btn${audioEnabled ? '' : ' off'}`} aria-label={t('videoCall.toggleMic')} title={t('videoCall.toggleMic')} aria-pressed={!audioEnabled} onClick={toggleAudio}>{audioEnabled ? <MicOutlined /> : <MicOffOutlined />}</button>
+          {!audioOnly && <button type="button" className={`meet-btn${videoEnabled ? '' : ' off'}`} aria-label={t('videoCall.toggleCamera')} title={t('videoCall.toggleCamera')} aria-pressed={!videoEnabled} onClick={toggleVideo}>{videoEnabled ? <VideocamOutlined /> : <VideocamOffOutlined />}</button>}
+          {!audioOnly && wideScreen && <button type="button" className={`meet-btn${screenSharing ? ' on' : ''}`} aria-label={t('videoCall.toggleScreen')} title={t('videoCall.toggleScreen')} aria-pressed={screenSharing} onClick={toggleScreenShare}>{screenSharing ? <StopScreenShareOutlined /> : <ScreenShareOutlined />}</button>}
+          <Badge badgeContent={chatUnread} color="error" overlap="circular">
+            <button type="button" className={`meet-btn${chatOpen ? ' on' : ''}`} aria-label={t('videoCall.toggleChat')} title={t('videoCall.toggleChat')} aria-pressed={chatOpen} onClick={() => setChatOpen((o) => !o)}><ChatBubbleOutline /></button>
+          </Badge>
+          <button type="button" className={`meet-btn${moreAnchor ? ' on' : ''}`} aria-label={t('videoCall.moreControls')} title={t('videoCall.moreControls')} aria-haspopup="menu" aria-expanded={Boolean(moreAnchor)} onClick={(event) => setMoreAnchor(event.currentTarget)}><MoreVertOutlined /></button>
+          <button type="button" className="meet-end" aria-label={t('videoCall.endCall')} disabled={endPending} onClick={requestEndCall}>{t('trip.finish')}</button>
+        </div>
+      </div>
 
-        {/* Camera toggle */}
-        {!audioOnly && <IconButton aria-label={t('videoCall.toggleCamera')} aria-pressed={!videoEnabled} onClick={toggleVideo} sx={controlBtnSx(!videoEnabled)}>
-          {videoEnabled ? <VideocamOutlined /> : <VideocamOffOutlined />}
-        </IconButton>}
-
-        {/* Screen share */}
-        {!audioOnly && <IconButton
-          aria-label={t('videoCall.toggleScreen')}
-          aria-pressed={screenSharing}
-          onClick={toggleScreenShare}
-          sx={{
-            display: { xs: 'none', sm: 'inline-flex' },
-            width: 52,
-            height: 52,
-            borderRadius: '50%',
-            bgcolor: screenSharing ? '#C9A980' : 'rgba(255,255,255,0.08)',
-            color: screenSharing ? '#1A1A1A' : '#FFFFFF',
-            border: `1px solid ${screenSharing ? 'transparent' : 'rgba(255,255,255,0.12)'}`,
-            '&:hover': {
-              bgcolor: screenSharing ? '#B8956E' : 'rgba(255,255,255,0.16)',
-            },
-            transition: 'all 0.2s ease',
-          }}
-        >
-          {screenSharing ? <StopScreenShareOutlined /> : <ScreenShareOutlined />}
-        </IconButton>}
-
-        {/* Fullscreen */}
-        <IconButton aria-label={t('videoCall.toggleFullscreen')} aria-pressed={isFullscreen} onClick={toggleFullscreen} sx={{ ...controlBtnSx(false), display: { xs: 'none', sm: 'inline-flex' } }}>
-          {isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
-        </IconButton>
-
-        {/* Мини-режим (Picture-in-Picture) — только когда есть видео собеседника */}
-        {peerConnected && (
-          <IconButton aria-label={t('videoCall.pip')} onClick={togglePiP} sx={{ ...controlBtnSx(false), display: { xs: 'none', sm: 'inline-flex' } }} title={t('videoCall.pip')}>
-            <PictureInPictureAltOutlined />
-          </IconButton>
-        )}
-
-        {/* Extend consultation */}
-        {extensionAvailable ? <IconButton aria-label={t('videoCall.extend')} onClick={() => setExtendOpen(true)} sx={{ ...controlBtnSx(false), display: { xs: 'none', sm: 'inline-flex' } }} title={t('videoCall.extend')}>
-          <MoreTimeOutlined />
-        </IconButton> : <Typography sx={{ maxWidth: 150, color: '#9A9A9A', fontSize: 11, textAlign: 'center', display: { xs: 'none', sm: 'block' } }}>{t('videoCall.extensionUnavailable')}</Typography>}
-
-        {/* Шпаргалка горячих клавиш */}
-        <IconButton aria-label={t('videoCall.shortcuts')} aria-pressed={shortcutsOpen} onClick={() => setShortcutsOpen((o) => !o)} sx={{ ...controlBtnSx(shortcutsOpen), display: { xs: 'none', sm: 'inline-flex' } }} title={t('videoCall.shortcuts')}>
-          <KeyboardOutlined />
-        </IconButton>
-
-        {/* Chat toggle */}
-        <Badge badgeContent={chatUnread} color="error" overlap="circular">
-          <IconButton aria-label={t('videoCall.toggleChat')} aria-pressed={chatOpen} onClick={() => setChatOpen((o) => !o)} sx={controlBtnSx(chatOpen)}>
-            <ChatBubbleOutline />
-          </IconButton>
-        </Badge>
-
-        <IconButton aria-label={t('videoCall.moreControls')} aria-haspopup="menu" aria-expanded={Boolean(moreAnchor)} onClick={(event) => setMoreAnchor(event.currentTarget)} sx={{ ...controlBtnSx(Boolean(moreAnchor)), display: { xs: 'inline-flex', sm: 'none' } }}>
-          <MoreVertOutlined />
-        </IconButton>
-
-        {/* End call */}
-        <IconButton
-          aria-label={t('videoCall.endCall')}
-          disabled={endPending}
-          onClick={requestEndCall}
-          sx={{
-            width: { xs: 56, sm: 64 },
-            height: { xs: 46, sm: 52 },
-            borderRadius: '26px',
-            bgcolor: '#B07070',
-            color: '#FFFFFF',
-            ml: 0.5,
-            '&:hover': { bgcolor: '#9A5F5F' },
-            transition: 'all 0.2s ease',
-          }}
-        >
-          <CallEndOutlined />
-        </IconButton>
-      </Box>
-
-      <Menu anchorEl={moreAnchor} open={Boolean(moreAnchor)} onClose={() => setMoreAnchor(null)} MenuListProps={{ 'aria-label': t('videoCall.moreControls') }}>
-        {!audioOnly && <MenuItem onClick={() => { setMoreAnchor(null); toggleScreenShare(); }}>{screenSharing ? t('videoCall.stopScreen') : t('videoCall.toggleScreen')}</MenuItem>}
+      <Menu anchorEl={moreAnchor} open={Boolean(moreAnchor)} onClose={() => setMoreAnchor(null)} container={() => containerRef.current} anchorOrigin={{ vertical: 'top', horizontal: 'center' }} transformOrigin={{ vertical: 'bottom', horizontal: 'center' }} BackdropProps={{ sx: { bgcolor: 'transparent !important', backdropFilter: 'none !important' } }} PaperProps={{ className: 'meet', sx: { mt: -1.5, bgcolor: 'var(--surface) !important', borderRadius: '20px', outline: 'none', '& .MuiMenuItem-root': { color: 'var(--text) !important', minHeight: 46 } } }} MenuListProps={{ 'aria-label': t('videoCall.moreControls') }}>
+        {!audioOnly && !wideScreen && <MenuItem onClick={() => { setMoreAnchor(null); toggleScreenShare(); }}>{screenSharing ? t('videoCall.stopScreen') : t('videoCall.toggleScreen')}</MenuItem>}
+        {!audioOnly && devices.cameras.length > 1 && <MenuItem onClick={() => { setMoreAnchor(null); switchCamera(); }}>{t('videoCall.switchCamera')}</MenuItem>}
         <MenuItem onClick={() => { setMoreAnchor(null); toggleFullscreen(); }}>{t('videoCall.toggleFullscreen')}</MenuItem>
         {peerConnected && <MenuItem onClick={() => { setMoreAnchor(null); togglePiP(); }}>{t('videoCall.pip')}</MenuItem>}
+        {peerConnected && record.available && !['processing', 'ready', 'failed'].includes(record.status) && <MenuItem disabled={record.status === 'asked'} onClick={() => { setMoreAnchor(null); recordDo(record.status === 'recording' ? 'stop' : 'ask', { language }); }}>{t(record.status === 'recording' ? 'record.stop' : 'record.start')}</MenuItem>}
         {extensionAvailable && <MenuItem onClick={() => { setMoreAnchor(null); setExtendOpen(true); }}>{t('videoCall.extend')}</MenuItem>}
-        <MenuItem onClick={() => { setMoreAnchor(null); setShortcutsOpen(true); }}>{t('videoCall.shortcuts')}</MenuItem>
+        {wideScreen && <MenuItem onClick={() => { setMoreAnchor(null); setShortcutsOpen(true); }}>{t('videoCall.shortcuts')}</MenuItem>}
       </Menu>
 
-      {endError && (
-        <Box role="alert" sx={{ position: 'absolute', inset: 0, zIndex: 40, bgcolor: 'rgba(0,0,0,.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3 }}>
-          <Box sx={{ maxWidth: 420, textAlign: 'center', color: '#fff' }}>
-            <Typography sx={{ mb: 2 }}>{t(endError.translationKey)}</Typography>
-            <button disabled={endPending} onClick={() => handleEndCall(false)} style={{ padding: '12px 24px', border: 0, borderRadius: 10, cursor: 'pointer' }}>{endPending ? t('videoCall.ending') : t('videoCall.retryEnd')}</button>
-          </Box>
-        </Box>
-      )}
+      <Dialog open={Boolean(endError)} aria-labelledby="end-error-title" maxWidth="xs" fullWidth PaperProps={{ className: 'meet meet-ask', sx: consultationDialogPaperSx }} sx={{ zIndex: 10000 }}>
+        <h2 id="end-error-title">{endError && t(endError.translationKey)}</h2>
+        <div className="meet-row-do"><button type="button" className="meet-go" disabled={endPending} onClick={() => handleEndCall(false)}>{endPending ? t('videoCall.ending') : t('videoCall.retryEnd')}</button></div>
+      </Dialog>
 
-      <Dialog open={completionRequested} onClose={() => { if (!endedRef.current) setCompletionRequested(false); }} aria-labelledby="confirm-call-completion-title" maxWidth="xs" fullWidth PaperProps={{ sx: { ...consultationDialogPaperSx, bgcolor: '#1E1E1E', color: '#FFF' } }}>
-        <Box sx={{ p: 3 }}>
-          <Typography id="confirm-call-completion-title" sx={{ fontSize: 19, fontWeight: 600, mb: 1 }}>{t('videoCall.confirmCompletionTitle')}</Typography>
-          <Typography sx={{ color: '#C9C4BC', mb: 3 }}>{t(endedRef.current ? 'videoCall.lawyerRequestedCompletion' : 'videoCall.confirmCompletionBody')}</Typography>
-          <Box sx={{ display: 'flex', gap: 1.5, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-            <button onClick={() => navigate('/consultations')} style={{ padding: '11px 18px', borderRadius: 10, border: '1px solid #555', background: 'transparent', color: '#fff', cursor: 'pointer' }}>{t('videoCall.confirmLater')}</button>
-            <button disabled={endPending} onClick={() => handleEndCall(!endedRef.current)} style={{ padding: '11px 18px', borderRadius: 10, border: 0, background: '#B8956E', color: '#fff', cursor: 'pointer' }}>{endPending ? t('videoCall.ending') : t('videoCall.confirmCompletion')}</button>
-          </Box>
-        </Box>
+      <Dialog open={completionRequested} onClose={() => { if (!endedRef.current) setCompletionRequested(false); }} aria-labelledby="confirm-call-completion-title" maxWidth="xs" fullWidth PaperProps={{ className: 'meet meet-ask', sx: consultationDialogPaperSx }} sx={{ zIndex: 10000 }}>
+          <h2 id="confirm-call-completion-title">{t('trip.confirmEnd')}</h2>
+          <p className="dim" style={{ marginTop: 8 }}>{t('trip.confirmEndText')}</p>
+          <div className="meet-row-do">
+            <button type="button" className="meet-go" disabled={endPending} onClick={() => handleEndCall(!endedRef.current)}>{endPending ? t('videoCall.ending') : t('trip.confirmYes')}</button>
+            <button type="button" className="meet-link" onClick={() => (endedRef.current ? navigate(`/consultations/${consultationId}`) : setCompletionRequested(false))}>{t('trip.notYet')}</button>
+          </div>
+      </Dialog>
+
+      <Dialog open={peerConnected && record.status === 'asked' && record.askedBy !== user?.id} aria-labelledby="record-ask-title" maxWidth="xs" fullWidth PaperProps={{ className: 'meet meet-ask', sx: consultationDialogPaperSx }} sx={{ zIndex: 10000 }}>
+          <h2 id="record-ask-title">{t('record.askTitle')}</h2>
+          <p className="dim" style={{ marginTop: 8 }}>{t('record.askText', { name: person })}</p>
+          <div className="meet-row-do">
+            <button type="button" className="meet-go" onClick={() => recordDo('answer', { yes: true })}>{t('record.yes')}</button>
+            <button type="button" className="meet-link" onClick={() => recordDo('answer', { yes: false })}>{t('record.no')}</button>
+          </div>
       </Dialog>
 
       {/* ─── Шпаргалка горячих клавиш ─── */}
-      {shortcutsOpen && (
-        <Box
-          onClick={() => setShortcutsOpen(false)}
-          sx={{
-            position: 'absolute', inset: 0, zIndex: 30, display: 'flex',
-            alignItems: 'center', justifyContent: 'center', bgcolor: 'rgba(0,0,0,0.55)',
-          }}
-        >
-          <Box
-            onClick={(e) => e.stopPropagation()}
-            sx={{
-              bgcolor: '#1E1E1E', border: '1px solid #3A3A3A', borderRadius: '16px',
-              p: 3, width: { xs: '86%', sm: 340 }, boxShadow: '0 12px 40px rgba(0,0,0,0.5)',
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-              <Typography sx={{ color: '#F5F1EB', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
-                <KeyboardOutlined sx={{ fontSize: 20, color: '#C9A980' }} /> {t('videoCall.shortcuts')}
-              </Typography>
-              <IconButton aria-label={t('videoCall.closeShortcuts')} onClick={() => setShortcutsOpen(false)} sx={{ color: '#AAA' }}><CloseOutlined /></IconButton>
-            </Box>
-            {[
-              ['M', t('videoCall.shortcutMic')],
-              ['V', t('videoCall.shortcutCam')],
-              ['S', t('videoCall.shortcutScreen')],
-              ['F', t('videoCall.shortcutFull')],
-              ['P', t('videoCall.shortcutPip')],
-              ['?', t('videoCall.shortcutHelp')],
-            ].map(([key, label]) => (
-              <Box key={key} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', py: 0.75 }}>
-                <Typography sx={{ color: '#C9C4BC', fontSize: '0.9rem' }}>{label}</Typography>
-                <Box component="kbd" sx={{
-                  minWidth: 28, textAlign: 'center', px: 1, py: 0.25, bgcolor: 'rgba(255,255,255,0.08)',
-                  border: '1px solid rgba(255,255,255,0.16)', borderRadius: '6px', color: '#F5F1EB',
-                  fontFamily: 'monospace', fontSize: '0.85rem', fontWeight: 600,
-                }}>{key}</Box>
-              </Box>
-            ))}
-          </Box>
-        </Box>
-      )}
+      <Dialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} aria-labelledby="shortcuts-title" maxWidth="xs" fullWidth PaperProps={{ className: 'meet meet-ask', sx: consultationDialogPaperSx }} sx={{ zIndex: 10000 }}>
+        <h2 id="shortcuts-title">{t('videoCall.shortcuts')}</h2>
+        <dl className="meet-keys">
+          {[['M', 'shortcutMic'], ['V', 'shortcutCam'], ['S', 'shortcutScreen'], ['F', 'shortcutFull'], ['P', 'shortcutPip'], ['?', 'shortcutHelp']].map(([key, label]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{t(`videoCall.${label}`)}</dd></div>)}
+        </dl>
+        <div className="meet-row-do"><button type="button" className="meet-link" onClick={() => setShortcutsOpen(false)}>{t('videoCall.closeShortcuts')}</button></div>
+      </Dialog>
 
       {/* ─── In-call chat panel ─── */}
       {chatOpen && (
-        <Box
-          sx={{
-            position: 'absolute', top: 0, right: 0, bottom: 0, width: { xs: '100%', sm: 340 },
-            bgcolor: '#1E1E1E', borderLeft: '1px solid #3A3A3A', display: 'flex', flexDirection: 'column', zIndex: 20,
-          }}
-        >
-          <Box sx={{ height: 56, flexShrink: 0, px: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #3A3A3A' }}>
-            <Typography sx={{ color: '#FFF', fontSize: 15, fontWeight: 600 }}>{t('videoCall.chatTitle')}</Typography>
-            <IconButton aria-label={t('videoCall.closeChat')} onClick={() => setChatOpen(false)} sx={{ color: '#AAA' }}><CloseOutlined /></IconButton>
-          </Box>
-          <Box sx={{ flex: 1, overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
-            {chatMessages.length === 0 ? (
-              <Typography sx={{ color: '#777', fontSize: 13, textAlign: 'center', mt: 3 }}>{t('videoCall.chatEmpty')}</Typography>
-            ) : chatMessages.map((m) => {
-              const own = m.senderId === user?.id;
-              return (
-                <Box key={m.id} sx={{ alignSelf: own ? 'flex-end' : 'flex-start', maxWidth: '80%' }}>
-                  <Box sx={{ px: 1.5, py: 1, borderRadius: '12px', bgcolor: own ? '#B8956E' : '#2C2C2C', color: own ? '#1A1A1A' : '#EEE', fontSize: 13.5, lineHeight: 1.4, wordBreak: 'break-word' }}>
-                    {m.text}
-                  </Box>
-                </Box>
-              );
-            })}
+        <div className="meet-chat" role="complementary" aria-label={t('videoCall.chatTitle')}>
+          <header><h2>{t('videoCall.chatTitle')}</h2><button type="button" className="meet-btn" data-close aria-label={t('videoCall.closeChat')} onClick={() => setChatOpen(false)}><CloseOutlined /></button></header>
+          <div className="meet-lines">
+            {chatMessages.length === 0 && <p className="dim">{t('videoCall.chatEmpty')}</p>}
+            {chatMessages.map((m) => <p key={m.id} className={m.senderId === user?.id ? 'mine' : undefined}>{m.text}</p>)}
             <div ref={chatEndRef} />
-          </Box>
-          <Box sx={{ flexShrink: 0, pt: 1.5, px: 1.5, pb: 'max(12px, env(safe-area-inset-bottom))', borderTop: '1px solid #3A3A3A', display: 'flex', gap: 1 }}>
-            <input
-              value={chatInput}
-              disabled={chatSending}
-              onChange={(e) => setChatInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); sendChat(); } }}
-              placeholder={t('videoCall.chatPlaceholder')}
-              aria-label={t('videoCall.chatPlaceholder')}
-              style={{ flex: 1, background: '#2C2C2C', border: '1px solid #3A3A3A', borderRadius: 10, color: '#FFF', padding: '10px 12px', fontSize: 13.5, fontFamily: 'inherit', outline: 'none' }}
-            />
-            <IconButton aria-label={t('chat.send')} onClick={sendChat} disabled={!chatInput.trim() || chatSending} sx={{ bgcolor: '#B8956E', color: '#1A1A1A', borderRadius: '10px', '&:hover': { bgcolor: '#C9A980' }, '&.Mui-disabled': { bgcolor: '#3A3A3A', color: '#666' } }}>
-              {chatSending ? <CircularProgress size={18} /> : <SendOutlined sx={{ fontSize: 20 }} />}
-            </IconButton>
-          </Box>
-        </Box>
+          </div>
+          <form onSubmit={(e) => { e.preventDefault(); sendChat(); }}>
+            <input value={chatInput} disabled={chatSending} onChange={(e) => setChatInput(e.target.value)} placeholder={t('videoCall.chatPlaceholder')} aria-label={t('videoCall.chatPlaceholder')} />
+            <button type="submit" className="meet-btn on" aria-label={t('chat.send')} disabled={!chatInput.trim() || chatSending}><SendOutlined /></button>
+          </form>
+        </div>
       )}
 
       {/* ─── Диалог предложения продления (выбор 15/30) ─── */}
-      <Dialog open={extendOpen} onClose={() => setExtendOpen(false)} aria-labelledby="extend-consultation-title" maxWidth="xs" fullWidth
-        PaperProps={{ sx: { ...consultationDialogPaperSx, borderRadius: '18px', bgcolor: '#1E1E1E', color: '#FFF' } }}>
-        <Box sx={{ p: 3, textAlign: 'center' }}>
-          <Box sx={{ width: 56, height: 56, mx: 'auto', mb: 2, borderRadius: '50%', bgcolor: 'rgba(184,149,110,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <MoreTimeOutlined sx={{ fontSize: 28, color: '#C9A980' }} />
-          </Box>
-          <Typography id="extend-consultation-title" sx={{ fontSize: 18, fontWeight: 600, mb: 1.5 }}>{t('videoCall.extendTitle')}</Typography>
-          {/* выбор длительности */}
-          <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', mb: 2 }}>
-            {[30].map((m) => (
-              <button key={m} onClick={() => setExtendMin(m)}
-                style={{ padding: '10px 22px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600,
-                  border: extendMin === m ? '1px solid #C9A980' : '1px solid #444',
-                  background: extendMin === m ? 'rgba(184,149,110,0.22)' : 'transparent',
-                  color: extendMin === m ? '#C9A980' : '#CCC' }}>
-                +{m} {t('videoCall.min')}
-              </button>
-            ))}
-          </Box>
-          {consultation && consultation.duration > 0 && (
-            <Typography sx={{ fontSize: 15, fontWeight: 600, color: '#C9A980', mb: 0.5 }}>
-              {t('videoCall.extendSurcharge')}: {Math.round((consultation.price / consultation.duration) * extendMin).toLocaleString(locale)} {t('videoCall.sum')}
-            </Typography>
-          )}
-          <Typography sx={{ fontSize: 12, color: '#888', mb: 2.5 }}>{t('videoCall.extendNeedsConsent')}</Typography>
-          <Box sx={{ display: 'flex', gap: 1.5 }}>
-            <button onClick={() => setExtendOpen(false)}
-              style={{ flex: 1, background: 'transparent', border: '1px solid #444', color: '#DDD', padding: '12px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14 }}>
-              {t('videoCall.cancel')}
-            </button>
-            <button onClick={proposeExtend}
-              style={{ flex: 1, background: 'linear-gradient(135deg,#B8956E,#8B7355)', border: 'none', color: '#FFF', padding: '12px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600 }}>
-              {t('videoCall.extendPropose')}
-            </button>
-          </Box>
-        </Box>
+      <Dialog open={extendOpen} onClose={() => setExtendOpen(false)} aria-labelledby="extend-consultation-title" maxWidth="xs" fullWidth PaperProps={{ className: 'meet meet-ask', sx: consultationDialogPaperSx }} sx={{ zIndex: 10000 }}>
+        <h2 id="extend-consultation-title">{t('videoCall.extendBy').replace('{min}', EXTEND_MIN)}</h2>
+        {surcharge > 0 && <p className="meet-sum">{t('videoCall.extendSurcharge')}: {surcharge.toLocaleString(locale)} {t('videoCall.sum')}</p>}
+        <p className="dim">{t('videoCall.extendNeedsConsent')}</p>
+        <div className="meet-row-do">
+          <button type="button" className="meet-go" onClick={proposeExtend}>{t('videoCall.extendPropose')}</button>
+          <button type="button" className="meet-link" onClick={() => setExtendOpen(false)}>{t('videoCall.cancel')}</button>
+        </div>
       </Dialog>
 
       {/* ─── Входящее предложение продления ─── */}
-      <Dialog open={!!incomingExtend} onClose={() => !extending && declineIncomingExtend()} aria-labelledby="incoming-extension-title" maxWidth="xs" fullWidth
-        PaperProps={{ sx: { ...consultationDialogPaperSx, borderRadius: '18px', bgcolor: '#1E1E1E', color: '#FFF' } }}>
-        {incomingExtend && (
-          <Box sx={{ p: 3, textAlign: 'center' }}>
-            <Box sx={{ width: 56, height: 56, mx: 'auto', mb: 2, borderRadius: '50%', bgcolor: 'rgba(184,149,110,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <MoreTimeOutlined sx={{ fontSize: 28, color: '#C9A980' }} />
-            </Box>
-            <Typography id="incoming-extension-title" sx={{ fontSize: 17, fontWeight: 600, mb: 1 }}>
-              {t('videoCall.extendIncoming').replace('{name}', incomingExtend.from || t('videoCall.participant')).replace('{min}', incomingExtend.minutes)}
-            </Typography>
-            {consultation && consultation.duration > 0 && (
-              <Typography sx={{ fontSize: 15, fontWeight: 600, color: '#C9A980', mb: 2.5 }}>
-                {t('videoCall.extendSurcharge')}: {Math.round((consultation.price / consultation.duration) * incomingExtend.minutes).toLocaleString(locale)} {t('videoCall.sum')}
-              </Typography>
-            )}
-            <Box sx={{ display: 'flex', gap: 1.5 }}>
-              <button onClick={declineIncomingExtend} disabled={extending}
-                style={{ flex: 1, background: 'transparent', border: '1px solid #444', color: '#DDD', padding: '12px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14 }}>
-                {t('videoCall.decline')}
-              </button>
-              <button onClick={acceptIncomingExtend} disabled={extending}
-                style={{ flex: 1, background: 'linear-gradient(135deg,#5AA06A,#4A8A5A)', border: 'none', color: '#FFF', padding: '12px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600 }}>
-                {extending ? t('videoCall.extendWait') : t('videoCall.accept')}
-              </button>
-            </Box>
-          </Box>
-        )}
+      <Dialog open={!!incomingExtend} onClose={() => !extending && declineIncomingExtend()} aria-labelledby="incoming-extension-title" maxWidth="xs" fullWidth PaperProps={{ className: 'meet meet-ask', sx: consultationDialogPaperSx }} sx={{ zIndex: 10000 }}>
+        {incomingExtend && <>
+          <h2 id="incoming-extension-title">{t('videoCall.extendIncoming').replace('{name}', incomingExtend.from || person).replace('{min}', incomingExtend.minutes)}</h2>
+          {surcharge > 0 && <p className="meet-sum">{t('videoCall.extendSurcharge')}: {surcharge.toLocaleString(locale)} {t('videoCall.sum')}</p>}
+          <div className="meet-row-do">
+            <button type="button" className="meet-go" onClick={acceptIncomingExtend} disabled={extending}>{extending ? t('videoCall.extendWait') : t('videoCall.accept')}</button>
+            <button type="button" className="meet-link" onClick={declineIncomingExtend} disabled={extending}>{t('videoCall.decline')}</button>
+          </div>
+        </>}
       </Dialog>
 
       {/* Индикатор ожидания ответа на продление */}
-      {extendWaiting && (
-        <Box sx={{ position: 'absolute', top: 70, left: '50%', transform: 'translateX(-50%)', bgcolor: 'rgba(30,30,30,0.92)', color: '#C9A980', px: 2.5, py: 1.25, borderRadius: '20px', fontSize: 13, display: 'flex', alignItems: 'center', gap: 1, zIndex: 30 }}>
-          <CircularProgress size={14} thickness={3} sx={{ color: '#C9A980' }} />
-          {t('videoCall.extendWaiting')}
-        </Box>
-      )}
-    </Box>
+      {extendWaiting && <p className="meet-note" role="status">{t('videoCall.extendWaiting')}</p>}
+    </div>
   );
 };
 

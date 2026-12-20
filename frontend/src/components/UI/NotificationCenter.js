@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Icon from './Icon';
+import SwipeRow from './SwipeRow';
 import {
   IconButton,
   Badge,
@@ -15,6 +16,7 @@ import api from '../../services/api';
 import matterService from '../../services/matterService';
 import { useTranslation } from '../../i18n';
 import { serverText } from '../../utils/uzLatin';
+import { tellNews } from '../../utils/news';
 
 // socket.io на корне хоста; VITE_API_URL в проде содержит /api — срезаем.
 const API_URL = (import.meta.env.VITE_API_URL || `${window.location.origin}/api`).replace(/\/api\/?$/, '');
@@ -45,6 +47,7 @@ const NotificationCenter = ({ sx = {} }) => {
 
     socket.on('notification:new', (notif) => {
       if (!notif || !notif.id) return;
+      tellNews(notif); // открытая страница и меню обновляются сами
       setNotifications((prev) => {
         if (prev.some((n) => n.id === notif.id)) return prev;
         return [notif, ...prev].slice(0, 20);
@@ -135,6 +138,7 @@ const NotificationCenter = ({ sx = {} }) => {
       navigate(`/consultations/chat/${metadata.consultationId}`);
       return;
     }
+    if (notif.type === 'call_transcript') { navigate(`/consultations/${metadata.consultationId}/transcript`); return; }
     if (notif.type === 'case_analyzed') { navigate(`/cases/${metadata.caseId}`); return; }
     if (notif.type === 'invoice') { navigate(`/invoices/${metadata.invoiceId}`); return; }
     if (notif.type === 'sheet_request') { navigate('/draft'); return; }
@@ -145,7 +149,9 @@ const NotificationCenter = ({ sx = {} }) => {
     if (notif.type === 'sheet_filled') { navigate('/lawyer/templates'); return; }
     if (notif.type.startsWith('matter_')) {
       const clientPath = metadata.caseId ? `/cases/${metadata.caseId}` : '/payments';
-      navigate(role === 'lawyer' ? '/lawyer/matters' : clientPath);
+      // клиент просит вести дело: форма условий сразу с ним
+      if (role === 'lawyer') navigate('/lawyer/matters', { state: { consultationId: metadata.consultationId } });
+      else navigate(clientPath);
       return;
     }
     if (notif.type === 'case_deadline') {
@@ -254,11 +260,13 @@ const NotificationCenter = ({ sx = {} }) => {
                       <div className="notif-rows">
                         {notifications.map((notif) => (
                           <React.Fragment key={notif.id}>
+                            <SwipeRow stays off={notif.isRead} label={t('swipe.read')} onSwipe={() => handleMarkRead(notif.id)}>
                             <button type="button" className={`notif-item${notif.isRead ? '' : ' unread'}`} onClick={() => openNotification(notif)}>
                               <span className="notif-title">{serverText(notif.title)}</span>
                               {notif.message && <span className="notif-text">{serverText(notif.message)}</span>}
                               <span className="notif-when">{formatTimeAgo(notif.createdAt)}</span>
                             </button>
+                            </SwipeRow>
                             {role === 'client' && notif.type === 'invoice' && notif.metadata?.pay > 0 && (
                               <div className="notif-extra">
                                 <button type="button" className="console-btn primary" disabled={paying === notif.id} onClick={() => payFrom(notif)} style={{ minHeight: 40, fontSize: 13 }}>

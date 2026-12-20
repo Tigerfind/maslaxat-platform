@@ -59,7 +59,11 @@ function bucketOf(consultation) {
   return 'unknown';
 }
 
+// Переписка по делу хранится как Consultation, но встречей не является: в списки и счётчики не попадает
+const NOT_THREAD = { [Op.or]: [null, { [Op.ne]: 'matter' }] };
+
 function applyBucket(where, bucket) {
+  where.freeSource = NOT_THREAD;
   if (bucket === 'all') return where;
   if (bucket === 'archived') where.archivedAt = { [Op.ne]: null };
   else where.archivedAt = null;
@@ -114,6 +118,7 @@ function availableActions(consultation, role, now = new Date(), canJoin = false)
   const actions = ['view_details'];
   if (!knownStatus(status)) return actions;
   const hasSchedule = validSchedule(consultation);
+  if (consultation.freeSource === 'matter') return consultation.archivedAt ? [...actions, 'read_chat', 'documents'] : [...actions, 'open_chat', 'documents'];
 
   if (role === 'client') {
     if (consultation.archivedAt) {
@@ -181,6 +186,7 @@ function policyDto(consultation, role, now = new Date()) {
 }
 
 module.exports = {
+  NOT_THREAD,
   STATUSES, BUCKETS, ACTIVE_STATUSES, TERMINAL_STATUSES, CANCELLATION_STATUSES, WRITABLE_STATUSES,
   ARCHIVABLE_STATUSES, CANCELLATION_TYPES, TRANSITIONS, knownStatus, canTransition,
   bucketOf, applyBucket, orderFor, policyDto, paymentConfirmed,

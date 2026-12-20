@@ -1,22 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from 'react-query';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import MatterCard, { OUTCOMES } from '../../components/Matters/MatterCard';
+import TermsFields, { Field, TermsTotal } from '../../components/Matters/TermsFields';
 import { errorText, field, matterFormat, text2 } from '../../components/Matters/matterUi';
 import { card, ghostBtn, goldBtn } from '../../components/Client/caseUi';
 import { SkeletonLine } from '../../components/UI/Skeleton';
 import matterService from '../../services/matterService';
-import { parseMoneyInput } from '../../utils/consultationLocale';
+import { caseTitleFrom } from '../AI/aiFormat';
 import { useTranslation } from '../../i18n';
 
 const ORDER = { active: 0, offered: 1, closed: 2, declined: 3 };
-
-const Field = ({ label, children, basis = '100%' }) => (
-  <label style={{ display: 'block', flex: `1 1 ${basis}`, minWidth: 0 }}>
-    <span style={{ display: 'block', marginBottom: 6, fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{label}</span>{children}
-  </label>
-);
 
 // Подсказка по именам: решает юрист, поэтому предупреждение не мешает отправить предложение
 const ConflictNote = ({ data }) => {
@@ -35,10 +31,12 @@ const ConflictNote = ({ data }) => {
   );
 };
 
-const NewMatter = ({ clients, rate, onDone, onCancel }) => {
-  const { t, language } = useTranslation();
-  const f = matterFormat(t, language);
-  const [form, setForm] = useState({ consultationId: '', title: '', scope: '', rate, hoursFrom: 2, hoursTo: 5 });
+// Название — первая фраза вопроса, чтобы строка в меню читалась
+const titleOf = (clients, id) => caseTitleFrom(clients.find((c) => c.consultationId === id)?.question);
+
+const NewMatter = ({ clients, rate, start = '', onDone, onCancel }) => {
+  const { t } = useTranslation();
+  const [form, setForm] = useState({ consultationId: start, title: titleOf(clients, start), scope: '', rate, hoursFrom: 2, hoursTo: 5 });
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
   const { data } = useQuery(['offer-forecast', form.consultationId], () => matterService.forecast({ consultationId: form.consultationId }), {
     enabled: Boolean(form.consultationId),
@@ -52,7 +50,7 @@ const NewMatter = ({ clients, rate, onDone, onCancel }) => {
   const { data: conflict } = useQuery(['conflicts', form.consultationId, asked], () => matterService.conflicts({ consultationId: form.consultationId || undefined, name: asked || undefined }), {
     enabled: Boolean(form.consultationId || asked), keepPreviousData: true,
   });
-  const pick = (consultationId) => set({ consultationId, title: clients.find((c) => c.consultationId === consultationId)?.question.slice(0, 120) || '' });
+  const pick = (consultationId) => set({ consultationId, title: titleOf(clients, consultationId) });
   const plan = data?.forecast;
 
   return (
@@ -71,14 +69,10 @@ const NewMatter = ({ clients, rate, onDone, onCancel }) => {
         </span>
       </Field>
       <div style={{ flex: '1 1 100%', minWidth: 0 }} aria-live="polite"><ConflictNote data={conflict} /></div>
-      <Field label={t('matters.caseTitle')}><input style={field} value={form.title} onChange={(e) => set({ title: e.target.value })} minLength={3} maxLength={200} required /></Field>
-      <Field label={t('matters.scopeLabel')}><textarea style={{ ...field, resize: 'vertical' }} rows={3} maxLength={3000} value={form.scope} onChange={(e) => set({ scope: e.target.value })} placeholder={t('matters.scopeHint')} /></Field>
-      <Field label={t('matters.rateLabel')} basis="180px"><input style={field} inputMode="numeric" value={f.number(form.rate)} onChange={(e) => set({ rate: parseMoneyInput(e.target.value) })} required /></Field>
-      <Field label={t('matters.hoursFrom')} basis="110px"><input style={field} type="number" min={1} max={Number(form.hoursTo) || 200} value={form.hoursFrom} onChange={(e) => set({ hoursFrom: e.target.value })} required /></Field>
-      <Field label={t('matters.hoursTo')} basis="110px"><input style={field} type="number" min={1} max={200} value={form.hoursTo} onChange={(e) => set({ hoursTo: e.target.value })} required /></Field>
+      <TermsFields form={form} set={set} />
       <div style={{ flex: '1 1 100%' }}>
         {plan && <p style={text2}>{plan.basis === 'similar' ? t('matters.basisSimilar', { n: plan.similar }) : t('matters.basisAi')}</p>}
-        <p style={{ ...text2, color: 'var(--text)' }}>{t('matters.clientSees', { range: f.range(f.number(form.hoursFrom * form.rate), f.number(form.hoursTo * form.rate)), n: form.hoursTo })}</p>
+        <TermsTotal form={form} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
           <button type="submit" disabled={offer.isLoading} style={goldBtn}>{t('matters.sendOffer')}</button>
           <button type="button" onClick={onCancel} style={ghostBtn}>{t('common.cancel')}</button>
@@ -95,6 +89,10 @@ const LawyerMattersPage = () => {
   const { data: list, isError, refetch } = useQuery(['matters', undefined], () => matterService.list(), { staleTime: 0 });
   const { data: source } = useQuery('matter-clients', matterService.clients);
   const clients = source?.clients || [];
+  // со встречи приходят с уже выбранным клиентом
+  const start = useLocation().state?.consultationId;
+  const picked = clients.some((c) => c.consultationId === start) ? start : undefined;
+  useEffect(() => { if (picked) setCreating(true); }, [picked]);
   const closed = (list || []).filter((m) => m.status === 'closed' && m.acceptedAt);
   const results = OUTCOMES.map((o) => [o, closed.filter((m) => m.outcome === o).length]).filter(([, n]) => n);
   const sorted = [...(list || [])].sort((a, b) => Boolean(b.running) - Boolean(a.running) || ORDER[a.status] - ORDER[b.status]);
@@ -103,7 +101,7 @@ const LawyerMattersPage = () => {
     <GlassShell active="/lawyer/matters" title={t('matters.pageTitle')} subtitle={t('matters.pageSubtitle')} role="lawyer">
       <div style={{ maxWidth: 820, margin: '0 auto' }}>
         {creating
-          ? <NewMatter clients={clients} rate={source.rate} onCancel={() => setCreating(false)} onDone={() => { setCreating(false); cache.invalidateQueries('matters'); }} />
+          ? <NewMatter clients={clients} rate={source.rate} start={picked} onCancel={() => setCreating(false)} onDone={() => { setCreating(false); cache.invalidateQueries('matters'); }} />
           : clients.length > 0 && <button type="button" onClick={() => setCreating(true)} style={{ ...goldBtn, marginBottom: 16 }}>{t('matters.newMatter')}</button>}
         {!list && !isError && <section style={{ ...card, padding: 26 }}><SkeletonLine width="50%" height={18} /><SkeletonLine style={{ marginTop: 16 }} /></section>}
         {isError && <section role="alert" style={{ ...card, padding: 26 }}><p style={{ ...text2, marginBottom: 14 }}>{t('matters.error')}</p><button type="button" onClick={() => refetch()} style={ghostBtn}>{t('cases.retry')}</button></section>}

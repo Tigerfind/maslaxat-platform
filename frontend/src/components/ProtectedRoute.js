@@ -1,11 +1,16 @@
-import React from 'react';
-import { Navigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { forgetPath, rememberPath } from '../utils/returnPath';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, role } = useSelector((state) => state.auth);
+  const { key, pathname, search } = useLocation();
+  // key «default» — страницу открыли по ссылке; сам вышел из аккаунта — возвращать некуда
+  useEffect(() => { if (isAuthenticated) forgetPath(); }, [isAuthenticated]);
 
   if (!isAuthenticated) {
+    if (key === 'default') rememberPath(pathname + search);
     return <Navigate to="/login" replace />;
   }
 

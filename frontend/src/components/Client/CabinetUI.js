@@ -3,6 +3,7 @@ import { Alert, Box, Button, CircularProgress, Pagination, Typography } from '@m
 import ErrorState from '../UI/ErrorState';
 import EmptyState from '../UI/EmptyState';
 import { SkeletonCard } from '../UI/Skeleton';
+import { useTranslation } from '../../i18n';
 
 export const cabinetCardSx = {
   bgcolor: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0, px: 0, py: { xs: 2, sm: 2.5 },
@@ -31,13 +32,20 @@ export const PageState = ({ loading, error, empty, onRetry, emptyIcon, emptyTitl
 
 export const OfflineAlert = ({ online, text }) => !online && <Alert severity="warning" sx={{ mb: 2 }}>{text}</Alert>;
 
-export const PagePagination = ({ page, totalPages, onChange, label }) => totalPages > 1 && (
-  <Box component="nav" aria-label={label} sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
-    <Pagination page={page} count={totalPages} onChange={(_, value) => onChange(value)} />
-  </Box>
-);
+/** Подписи страниц для чтения с экрана: у MUI они английские. */
+export const pageLabel = (t) => (type, page) => t(type === 'page' ? 'cabinet.goPage' : type === 'next' ? 'cabinet.goNext' : 'cabinet.goPrev', { n: page });
 
-export const PrimaryButton = ({ children, ...props }) => <Button variant="contained" {...props} sx={{ minHeight: 44, bgcolor: 'var(--accent)', '&:hover': { bgcolor: 'var(--accent-dark)' }, ...props.sx }}>{children}</Button>;
+export const PagePagination = ({ page, totalPages, onChange, label }) => {
+  const { t } = useTranslation();
+  return totalPages > 1 && (
+    <Box component="nav" aria-label={label || t('cabinet.pagination')} sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
+      <Pagination page={page} count={totalPages} siblingCount={0} onChange={(_, value) => onChange(value)} getItemAriaLabel={pageLabel(t)}
+        sx={{ '& .MuiPaginationItem-root': { minWidth: { xs: 40, sm: 32 }, height: { xs: 44, sm: 32 }, mx: { xs: 0, sm: '3px' }, color: 'var(--text2)' }, '& .MuiPaginationItem-root.Mui-selected': { bgcolor: 'var(--accent)', color: 'var(--on-accent)' } }} />
+    </Box>
+  );
+};
+
+export const PrimaryButton = ({ children, ...props }) => <Button variant="contained" {...props} sx={{ minHeight: 44, color: 'var(--on-accent)', bgcolor: 'var(--accent)', '&:hover': { bgcolor: 'var(--accent-dark)' }, ...props.sx }}>{children}</Button>;
 
 export class WidgetBoundary extends React.Component {
   constructor(props) { super(props); this.state = { failed: false }; }

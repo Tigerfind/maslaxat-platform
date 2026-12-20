@@ -12,6 +12,7 @@ const {
 const {
   MAX_DOCUMENTS, STALE_MS, analysisView, documentsOf, runAnalysis, titleFrom,
 } = require('../services/caseAnalysisService');
+const { sendChain } = require('../services/chainPdf');
 
 const EXTENSIONS = DOCUMENT_EXTENSIONS.filter((ext) => ext !== '.doc'); // старый DOC прочитать нечем
 
@@ -81,6 +82,11 @@ router.post('/analyze', authenticate, authorize('client'), checkAIRateLimit, upl
 });
 
 router.get('/:id/analysis', authenticate, authorize('client'), loadCase, (req, res) => res.json(analysisView(req.clientCase)));
+
+router.get('/:id/chain.pdf', authenticate, authorize('client'), loadCase, (req, res, next) => {
+  if (!req.clientCase.analysis?.chain?.length) return res.status(404).json({ error: 'Цепочки дела ещё нет: сначала разберите дело' });
+  return sendChain(res, req.clientCase).catch(next);
+});
 
 // POST /api/client/cases/:id/analyze — дополнить дело фактами или файлами и разобрать (заново)
 router.post('/:id/analyze', authenticate, authorize('client'), loadCase, checkAIRateLimit, upload, async (req, res, next) => {

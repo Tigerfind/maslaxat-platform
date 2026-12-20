@@ -151,7 +151,7 @@ const CaseAnalysis = ({ caseId, description = '', documents = [], onChanged }) =
           <Rule45 style={{ margin: "8px 0 24px" }} />
           {a.chain?.length > 0 && (
             <Section title={t('cases.chain')} note={t('cases.chainProven', { n: a.chain.filter((e) => e.proof === 'document').length, all: a.chain.length })}>
-              <CaseChain chain={a.chain} onAttach={() => improve.current?.scrollIntoView({ block: 'center' })} />
+              <CaseChain chain={a.chain} title={item.title} loadPdf={() => clientService.cabinet.caseChainPdf(caseId)} onAttach={() => improve.current?.scrollIntoView({ block: 'center' })} />
             </Section>
           )}
           {risks.length > 0 && <Section title={t('cases.risks')}>{risks.map((r, i) => <Risk key={r.title + i} risk={r} first={!i} />)}</Section>}
@@ -198,7 +198,7 @@ const CaseAnalysis = ({ caseId, description = '', documents = [], onChanged }) =
       )}
 
       {modals}
-      <BookingModal open={Boolean(lawyer)} onClose={() => setLawyer(null)} lawyer={lawyer || {}} problemText={forLawyer} />
+      <BookingModal open={Boolean(lawyer)} onClose={() => setLawyer(null)} lawyer={lawyer || {}} problemText={forLawyer} caseId={caseId} />
     </>
   );
 };

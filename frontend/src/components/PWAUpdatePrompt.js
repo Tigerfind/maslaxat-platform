@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Snackbar } from '@mui/material';
 import { useTranslation } from '../i18n';
+import { isNative } from '../utils/native';
 import { createServiceWorkerUpdateManager } from '../services/serviceWorkerRegistration';
 
 const PWAUpdatePrompt = () => {
@@ -9,7 +10,7 @@ const PWAUpdatePrompt = () => {
   const [registration, setRegistration] = useState(null);
 
   useEffect(() => {
-    if (!('serviceWorker' in navigator)) return undefined;
+    if (isNative() || !('serviceWorker' in navigator)) return undefined;
     const manager = createServiceWorkerUpdateManager();
     managerRef.current = manager;
     const register = () => manager.register(setRegistration).catch(() => {});

@@ -11,8 +11,11 @@ import { formatDateTime, OfflineAlert, PageState, PrimaryButton } from '../../co
 import clientService from '../../services/clientService';
 import { launchConsultation } from '../../services/meetingLauncher';
 import { useTranslation } from '../../i18n';
+import Icon from '../../components/UI/Icon';
 import ScriptHint from '../../components/ScriptHint';
 import { markStage, stageOf } from '../../utils/clientStage';
+import { useNews } from '../../utils/news';
+import { useMenu } from '../../components/GlassKit/MenuTree';
 import useOnlineStatus from '../../hooks/useOnlineStatus';
 
 const DAY = 86400000;
@@ -41,6 +44,9 @@ const DashboardPageGlass = () => {
     catch (error) { setState((s) => ({ ...s, loading: false, refreshing: false, error })); }
   };
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useNews(() => load(true));
+  const menu = useMenu('client');
+  const offers = [...(menu?.cases || []).filter((c) => c.work?.status === 'offered').map((c) => [c.title, `/cases/${c.id}`]), ...(menu?.offers || []).map((o) => [o.title, '/cases'])];
   useEffect(() => { const timer = setInterval(() => setClock((value) => value + 1), 30000); return () => clearInterval(timer); }, []);
 
   const d = state.data || {};
@@ -66,7 +72,7 @@ const DashboardPageGlass = () => {
     title: t('cabinet.knotUntil', { title: first.title }),
     note: [first.clientCase?.title, t('cabinet.knotLastDay', { date: day(first.dueAt) })].filter(Boolean).join(' · '),
     hint: waiting.length ? t('cabinet.knotTied', { dates: [...new Set(waiting.map((r) => day(r.remindAt)))].join(', ') }) : t('cabinet.knotUntied'),
-  } : { value: '+', onToggle: () => navigate('/cases', { state: { create: true } }), label: t('cases.dashboardCta'), title: t('cabinet.knotEmptyTitle'), note: t('cabinet.knotEmptyNote') };
+  } : { value: <Icon name="plus" size={26} />, onToggle: () => navigate('/cases', { state: { create: true } }), label: t('cases.dashboardCta'), title: t('cabinet.knotEmptyTitle'), note: t('cabinet.knotEmptyNote') };
 
   const next = d.nextConsultation;
   const todo = Object.entries(d.onboarding || {}).filter(([, done]) => !done);
@@ -93,6 +99,7 @@ const DashboardPageGlass = () => {
   const hello = t(hour < 5 ? 'cabinet.helloNight' : hour < 12 ? 'cabinet.helloMorning' : hour < 18 ? 'cabinet.helloDay' : 'cabinet.helloEvening');
   const about = [first?.clientCase?.title, next?.lawyer?.name && t('cabinet.withLawyer', { name: next.lawyer.name })].filter(Boolean).join('. ');
   const near = [
+    ...offers.map(([title, to]) => [t('trip.offerNear', { title }), t('trip.offerNote'), to]),
     next ? [nearDate(next.scheduledStartAt || `${next.preferredDate}T${next.preferredTime}`, language), `${t('cabinet.nextConsultation')}: ${next.lawyer?.name || next.lawyerName || ''}`, `/consultations/${next.id}`] : [t('cabinet.nearNoMeet'), t('cabinet.findLawyer'), '/lawyers', true],
     n(d.pendingPaymentsCount) ? [`${t('cabinet.pendingPayments')}: ${d.pendingPaymentsCount}`, t('cabinet.nearPay'), '/payments'] : [t('cabinet.nearPaid'), t('cabinet.nearPaidNote'), '/payments', true],
     n(d.unreadMessagesCount) > 0 && [`${t('cabinet.unreadMessages')}: ${d.unreadMessagesCount}`, t('cabinet.nearMsg'), '/messages'],

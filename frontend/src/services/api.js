@@ -1,3 +1,4 @@
+import { rememberPath } from '../utils/returnPath';
 import axios from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
@@ -61,6 +62,7 @@ api.interceptors.response.use(
       localStorage.removeItem('role');
       localStorage.removeItem('user');
       if (!AUTH_PAGE.test(window.location.pathname)) {
+        rememberPath();
         window.location.href = '/login';
       }
     }

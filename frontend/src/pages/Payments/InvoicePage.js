@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from 'react-query';
 import { toast } from 'react-toastify';
 import { SkeletonLine } from '../../components/UI/Skeleton';
+import ErrorState from '../../components/UI/ErrorState';
 import { ghostBtn, goldBtn } from '../../components/Client/caseUi';
 import { INVOICE_COLOR, errorText, field, linkBtn, matterFormat, text2 } from '../../components/Matters/matterUi';
+import MoneyPath from '../../components/Matters/MoneyPath';
 import matterService from '../../services/matterService';
 import { useTranslation } from '../../i18n';
+import { useBack } from '../../utils/useBack';
 
 const InvoicePage = () => {
   const { t, language } = useTranslation();
@@ -18,8 +21,11 @@ const InvoicePage = () => {
   const f = matterFormat(t, language);
   const [reason, setReason] = useState(null); // null — форма спора закрыта
   const key = ['invoice', invoiceId];
-  // Из Payme человек возвращается во вкладку сам: перечитываем счёт, чтобы он увидел «Оплачен»
-  const { data: i, error } = useQuery(key, () => matterService.getInvoice(invoiceId), { staleTime: 0, refetchOnWindowFocus: true, retry: 1 });
+  const [params] = useSearchParams();
+  // Вернулся со страницы оплаты: ответ Click приходит серверу отдельно, поэтому минуту перечитываем счёт сами
+  const [until] = useState(() => (params.get('back') ? Date.now() + 60000 : 0));
+  const waiting = (inv) => Boolean(inv) && ['sent', 'disputed'].includes(inv.status) && Date.now() < until;
+  const { data: i, error, refetch } = useQuery(key, () => matterService.getInvoice(invoiceId), { staleTime: 0, refetchOnWindowFocus: true, retry: 1, refetchInterval: (inv) => (waiting(inv) ? 3000 : false) });
   const { mutate: act, isLoading: busy } = useMutation(({ action, body }) => matterService.invoiceAct(invoiceId, action, body), {
     onSuccess: (result) => {
       if (result.checkoutUrl) { window.location.assign(result.checkoutUrl); return; }
@@ -29,7 +35,9 @@ const InvoicePage = () => {
   });
   const client = role === 'client';
   const open = i && ['sent', 'disputed'].includes(i.status);
-  const back = () => navigate(client ? (i?.caseId ? `/cases/${i.caseId}` : '/payments') : '/lawyer/matters');
+  const home = client ? (i?.caseId ? `/cases/${i.caseId}` : '/payments') : '/lawyer/matters';
+  const goBack = useBack(home);
+  const back = () => (params.get('back') ? navigate(home) : goBack()); // после оплаты в истории стоит страница Click
 
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--canvas)', padding: 'clamp(12px, 3vw, 32px)', boxSizing: 'border-box' }}>
@@ -39,7 +47,7 @@ const InvoicePage = () => {
           {i && <button type="button" onClick={() => window.print()} style={linkBtn}>{t('matters.print')}</button>}
         </div>
         <article className="invoice-paper" style={{ padding: 'clamp(20px, 5vw, 48px)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', boxShadow: 'var(--card-shadow)', color: 'var(--text)' }}>
-          {!i && (error ? <p role="alert" style={text2}>{errorText(error, t)}</p> : <><SkeletonLine width="40%" height={24} /><SkeletonLine style={{ marginTop: 20 }} /></>)}
+          {!i && (error ? <ErrorState error={error} onRetry={refetch} /> : <><SkeletonLine width="40%" height={24} /><SkeletonLine style={{ marginTop: 20 }} /></>)}
           {i && (
             <>
               <header style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px 20px' }}>
@@ -70,8 +78,10 @@ const InvoicePage = () => {
             </>
           )}
         </article>
+        {i?.status === 'paid' && <p className="invoice-paid no-print" role="status"><i aria-hidden="true" />{t('matters.invoice_paid')}</p>}
         {open && (
           <div className="no-print" style={{ marginTop: 16 }}>
+            {client && waiting(i) && <p role="status" style={{ ...text2, marginBottom: 10 }}>{t('money.checking')}</p>}
             {client && reason === null && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                 <button type="button" disabled={busy} onClick={() => act({ action: 'pay' })} style={goldBtn}>{t('matters.pay', { sum: f.money(i.amount) })}</button>
@@ -89,6 +99,7 @@ const InvoicePage = () => {
               </form>
             )}
             {!client && <button type="button" disabled={busy} onClick={() => window.confirm(t('matters.cancelConfirm')) && act({ action: 'cancel' })} style={ghostBtn}>{t('matters.cancelInvoice')}</button>}
+            <div style={{ marginTop: 20 }}><MoneyPath lawyer={!client} /></div>
           </div>
         )}
       </div>

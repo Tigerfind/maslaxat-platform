@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CloseOutlined, DownloadOutlined, IosShareOutlined } from './UI/iconSet';
+import { useLocation } from 'react-router-dom';
 import { useTranslation } from '../i18n';
 import {
   dismissInstallPrompt,
@@ -8,8 +9,12 @@ import {
   wasInstallPromptDismissed,
 } from '../utils/pwaInstall';
 
+// Здесь низ экрана занят главной кнопкой или полем: предложение установки их закрывало.
+const BUSY = /^\/(welcome|login|register|forgot-password|reset-password|ai-chat|lawyer\/ai|consultations\/(chat|video|zoom))/;
+
 const PWAInstallPrompt = ({ hasBottomNav = false }) => {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
   const deferredPrompt = useRef(null);
   const environment = getInstallEnvironment();
   const [mode, setMode] = useState(null);
@@ -71,7 +76,7 @@ const PWAInstallPrompt = ({ hasBottomNav = false }) => {
     setMode(null);
   };
 
-  if (!mode || !online) return null;
+  if (!mode || !online || BUSY.test(pathname)) return null;
   const ios = mode === 'ios';
   const installed = mode === 'installed';
   const unavailable = mode === 'unavailable';

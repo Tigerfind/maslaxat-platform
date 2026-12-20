@@ -13,10 +13,13 @@ import {
   MenuItem,
   DialogActions,
   Button,
+  useMediaQuery,
 } from '@mui/material';
 import { CloudUploadOutlined, DescriptionOutlined, DownloadOutlined, DeleteOutlined, CloseOutlined, EditNote, GavelOutlined, WarningAmberOutlined, VisibilityOutlined, FolderOutlined, AutoAwesomeOutlined, LightbulbOutlined } from '../../components/UI/iconSet';
 import clientService from '../../services/clientService';
 import GlassShell from '../../components/GlassKit/GlassShell';
+import { withUndo } from '../../components/UI/SwipeRow';
+import { PhoneItem, PhoneSheet } from '../../components/GlassKit/PhoneChrome';
 import { useTranslation } from '../../i18n';
 import ErrorState from '../../components/UI/ErrorState';
 import { DOCUMENT_ACCEPT, DOCUMENT_FORMAT_LABEL, DOCUMENT_MAX_BYTES, getPreviewKind, isAllowedDocumentFile, normalizeDocumentFile } from '../../utils/documentFiles';
@@ -44,7 +47,7 @@ const glassCard = {
 
 const goldGradientBtn = {
   background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
-  color: '#FFFFFF',
+  color: 'var(--on-accent)',
   border: 'none',
   fontSize: 13,
   fontWeight: 500,
@@ -104,6 +107,8 @@ const DocumentsPageGlass = () => {
   const [categoryCounts, setCategoryCounts] = useState(null); // с сервера: по всем документам, не по странице
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const isPhone = useMediaQuery('(max-width:600px)');
+  const [sheet, setSheet] = useState(null); // на телефоне: 'add' или документ, у которого нажали «ещё»
   const [totalPages, setTotalPages] = useState(1);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -156,6 +161,7 @@ const DocumentsPageGlass = () => {
     try {
       await clientService.documents.archive(doc.id, true);
       setDocuments((items) => items.filter((item) => item.id !== doc.id));
+      withUndo({ text: t('swipe.toArchive'), back: t('swipe.undo'), undo: () => clientService.documents.archive(doc.id, false).then(fetchDocuments).catch(() => showSnackbar(t('common.error'), 'error')) });
     } catch (error) {
       showSnackbar(error.response?.data?.message || t('common.error'), 'error');
     }
@@ -360,7 +366,7 @@ const DocumentsPageGlass = () => {
   const formatDate = (dateString) => {
     if (!dateString) return '';
     try {
-      return new Date(dateString).toLocaleDateString('ru-RU', {
+      return new Date(dateString).toLocaleDateString(document.documentElement.lang || 'ru', {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -377,13 +383,29 @@ const DocumentsPageGlass = () => {
     : aiCheckResult?.suggestions || [];
   const aiLaws = aiCheckResult?.relevantLaws || [];
 
+  const shown = documents.filter((doc) => !filterCategory || ((doc.category && doc.category.trim()) || 'Другое') === filterCategory);
+  const doc = sheet && sheet !== 'add' ? sheet : null;
+  const countOf = (v) => (categoryCounts
+    ? (v === null ? Object.values(categoryCounts).reduce((a, b) => a + b, 0) : categoryCounts[v] || 0)
+    : v === null ? documents.length : documents.filter((d) => ((d.category && d.category.trim()) || 'Другое') === v).length);
+  const folders = DOC_CATEGORIES.filter((c) => countOf(c.v) > 0 || filterCategory === c.v);
+  // одна папка — выбирать не из чего, список под названием не нужен
+  const views = folders.length > 1 || fromLawyerCount > 0 || fromLawyerOnly ? [
+    { label: t('documents.title'), count: countOf(null), on: !filterCategory && !fromLawyerOnly, onClick: () => { setFilterCategory(null); setFromLawyerOnly(false); } },
+    ...folders.map((c) => ({ label: t('documents.' + c.k), count: countOf(c.v), on: filterCategory === c.v && !fromLawyerOnly, onClick: () => { setFilterCategory(c.v); setFromLawyerOnly(false); } })),
+    ...(fromLawyerCount > 0 || fromLawyerOnly ? [{ label: t('documents.fromLawyerOnly'), count: fromLawyerCount, on: fromLawyerOnly, onClick: () => { setFilterCategory(null); setFromLawyerOnly(true); setPage(1); } }] : []),
+  ] : [];
+
   return (
     <GlassShell
       active="/documents"
       title={t('documents.title')}
       subtitle={t('documents.subtitle')}
+      views={views}
+      dock={{ value: search, onChange: (value) => { setSearch(value); setPage(1); }, addLabel: t('documents.uploadDocument'), onAdd: () => setSheet('add') }}
     >
       <div style={{ maxWidth: 1120, margin: '0 auto' }}>
+        {!isPhone && <>
         <label htmlFor="documents-search" style={{ display: 'block', fontSize: 12, color: 'var(--text3)', marginBottom: 6 }}>{t('common.search')}</label>
         <input id="documents-search" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} style={{ width: '100%', minHeight: 44, marginBottom: 16, padding: '10px 14px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface)', color: 'var(--text)' }} />
         {/* Upload CTA */}
@@ -401,6 +423,7 @@ const DocumentsPageGlass = () => {
             <CloudUploadOutlined sx={{ fontSize: 18 }} /> {t('documents.uploadDocument')}
           </button>
         </div>
+        </>}
 
         {/* Upload progress */}
         {isUploading && (
@@ -423,23 +446,22 @@ const DocumentsPageGlass = () => {
         )}
 
         {/* Фильтр по категориям (папкам) */}
-        {!isLoading && (documents.length > 0 || fromLawyerOnly) && (
+        {!isPhone && !isLoading && (documents.length > 0 || fromLawyerOnly) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
             {[{ v: null, k: 'catAll' }, ...DOC_CATEGORIES].map((cat) => {
               const active = filterCategory === cat.v && !(cat.v === null && fromLawyerOnly);
-              const count = categoryCounts
-                ? (cat.v === null ? Object.values(categoryCounts).reduce((a, b) => a + b, 0) : categoryCounts[cat.v] || 0)
-                : cat.v === null ? documents.length : documents.filter((d) => ((d.category && d.category.trim()) || 'Другое') === cat.v).length;
+              const count = countOf(cat.v);
               if (cat.v !== null && count === 0) return null; // прячем пустые категории
               return (
                 <button
                   key={cat.v || 'all'}
+                  aria-pressed={active}
                   onClick={() => { setFilterCategory(cat.v); if (cat.v === null) setFromLawyerOnly(false); }}
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 7, padding: '8px 15px', borderRadius: 20,
                     fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', transition: 'all .15s ease',
                     background: active ? 'var(--accent)' : 'var(--card-glass)',
-                    color: active ? '#FFFFFF' : 'var(--text2)',
+                    color: active ? 'var(--on-accent)' : 'var(--text2)',
                     border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
                     fontWeight: active ? 600 : 400,
                   }}
@@ -451,7 +473,7 @@ const DocumentsPageGlass = () => {
             })}
             {(fromLawyerOnly || fromLawyerCount > 0) && (
               <button type="button" aria-pressed={fromLawyerOnly} onClick={() => { setFromLawyerOnly(!fromLawyerOnly); setPage(1); }}
-                style={{ padding: '8px 15px', borderRadius: 20, fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: fromLawyerOnly ? 'var(--accent)' : 'var(--card-glass)', color: fromLawyerOnly ? '#FFFFFF' : 'var(--text2)', border: `1px solid ${fromLawyerOnly ? 'var(--accent)' : 'var(--border)'}`, fontWeight: fromLawyerOnly ? 600 : 400 }}>
+                style={{ padding: '8px 15px', borderRadius: 20, fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: fromLawyerOnly ? 'var(--accent)' : 'var(--card-glass)', color: fromLawyerOnly ? 'var(--on-accent)' : 'var(--text2)', border: `1px solid ${fromLawyerOnly ? 'var(--accent)' : 'var(--border)'}`, fontWeight: fromLawyerOnly ? 600 : 400 }}>
                 {t('documents.fromLawyerOnly')}
                 <span style={{ marginLeft: 7, fontSize: 11, opacity: 0.85, background: fromLawyerOnly ? 'rgba(255,255,255,0.22)' : 'var(--border)', padding: '1px 7px', borderRadius: 10 }}>{fromLawyerCount}</span>
               </button>
@@ -470,10 +492,10 @@ const DocumentsPageGlass = () => {
           <div style={{ ...glassCard, textAlign: 'center', padding: '64px 32px' }}>
             <DescriptionOutlined sx={{ fontSize: 72, color: 'var(--border-strong)', mb: 2 }} />
             <div style={{ fontSize: 20, fontWeight: 400, letterSpacing: 0, color: 'var(--text)', marginBottom: 8 }}>
-              {t('documents.emptyTitle')}
+              {t(search ? 'ai.nothingFound' : 'documents.emptyTitle')}
             </div>
             <div style={{ fontSize: 14, color: 'var(--text3)', marginBottom: 24 }}>
-              {t('documents.emptySub')}
+              {search ? '' : t('documents.emptySub')}
             </div>
             <button
               onClick={() => setUploadDialogOpen(true)}
@@ -482,11 +504,22 @@ const DocumentsPageGlass = () => {
               <CloudUploadOutlined sx={{ fontSize: 18 }} /> {t('documents.uploadDocument')}
             </button>
           </div>
+        ) : isPhone ? (
+          <ul className="aip-list on-thread">
+            {shown.map((doc) => {
+              const meta = statusMeta(doc.status);
+              const score = docScore(doc);
+              return (
+                <PhoneItem key={doc.id} swipe={{ label: t('swipe.archive'), onSwipe: () => handleArchive(doc) }} title={doc.name} onOpen={() => handlePreview(doc)} onMore={() => setSheet(doc)} note={<>
+                  {!doc.lawyerReport && <><em style={{ color: meta.color }}>{t('documents.' + meta.key)}{score !== null && ` ${score}%`}</em> · </>}
+                  {[formatDate(doc.createdAt || doc.uploadDate), formatFileSize(doc.size), doc.fromLawyer && t('documents.fromLawyer', { name: doc.fromLawyer }), doc.case?.title || doc.caseTitle].filter(Boolean).join(' · ')}
+                </>} />
+              );
+            })}
+          </ul>
         ) : (
           <Grid container spacing={2.25} className="on-thread">
-            {documents
-              .filter((doc) => !filterCategory || ((doc.category && doc.category.trim()) || 'Другое') === filterCategory)
-              .map((doc) => {
+            {shown.map((doc) => {
               const meta = statusMeta(doc.status);
               const score = docScore(doc);
               const docCat = (doc.category && doc.category.trim()) || null;
@@ -585,6 +618,21 @@ const DocumentsPageGlass = () => {
         {totalPages > 1 && <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 24 }}><button disabled={page <= 1} onClick={() => setPage((x) => x - 1)} style={{ ...ghostBtn, minHeight: 44, padding: '8px 16px' }}>{t('common.previous')}</button><span style={{ padding: 12 }}>{page} / {totalPages}</span><button disabled={page >= totalPages} onClick={() => setPage((x) => x + 1)} style={{ ...ghostBtn, minHeight: 44, padding: '8px 16px' }}>{t('common.next')}</button></div>}
       </div>
 
+      {isPhone && <PhoneSheet open={sheet === 'add'} onClose={() => setSheet(null)} label={t('documents.uploadDocument')} rows={[
+        { icon: 'upload', label: t('documents.uploadDocument'), onClick: () => setUploadDialogOpen(true) },
+        { icon: 'edit', label: t('draft.title'), onClick: () => navigate('/draft') },
+      ]} />}
+      {isPhone && <PhoneSheet open={Boolean(doc)} onClose={() => setSheet(null)} label={doc?.name} tiles={doc ? [
+        { icon: 'eye', label: t('documents.openDoc'), onClick: () => handlePreview(doc) },
+        { icon: 'download', label: t('documents.download'), onClick: () => handleDownload(doc) },
+        ...(doc.lawyerReport ? [] : [{ icon: 'spark', label: t('documents.aiAnalysisShort'), onClick: () => handleAICheck(doc) }]),
+      ] : []} rows={doc ? [
+        doc.chatId && { icon: 'chat', label: t('nav.messages'), onClick: () => navigate(`/consultations/chat/${doc.chatId}`) },
+        { icon: 'folder', label: t('documents.toCase'), onClick: () => openCaseDialog(doc) },
+        { icon: 'archive', label: t('cabinet.archive'), onClick: () => handleArchive(doc) },
+        { icon: 'trash', label: t('documents.delete'), danger: true, onClick: () => { setSelectedDocument(doc); setDeleteDialogOpen(true); } },
+      ] : []} note={doc?.name} />}
+
       {/* ── Upload dialog (07 CTA → 08 layout) ─────────────────── */}
       <Dialog
         open={uploadDialogOpen}
@@ -618,7 +666,7 @@ const DocumentsPageGlass = () => {
                     fontSize: 13, fontWeight: 500, padding: '9px 16px', borderRadius: 'var(--radius)',
                     cursor: 'pointer', fontFamily: 'inherit',
                     background: active ? 'linear-gradient(135deg, var(--accent), var(--accent-dark))' : 'transparent',
-                    color: active ? '#FFFFFF' : 'var(--text2)',
+                    color: active ? 'var(--on-accent)' : 'var(--text2)',
                     border: `1px solid ${active ? 'transparent' : 'var(--border)'}`,
                   }}
                 >
@@ -910,7 +958,7 @@ const DocumentsPageGlass = () => {
               <button
                 onClick={() => { if (previewDoc) handleDownload(previewDoc); }}
                 style={{
-                  background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: '#FFFFFF', border: 'none',
+                  background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: 'var(--on-accent)', border: 'none',
                   fontSize: 12, fontWeight: 600, letterSpacing: 0, textTransform: 'none', padding: '11px 22px',
                   borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8,
                 }}

@@ -8,7 +8,7 @@ const { DateTime, IANAZone } = require('luxon');
 const {
   sequelize, Consultation, User, LawyerProfile, LawyerExperience, LawyerEducation,
   LawyerCertificate, LawyerProfileStatusHistory, Review, Notification, Payment,
-  LawyerDocument, Message,
+  LawyerDocument, Message, ClientCase, CaseAuditEvent,
 } = require('../models');
 const { authenticate, authorize } = require('../middleware/auth');
 const notificationService = require('../services/notificationService');
@@ -124,7 +124,8 @@ router.get('/consultation-requests', async (req, res, next) => {
   try {
     const { status = 'all' } = req.query;
 
-    const where = { lawyerId: req.userId };
+    // переписка по идущему делу — не встреча, в этот список не попадает
+    const where = { lawyerId: req.userId, [Op.and]: [{ [Op.or]: [{ freeSource: null }, { freeSource: { [Op.ne]: 'matter' } }] }] };
     if (status !== 'all') {
       where.status = status;
     }
@@ -162,6 +163,7 @@ router.get('/consultation-requests', async (req, res, next) => {
       problems: Array.isArray(c.problems) && c.problems.length ? c.problems : [c.question],
       specialization: c.specialization || null,
       description: c.description,
+      type: c.type,
       consultationType: c.type,
       meetingProvider: c.meetingProvider,
       scheduledStartAt: c.scheduledStartAt,
@@ -173,6 +175,8 @@ router.get('/consultation-requests', async (req, res, next) => {
       archivedAt: c.archivedAt,
       readOnly: !consultationPolicy.isWritable(c),
       lawyerEndedAt: c.lawyerEndedAt,
+      lawyerSummary: c.lawyerSummary || '',
+      duration: c.duration,
       createdAt: c.createdAt,
       price: c.price,
       // Сколько завершённых консультаций у этого клиента было с данным юристом (0 = новый).
@@ -199,12 +203,26 @@ router.post('/consultation-requests/:id/accept', async (req, res, next) => {
     }
     const wasAlreadyAccepted = consultation.status === 'accepted';
     if (!wasAlreadyAccepted) {
-      const [affected] = await Consultation.update(
-        { status: 'accepted', acceptedAt: new Date() },
-        { where: { id: consultation.id, status: { [Op.in]: ACCEPTABLE_FROM } } }
-      );
-      if (affected === 0) return res.status(400).json({ error: 'Запрос нельзя принять в текущем статусе' });
-      await consultation.reload();
+      // Статус и дело меняются вместе: сбой посередине оставил бы встречу принятой, а клиента без ответа
+      const accepted = await sequelize.transaction(async (transaction) => {
+        const [affected] = await Consultation.update(
+          { status: 'accepted', acceptedAt: new Date() },
+          { where: { id: consultation.id, status: { [Op.in]: ACCEPTABLE_FROM } }, transaction }
+        );
+        if (affected === 0) return false;
+        await consultation.reload({ transaction });
+        // Юрист согласился — у клиента появляется дело: встреча, переписка и документы лежат в одном месте
+        if (!consultation.clientCaseId) {
+          const question = String(consultation.question || '').trim();
+          const first = question.split(/(?<=[.!?])\s/)[0].replace(/[.!?]+$/, '');
+          const title = first.length > 60 ? `${first.slice(0, 60).replace(/\s+\S*$/, '')}…` : first;
+          const created = await ClientCase.create({ clientId: consultation.clientId, title: title || 'Консультация юриста', description: question || null, status: 'consultation_scheduled' }, { transaction });
+          await CaseAuditEvent.create({ clientCaseId: created.id, actorUserId: consultation.clientId, eventType: 'case_created', metadata: { status: created.status, consultationId: consultation.id } }, { transaction });
+          await consultation.update({ clientCaseId: created.id }, { transaction });
+        }
+        return true;
+      });
+      if (!accepted) return res.status(400).json({ error: 'Запрос нельзя принять в текущем статусе' });
     }
 
     // Приветствие юриста при принятии → уходит клиенту первым сообщением в чат

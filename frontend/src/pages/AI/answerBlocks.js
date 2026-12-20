@@ -120,8 +120,10 @@ export const onlyAsks = (b) => Boolean(b?.clarify) && plain(b.verdict) === plain
 
 /** Ячейки сообщения: разобранные из текста, поверх них — присланные сервером (битое поле просто пропускаем). */
 export const blocksOf = (text, sent) => {
-  const blocks = parseElexText(text);
   const s = sent && typeof sent === 'object' ? sent : {};
+  // текст документа на ячейки не режем: его «Приложения» и расчёты — не шаги и не риски
+  const [ready, ...paper] = typeof s.document?.docx === 'string' ? String(text).split('\n\n') : [];
+  const blocks = ready ? { verdict: ready, why: paper.join('\n\n'), document: s.document } : parseElexText(text);
   ['verdict', 'why', 'example'].forEach((k) => { if (typeof s[k] === 'string' && s[k].trim()) blocks[k] = s[k]; });
   ['risks', 'steps', 'deadlines', 'unverified'].forEach((k) => { if (list(s[k])?.length) blocks[k] = list(s[k]); });
   if (typeof s.clarify?.question === 'string' && list(s.clarify.options)?.length) blocks.clarify = { question: s.clarify.question, options: list(s.clarify.options).filter((o) => typeof o === 'string').slice(0, 5) };

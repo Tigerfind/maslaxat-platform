@@ -1,0 +1,34 @@
+/* Меню под страницей (SlideMenu.js). --out: 0 — закрыто, 1 — открыто */
+.slide-menu { --ease: cubic-bezier(.2, .9, .25, 1); position: fixed; z-index: 0; inset: var(--ai-top, 0) 0 auto; height: var(--ai-h, 100vh); display: flex; visibility: hidden; color: var(--text); background: var(--shell-bg, var(--canvas)); }
+@supports (height: 100dvh) { .slide-menu { height: var(--ai-h, 100dvh); } }
+.slide-menu[data-shown] { visibility: visible; }
+.slide-menu-body { flex: none; width: min(88vw, 360px); box-sizing: border-box; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); overflow: hidden; outline: 0; opacity: calc(.35 + var(--out, 0) * .65); transform: translateX(calc((var(--out, 0) - 1) * 28px)); transition: transform .38s var(--ease), opacity .38s var(--ease); }
+.slide-menu[data-drag] .slide-menu-body { transition: none; }
+.slide-back { flex: 1; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.slide-back:focus-visible { outline: 2px solid var(--accent); outline-offset: -6px; border-radius: 40px; }
+
+/* пока меняется раздел, под листом виден фон кабинета, а не страницы сайта */
+:root[data-role] body { background: var(--canvas); }
+
+/* Страница, пока едет и стоит у края: лист с круглыми углами, светлой кромкой и тенью на меню */
+#root[data-slide] { position: fixed; z-index: 1; inset: 0; min-height: 0; overflow: hidden; border-radius: 40px; background: var(--canvas); box-shadow: 0 0 0 1px var(--aip-edge, var(--border)), 0 18px 60px rgba(40, 28, 16, .24); transition: transform .38s cubic-bezier(.2, .9, .25, 1); }
+:root[data-theme="dark"] #root[data-slide] { box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 18px 60px rgba(0, 0, 0, .7); }
+#root[inert] { pointer-events: none; }
+/* стекло: страница у края светлеет и не спорит с меню */
+#root[data-slide]::after { content: ''; position: fixed; z-index: 3000; inset: 0; pointer-events: none; border-radius: inherit; background: var(--canvas); opacity: 0; box-shadow: inset 1px 1px 1px var(--aip-edge, transparent); transition: opacity .3s; }
+#root[data-slide][inert]::after { opacity: .5; }
+/* нить с ромбом по краю листа: за неё тянут. Та же, что в делах и в дне юриста */
+#root[data-slide]::before { --k: 4px; content: ''; position: fixed; z-index: 3001; left: 4px; opacity: 0; top: 0; bottom: 0; width: 18px; pointer-events: none; -webkit-mask: var(--gaps, none); mask: var(--gaps, none); background: linear-gradient(transparent 4%, var(--accent) 30%, var(--accent) 70%, transparent 96%); transition: clip-path .32s cubic-bezier(.3, 1.7, .6, 1), opacity .3s;
+  clip-path: polygon(8.25px 0, 9.75px 0, 9.75px calc(50% - var(--k)), calc(9px + var(--k)) 50%, 9.75px calc(50% + var(--k)), 9.75px 100%, 8.25px 100%, 8.25px calc(50% + var(--k)), calc(9px - var(--k)) 50%, 8.25px calc(50% - var(--k))); }
+#root[data-nit]::before { opacity: 1; }
+#root[data-go]::before { --k: 9px; }
+/* линия одна: нить страницы и её ромбы съезжают на нить листа, меню закрылось — возвращаются. Текст стоит на месте */
+#root[data-nit] :is(.on-thread, .thread-nodes, .on-thread > *, .thread-nodes > li, .money-path li, .ask-row)::before, #root[data-nit] .money-path li::after { translate: -5.75px 0; }
+@media (prefers-reduced-motion: reduce) { .slide-menu-body { transform: none; transition: none; } #root[data-slide], #root[data-slide]::after, #root[data-slide]::before, .aip-shell .screen *::before, .aip-shell .screen *::after { transition: none !important; } }
+@media print { .slide-menu { display: none; } }
+
+/* Нажатие пальцем: кнопка чуть поддаётся и пружинит. Где своё нажатие уже есть — не трогаем */
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  :where(button, [role="button"]) { transition: scale .2s cubic-bezier(.3, 1.5, .6, 1); }
+  button:active:not(:disabled, .aip-round, .aip-title, .aip-end, .aip-mini, .aip-tile, .aip-dock button, .send-btn, .slide-back, .swipe-under, .cmdbar button) { scale: .97; }
+}

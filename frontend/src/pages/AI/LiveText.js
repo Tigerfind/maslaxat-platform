@@ -7,7 +7,7 @@ const STEP = 8; // знаков за шаг: ответ в тысячу знак
 const closeBold = (part) => ((part.match(/\*\*/g) || []).length % 2 ? `${part}**` : part);
 
 /** Только что пришедший ответ появляется словами, как набираемый текст. Нажатие показывает его целиком. */
-export default function LiveText({ text, onDone, ...rest }) {
+export default function LiveText({ text, onDone, follow = true, ...rest }) {
   const still = useRef(Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)).current;
   const [n, setN] = useState(still ? text.length : 0);
   const end = useRef(null);
@@ -17,7 +17,7 @@ export default function LiveText({ text, onDone, ...rest }) {
     const id = setTimeout(() => {
       const next = text.indexOf(' ', n + STEP);
       setN(next < 0 ? text.length : next);
-      end.current?.scrollIntoView?.({ block: 'nearest' });
+      if (follow) end.current?.scrollIntoView?.({ block: 'nearest' });
     }, 28);
     return () => clearTimeout(id);
   }, [n, done]); // eslint-disable-line react-hooks/exhaustive-deps

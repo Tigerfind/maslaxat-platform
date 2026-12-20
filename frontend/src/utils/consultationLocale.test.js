@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
   CONSULTATION_TIMEZONE,
-  formatConsultationCurrency,
   formatConsultationDateTime,
   formatMoneyInput,
   localeForLanguage,
@@ -16,7 +15,6 @@ describe('consultation locale helpers', () => {
     ['en', 'en-US'],
   ])('maps %s to its browser locale', (language, locale) => {
     expect(localeForLanguage(language)).toBe(locale);
-    expect(formatConsultationCurrency(125000, language, 'UZS')).toContain('125');
   });
 
   test('formats consultation timestamps in Asia/Tashkent', () => {

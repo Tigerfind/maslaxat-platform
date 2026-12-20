@@ -18,3 +18,14 @@ it('кириллица и другие языки не меняются; Intl.Da
   expect(day.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })).toBe('22 декабря');
   expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBeTruthy();
 });
+
+it('суммы: язык берётся из приложения, узбекские разряды через пробел', () => {
+  const sum = (l) => (1800000).toLocaleString(l).replace(/\s/g, ' ');
+  document.documentElement.lang = 'ru';
+  expect(sum()).toBe('1 800 000');
+  document.documentElement.lang = 'uz-Latn';
+  expect(sum()).toBe('1 800 000');
+  expect(sum('uz-UZ')).toBe('1 800 000');
+  document.documentElement.lang = 'en';
+  expect(sum()).toBe('1,800,000');
+});

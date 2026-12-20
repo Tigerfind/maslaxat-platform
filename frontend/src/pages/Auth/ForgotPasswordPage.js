@@ -85,7 +85,7 @@ const ForgotPasswordPage = () => {
                 disabled={loading || !email.trim()}
                 sx={{
                   bgcolor: axelionColors.gold,
-                  color: 'white',
+                  color: 'var(--on-accent)',
                   py: 1.5,
                   borderRadius: '8px',
                   textTransform: 'none',

@@ -16,6 +16,62 @@ async function hasVideoTrack(locator) {
   });
 }
 
+test('звонок: гудки у звонящего, мелодия у собеседника, пропущенный, отказ и ответ', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const open = async (role) => {
+    const context = await createMediaContext(browser);
+    // Записываем, какие частоты звучат
+    await context.addInitScript(() => {
+      window.heard = [];
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function play(...args) { window.heard.push(this.frequency.value); return start.apply(this, args); };
+    });
+    const page = await context.newPage();
+    await login(page, role);
+    return page;
+  };
+  const client = await open('client'), lawyer = await open('lawyer');
+  const ring = client.getByRole('dialog').filter({ has: client.getByRole('button', { name: 'Принять', exact: true }) });
+  const call = async () => {
+    await lawyer.goto(`/consultations/video/${VIDEO_CONSULTATION_ID}`);
+    await lawyer.getByRole('button', { name: 'Войти в звонок' }).click();
+    await expect(ring).toBeVisible();
+  };
+  const missed = () => client.evaluate(async () => {
+    const r = await fetch(`${window.location.origin.replace('3100', '3101')}/api/notifications`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+    return (await r.text()).split('Пропущенный звонок').length - 1;
+  });
+  try {
+    await client.goto('/profile');
+    await client.setViewportSize({ width: 390, height: 844 });
+    const before = await missed();
+
+    await call();
+    await expect.poll(() => lawyer.evaluate(() => window.heard.includes(425))).toBe(true);
+    await expect.poll(() => client.evaluate(() => window.heard.includes(440) && window.heard.includes(480))).toBe(true);
+    if (process.env.RING_SHOT) await client.waitForTimeout(600).then(() => client.screenshot({ path: process.env.RING_SHOT }));
+    await lawyer.goto('/lawyer/dashboard'); // не дождался
+    await expect(ring).toBeHidden();
+    await expect.poll(missed).toBe(before + 1);
+
+    await call();
+    await ring.getByRole('button', { name: 'Отклонить' }).click();
+    await expect(lawyer.getByText('Собеседник отклонил вызов').first()).toBeVisible();
+    await lawyer.evaluate(() => { window.heard = []; });
+    await expect(ring).toBeHidden();
+    expect(await missed()).toBe(before + 1); // отказался сам — это не пропущенный
+
+    await call();
+    expect(await lawyer.evaluate(() => window.heard.length)).toBeGreaterThan(0);
+    await ring.getByRole('button', { name: 'Принять', exact: true }).click();
+    await expect(client).toHaveURL(new RegExp(`/consultations/video/${VIDEO_CONSULTATION_ID}`));
+    await expect.poll(() => hasVideoTrack(lawyer.getByTestId('remote-video'))).toBe(true);
+  } finally {
+    await client.context().close();
+    await lawyer.context().close();
+  }
+});
+
 test('client и lawyer устанавливают WebRTC видеосоединение', async ({ browser, request }) => {
   test.setTimeout(60_000);
   const clientContext = await createMediaContext(browser);

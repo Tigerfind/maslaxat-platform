@@ -8,6 +8,7 @@ import BookingModal from '../../components/BookingModal';
 import { cabinetCardSx, formatDateTime, OfflineAlert, PagePagination, PageState } from '../../components/Client/CabinetUI';
 import clientService from '../../services/clientService';
 import { useTranslation } from '../../i18n';
+import { specLabel } from '../../utils/specLabel';
 import useOnlineStatus from '../../hooks/useOnlineStatus';
 
 const lawyerOf = (entry) => entry.lawyer || entry.Lawyer || entry;
@@ -22,14 +23,14 @@ const LawyerCard = ({ entry, favorite, onRemove, onProfile, onBook, t, language 
   const minutes = Math.min(...[].concat(profile.consultationDurations || lawyer.consultationDurations || []).map(Number).filter((n) => n > 0));
   return <Box sx={{ ...cabinetCardSx, display: 'flex', flexDirection: 'column', gap: 1.5, position: 'relative' }}>
     {favorite && <IconButton aria-label={t('cabinet.removeFavorite')} onClick={() => onRemove(lawyer.id)} sx={{ position: 'absolute', right: 10, top: 10 }}><Favorite color="error" /></IconButton>}
-    <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', pr: favorite ? 5 : 0 }}><Avatar src={lawyer.avatar} sx={{ width: 56, height: 56 }}>{lawyer.name?.[0]}</Avatar><Box sx={{ minWidth: 0 }}><Typography variant="h6" noWrap>{lawyer.name}</Typography><Typography variant="body2" color="text.secondary" noWrap>{profile.professionalTitle || lawyer.professionalTitle || profile.specialization || lawyer.specialization || entry.specialization}</Typography></Box></Box>
+    <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', pr: favorite ? 5 : 0 }}><Avatar src={lawyer.avatar} sx={{ width: 56, height: 56 }}>{lawyer.name?.[0]}</Avatar><Box sx={{ minWidth: 0 }}><Typography variant="h6" noWrap>{lawyer.name}</Typography><Typography variant="body2" color="var(--text2)" noWrap>{profile.professionalTitle || lawyer.professionalTitle || specLabel(t, profile.specialization || lawyer.specialization || entry.specialization)}</Typography></Box></Box>
     <Typography variant="body2" sx={{ color: 'var(--text2)', fontVariantNumeric: 'tabular-nums' }}>{[
       `★ ${profile.rating ?? lawyer.rating ?? 0} (${profile.reviewsCount ?? lawyer.reviewsCount ?? 0})`,
       Number(profile.experience ?? lawyer.experience) > 0 && `${profile.experience ?? lawyer.experience} ${t('lawyerProfile.years')}`,
-      price > 0 && `${price.toLocaleString(language)} ${t('lawyerPanel.sum')}${Number.isFinite(minutes) ? ` ${t('lawyers.perMin').replace('{n}', minutes)}` : ''}`,
+      price > 0 && `${Math.round(Number.isFinite(minutes) ? (price * minutes) / 60 : price).toLocaleString(language)} ${t('lawyerPanel.sum')}${Number.isFinite(minutes) ? ` ${t('lawyers.perMin').replace('{n}', minutes)}` : ''}`,
       langs.map((code) => langNames[code] || code).join(', '),
     ].filter(Boolean).join(' · ')}</Typography>
-    {(entry.latestConsultation || entry.lastConsultationAt) && <Typography variant="caption" color="text.secondary">{t('cabinet.latestConsultation')}: {formatDateTime(entry.latestConsultation?.scheduledStartAt || entry.latestConsultation?.createdAt || entry.lastConsultationAt, language)}</Typography>}
+    {(entry.latestConsultation || entry.lastConsultationAt) && <Typography variant="caption" color="var(--text2)">{t('cabinet.latestConsultation')}: {formatDateTime(entry.latestConsultation?.scheduledStartAt || entry.latestConsultation?.createdAt || entry.lastConsultationAt, language)}</Typography>}
     <Box sx={{ display: 'flex', gap: 1, mt: 'auto' }}><Button variant="outlined" onClick={() => onProfile(lawyer.id)}>{t('cabinet.profile')}</Button><Button variant="contained" disabled={profile.isAvailable === false || lawyer.isAvailable === false} onClick={() => onBook(lawyer.id, entry.latestConsultation)}>{t('cabinet.bookAgain')}</Button></Box>
   </Box>;
 };

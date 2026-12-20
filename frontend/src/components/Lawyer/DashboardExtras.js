@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { publicOrigin } from '../../utils/native';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, CircularProgress } from '@mui/material';
 import { ContentCopyOutlined, PaymentsOutlined, SavingsOutlined, TrendingUpOutlined, ShareOutlined, ArrowForwardRounded } from '../UI/iconSet';
 import { toast } from 'react-toastify';
+import MoneyPath from '../Matters/MoneyPath';
 import lawyerService from '../../services/lawyerService';
 import { useTranslation } from '../../i18n';
 
@@ -51,7 +53,7 @@ const DashboardExtras = () => {
   const strength = checklist ? Math.round((doneItems.length / STRENGTH_ITEMS.length) * 100) : 0;
   const todoItems = STRENGTH_ITEMS.filter((it) => missing.has(it.key));
 
-  const profileUrl = `${window.location.origin}/lawyers/${user?.id || ''}`;
+  const profileUrl = `${publicOrigin()}/lawyers/${user?.id || ''}`;
   const approved = (checklist?.verificationStatus || '') === 'approved';
 
   const copyLink = async () => {
@@ -93,13 +95,14 @@ const DashboardExtras = () => {
         </div>
         <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
           <button onClick={() => { wdKeyRef.current = window.crypto.randomUUID(); setWdOpen(true); }} disabled={!balance || Number(balance.balance) <= 0}
-            style={{ minHeight: 44, background: (!balance || Number(balance.balance) <= 0) ? 'var(--border-strong)' : 'linear-gradient(135deg,var(--accent),var(--accent-dark))', color: '#fff', border: 'none', fontSize: 12.5, fontWeight: 600, padding: '10px 18px', borderRadius: 10, cursor: (!balance || Number(balance.balance) <= 0) ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+            style={{ minHeight: 44, background: (!balance || Number(balance.balance) <= 0) ? 'var(--border-strong)' : 'linear-gradient(135deg,var(--accent),var(--accent-dark))', color: 'var(--on-accent)', border: 'none', fontSize: 12.5, fontWeight: 600, padding: '10px 18px', borderRadius: 10, cursor: (!balance || Number(balance.balance) <= 0) ? 'default' : 'pointer', fontFamily: 'inherit' }}>
             {t('dashExtra.withdraw')}
           </button>
           <button onClick={() => navigate('/lawyer/analytics')} style={{ minHeight: 44, background: 'transparent', border: '1px solid var(--card-brd)', color: 'var(--text2)', fontSize: 12.5, fontWeight: 600, padding: '10px 18px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit' }}>
             {t('dashExtra.history')}
           </button>
         </div>
+        <div style={{ marginTop: 16 }}><MoneyPath lawyer /></div>
       </div>
 
       {/* Сила профиля */}
@@ -133,7 +136,7 @@ const DashboardExtras = () => {
           {profileUrl}
         </div>
         <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-          <button onClick={copyLink} style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'linear-gradient(135deg,var(--accent),var(--accent-dark))', color: '#fff', border: 'none', fontSize: 12.5, fontWeight: 600, padding: '10px 18px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <button onClick={copyLink} style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'linear-gradient(135deg,var(--accent),var(--accent-dark))', color: 'var(--on-accent)', border: 'none', fontSize: 12.5, fontWeight: 600, padding: '10px 18px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit' }}>
             <ContentCopyOutlined sx={{ fontSize: 16 }} /> {copied ? t('dashExtra.copied') : t('dashExtra.copy')}
           </button>
         </div>

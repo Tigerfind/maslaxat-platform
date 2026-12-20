@@ -2,7 +2,6 @@ import React from 'react';
 import { useLocation, useOutlet } from 'react-router-dom';
 import { Box } from '@mui/material';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { axelionColors } from '../../theme/axelionTheme';
 
 const Layout = () => {
   const location = useLocation();
@@ -15,7 +14,7 @@ const Layout = () => {
       sx={{
         minHeight: '100vh',
         '@supports (min-height: 100dvh)': { minHeight: '100dvh' },
-        backgroundColor: axelionColors.bgCream,
+        backgroundColor: 'var(--canvas)',
       }}
     >
       <AnimatePresence mode="wait">

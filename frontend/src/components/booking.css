@@ -1,0 +1,114 @@
+/* Запись к юристу (BookingModal.js): бумага и нить, без рамок. Стекло — только у кнопок, которые лежат поверх */
+.MuiPaper-root.bk { --line: rgba(139, 94, 52, .42); width: 480px; max-width: 100%; max-height: calc(100dvh - 32px); margin: 16px; border-radius: 32px; display: flex; flex-direction: column; overflow: hidden; color: var(--text); background: var(--canvas); box-shadow: 0 24px 70px rgba(40, 28, 16, .28); }
+.bk :is(p, h2, h3, ol, ul, dl, dd) { margin: 0; padding: 0; list-style: none; }
+.bk button { font: inherit; color: inherit; cursor: pointer; }
+.bk button:focus-visible, .bk select:focus-visible, .bk a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+.bk h3 { margin: 28px 0 12px; font: inherit; font-size: 16px; font-weight: 600; }
+
+.bk-head { flex: none; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; gap: 12px; padding: 16px 16px 6px; }
+.bk-head b, .bk-head small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-head b { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.bk-head small { margin-top: 1px; font-size: 13.5px; color: var(--text2); }
+.bk-round, .bk-face { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; }
+.bk-round { background: var(--aip-fill); }
+.bk-face { font-size: 15px; font-weight: 600; color: var(--accent-dark); background: var(--aip-fill); }
+
+/* шаги: пройденный отрезок нити — сплошной, впереди — пунктир */
+.bk-path { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); margin: 10px 24px 0 !important; }
+.bk-path li { position: relative; }
+.bk-path li::after { content: ''; position: absolute; left: 14px; right: 5px; top: 9px; border-top: 1px dashed var(--border-strong); }
+.bk-path li:last-child::after { display: none; }
+.bk-path li[data-done]::after { border-top: 1.5px solid var(--accent); }
+.bk-path li::before { content: ''; position: absolute; left: 1px; top: 5px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--border-strong); transform: rotate(45deg); transition: background-color .25s; }
+.bk-path li:is([data-done], [aria-current])::before { border-color: var(--accent); }
+.bk-path li[data-done]::before, .bk-path li[aria-current]::before { background: var(--accent); }
+.bk-path li[aria-current]::before { box-shadow: 0 0 0 3px var(--canvas), 0 0 0 4.5px var(--accent); }
+.bk-path button { min-height: 44px; padding: 18px 12px 0 0; border: 0; background: none; font-size: 14px; text-align: left; color: var(--text2); }
+.bk-path button:disabled { cursor: default; color: var(--text3); }
+.bk-path [aria-current] button { font-weight: 600; color: var(--text); }
+
+.bk-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 24px 24px; animation: bkIn .28s cubic-bezier(.2, .9, .25, 1); }
+@keyframes bkIn { from { opacity: 0; transform: translateX(18px); } }
+.bk-ask { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.bk-ask + .bk-ask { margin-top: 24px; }
+.bk-ask > label { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+.bk-ask + .bk-ask > label { font-size: 17px; letter-spacing: 0; }
+.bk-ask > :is(textarea, .bk-line, ul) { grid-column: 1 / -1; }
+.bk textarea { width: 100%; min-height: 92px; max-height: 40vh; box-sizing: border-box; margin: 10px 0 4px; padding: 0; border: 0; border-radius: 0; resize: none; field-sizing: content; font: inherit; font-size: 17px; line-height: 1.5; color: var(--text); background: none; outline: 0; caret-color: var(--accent); }
+.bk :is(textarea, input)::placeholder { color: var(--text3); }
+
+/* строка-выбор: что это слева, ответ словами справа */
+.bk-line { width: 100%; min-height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; border-top: 1px solid var(--border); background: none; font-size: 16px; text-align: left; transition: border-color .2s; }
+.bk-ask .bk-line { transition: border-color .2s; }
+.bk-ask textarea:focus + .bk-line { border-top-color: var(--accent); }
+.bk-line > span { flex: none; color: var(--text2); }
+.bk-line > :is(b, select) { flex: 1; min-width: 0; font: inherit; font-weight: 500; color: var(--text); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-line > select { min-height: 50px; padding: 0; border: 0; background: none; -webkit-appearance: none; appearance: none; text-align-last: right; cursor: pointer; }
+.bk-line > svg { flex: none; color: var(--text3); transition: transform .2s; }
+.bk-line[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.bk-line > input { flex: 1; min-width: 0; min-height: 50px; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--text); outline: 0; }
+.bk-topics { padding: 0 0 8px !important; }
+.bk-topics button { position: relative; width: 100%; min-height: 44px; display: flex; align-items: baseline; gap: 10px; padding: 10px 0 10px 24px; border: 0; background: none; font-size: 16px; text-align: left; }
+.bk-topics button::before { content: ''; position: absolute; left: 2px; top: 18px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--border-strong); transform: rotate(45deg); }
+.bk-topics button[aria-pressed="true"] { font-weight: 600; }
+.bk-topics button[aria-pressed="true"]::before { border-color: var(--accent); background: var(--accent); }
+.bk-topics small { font-size: 13px; font-weight: 400; color: var(--text3); }
+.bk .bk-word { min-height: 44px; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 600; color: var(--accent-dark); }
+
+.bk-seg { display: flex; padding: 4px; border-radius: 26px; background: var(--aip-fill); }
+.bk-seg + .bk-seg { margin-top: 10px; }
+.bk-seg button { flex: 1; min-width: 0; min-height: 44px; padding: 0 6px; border: 0; border-radius: 22px; background: none; font-size: 15px; color: var(--text2); transition: background-color .2s, color .2s; }
+.bk-seg button[aria-pressed="true"] { font-weight: 600; color: var(--text); background: var(--surface); box-shadow: 0 1px 2px rgba(40, 28, 16, .08), 0 4px 12px rgba(40, 28, 16, .1); }
+
+[data-theme="dark"] .bk-seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); box-shadow: none; }
+
+.bk-days { display: flex; gap: 4px; margin: 0 -24px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+.bk-days::-webkit-scrollbar { display: none; }
+.bk-days button { flex: 1 0 48px; min-height: 68px; padding: 0; border: 0; border-radius: 24px; background: none; font-size: 19px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.bk-days small { display: block; margin-bottom: 3px; font-size: 13px; font-weight: 400; color: var(--text3); }
+.bk-days button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); }
+.bk-days button[aria-pressed="true"] small { color: inherit; opacity: .8; }
+.bk-times { display: grid; grid-template-columns: repeat(4, 1fr); }
+.bk-times li { position: relative; }
+.bk-times li::after { content: ''; position: absolute; left: 14px; right: 4px; top: 15px; border-top: 1px solid var(--line); }
+.bk-times li::before { content: ''; position: absolute; z-index: 1; left: 1px; top: 11px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--accent); transform: rotate(45deg); pointer-events: none; transition: background-color .15s; }
+.bk-times button { width: 100%; min-height: 58px; padding: 24px 0 8px; border: 0; background: none; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: left; }
+.bk-times button[aria-pressed="true"] { font-weight: 700; color: var(--accent-dark); }
+.bk-times li:has(button[aria-pressed="true"])::before { background: var(--accent); box-shadow: 0 0 0 3px var(--canvas), 0 0 0 4.5px var(--accent); }
+
+.bk-rows > div { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--border); font-size: 16px; }
+.bk-rows dt { flex: none; color: var(--text2); }
+.bk-rows dd { text-align: right; font-weight: 500; }
+.bk-rows s { margin-right: 6px; font-weight: 400; color: var(--text3); }
+.bk-rows + .bk-line { border-top: 0; border-bottom: 1px solid var(--border); }
+.bk-note { font-size: 14px; line-height: 1.5; color: var(--text2); }
+.bk-note:not(:empty) { margin: 10px 0 !important; }
+.bk-note.bad { color: var(--error); }
+.bk-gift { position: relative; margin-top: 18px !important; padding-left: 24px !important; font-size: 14px; line-height: 1.5; color: var(--text2); }
+.bk-gift::before { content: ''; position: absolute; left: 2px; top: 8px; width: 8px; height: 8px; background: var(--accent); transform: rotate(45deg); }
+.bk-gift.plain { padding-left: 0 !important; }
+.bk-gift.plain::before { display: none; }
+.bk-gift b { display: block; font-size: 16px; font-weight: 600; color: var(--text); }
+.bk-agree { display: flex; gap: 12px; margin-top: 18px; font-size: 14px; line-height: 1.5; color: var(--text2); cursor: pointer; }
+.bk-agree input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.bk-agree a { color: var(--accent-dark); }
+.bk-done h2 { font: inherit; font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+.bk-done > p { margin: 8px 0 14px; font-size: 16px; line-height: 1.5; color: var(--text2); }
+.bk-done .bk-word { margin-top: 8px; }
+
+.bk-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px 16px 24px; border-top: 1px solid var(--border); }
+.bk-foot p { min-width: 0; }
+.bk-foot b { display: block; font-size: 18px; font-weight: 600; white-space: nowrap; }
+.bk-foot small { font-size: 13.5px; color: var(--text2); }
+.bk .bk-go { flex: 0 1 auto; min-width: 46%; min-height: 54px; padding: 0 24px; border: 0; border-radius: 27px; font-size: 17px; font-weight: 600; color: var(--on-accent); background: var(--accent); transition: opacity .2s; }
+.bk-go:only-child { flex: 1 !important; }
+.bk-go:is(:disabled, [data-wait]) { opacity: .5; }
+
+/* телефон: лист снизу, из-под него видно, откуда пришли */
+@media (max-width: 600px) {
+  .MuiDialog-container:has(> .bk) { align-items: flex-end; }
+  .MuiPaper-root.bk { width: 100%; height: calc(100dvh - env(safe-area-inset-top) - 14px); max-height: none; margin: 0; border-radius: 34px 34px 0 0; animation: bkUp .38s cubic-bezier(.2, .9, .25, 1); }
+  .bk-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
+@keyframes bkUp { from { transform: translateY(60%); } }
+@media (prefers-reduced-motion: reduce) { .bk-body, .MuiPaper-root.bk { animation: none; } }

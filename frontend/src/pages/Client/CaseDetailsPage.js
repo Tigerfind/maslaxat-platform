@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from '@mui/material';
 import { Archive, Edit } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
@@ -13,12 +13,14 @@ import ShareCase from '../../components/Matters/ShareCase';
 import { cabinetCardSx, formatDateTime, OfflineAlert, PageState, PrimaryButton } from '../../components/Client/CabinetUI';
 import clientService from '../../services/clientService';
 import { useTranslation } from '../../i18n';
+import { tellNews, useNews } from '../../utils/news';
 import useOnlineStatus from '../../hooks/useOnlineStatus';
 import { CASE_EDITABLE_STATUSES } from './CasesPage';
 
 const CaseDetailsPage = () => {
   const { caseId } = useParams();
   const navigate = useNavigate();
+  const asked = useLocation().hash.slice(1); // из меню приходят сразу к нужному разделу: #documents, #deadlines, #hours
   const { t, language } = useTranslation();
   const online = useOnlineStatus();
   const [state, setState] = useState({ loading: true, error: null, item: null });
@@ -28,6 +30,7 @@ const CaseDetailsPage = () => {
   const [linkId, setLinkId] = useState('');
   const [linkOptions, setLinkOptions] = useState([]);
   const [booking, setBooking] = useState(null);
+  const [active, setActive] = useState([]); // активные почасовые дела: сообщает список ниже
   const [shown, setShown] = useState(3); // сколько событий истории видно; остальное вытягивается за конец нити
 
   // silent — обновить дело, не убирая страницу под скелетон
@@ -41,8 +44,11 @@ const CaseDetailsPage = () => {
     } catch (error) { setState((current) => ({ ...current, loading: false, error })); }
   };
   useEffect(() => { load(); }, [caseId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useNews(() => load(true));
+  const ready = Boolean(state.item);
+  useEffect(() => { if (ready && asked) document.getElementById(asked)?.scrollIntoView({ block: 'start' }); }, [ready, asked, active.length]);
 
-  const save = async () => { try { await clientService.cabinet.updateCase(caseId, form); setEditOpen(false); await load(); } catch { toast.error(t('common.error')); } };
+  const save = async () => { try { await clientService.cabinet.updateCase(caseId, form); setEditOpen(false); await load(true); tellNews(); } catch { toast.error(t('common.error')); } };
   const archive = async () => { try { await clientService.cabinet.archiveCase(caseId, true); navigate('/cases'); } catch { toast.error(t('common.error')); } };
   const openLink = async (type) => {
     setLinkType(type); setLinkId(''); setLinkOptions([]);
@@ -56,7 +62,6 @@ const CaseDetailsPage = () => {
 
   const item = state.item;
   // Где человек на пути: досье собрано → говорил с юристом → юрист ведёт дело 
-  const [active, setActive] = useState([]); // активные почасовые дела: сообщает список ниже
   const led = active.length > 0;
   const pathStep = led ? 3 : (item?.consultations || []).length ? 2 : 1;
   const primaryLawyer = item?.lawyer || item?.lawyers?.[0] || null;
@@ -104,23 +109,23 @@ const CaseDetailsPage = () => {
     <Box sx={{ maxWidth: 1050, mx: 'auto' }}><OfflineAlert online={online} text={t('cabinet.offline')} /><PageState loading={state.loading} error={state.error} onRetry={() => load()}>{item && <>
       <Box sx={{ ...cabinetCardSx, mb: 2 }}><Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}><Box><Typography variant="h5">{item.title}</Typography>{item.analysisStatus
         ? item.description && <details style={{ marginTop: 8, color: 'var(--text2)' }}><summary style={{ cursor: 'pointer', fontSize: 14, minHeight: 28 }}>{t('cases.yourStory')}</summary><Typography sx={{ mt: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.description}</Typography></details>
-        : <Typography color="text.secondary" sx={{ mt: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.description || t('cabinet.noDescription')}</Typography>}</Box><Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}><Button startIcon={<Edit />} onClick={() => setEditOpen(true)}>{t('common.edit')}</Button><Button color="warning" startIcon={<Archive />} onClick={archive}>{t('cabinet.archive')}</Button></Box></Box></Box>
+        : <Typography color="var(--text2)" sx={{ mt: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.description || t('cabinet.noDescription')}</Typography>}</Box><Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}><Button startIcon={<Edit />} onClick={() => setEditOpen(true)}>{t('common.edit')}</Button><Button color="warning" startIcon={<Archive />} onClick={archive}>{t('cabinet.archive')}</Button></Box></Box></Box>
       {!item.archivedAt && <Box sx={{ mb: 3 }}>
         <PathLine step={pathStep} />
         <p className="thread-stage-hint">{t(`path.next${pathStep}`)}</p>
         {pathStep < 3 && <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 20px', mt: 1 }}>
-          <button type="button" className="console-btn primary" onClick={() => (primaryLawyer ? rebook() : navigate('/lawyers'))}>{t('path.hour')}</button>
+          <button type="button" className="console-btn primary" onClick={() => (primaryLawyer ? rebook() : navigate('/lawyers', { state: { caseId } }))}>{t('path.hour')}</button>
           <button type="button" className="thread-action" onClick={() => navigate('/ai-chat', { state: item.conversationId ? { conversationId: item.conversationId } : undefined })}>{t('path.askAi')}</button>
         </Box>}
         {active.map((m) => <ShareCase key={m.id} matter={m} />)}
       </Box>}
-      <ClientMatters caseId={caseId} onList={(list) => setActive(list.filter((m) => m.status === 'active'))} />
+      <div id="hours" style={{ scrollMarginTop: 80 }} /><ClientMatters caseId={caseId} onList={(list) => setActive(list.filter((m) => m.status === 'active'))} />
       {!item.archivedAt && <CaseAnalysis caseId={caseId} description={item.description || ''} documents={item.documents} onChanged={() => load(true)} />}
-      <CaseThread defaultOpen={sections.find((s) => s.items.length)?.key} nodes={nodes} onPull={shown < timeline.length ? () => setShown(shown + 10) : undefined} pullLabel={t('cabinet.threadPull')} />
+      <CaseThread key={asked} defaultOpen={sections.some((s) => s.key === asked) ? asked : sections.find((s) => s.items.length)?.key} nodes={nodes} onPull={shown < timeline.length ? () => setShown(shown + 10) : undefined} pullLabel={t('cabinet.threadPull')} />
     </>}</PageState></Box>
     <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth><DialogTitle>{t('cabinet.editCase')}</DialogTitle><DialogContent sx={{ display: 'grid', gap: 2, pt: '12px !important' }}><TextField required label={t('cabinet.caseTitle')} value={form.title || ''} onChange={(event) => setForm({ ...form, title: event.target.value })} /><TextField multiline minRows={4} label={t('cabinet.description')} value={form.description || ''} onChange={(event) => setForm({ ...form, description: event.target.value })} /><TextField select label={t('cabinet.status')} value={form.status || 'draft'} onChange={(event) => setForm({ ...form, status: event.target.value })}>{CASE_EDITABLE_STATUSES.map((status) => <MenuItem key={status} value={status}>{t(`caseStatus.${status}`)}</MenuItem>)}</TextField></DialogContent><DialogActions><Button onClick={() => setEditOpen(false)}>{t('common.cancel')}</Button><PrimaryButton onClick={save}>{t('common.save')}</PrimaryButton></DialogActions></Dialog>
     <Dialog open={!!linkType} onClose={() => setLinkType(null)} fullWidth maxWidth="xs"><DialogTitle>{t('cabinet.linkExisting')}</DialogTitle><DialogContent><TextField select autoFocus fullWidth label={t('cabinet.linkExisting')} value={linkId} onChange={(event) => setLinkId(event.target.value)} sx={{ mt: 1 }}>{linkOptions.map((option) => <MenuItem key={option.id} value={option.id}>{option.title || option.name || option.question || formatDateTime(option.scheduledStartAt || option.createdAt, language)}</MenuItem>)}</TextField></DialogContent><DialogActions><Button onClick={() => setLinkType(null)}>{t('common.cancel')}</Button><PrimaryButton disabled={!linkId} onClick={link}>{t('cabinet.link')}</PrimaryButton></DialogActions></Dialog>
-    <BookingModal open={!!booking} lawyer={booking?.lawyer || {}} initialConsultation={booking?.initialConsultation || null} onClose={() => setBooking(null)} />
+    <BookingModal open={!!booking} lawyer={booking?.lawyer || {}} caseId={caseId} initialConsultation={booking?.initialConsultation || null} onClose={() => setBooking(null)} />
   </GlassShell>;
 };
 

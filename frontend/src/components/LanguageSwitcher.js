@@ -8,7 +8,7 @@ import {
 } from '@mui/material';
 import { KeyboardArrowDown, LanguageOutlined } from './UI/iconSet';
 import { useTranslation } from '../i18n';
-import { axelionColors } from '../theme/axelionTheme';
+import { tokenColors as axelionColors } from '../theme/tokenColors';
 
 /**
  * MaslaXat Premium Language Switcher Component
@@ -58,11 +58,11 @@ const LanguageSwitcher = ({ variant = 'dropdown', sx = {} }) => {
               textTransform: 'none',
               bgcolor: language === lang.code ? axelionColors.gold : 'transparent',
               borderColor: language === lang.code ? axelionColors.gold : axelionColors.borderLight,
-              color: language === lang.code ? '#FFFFFF' : axelionColors.textSecondary,
+              color: language === lang.code ? 'var(--on-accent)' : axelionColors.textSecondary,
               '&:hover': {
                 bgcolor: language === lang.code ? axelionColors.goldDark : axelionColors.accentLight,
                 borderColor: axelionColors.gold,
-                color: language === lang.code ? '#FFFFFF' : axelionColors.gold,
+                color: language === lang.code ? 'var(--on-accent)' : axelionColors.gold,
               },
             }}
           >

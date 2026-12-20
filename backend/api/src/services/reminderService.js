@@ -17,7 +17,7 @@ async function sendReminder(user, partnerName, consultation, label) {
     timeZone: timezone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
   });
   await createNotification(user.id, 'consultation_reminder', `Консультация через ${label}`, `Консультация с ${partnerName}: ${displayedStart} (${timezone})`, { consultationId: consultation.id, startsAt: consultation.scheduledStartAt });
-  if (user.email) await sendMail({
+  if (user.email && user.settings?.emailNotifications !== false) await sendMail({
     to: user.email, subject: `Напоминание: консультация через ${label} — MaslaXat`,
     html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#2D2D2D"><h2>Скоро консультация</h2><p>Консультация с <b>${partnerName}</b> начнётся через ${label}: <b>${displayedStart} (${timezone})</b>.</p><p>Ссылка доступна только после входа в кабинет.</p></div>`,
   });
@@ -31,7 +31,7 @@ async function processWindow(window, now) {
       status: { [Op.in]: ['accepted', 'pending'] }, [window.field]: false,
       scheduledStartAt: { [Op.gt]: new Date(now.getTime() + window.lowerMinutes * 60000), [Op.lte]: new Date(target.getTime() + tolerance * 60000) },
     },
-    include: [{ model: User, as: 'client', attributes: ['id', 'name', 'email'] }, { model: User, as: 'lawyer', attributes: ['id', 'name', 'email'] }],
+    include: [{ model: User, as: 'client', attributes: ['id', 'name', 'email', 'settings'] }, { model: User, as: 'lawyer', attributes: ['id', 'name', 'email', 'settings'] }],
   });
   let sent = 0;
   for (const consultation of candidates) {

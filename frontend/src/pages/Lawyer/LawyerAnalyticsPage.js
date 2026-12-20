@@ -6,6 +6,7 @@ import lawyerService from '../../services/lawyerService';
 import MonthBars from '../../components/UI/MonthBars';
 import PracticeCharts from '../../components/Lawyer/PracticeCharts';
 import GlassShell from '../../components/GlassKit/GlassShell';
+import ErrorState from '../../components/UI/ErrorState';
 import { useTranslation } from '../../i18n';
 
 const fmtMoney = (n) => (Number(n) || 0).toLocaleString('ru-RU');
@@ -14,6 +15,7 @@ const LawyerAnalyticsPage = () => {
   const { t, language } = useTranslation();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(null);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState('');
   const [withdrawing, setWithdrawing] = useState(false);
@@ -23,8 +25,10 @@ const LawyerAnalyticsPage = () => {
     try {
       const res = await lawyerService.dashboard.getAnalytics();
       setData(res);
+      setFailed(null);
     } catch (e) {
       setData(null);
+      setFailed(e);
     } finally {
       setLoading(false);
     }
@@ -75,7 +79,7 @@ const LawyerAnalyticsPage = () => {
   return (
     <GlassShell active="/lawyer/analytics" title={t('analytics.title')} subtitle={t('analytics.subtitle')} role="lawyer">
       <div style={{ maxWidth: 1000, margin: '0 auto' }}>
-        {loading || !data ? (
+        {failed && !loading ? <ErrorState error={failed} onRetry={load} /> : loading || !data ? (
           <p className="console-empty">{loading ? t('common.loading') : t('analytics.noData')}</p>
         ) : (
           <>

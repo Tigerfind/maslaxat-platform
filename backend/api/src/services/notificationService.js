@@ -1,4 +1,4 @@
-const { Notification } = require('../models');
+const { Notification, User } = require('../models');
 const logger = require('../config/logger');
 const { emitToUser } = require('../socket/io');
 const pushService = require('./pushService');
@@ -28,9 +28,10 @@ async function createNotification(userId, type, title, message, metadata = {}, o
     emitToUser(userId, 'notification:new', notification.toJSON());
     // Web-push на устройства (работает и когда вкладка закрыта). Fire-and-forget,
     // no-op если VAPID не настроен. Ошибки не должны ломать создание уведомления.
+    // Выключатель «Push-уведомления» из настроек. Звонок идёт мимо этого места (signaling.js) и звонит всегда.
     if (options.push !== false) {
-      pushService
-        .sendToUser(userId, { title, body: message, type, metadata })
+      User.findByPk(userId, { attributes: ['settings'] })
+        .then((user) => (user?.settings?.pushNotifications === false ? null : pushService.sendToUser(userId, { title, body: message, type, metadata })))
         .catch((err) => logger.error('[NotificationService] push failed:', err.message));
     }
     return notification;

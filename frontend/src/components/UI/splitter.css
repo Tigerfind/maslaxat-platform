@@ -1,0 +1,9 @@
+/* Граница — нить с ромбом: ромб виден всегда, чтобы было понятно, за что тянуть */
+.splitter { position: absolute; z-index: 5; top: 0; bottom: 0; width: 13px; cursor: col-resize; touch-action: none; outline: 0; }
+.splitter.left { left: -7px; }
+.splitter.right { right: -7px; }
+.splitter::before { content: ""; position: absolute; inset: 0 6px; background: var(--accent); opacity: 0; transition: opacity .15s; }
+.splitter::after { content: ""; position: absolute; left: 3px; top: 50%; width: 7px; height: 7px; transform: rotate(45deg); box-sizing: border-box; border: 1.5px solid var(--accent); background: var(--surface); opacity: .55; transition: opacity .15s, background-color .15s; }
+.splitter:is(:hover, :focus-visible, :active)::before { opacity: 1; }
+.splitter:is(:hover, :focus-visible, :active)::after { opacity: 1; background: var(--accent); }
+@media print { .splitter { display: none; } }

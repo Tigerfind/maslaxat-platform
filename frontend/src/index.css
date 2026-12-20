@@ -44,7 +44,7 @@ body {
   border-radius: 8px;
   background: #1A1A1A;
   color: #FFFFFF;
-  transform: translateY(-160%);
+  transform: translateY(calc(-160% - env(safe-area-inset-top)));
 }
 
 .skip-link:focus-visible { transform: translateY(0); }

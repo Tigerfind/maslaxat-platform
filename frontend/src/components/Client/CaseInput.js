@@ -27,6 +27,7 @@ const CaseInput = ({ text, onText, onSubmit, busy, label, placeholder, submitLab
 
   return (
     <form
+      className="aip-case"
       onSubmit={(e) => { e.preventDefault(); if (ready && !busy) onSubmit(files); }}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}

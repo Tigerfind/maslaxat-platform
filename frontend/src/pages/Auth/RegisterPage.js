@@ -1,341 +1,164 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { toast } from 'react-toastify';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import {
-  Container, Box, Typography, TextField, Button, Alert, CircularProgress,
-  InputAdornment, IconButton, Card, Checkbox,
-} from '@mui/material';
-import { Visibility, Person, Email, ArrowBack, VisibilityOff, Lock, ArrowForward } from '../../components/UI/iconSet';
-import { motion, AnimatePresence } from 'framer-motion';
+import { CircularProgress } from '@mui/material';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { Visibility, VisibilityOff } from '../../components/UI/iconSet';
 import { loginSuccess } from '../../store/slices/authSlice';
 import SocialLogin from '../../components/Auth/SocialLogin';
+import PhoneAuth from '../../components/Auth/PhoneAuth';
+import LegalNote from '../../components/Auth/LegalNote';
+import AuthSide from '../../components/Auth/AuthSide';
 import api from '../../services/api';
-import { tokenColors as axelionColors } from '../../theme/tokenColors';
 import useCabinetLook from '../../hooks/useCabinetLook';
 import { useTranslation } from '../../i18n';
-import Logo from '../../components/Brand/Logo';
+import Logo, { meetLogo } from '../../components/Brand/Logo';
 import { SPECIALIZATION_NAMES } from '../../constants/specializations';
 import { specLabel } from '../../utils/specLabel';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import { LEGAL_VERSION } from '../../constants/legal';
 
-// Оценка силы пароля: 0..4 (по длине и разнообразию символов)
-const getPasswordScore = (pw) => {
-  if (!pw) return 0;
-  let score = 0;
-  if (pw.length >= 8) score++;
-  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
-  if (/\d/.test(pw)) score++;
-  if (/[^A-Za-z0-9]/.test(pw)) score++;
-  return score;
-};
+const HOME = { client: '/dashboard', lawyer: '/lawyer/dashboard' };
 
+/** Регистрация одним листом: быстрый вход сверху, почта ниже. У юриста вторым шагом — области права. */
 const RegisterPage = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const still = useReducedMotion();
   const { isAuthenticated, role: authenticatedRole } = useSelector((state) => state.auth);
   const { t } = useTranslation();
-
   const [searchParams] = useSearchParams();
-  const roleFromUrl = searchParams.get('role');
-  const [role, setRole] = useState(roleFromUrl === 'lawyer' ? 'lawyer' : 'client');
-  useCabinetLook(role === 'lawyer'); // выбрал «Юрист» — регистрация становится «Пультом», как вход
-  const [step, setStep] = useState(0);
-  // Локальный сабмит-лоадер (НЕ глобальный auth.loading — тот разбирает роутер и ломает
-  // navigate после регистрации; login полагается на редирект маршрута, а мы — на navigate).
+  const [role, setRole] = useState(searchParams.get('role') === 'lawyer' ? 'lawyer' : 'client');
+  const lawyer = role === 'lawyer';
+  useCabinetLook(lawyer);
+  const [step, setStep] = useState('account'); // account | phone | spec
+  // Свой признак отправки: глобальный auth.loading разбирает роутер и ломает переход после регистрации
   const [submitting, setSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
-    name: '', email: '', password: '', confirmPassword: '', specializations: [],
-  });
+  const [form, setForm] = useState({ name: '', email: '', password: '', specializations: [] });
   const [showPassword, setShowPassword] = useState(false);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState('');
   const submittingRef = useRef(false);
-  const registeredHereRef = useRef(false);
+  const registeredHere = useRef(false);
 
   useEffect(() => {
-    if (isAuthenticated && !registeredHereRef.current) {
-      navigate(authenticatedRole === 'lawyer' ? '/lawyer/dashboard' : '/dashboard', { replace: true });
-    }
+    if (isAuthenticated && !registeredHere.current) navigate(HOME[authenticatedRole] || '/dashboard', { replace: true });
   }, [isAuthenticated, authenticatedRole, navigate]);
 
-  // Шаги зависят от роли: у юриста добавляется выбор специализации.
-  const steps = role === 'lawyer'
-    ? ['role', 'account', 'spec']
-    : ['role', 'account'];
-  const isLast = step === steps.length - 1;
+  const pickRole = (next) => { setRole(next); setStep('account'); setError(''); meetLogo(); };
+  const set = (e) => { setForm({ ...form, [e.target.name]: e.target.value }); setError(''); };
+  const toggleSpec = (sp) => { setError(''); setForm((f) => ({ ...f, specializations: f.specializations.includes(sp) ? f.specializations.filter((x) => x !== sp) : [...f.specializations, sp] })); };
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    setError('');
+  const problem = () => {
+    if (step === 'spec') return form.specializations.length ? '' : 'register.specRequired';
+    if (form.name.trim().length < 2) return 'register.nameMin';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return 'register.emailInvalid';
+    if (form.password.length < 8) return 'register.passwordMin';
+    if (new TextEncoder().encode(form.password).length > 72) return 'register.passwordMax';
+    return '';
   };
 
-  // Валидация конкретного шага (шаг «роль» валиден всегда).
-  const validateStep = () => {
-    const key = steps[step];
-    if (key === 'account') {
-      if (formData.name.trim().length < 2) { setError(t('register.nameMin')); return false; }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) { setError(t('register.emailInvalid')); return false; }
-      if (!formData.password || formData.password.length < 8) { setError(t('register.passwordMin')); return false; }
-      if (new TextEncoder().encode(formData.password).length > 72) { setError(t('register.passwordMax')); return false; }
-      if (formData.password !== formData.confirmPassword) { setError(t('register.passwordsMismatch')); return false; }
-      if (!acceptedTerms) { setError(t('register.acceptRequired')); return false; }
-    }
-    if (key === 'spec' && formData.specializations.length === 0) { setError(t('register.specRequired')); return false; }
-    return true;
-  };
-
-  const next = () => {
-    if (!validateStep()) return;
-    setError('');
-    if (isLast) { handleSubmit(); return; }
-    setStep((s) => s + 1);
-  };
-  const back = () => { setError(''); if (step === 0) navigate('/login'); else setStep((s) => s - 1); };
-
-  const handleSubmit = async () => {
+  const submit = async (e) => {
+    e.preventDefault();
+    const wrong = problem();
+    if (wrong) { setError(t(wrong)); return; }
+    if (lawyer && step === 'account') { setError(''); setStep('spec'); return; }
     if (submittingRef.current) return;
-    if (!acceptedTerms) { setError(t('register.acceptRequired')); return; }
     submittingRef.current = true;
     setSubmitting(true);
     setError('');
     try {
-      const payload = {
-        name: formData.name.trim(),
-        email: formData.email.trim().toLowerCase(),
-        password: formData.password,
-        role,
-        acceptedTerms: true,
-        legalVersion: LEGAL_VERSION,
-        ...(role === 'lawyer' && formData.specializations.length ? { specializations: formData.specializations } : {}),
-      };
-      const response = await api.post('/auth/register', payload);
-      const { user, token, verificationDelivery } = response.data;
-      registeredHereRef.current = true;
-      navigate('/verify-email', { replace: true, state: { verificationDelivery } });
-      dispatch(loginSuccess({ user, token, role: user.role }));
+      const { data } = await api.post('/auth/register', {
+        name: form.name.trim(), email: form.email.trim().toLowerCase(), password: form.password, role,
+        acceptedTerms: true, legalVersion: LEGAL_VERSION,
+        ...(lawyer ? { specializations: form.specializations } : {}),
+      });
+      registeredHere.current = true;
+      navigate('/verify-email', { replace: true, state: { verificationDelivery: data.verificationDelivery } });
+      dispatch(loginSuccess({ user: data.user, token: data.token, role: data.user.role }));
     } catch (err) {
-      const errorKey = {
-        EMAIL_EXISTS: 'register.emailExists',
-        PHONE_EXISTS: 'register.phoneExists',
-        PHONE_VERIFICATION_REQUIRED: 'register.phoneVerificationRequired',
-        SPECIALIZATION_REQUIRED: 'register.specRequired',
-      }[err.response?.data?.code];
-      const message = errorKey ? t(errorKey) : (err.response?.data?.error || t('register.regError'));
-      setError(message);
+      const code = err.response?.data?.code;
+      const key = { EMAIL_EXISTS: 'register.emailExists', PHONE_EXISTS: 'register.phoneExists', SPECIALIZATION_REQUIRED: 'register.specRequired' }[code];
+      setError(key ? t(key) : (err.response?.data?.error || t('register.regError')));
+      if (code === 'EMAIL_EXISTS') setStep('account'); // почту меняют на первом шаге
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
-  const handleLinkedInSuccess = (data) => {
-    if (data.twoFactorRequired) {
-      navigate('/login', { replace: true, state: { twoFactor: { tempToken: data.tempToken, email: '' } } });
-      return;
-    }
+  // Телефон, Google, Telegram, LinkedIn: аккаунт готов сразу, почту подтверждать не нужно
+  const quickDone = (data) => {
+    if (data.twoFactorRequired) { navigate('/login', { replace: true, state: { twoFactor: { tempToken: data.tempToken, email: '' } } }); return; }
+    registeredHere.current = true;
     dispatch(loginSuccess({ user: data.user, token: data.token, role: data.role }));
-    navigate(data.role === 'lawyer' ? '/lawyer/dashboard' : '/dashboard', { replace: true });
-  };
-
-  const inputStyles = {
-    '& .MuiOutlinedInput-root': {
-      backgroundColor: axelionColors.bgLight, borderRadius: '8px',
-      '& fieldset': { borderColor: axelionColors.borderLight },
-      '&:hover fieldset': { borderColor: axelionColors.gold },
-      '&.Mui-focused fieldset': { borderColor: axelionColors.gold, borderWidth: 1 },
-    },
-    '& .MuiInputLabel-root.Mui-focused': { color: axelionColors.gold },
-  };
-
-  // ── Шаг 1: выбор роли (карточки) ──
-  const RoleCard = ({ value, title, desc }) => {
-    const active = role === value;
-    return (
-      <button type="button" role="radio" aria-checked={active} disabled={submitting} className="auth-role" onClick={() => { setRole(value); setError(''); }}>
-        <b>{title}</b>
-        <span>{desc}</span>
-      </button>
-    );
-  };
-
-  const stepBody = () => {
-    const key = steps[step];
-    if (key === 'role') {
-      return (
-        <Box>
-          <Typography sx={stepTitleSx}>{t('register.stepRoleTitle')}</Typography>
-          <Typography sx={stepSubSx}>{t('register.stepRoleSub')}</Typography>
-           <Box role="radiogroup" aria-label={t('register.stepRoleTitle')} sx={{ mt: 2 }}>
-            <RoleCard value="client" title={t('register.roleClient')} desc={t('register.roleClientDesc')} />
-            <RoleCard value="lawyer" title={t('register.roleLawyer')} desc={t('register.roleLawyerDesc')} />
-          </Box>
-        </Box>
-      );
-    }
-    if (key === 'account') {
-      const score = getPasswordScore(formData.password);
-      const pwMeta = [
-        { label: t('register.pwWeak'), color: axelionColors.error },
-        { label: t('register.pwWeak'), color: axelionColors.error },
-        { label: t('register.pwMedium'), color: axelionColors.warning },
-        { label: t('register.pwGood'), color: axelionColors.gold },
-        { label: t('register.pwStrong'), color: axelionColors.success },
-      ][score];
-      return (
-        <Box>
-          <Typography sx={stepTitleSx}>{t('register.stepAccountTitle')}</Typography>
-          <Typography sx={stepSubSx}>{t('register.stepAccountSub')}</Typography>
-          <Box sx={{ mt: 2 }}>
-            <TextField fullWidth label={t('register.fullName')} name="name" value={formData.name} onChange={handleChange}
-              placeholder={t('register.namePlaceholder')} autoComplete="name" inputProps={{ maxLength: 100 }} disabled={submitting}
-              sx={{ mb: 2, ...inputStyles }}
-              InputProps={{ startAdornment: <InputAdornment position="start"><Person sx={{ color: axelionColors.textMuted, fontSize: 20 }} /></InputAdornment> }} />
-            <TextField fullWidth label="Email" name="email" type="email" value={formData.email} onChange={handleChange}
-              placeholder="your@email.com" autoComplete="email" inputProps={{ maxLength: 254 }} disabled={submitting} sx={{ mb: 2, ...inputStyles }}
-              InputProps={{ startAdornment: <InputAdornment position="start"><Email sx={{ color: axelionColors.textMuted, fontSize: 20 }} /></InputAdornment> }} />
-            <TextField fullWidth label={t('register.password')} name="password" type={showPassword ? 'text' : 'password'}
-              value={formData.password} onChange={handleChange} placeholder={t('register.passwordPlaceholder')}
-              autoComplete="new-password" disabled={submitting}
-              sx={{ mb: formData.password ? 1 : 2, ...inputStyles }}
-              InputProps={{
-                startAdornment: <InputAdornment position="start"><Lock sx={{ color: axelionColors.textMuted, fontSize: 20 }} /></InputAdornment>,
-                endAdornment: <InputAdornment position="end"><IconButton type="button" aria-label={showPassword ? t('register.hidePassword') : t('register.showPassword')} onClick={() => setShowPassword(!showPassword)} edge="end" sx={{ color: axelionColors.textMuted }}>{showPassword ? <VisibilityOff /> : <Visibility />}</IconButton></InputAdornment>,
-              }} />
-            {formData.password && (
-              <Box sx={{ mb: 2 }}>
-                <Box sx={{ display: 'flex', gap: 0.75, mb: 0.75 }}>
-                  {[0, 1, 2, 3].map((i) => (
-                    <Box key={i} sx={{ flex: 1, height: 4, borderRadius: 2, background: i < score ? pwMeta.color : axelionColors.borderLight, transition: 'background .3s' }} />
-                  ))}
-                </Box>
-                <Typography sx={{ fontSize: '0.72rem', color: pwMeta.color }}>{pwMeta.label}</Typography>
-              </Box>
-            )}
-            <TextField fullWidth label={t('register.confirmPassword')} name="confirmPassword" type={showPassword ? 'text' : 'password'}
-              value={formData.confirmPassword} onChange={handleChange} placeholder={t('register.confirmPlaceholder')}
-              autoComplete="new-password" disabled={submitting}
-              sx={{ ...inputStyles }}
-              InputProps={{ startAdornment: <InputAdornment position="start"><Lock sx={{ color: axelionColors.textMuted, fontSize: 20 }} /></InputAdornment> }} />
-            <Box sx={{ mt: 1.5, display: 'flex', alignItems: 'flex-start' }}>
-              <Checkbox inputProps={{ 'aria-label': t('register.acceptRequired') }} checked={acceptedTerms} disabled={submitting} onChange={(e) => { setAcceptedTerms(e.target.checked); setError(''); }} size="small" />
-              <Typography component="span" sx={{ pt: 1, fontSize: '0.76rem', color: axelionColors.textSecondary, lineHeight: 1.5 }}>
-                {t('register.acceptPrefix')} <Box component="a" href="/terms" target="_blank" rel="noopener noreferrer" sx={{ color: axelionColors.goldDark }}>{t('register.terms')}</Box>{' '}
-                {t('register.and')} <Box component="a" href="/privacy" target="_blank" rel="noopener noreferrer" sx={{ color: axelionColors.goldDark }}>{t('register.privacy')}</Box>
-              </Typography>
-            </Box>
-            {role === 'lawyer' && (
-              <SocialLogin
-                role="lawyer"
-                onSuccess={handleLinkedInSuccess}
-                onError={(socialError) => toast.error(socialError.response?.data?.error || t('login.social.linkedinFailed'))}
-              />
-            )}
-          </Box>
-        </Box>
-      );
-    }
-    // spec (только юрист)
-    return (
-      <Box>
-        <Typography sx={stepTitleSx}>{t('register.stepSpecTitle')}</Typography>
-        <Typography sx={stepSubSx}>{t('register.stepSpecSub')}</Typography>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 2 }}>
-          {SPECIALIZATION_NAMES.map((sp) => {
-            const on = formData.specializations.includes(sp);
-            const toggle = () => {
-              setError('');
-              setFormData((f) => ({
-                ...f,
-                specializations: f.specializations.includes(sp)
-                  ? f.specializations.filter((x) => x !== sp)
-                  : [...f.specializations, sp],
-              }));
-            };
-            return (
-              <Box key={sp} component="button" type="button" aria-pressed={on} disabled={submitting} onClick={toggle}
-                sx={{
-                  cursor: 'pointer', px: 1.6, py: 0.9, borderRadius: '10px', fontSize: '0.83rem', fontWeight: on ? 600 : 400, fontFamily: 'inherit',
-                  border: `1px solid ${on ? axelionColors.gold : axelionColors.borderLight}`,
-                  background: on ? axelionColors.gold : axelionColors.bgLight,
-                  color: on ? 'var(--on-accent, #fff)' : axelionColors.textSecondary, transition: 'all .15s',
-                  '&:hover': { borderColor: axelionColors.gold },
-                }}>
-                {on && '✓ '}{specLabel(t, sp)}
-              </Box>
-            );
-          })}
-        </Box>
-        <Box sx={{ mt: 2.5, p: 2, background: 'var(--shell-bg, var(--canvas))', borderRadius: '8px', border: `1px solid ${axelionColors.borderLight}` }}>
-          <Typography sx={{ fontSize: '0.8rem', color: axelionColors.textSecondary }}>{t('register.lawyerNote')}</Typography>
-        </Box>
-      </Box>
-    );
+    navigate(HOME[data.role] || '/dashboard', { replace: true });
   };
 
   return (
-    <Box sx={{ minHeight: '100vh', background: 'var(--shell-bg, var(--canvas))', display: 'flex', alignItems: 'center', justifyContent: 'center', py: 4 }}>
-      <Box sx={{ position: 'fixed', top: 16, right: 16, zIndex: 5 }}><LanguageSwitcher variant="dropdown" /></Box>
-      <Container maxWidth="sm">
-        <Card component="form" onSubmit={(event) => { event.preventDefault(); next(); }} noValidate className="auth-sheet" sx={{ p: { xs: 2, sm: 5 } }}>
-          {/* Logo */}
-          <Box sx={{ textAlign: 'center', mb: 2.5, position: 'relative' }}>
-            
-            <Box component="a" href="/" aria-label="eMaslaXat" sx={{ display: 'inline-block', mb: 1.5 }}><Logo height={32} tile={role === 'lawyer'} /></Box>
-            <Typography sx={{ fontWeight: 400, fontSize: '1.1rem', letterSpacing: 0, textTransform: 'none', color: axelionColors.textDark }}>{t('register.title')}</Typography>
-          </Box>
+    <div className="login-page">
+      <div className="login-lang"><LanguageSwitcher variant="dropdown" /></div>
+      <AuthSide lawyer={lawyer} />
 
-          {/* Step progress */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3, justifyContent: 'center' }}>
-            {steps.map((s, i) => (
-              <React.Fragment key={s}>
-                {/* Шаги — ромбы на нити, как стадии в кабинете */}
-                <Box aria-hidden="true" sx={{ width: 11, height: 11, transform: 'rotate(45deg)', boxSizing: 'border-box', border: '1.5px solid var(--accent)', background: i <= step ? 'var(--accent)' : 'transparent', transition: 'background .25s' }} />
-                {i < steps.length - 1 && <Box sx={{ width: 40, height: '1.5px', background: i < step ? 'var(--accent)' : 'var(--border-strong)', transition: 'background .25s' }} />}
-              </React.Fragment>
-            ))}
-          </Box>
+      <main className="login-sheet">
+        <a className="login-logo" href="/" aria-label="eMaslaXat"><Logo height={32} tile={lawyer} /></a>
+        <h1 className="login-title">{t('register.title')}</h1>
+        <div role="radiogroup" aria-label={t('register.stepRoleTitle')} className="login-roles">
+          {[['client', t('register.roleClient')], ['lawyer', t('register.roleLawyer')]].map(([value, label]) => (
+            <button key={value} type="button" role="radio" aria-checked={role === value} disabled={submitting} onClick={() => pickRole(value)}>{label}</button>
+          ))}
+        </div>
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 2, borderRadius: '8px', backgroundColor: axelionColors.errorLight, border: '1px solid var(--error)' }}>{error}</Alert>
-          )}
+        {error && <p role="alert" className="login-error">{error}</p>}
 
-          {/* Animated step body */}
-          <AnimatePresence mode="wait">
-            <motion.div key={step} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.2 }}>
-              {stepBody()}
-            </motion.div>
-          </AnimatePresence>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={step} className="login-step" initial={still ? false : { opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={still ? undefined : { opacity: 0, x: -18 }} transition={{ duration: 0.2 }}>
+            {step === 'phone' && <>
+              <PhoneAuth onSuccess={quickDone} />
+              <button type="button" className="login-link" onClick={() => setStep('account')}>{t('register.byEmail')}</button>
+            </>}
 
-          {/* Nav buttons */}
-          <Box sx={{ display: 'flex', gap: 1.5, mt: 3.5 }}>
-             <Button type="button" startIcon={<ArrowBack />} onClick={back} disabled={submitting}
-              sx={{ color: axelionColors.textMuted, textTransform: 'none', flexShrink: 0, '&:hover': { color: axelionColors.gold } }}>
-              {step === 0 ? t('register.backToLogin') : t('register.back')}
-            </Button>
-             <Button type="submit" fullWidth disabled={submitting}
-              endIcon={!isLast && !submitting ? <ArrowForward /> : null}
-              sx={{
-                background: `linear-gradient(135deg, ${axelionColors.gold} 0%, ${axelionColors.goldDark} 100%)`,
-                color: 'var(--on-accent, #fff)', py: 1.4, borderRadius: '8px', textTransform: 'none', letterSpacing: 0,
-                fontWeight: 500, fontSize: '0.82rem', boxShadow: 'none',
-                '&:hover': { background: `linear-gradient(135deg, ${axelionColors.goldDark} 0%, ${axelionColors.bronze} 100%)` },
-                '&.Mui-disabled': { backgroundColor: axelionColors.bgBeige, color: axelionColors.textMuted },
-              }}>
-              {submitting ? <CircularProgress size={22} sx={{ color: 'var(--on-accent, #fff)' }} />
-                : isLast ? (role === 'lawyer' ? t('register.submitLawyer') : t('register.submit')) : t('register.next')}
-            </Button>
-          </Box>
+            {step === 'account' && <>
+              {!lawyer && <button type="button" className="login-ghost" onClick={() => { setError(''); setStep('phone'); }}>{t('register.byPhone')}</button>}
+              <SocialLogin bare role={role} onSuccess={quickDone} onError={(err) => setError(err.response?.data?.error || t(lawyer ? 'login.social.linkedinFailed' : 'login.loginError'))} />
+              {!lawyer && <p className="login-or"><span>{t('register.orEmail')}</span></p>}
+              <form onSubmit={submit} noValidate>
+                <label className="login-field"><span>{t('register.fullName')}</span>
+                  <input name="name" value={form.name} onChange={set} autoComplete="name" maxLength={100} disabled={submitting} placeholder={t('register.namePlaceholder')} /></label>
+                <label className="login-field"><span>Email</span>
+                  <input name="email" type="email" value={form.email} onChange={set} autoComplete="email" maxLength={254} disabled={submitting} placeholder="email@example.com" /></label>
+                <div className="login-field">
+                  <label htmlFor="register-password">{t('register.password')}</label>
+                  <div className="login-pass">
+                    <input id="register-password" name="password" type={showPassword ? 'text' : 'password'} value={form.password} onChange={set} autoComplete="new-password" disabled={submitting} placeholder={t('register.passwordPlaceholder')} />
+                    <button type="button" aria-pressed={showPassword} aria-label={t(showPassword ? 'register.hidePassword' : 'register.showPassword')} onClick={() => setShowPassword(!showPassword)}>
+                      {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                    </button>
+                  </div>
+                </div>
+                <button type="submit" className="login-submit" disabled={submitting}>{submitting ? <CircularProgress size={20} sx={{ color: 'inherit' }} /> : t(lawyer ? 'register.next' : 'register.submit')}</button>
+              </form>
+              <LegalNote />
+            </>}
 
-          <Typography sx={{ textAlign: 'center', color: axelionColors.textMuted, fontSize: '0.7rem', letterSpacing: 0, mt: 3.5 }}>{t('register.copyright')}</Typography>
-        </Card>
-      </Container>
-    </Box>
+            {step === 'spec' && (
+              <form onSubmit={submit} noValidate>
+                <h2>{t('register.stepSpecTitle')}</h2>
+                <p className="login-hint">{t('register.stepSpecSub')}</p>
+                <div className="login-specs">
+                  {SPECIALIZATION_NAMES.map((sp) => <button key={sp} type="button" aria-pressed={form.specializations.includes(sp)} disabled={submitting} onClick={() => toggleSpec(sp)}>{specLabel(t, sp)}</button>)}
+                </div>
+                <p className="login-hint">{t('register.lawyerNote')}</p>
+                <button type="submit" className="login-submit" disabled={submitting}>{submitting ? <CircularProgress size={20} sx={{ color: 'inherit' }} /> : t('register.submitLawyer')}</button>
+                <button type="button" className="login-link" onClick={() => { setError(''); setStep('account'); }}>{t('register.back')}</button>
+              </form>
+            )}
+          </motion.div>
+        </AnimatePresence>
+
+        <p className="login-foot">{t('login.hasAccount')} <a href="/login" onClick={(e) => { e.preventDefault(); navigate(lawyer ? '/login?role=lawyer' : '/login'); }}>{t('login.login')}</a></p>
+      </main>
+    </div>
   );
 };
-
-const stepTitleSx = { fontSize: '1.05rem', fontWeight: 600, color: axelionColors.textDark, textAlign: 'center' };
-const stepSubSx = { fontSize: '0.82rem', color: axelionColors.textMuted, textAlign: 'center', mt: 0.5 };
 
 export default RegisterPage;

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
-import { axelionColors } from '../../theme/axelionTheme';
+import { isNative } from '../../utils/native';
+import LegalNote from './LegalNote';
 import { LEGAL_VERSION } from '../../constants/legal';
 
 /*
@@ -26,10 +27,10 @@ function loadGoogleScript() {
   return gisPromise;
 }
 
-const SocialLogin = ({ onSuccess, onError, role = 'client' }) => {
+/** bare: без черты «или войти через» и строки о согласии — их показывает сама страница регистрации. */
+const SocialLogin = ({ onSuccess, onError, role = 'client', bare = false }) => {
   const { t } = useTranslation();
   const [config, setConfig] = useState(null);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const googleBtnRef = useRef(null);
   const tgRef = useRef(null);
 
@@ -43,7 +44,7 @@ const SocialLogin = ({ onSuccess, onError, role = 'client' }) => {
 
   // ── Google Identity Services ──
   useEffect(() => {
-    if (!acceptedTerms || !config || !config.google || !config.google.enabled || !googleBtnRef.current) return undefined;
+    if (!config || !config.google || !config.google.enabled || !googleBtnRef.current) return undefined;
     let cancelled = false;
     loadGoogleScript().then(() => {
       if (cancelled || !window.google || !googleBtnRef.current) return;
@@ -61,11 +62,11 @@ const SocialLogin = ({ onSuccess, onError, role = 'client' }) => {
       });
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [config, acceptedTerms, role]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [config, role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Telegram Login Widget ──
   useEffect(() => {
-    if (!acceptedTerms || !config || !config.telegram || !config.telegram.enabled || !tgRef.current) return undefined;
+    if (!config || !config.telegram || !config.telegram.enabled || !tgRef.current) return undefined;
     // Виджет вызывает глобальную функцию по имени из data-onauth
     window.__maslaxatTelegramAuth = async (user) => {
       try {
@@ -84,10 +85,11 @@ const SocialLogin = ({ onSuccess, onError, role = 'client' }) => {
     tgRef.current.innerHTML = '';
     tgRef.current.appendChild(s);
     return () => {};
-  }, [config, acceptedTerms, role]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [config, role]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const googleOn = role !== 'lawyer' && config && config.google && config.google.enabled;
-  const telegramOn = role !== 'lawyer' && config && config.telegram && config.telegram.enabled;
+  // Внутри приложения окно Google не открывается (правило Google для встроенных браузеров), поэтому там его нет
+  const googleOn = !isNative() && role !== 'lawyer' && config && config.google && config.google.enabled;
+  const telegramOn = !isNative() && role !== 'lawyer' && config && config.telegram && config.telegram.enabled;
   const linkedinOn = role === 'lawyer' && config?.linkedin?.enabled;
   if (!googleOn && !telegramOn && !linkedinOn) return null;
 
@@ -104,33 +106,12 @@ const SocialLogin = ({ onSuccess, onError, role = 'client' }) => {
   };
 
   return (
-    <div style={{ marginTop: 24 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-        <div style={{ flex: 1, height: 1, background: axelionColors.borderLight }} />
-        <span style={{ fontSize: 12, color: axelionColors.textMuted, letterSpacing: 0 }}>{t('login.social.or')}</span>
-        <div style={{ flex: 1, height: 1, background: axelionColors.borderLight }} />
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, maxWidth: 300, fontSize: 12, color: axelionColors.textMuted }}>
-          <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} />
-          <span>{t('login.social.acceptLegal')} <a href="/terms" target="_blank" rel="noopener noreferrer">{t('login.social.terms')}</a> / <a href="/privacy" target="_blank" rel="noopener noreferrer">{t('login.social.privacy')}</a></span>
-        </label>
-        {acceptedTerms && googleOn && <div ref={googleBtnRef} />}
-        {acceptedTerms && telegramOn && <div ref={tgRef} />}
-        {acceptedTerms && linkedinOn && (
-          <button
-            type="button"
-            onClick={startLinkedIn}
-            style={{
-              width: 300, minHeight: 44, border: '1px solid #0A66C2', borderRadius: 10,
-              background: '#0A66C2', color: '#fff', fontFamily: 'inherit', fontWeight: 600,
-              cursor: 'pointer', fontSize: 14,
-            }}
-          >
-            {t('login.social.linkedin')}
-          </button>
-        )}
-      </div>
+    <div className="login-social">
+      {!bare && <p className="login-or"><span>{t('login.social.or')}</span></p>}
+      {googleOn && <div ref={googleBtnRef} />}
+      {telegramOn && <div ref={tgRef} />}
+      {linkedinOn && <button type="button" className="login-ghost" onClick={startLinkedIn}>{t('login.social.linkedin')}</button>}
+      {!bare && <LegalNote />}
     </div>
   );
 };

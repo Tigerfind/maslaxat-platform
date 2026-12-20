@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, keyframes } from '@mui/material';
-import { axelionColors } from '../../theme/axelionTheme';
+import { tokenColors as axelionColors } from '../../theme/tokenColors';
 
 /**
  * MaslaXat Premium Loading Spinner

@@ -3,7 +3,7 @@ import {
   Dialog, DialogTitle, DialogContent, DialogActions, DialogContentText,
   Button, TextField, useMediaQuery,
 } from '@mui/material';
-import { axelionColors } from '../../theme/axelionTheme';
+import { tokenColors as axelionColors } from '../../theme/tokenColors';
 import { useTranslation } from '../../i18n';
 
 /**

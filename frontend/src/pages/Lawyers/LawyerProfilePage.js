@@ -1,13 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { AccessTimeOutlined, CalendarMonthOutlined, ChatBubbleOutline, CheckCircleOutline, Favorite, FavoriteBorder, LocationOnOutlined, VideocamOutlined, HeadsetMicOutlined, OpenInNew, SchoolOutlined, TranslateOutlined, VerifiedOutlined, WorkOutline, WorkspacePremiumOutlined } from '../../components/UI/iconSet';
 import { CircularProgress, Rating } from '@mui/material';
 import clientService, { resolvePublicAssetUrl } from '../../services/clientService';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import BookingModal from '../../components/BookingModal';
+import { FreeTime } from './LawyerRow';
 import { SkeletonLine } from '../../components/UI/Skeleton';
 import { useTranslation } from '../../i18n';
+import { specLabel } from '../../utils/specLabel';
+import { useBack } from '../../utils/useBack';
 import Rule45 from '../../components/UI/Rule45';
 import './LawyerProfilePage.css';
 
@@ -92,6 +95,8 @@ const ProfileSkeleton = () => (
 const LawyerProfilePage = () => {
   const { lawyerId } = useParams();
   const navigate = useNavigate();
+  const back = useBack('/lawyers');
+  const location = useLocation(); // state.caseId — дело, для которого ищут юриста
   const { t, language } = useTranslation();
   const [lawyer, setLawyer] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -101,10 +106,11 @@ const LawyerProfilePage = () => {
   const [expandedBio, setExpandedBio] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [slot, setSlot] = useState(null); // время, выбранное прямо на странице
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const [favorite, setFavorite] = useState({ ready: false, value: false, pending: false, error: false });
   const [favoriteRetry, setFavoriteRetry] = useState(0);
-  const [slots, setSlots] = useState({ loading: false, error: false, nearest: null });
+  const [slots, setSlots] = useState({ loading: false, error: false, nearest: null, day: null });
   const [slotsRetry, setSlotsRetry] = useState(0);
   const [reviews, setReviews] = useState([]);
   const [reviewSummary, setReviewSummary] = useState(null);
@@ -192,7 +198,7 @@ const LawyerProfilePage = () => {
     }, { signal: controller.signal })
       .then((data) => {
         const date = (data.dates || []).find((item) => item.slots?.length);
-        setSlots({ loading: false, error: false, nearest: date ? { date: date.slots[0].clientDate || date.date, time: date.slots[0].clientTime || date.slots[0].time } : null });
+        setSlots({ loading: false, error: false, nearest: date ? { date: date.slots[0].clientDate || date.date, time: date.slots[0].clientTime || date.slots[0].time } : null, day: date && { ...date, duration } });
       })
       .catch((error) => {
         if (error.code !== 'ERR_CANCELED' && error.name !== 'CanceledError') setSlots({ loading: false, error: true, nearest: null });
@@ -250,7 +256,7 @@ const LawyerProfilePage = () => {
     { id: 'certificates', label: t('lawyerProfileV2.certificates'), show: Boolean(lawyer.licenseNumber || lawyer.certifications.length) },
     { id: 'reviews', label: t('lawyerProfile.tabReviews'), show: true },
   ].filter((item) => item.show);
-  const openBooking = () => { if (canBook) setBookingOpen(true); };
+  const openBooking = (picked) => { if (canBook) { setSlot(picked?.time ? picked : null); setBookingOpen(true); } };
   const toggleFavorite = async () => {
     if (favorite.error) { setFavoriteRetry((value) => value + 1); return; }
     if (!favorite.ready || favorite.pending) return;
@@ -289,9 +295,9 @@ const LawyerProfilePage = () => {
   const summary = reviewSummary || { rating: lawyer.rating, reviewsCount: lawyer.reviewsCount, distribution: {} };
 
   return (
-    <GlassShell active="/lawyers" title={t('lawyerProfile.headerTitle')} subtitle={lawyer.professionalTitle || lawyer.specializations[0]}>
+    <GlassShell active="/lawyers" title={t('lawyerProfile.headerTitle')} subtitle={lawyer.professionalTitle || specLabel(t, lawyer.specializations[0])}>
       <div className="lpv2-wrap">
-        <button type="button" className="lpv2-back" onClick={() => navigate('/lawyers')}>{t('lawyerProfile.backToCatalog')}</button>
+        <button type="button" className="lpv2-back" onClick={back}>{t('common.back')}</button>
 
         <section className="lpv2-card lpv2-hero" aria-labelledby="lawyer-profile-name">
           <div className="lpv2-avatar knot-frame" aria-hidden={!lawyer.avatar || avatarFailed}>
@@ -306,7 +312,7 @@ const LawyerProfilePage = () => {
             </div>
             <h1 id="lawyer-profile-name">{lawyer.name}</h1>
             {lawyer.professionalTitle && <p className="lpv2-professional-title">{lawyer.professionalTitle}</p>}
-            {lawyer.specializations.length > 0 && <div className="lpv2-chips">{lawyer.specializations.map((item) => <span key={item}>{item}</span>)}</div>}
+            {lawyer.specializations.length > 0 && <div className="lpv2-chips">{lawyer.specializations.map((item) => <span key={item}>{specLabel(t, item)}</span>)}</div>}
             <div className="lpv2-facts">
               {place && <span><LocationOnOutlined />{place}</span>}
               {lawyer.languages.length > 0 && <span><TranslateOutlined />{lawyer.languages.map((code) => langNames[code] || code).join(', ')}</span>}
@@ -314,12 +320,13 @@ const LawyerProfilePage = () => {
             </div>
             <div className="lpv2-trust-row">
               <div className="lpv2-rating" aria-label={lawyer.rating ? t('lawyerProfile.ratingAria').replace('{rating}', lawyer.rating.toFixed(1)).replace('{count}', lawyer.reviewsCount) : t('lawyerProfile.noRating')}>
-                {lawyer.rating > 0 ? <><Rating value={lawyer.rating} precision={0.5} readOnly aria-hidden="true" /><strong>{lawyer.rating.toFixed(1)}</strong><span>{lawyer.reviewsCount} {t('lawyerProfile.reviewsCount')}</span></> : <span>{t('lawyerProfile.noRating')}</span>}
+                {lawyer.rating > 0 ? <><Rating value={lawyer.rating} precision={0.5} readOnly aria-hidden="true" /><strong>{lawyer.rating.toFixed(1)}</strong><span>{t('lawyers.reviewsLabel')}: {lawyer.reviewsCount}</span></> : <span>{t('lawyerProfile.noRating')}</span>}
               </div>
-              <span className="lpv2-stat"><strong>{lawyer.completedConsultations}</strong> {t('lawyerProfileV2.consultations')}</span>
+              <span className="lpv2-stat">{t('lawyers.solved')}: <strong>{lawyer.completedConsultations}</strong></span>
               {lawyer.outcomes && <span className="lpv2-stat"><strong>{lawyer.outcomes.total}</strong> {t('lawyerProfileV2.outcomes')}: {['won', 'partly', 'settled', 'lost', 'stopped'].filter((o) => lawyer.outcomes[o]).map((o) => `${t(`matters.outcome_${o}`).toLowerCase()} ${lawyer.outcomes[o]}`).join(', ')}</span>}
               {lawyer.medianResponseMinutes != null && <span className="lpv2-stat"><AccessTimeOutlined /><strong>~{Math.max(1, Math.ceil(lawyer.medianResponseMinutes / 60))}</strong> {t('lawyerProfileV2.hoursToReply')}</span>}
             </div>
+            {canBook && <FreeTime day={slots.day} waiting={slots.loading} name={lawyer.name} onPick={(s) => openBooking({ ...s, duration: slots.day.duration })} />}
             <div className="lpv2-actions">
               <button type="button" className="lpv2-btn lpv2-btn-primary" disabled={!canBook} onClick={openBooking}>{canBook ? t('lawyerProfile.book') : t('lawyerProfile.unavailable')}</button>
               <button type="button" className="lpv2-btn lpv2-btn-secondary" disabled={!canBook} onClick={openBooking}><CalendarMonthOutlined />{t('lawyerProfileV2.viewTimes')}</button>
@@ -344,7 +351,7 @@ const LawyerProfilePage = () => {
                   {lawyer.bio ? <><p className={`lpv2-bio ${expandedBio ? 'is-expanded' : ''}`}>{lawyer.bio}</p>{lawyer.bio.length > 320 && <button type="button" className="lpv2-text-btn" onClick={() => setExpandedBio((value) => !value)} aria-expanded={expandedBio}>{t(expandedBio ? 'lawyerProfileV2.collapse' : 'lawyerProfileV2.expand')}</button>}</> : <p className="lpv2-muted">{t('lawyerProfile.noBio')}</p>}
                   <Rule45 style={{ marginTop: 28 }} />
                   <div className="lpv2-detail-grid">
-                    {lawyer.specializations.length > 0 && <div><h3>{t('lawyerProfileV2.specializations')}</h3><div className="lpv2-chips">{lawyer.specializations.map((item) => <span key={item}>{item}</span>)}</div></div>}
+                    {lawyer.specializations.length > 0 && <div><h3>{t('lawyerProfileV2.specializations')}</h3><div className="lpv2-chips">{lawyer.specializations.map((item) => <span key={item}>{specLabel(t, item)}</span>)}</div></div>}
                     {lawyer.languages.length > 0 && <div><h3>{t('lawyerProfile.languages')}</h3><p>{lawyer.languages.map((code) => langNames[code] || code).join(', ')}</p></div>}
                     {place && <div><h3>{t('lawyerProfileV2.workRegion')}</h3><p>{place}</p></div>}
                     {lawyer.consultationFormats.length > 0 && <div><h3>{t('lawyerProfileV2.formats')}</h3><div className="lpv2-format-list">{lawyer.consultationFormats.map((format) => { const Icon = FORMAT_ICONS[format] || ChatBubbleOutline; return <span key={format}><Icon />{formatName(format)}</span>; })}</div></div>}
@@ -361,8 +368,8 @@ const LawyerProfilePage = () => {
 
               {activeTab === 'reviews' && (
                 <section className="lpv2-card lpv2-section">
-                  <div className="lpv2-review-heading"><div><h2>{t('lawyerProfile.tabReviews')}</h2><p>{summary.reviewsCount || 0} {t('lawyerProfile.reviewsCount')}</p></div><div className="lpv2-sort" role="group" aria-label={t('lawyerProfileV2.reviewSort')}><button type="button" aria-pressed={reviewSort === 'newest'} className={reviewSort === 'newest' ? 'is-active' : ''} onClick={() => changeReviewSort('newest')}>{t('lawyerProfileV2.newest')}</button><button type="button" aria-pressed={reviewSort === 'helpful'} className={reviewSort === 'helpful' ? 'is-active' : ''} onClick={() => changeReviewSort('helpful')}>{t('lawyerProfileV2.helpful')}</button></div></div>
-                  {(summary.reviewsCount || 0) > 0 && <div className="lpv2-review-summary"><div className="lpv2-review-score"><strong>{Number(summary.rating || 0).toFixed(1)}</strong><Rating value={Number(summary.rating) || 0} precision={0.5} readOnly /><span>{summary.reviewsCount} {t('lawyerProfile.reviewsCount')}</span></div><div className="lpv2-distribution">{[5, 4, 3, 2, 1].map((star) => { const count = Number(summary.distribution?.[star] || 0); const percent = summary.reviewsCount ? (count / summary.reviewsCount) * 100 : 0; return <div key={star}><span>{star}</span><div><i style={{ width: `${percent}%` }} /></div><span>{count}</span></div>; })}</div></div>}
+                  <div className="lpv2-review-heading"><div><h2>{t('lawyerProfile.tabReviews')}</h2></div><div className="lpv2-sort" role="group" aria-label={t('lawyerProfileV2.reviewSort')}><button type="button" aria-pressed={reviewSort === 'newest'} className={reviewSort === 'newest' ? 'is-active' : ''} onClick={() => changeReviewSort('newest')}>{t('lawyerProfileV2.newest')}</button><button type="button" aria-pressed={reviewSort === 'helpful'} className={reviewSort === 'helpful' ? 'is-active' : ''} onClick={() => changeReviewSort('helpful')}>{t('lawyerProfileV2.helpful')}</button></div></div>
+                  {(summary.reviewsCount || 0) > 0 && <div className="lpv2-review-summary"><div className="lpv2-review-score"><strong>{Number(summary.rating || 0).toFixed(1)}</strong><Rating value={Number(summary.rating) || 0} precision={0.5} readOnly /><span>{t('lawyers.reviewsLabel')}: {summary.reviewsCount}</span></div><div className="lpv2-distribution">{[5, 4, 3, 2, 1].map((star) => { const count = Number(summary.distribution?.[star] || 0); const percent = summary.reviewsCount ? (count / summary.reviewsCount) * 100 : 0; return <div key={star}><span>{star}</span><div><i style={{ width: `${percent}%` }} /></div><span>{count}</span></div>; })}</div></div>}
                   {reviewsError && <div className="lpv2-inline-state" role="alert"><p>{online ? t('lawyerProfileV2.reviewsError') : t('lawyerProfileV2.offlineHint')}</p><button type="button" className="lpv2-btn lpv2-btn-secondary" onClick={() => { setReviewsError(null); setReviewPage(1); setReviewsRetry((value) => value + 1); }}>{t('lawyerProfileV2.retry')}</button></div>}
                   {!reviewsError && reviews.length === 0 && !reviewsLoading && <div className="lpv2-inline-state"><p>{t('lawyerProfile.noReviews')}</p><span>{t('lawyerProfile.noReviewsSub')}</span></div>}
                   <div className="lpv2-reviews">{reviews.map((review) => <article key={review.id}><div className="lpv2-review-top"><div className="lpv2-reviewer"><span>{initialsOf(review.client?.name)}</span><div><h3>{review.client?.name || t('lawyerProfile.clientFallback')}</h3>{review.createdAt && <time dateTime={review.createdAt}>{formatDate(review.createdAt, language, { day: 'numeric', month: 'long', year: 'numeric' })}</time>}</div></div><Rating value={Number(review.rating) || 0} precision={0.5} readOnly aria-label={t('lawyerProfile.reviewRatingAria').replace('{rating}', Number(review.rating || 0).toFixed(1))} /></div>{review.verifiedConsultation && <div className="lpv2-confirmed"><CheckCircleOutline />{t('lawyerProfileV2.verifiedConsultation')}</div>}{review.text && <p>{review.text}</p>}{review.replyText && <blockquote><strong>{t('lawyerProfileV2.lawyerReply')}</strong>{review.replyText}</blockquote>}{Number(review.helpfulCount) > 0 && <div className="lpv2-helpful">{t('lawyerProfileV2.helpfulCount').replace('{count}', review.helpfulCount)}</div>}</article>)}</div>
@@ -386,7 +393,7 @@ const LawyerProfilePage = () => {
 
         <div className="lpv2-mobile-book" aria-label={t('lawyerProfileV2.bookingCard')}><div><span>{t('lawyerProfileV2.rate60')}</span><strong>{lawyer.priceFrom.toLocaleString(LOCALES[language])} {t('lawyerProfile.sum')}</strong></div><button type="button" disabled={!canBook} onClick={openBooking}>{canBook ? t('lawyerProfileV2.bookShort') : t('lawyerProfile.unavailable')}</button></div>
       </div>
-      <BookingModal open={bookingOpen} onClose={() => setBookingOpen(false)} lawyer={lawyer} />
+      <BookingModal open={bookingOpen} onClose={() => setBookingOpen(false)} lawyer={lawyer} caseId={location.state?.caseId} initialSlot={slot} />
     </GlassShell>
   );
 };

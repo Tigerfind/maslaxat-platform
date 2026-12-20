@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -13,20 +13,22 @@ import { toast } from 'react-toastify';
 import io from 'socket.io-client';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
+import { useBack } from '../../utils/useBack';
 import CaseDocuments from '../../components/Consultations/CaseDocuments';
 import ErrorState from '../../components/UI/ErrorState';
 import { createClientMessageId, firstReply, isConsultationWritable, mergeChatMessages, normalizeMessagePage, sendChatMessage } from '../../utils/chatMessages';
 import { localeForLanguage } from '../../utils/consultationLocale';
 import { meetLogo } from '../../components/Brand/Logo';
+import './talk.css';
 
 // socket.io на корне хоста; VITE_API_URL в проде содержит /api — срезаем.
 const API_URL = (import.meta.env.VITE_API_URL || `${window.location.origin}/api`).replace(/\/api\/?$/, '');
 
 const ChatPage = () => {
   const { consultationId } = useParams();
-  const navigate = useNavigate();
   const { t, language } = useTranslation();
   const { user, token: authToken } = useSelector((state) => state.auth);
+  const goBack = useBack(user?.role === 'lawyer' ? '/lawyer/consultations' : `/consultations/${consultationId}`);
   const userIdRef = useRef(user?.id); // обработчик сокета живёт дольше одного рендера
   userIdRef.current = user?.id;
   const [messages, setMessages] = useState([]);
@@ -247,13 +249,6 @@ const ChatPage = () => {
     return parts[0].slice(0, 2).toUpperCase();
   };
 
-  // Theme-aware glass chrome recipe for header / input bars
-  const glassBar = {
-    background: 'var(--card-glass)',
-    backdropFilter: 'blur(30px) saturate(180%)',
-    WebkitBackdropFilter: 'blur(30px) saturate(180%)',
-  };
-
   if (loading) {
     return (
       <Box
@@ -273,7 +268,7 @@ const ChatPage = () => {
   if (loadError) {
     return (
       <Box sx={{ minHeight: '100dvh', bgcolor: 'var(--canvas)', px: 2, py: 3 }}>
-        <IconButton aria-label={t('chat.back')} onClick={() => navigate(-1)}><ArrowBackOutlined /></IconButton>
+        <IconButton aria-label={t('chat.back')} onClick={goBack}><ArrowBackOutlined /></IconButton>
         <ErrorState error={loadError} title={t('chat.loadError')} subtitle={t('chat.loadErrorHint')} onRetry={loadData} />
       </Box>
     );
@@ -285,77 +280,19 @@ const ChatPage = () => {
   const locale = localeForLanguage(language);
 
   return (
-    <Box
-      sx={{
-        position: 'fixed',
-        top: `${viewport.top}px`,
-        left: 0,
-        right: 0,
-        height: `${viewport.height}px`,
-        zIndex: 500,
-        display: 'flex',
-        flexDirection: 'column',
-        bgcolor: 'var(--canvas)',
-        minHeight: 0,
-      }}
-    >
-      {/* Header */}
-      <Box
-        sx={{
-          minHeight: 72,
-          flexShrink: 0,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 2,
-          px: { xs: 2, sm: 3.5 },
-          borderBottom: '1px solid var(--border)',
-          pt: 'env(safe-area-inset-top)',
-          ...glassBar,
-        }}
-      >
-        <IconButton
-          aria-label={t('chat.back')}
-          onClick={() => navigate(-1)}
-          sx={{ color: 'var(--text2)', p: 0.5, '&:hover': { bgcolor: 'transparent', color: 'var(--text)' } }}
-        >
-          <ArrowBackOutlined />
-        </IconButton>
-        {/* роль цветом и формой, как в знаке: юрист — бронзовый восьмиугольник, клиент — графитовый квадрат */}
-        <Box
-          className={user?.role === 'lawyer' ? 'role-client' : 'role-lawyer knot-frame'}
-          sx={{
-            width: 44,
-            height: 44,
-            flexShrink: 0,
-            borderRadius: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 15,
-          }}
-        >
-          {getInitials(partnerName)}
-        </Box>
-          <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography sx={{ fontSize: 15, fontWeight: 500, color: 'var(--text)', lineHeight: 1.3 }}>
-            {partnerName}
-          </Typography>
-          {typingUser && (
-            <Typography role="status" sx={{ fontSize: 12, color: '#7A9A6B' }}>{t('chat.typing')}</Typography>
-          )}
-        </Box>
+    <div ref={messagesScrollRef} className="talk" style={{ top: viewport.top, height: viewport.height }}>
+      {/* лента идёт под стеклянными кнопками и полем, как в чате с ИИ */}
+      <header className="talk-top">
+        <button type="button" className="aip-round" data-close aria-label={t('chat.back')} onClick={goBack}><ArrowBackOutlined /></button>
+        <div className="talk-who">
+          {/* роль цветом и формой, как в знаке: юрист — бронзовый восьмиугольник, клиент — графитовый квадрат */}
+          <i className={user?.role === 'lawyer' ? 'role-client' : 'role-lawyer knot-frame'} aria-hidden="true">{getInitials(partnerName)}</i>
+          <span><b>{partnerName}</b>{typingUser && <small role="status">{t('chat.typing')}</small>}</span>
+        </div>
         {/* Документы по делу — общая папка юриста и клиента */}
-        <IconButton
-          aria-label={t('caseDocs.title')}
-          onClick={() => setDocsOpen(true)}
-          title={t('caseDocs.title')}
-          sx={{ ml: 'auto', color: 'var(--text2)', '&:hover': { color: 'var(--accent)' } }}
-        >
-          <FolderOpenOutlined />
-        </IconButton>
-      </Box>
-
-      {offline && <Box role="status" sx={{ flexShrink: 0, px: 2, py: 1, bgcolor: 'rgba(176,112,112,.14)', color: 'var(--text)' }}>{t('chat.offline')}</Box>}
+        <button type="button" className="aip-round" aria-label={t('caseDocs.title')} title={t('caseDocs.title')} onClick={() => setDocsOpen(true)}><FolderOpenOutlined /></button>
+        {offline && <p role="status">{t('chat.offline')}</p>}
+      </header>
 
       <CaseDocuments
         consultationId={consultationId}
@@ -366,105 +303,37 @@ const ChatPage = () => {
       />
 
       {/* Messages */}
-      <Box ref={messagesScrollRef} role="log" aria-live="polite" aria-relevant="additions" aria-label={t('chat.messagesLabel')} sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-        <Box
-          sx={{
-            maxWidth: 820,
-            mx: 'auto',
-            width: '100%',
-            px: { xs: 2, sm: 3.5 },
-            py: 3.5,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 1.75,
-          }}
-        >
+      <div className="talk-lines" role="log" aria-live="polite" aria-relevant="additions" aria-label={t('chat.messagesLabel')}>
           {(hasMore || earlierError) && <Box sx={{ alignSelf: 'center', textAlign: 'center' }}>
             <Button size="small" onClick={loadEarlier} disabled={earlierLoading}>{earlierLoading ? t('chat.loadingEarlier') : earlierError ? t('chat.retryEarlier') : t('chat.loadEarlier')}</Button>
             {earlierError && <Typography role="alert" sx={{ color: '#B07070', fontSize: 12 }}>{t('chat.loadEarlierError')}</Typography>}
           </Box>}
           {messages.length === 0 ? (
-            <Box sx={{ textAlign: 'center', py: 8 }}>
-              <Typography sx={{ fontSize: 18, fontWeight: 500, color: 'var(--text2)', mb: 1 }}>
-                {t('chat.startTitle')}
-              </Typography>
-              <Typography sx={{ fontSize: 14, color: 'var(--text3)' }}>
-                {t('chat.startSub')}
-              </Typography>
-            </Box>
+            <div className="talk-empty"><h2>{t('chat.startTitle')}</h2><p>{t('chat.startSub')}</p></div>
           ) : (
-            messages.map((msg) => {
+            messages.map((msg, i) => {
               const isOwn = msg.senderId === user?.id || msg.sender?.id === user?.id;
+              const next = messages[i + 1]; // время одно на подряд идущие сообщения, а не под каждым
+              const last = !next || next.senderId !== msg.senderId || new Date(next.createdAt) - new Date(msg.createdAt) > 300000;
               return (
-                <Box
-                  key={msg.id}
-                  className={isOwn === (user?.role === 'lawyer') ? 'role-lawyer' : 'role-client'}
-                  sx={{
-                    alignSelf: isOwn ? 'flex-end' : 'flex-start',
-                    maxWidth: { xs: '86%', sm: '66%' },
-                    px: 2,
-                    py: 1.5,
-                    fontSize: 14,
-                    lineHeight: 1.5,
-                    borderRadius: isOwn ? '12px 12px 4px 12px' : '12px 12px 12px 4px',
-                  }}
-                >
-                  <Typography sx={{ fontSize: 14, lineHeight: 1.5, wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
-                    {msg.text}
-                  </Typography>
-                  <Typography
-                    sx={{
-                      fontSize: 11,
-                      mt: 0.75,
-                      opacity: 0.7,
-                    }}
-                  >
-                    {new Date(msg.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
-                  </Typography>
-                </Box>
+                <div key={msg.id} className={isOwn ? 'talk-line mine' : 'talk-line'}>
+                  <p>{msg.text}</p>
+                  {last && <time dateTime={msg.createdAt}>{new Date(msg.createdAt).toLocaleString(locale, { ...(new Date(msg.createdAt).toDateString() === new Date().toDateString() ? {} : { day: 'numeric', month: 'short' }), hour: '2-digit', minute: '2-digit' })}</time>}
+                </div>
               );
             })
           )}
           <div ref={messagesEndRef} />
-        </Box>
-      </Box>
+      </div>
 
-      {/* Input / read-only banner */}
-      {isReadOnly ? (
-        <Box sx={{ flexShrink: 0, borderTop: '1px solid var(--border)', px: { xs: 2, sm: 3.5 }, py: 2.5, textAlign: 'center', ...glassBar }}>
-          <Typography role="status" sx={{ color: 'var(--text3)', fontSize: 13 }}>{t('chat.readOnly')}</Typography>
-        </Box>
-      ) : (
-      <Box
-        sx={{
-          flexShrink: 0,
-          borderTop: '1px solid var(--border)',
-          px: { xs: 2, sm: 3.5 },
-          pt: 2,
-          pb: 'max(16px, env(safe-area-inset-bottom))',
-          ...glassBar,
-        }}
-      >
-        <Box
-          sx={{
-            maxWidth: 820,
-            mx: 'auto',
-            display: 'flex',
-            alignItems: 'flex-end',
-            gap: 1.5,
-            bgcolor: 'var(--canvas)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius, 8px)',
-            px: 1.75,
-            py: 1.25,
-          }}
-        >
+      {isReadOnly ? <p role="status" className="talk-do talk-closed">{t('chat.readOnly')}</p> : (
+        <div className="talk-do">
           <TextField
             fullWidth
             multiline
             maxRows={4}
             value={newMessage}
-            disabled={sending || offline}
+            disabled={offline}
             onChange={(e) => {
               setNewMessage(e.target.value);
               handleTyping();
@@ -476,31 +345,14 @@ const ChatPage = () => {
             variant="standard"
             InputProps={{ disableUnderline: true }}
             sx={{
-              '& .MuiInputBase-root': { color: 'var(--text)', fontSize: 14, p: 0 },
+              '& .MuiInputBase-root': { color: 'var(--text)', fontSize: 16, p: 0 },
               '& textarea::placeholder': { color: 'var(--text3)', opacity: 1 },
             }}
           />
-          <IconButton
-            aria-label={t('chat.send')}
-            onClick={handleSend}
-            disabled={!newMessage.trim() || sending || offline}
-            sx={{
-              flexShrink: 0,
-              width: 44,
-              height: 44,
-              borderRadius: 'var(--radius, 8px)',
-              bgcolor: 'var(--accent)',
-              color: '#FFFFFF',
-              '&:hover': { bgcolor: 'var(--accent-dark)' },
-              '&.Mui-disabled': { bgcolor: 'var(--border)', color: 'var(--text3)' },
-            }}
-          >
-            {sending ? <CircularProgress size={18} sx={{ color: '#FFFFFF' }} /> : <SendOutlined sx={{ fontSize: 20 }} />}
-          </IconButton>
-        </Box>
-      </Box>
+          <button type="button" className="talk-send" aria-label={t('chat.send')} onClick={handleSend} disabled={!newMessage.trim() || sending || offline}>{sending ? <CircularProgress size={18} color="inherit" /> : <SendOutlined />}</button>
+        </div>
       )}
-    </Box>
+    </div>
   );
 };
 
