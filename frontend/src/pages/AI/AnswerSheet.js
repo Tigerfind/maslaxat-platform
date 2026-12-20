@@ -90,6 +90,7 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
                 <div>
                   {!low && <span className="ai-risk-lv">{label}</span>}
                   <b>{cap(r.what)}</b>
+                  {r.text && <p>{cap(r.text)}</p>}
                   {r.threat && <p><i>{t(low ? 'ai.gives' : 'ai.threat')}</i>{cap(r.threat)}</p>}
                   {r.fix && <p className="ai-act"><i>{t(low ? 'ai.keep' : 'ai.fix')}</i>{cap(r.fix)}</p>}
                 </div>

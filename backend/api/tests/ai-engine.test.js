@@ -104,3 +104,11 @@ describe('elex', () => {
     current.mockRestore();
   });
 });
+
+test('cleanBlocks: файл Word проходит только как base64 в пределах размера', () => {
+  const docx = 'A'.repeat(400);
+  expect(cleanBlocks({ document: { filename: 'isk.docx', docx, text: 'лишнее' } })).toEqual({ document: { filename: 'isk.docx', docx } });
+  expect(cleanBlocks({ document: { filename: 'isk.docx', docx: '<script>alert(1)</script>'.repeat(10) } })).toBeNull();
+  expect(cleanBlocks({ document: { filename: 'isk.docx', docx: 'A'.repeat(400001) } })).toBeNull();
+  expect(cleanBlocks({ document: { docx } })).toBeNull();
+});

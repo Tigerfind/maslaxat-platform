@@ -30,7 +30,10 @@ const riskOf = (line) => {
   const level = LEVELS.find(([, mark]) => mark.test(body));
   if (!level) return null;
   const [what, threat, fix] = body.replace(level[1], '').split(/\s*(?:→|->)\s*/).map((x) => x.trim());
-  return what ? { level: level[0], what, ...(threat ? { threat } : {}), ...(fix ? { fix } : {}) } : null;
+  // Elex пишет строку как «**Заголовок:** пояснение» без стрелок: заголовок — в «что», пояснение — без подписи
+  const titled = !threat && what.match(/^\*\*([^*]+?):?\*\*:?\s+(\S.*)$/);
+  if (titled) return { level: level[0], what: titled[1].trim(), text: titled[2].replace(/\*\*/g, '') };
+  return what ? { level: level[0], what: what.replace(/\*\*/g, ''), ...(threat ? { threat } : {}), ...(fix ? { fix } : {}) } : null;
 };
 
 const stepOf = (line) => {
