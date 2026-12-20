@@ -163,7 +163,7 @@ const SocialLogin = ({ config, onSuccess, onError, role = 'client', bare = false
           {t(`login.social.${name}`)}
         </button>
       ))}
-      {isTelegram() && <p className="login-hint">{t('login.social.telegramHave')}</p>}
+      {isTelegram() && <p className="login-hint" style={{ textAlign: 'center' }}>{t('login.social.telegramHave')}</p>}
       {!bare && <LegalNote line="login.social.acceptLine" />}
     </div>
   );
