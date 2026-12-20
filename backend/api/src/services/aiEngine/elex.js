@@ -31,6 +31,8 @@ const read = async (response, onStage) => {
         const frame = JSON.parse(line.slice(5));
         if (frame.error) throw failed(frame.error.code);
         if (frame.elex?.phase) onStage(stageOf(frame.elex.phase), { note: String(frame.elex.phase).slice(0, 120) });
+        // «пишу документ»: после этого кадра черновик — только текст документа, экран открывает лист сразу
+        if (frame.elex?.document_start) onStage('write', { doc: { kind: String(frame.elex.document_start.kind || '').slice(0, 40), label: String(frame.elex.document_start.label || '').slice(0, 80) } });
         if (frame.elex?.draft) onStage('write', { delta: frame.elex.draft });
         if (frame.elex?.message) answer = frame.elex;
       }

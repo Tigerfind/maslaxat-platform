@@ -79,13 +79,14 @@ describe('elex', () => {
   test('черновик идёт на экран, сверенный ответ, нормы и уточнение — в ответ', async () => {
     const clarify = { question: 'Был приказ?', options: ['Да', 'Нет'] };
     reply = frames(
-      { choices: [{ delta: {} }], elex: { phase: 'Ищу нормы' } }, { choices: [{ delta: {} }], elex: { draft: 'Черно' } }, { choices: [{ delta: {} }], elex: { draft: 'вик' } },
+      { choices: [{ delta: {} }], elex: { phase: 'Ищу нормы' } }, { choices: [{ delta: {} }], elex: { document_start: { kind: 'claim', label: 'Претензия' } } }, { choices: [{ delta: {} }], elex: { draft: 'Черно' } }, { choices: [{ delta: {} }], elex: { draft: 'вик' } },
       { choices: [{ delta: { content: 'Ответ. Был приказ?' } }], elex: { message: 'Ответ.', clarify, sources: [{ ref: 'ст. 1 ТК РУз', title: 'Т', excerpt: 'Текст', url: 'https://lex.uz/', status: 'repealed' }] } },
       { choices: [], usage: {} },
     );
-    const stages = [];
+    const stages = []; const docs = [];
     const history = [{ role: 'user', content: 'А' }, { role: 'assistant', content: 'Б' }];
-    const out = await elex.ask({ question: 'Вопрос', history, onStage: (s, d) => stages.push([s, d?.delta]) });
+    const out = await elex.ask({ question: 'Вопрос', history, onStage: (s, d) => { if (d?.doc) docs.push(d.doc); else stages.push([s, d?.delta]); } });
+    expect(docs).toEqual([{ kind: 'claim', label: 'Претензия' }]);
     expect(seen).toEqual({ url: '/v1/chat/completions', auth: 'Bearer test-key', body: { model: 'elex', stream: true, messages: [...history, { role: 'user', content: 'Вопрос' }] } });
     expect(stages).toEqual([['search', undefined], ['write', 'Черно'], ['write', 'вик']]);
     expect(out).toEqual({ reply: 'Ответ.', category: null, blocks: { clarify }, sources: [{ ref: 'ст. 1 ТК РУз', title: 'Т', text: 'Текст', url: 'https://lex.uz/', active: false }] });
