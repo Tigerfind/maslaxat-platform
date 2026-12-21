@@ -57,3 +57,22 @@
 .wiz-scale-say > button { min-height: 36px; padding: 0 14px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
 .wiz-scale-say > button:hover { background: var(--accent); color: var(--on-accent); }
 @media (prefers-reduced-motion: reduce) { .wiz-scale-mine { transition: none; } }
+
+/* Перенос из LinkedIn: три шага нитью, файл можно бросить на весь блок */
+.li-import { display: grid; gap: 12px; padding: 16px 18px; border: 1px dashed var(--border-strong); border-radius: 14px; transition: border-color .2s, background .2s; }
+.li-import.is-over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.li-import h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.li-steps { list-style: none; counter-reset: li; margin: 0; padding: 0; display: grid; gap: 4px; }
+.li-steps > li { counter-increment: li; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 40px; padding-left: 30px; font-size: 14px; color: var(--text2); }
+.li-steps > li::before { content: counter(li); position: absolute; left: 0; top: 50%; width: 20px; height: 20px; margin-top: -10px; border: 1.5px solid var(--accent); border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; color: var(--text); }
+.li-steps a, .li-steps button, .li-acts button { min-height: 36px; padding: 0 14px; display: inline-flex; align-items: center; border: 1px solid var(--accent); border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-size: 13.5px; text-decoration: none; cursor: pointer; }
+.li-steps a:hover, .li-steps button:hover:not(:disabled), .li-acts button:hover { background: var(--accent); color: var(--on-accent); }
+.li-steps button:disabled { opacity: .6; cursor: progress; }
+.li-result { display: grid; gap: 8px; font-size: 14px; }
+.li-result p { margin: 0; color: var(--text2); }
+.li-result ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.li-result ul > li { position: relative; padding-left: 18px; color: var(--text); }
+.li-result ul > li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 7px; height: 7px; background: var(--accent); transform: rotate(45deg); }
+.li-result .li-left { color: var(--text3); font-size: 13px; }
+.li-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .li-import { transition: none; } }
