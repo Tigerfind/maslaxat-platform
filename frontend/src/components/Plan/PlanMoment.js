@@ -8,12 +8,12 @@ import './plan.css';
 
 const PAID = ['basic', 'pro'];
 // консультаций не обещаем: план по промокоду или от админа их не даёт (решение владельца 21.12)
-const PERKS = { basic: ['perkUnlimited', 'perkDocs'], pro: ['perkUnlimited', 'perkDocs', 'perkPriority'] };
+const PERKS = { basic: ['perkUnlimited', 'perkDocs'], pro: ['perkUnlimited', 'perkDocs'] }; // «приоритет» не обещаем: на сервере его нет
 
 /** Тариф вошедшего клиента: { plan, expiresAt } или null. Один запрос на всё приложение. */
 export const usePlan = () => {
   const { user, role } = useSelector((s) => s.auth);
-  const on = Boolean(user?.id) && role === 'client';
+  const on = Boolean(user?.id) && (role === 'client' || role === 'lawyer');
   const { data } = useQuery(['plan', user?.id], clientSubscriptionService.getMy, { enabled: on, staleTime: 60000, refetchOnWindowFocus: true });
   return on ? data : null;
 };

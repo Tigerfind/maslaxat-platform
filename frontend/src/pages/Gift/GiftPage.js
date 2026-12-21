@@ -19,7 +19,7 @@ export const GiftCard = ({ plan, months, from, to, note, children }) => {
     <article className="gift-card" data-plan={plan}>
       <div className="gift-seal" aria-hidden="true"><Logo markOnly height={34} /></div>
       <p className="gift-to">{to ? t('gift.cardTo', { name: to }) : t('gift.cardToAny')}</p>
-      <h3>{t('gift.cardTitle', { from: from || t('gift.someone'), plan: t(`aiLimit.plan_${plan}`), n: months })}</h3>
+      <h3>{months ? t('gift.cardTitle', { from: from || t('gift.someone'), plan: t(`aiLimit.plan_${plan}`), n: months }) : t('gift.cardOpen')}</h3>
       {note && <blockquote>{note}</blockquote>}
       {children}
     </article>
@@ -117,7 +117,7 @@ export const GiftRedeemPage = () => {
   return (
     <GlassShell active="/profile" title={t('gift.openTitle')}>
       <div className="gift-page gift-open">
-        <GiftCard plan="pro" months={null} to="" note="">
+        <GiftCard plan="pro" to="" note="">
           {state === 'done' ? <button type="button" className="console-btn primary" onClick={() => navigate('/ai-chat')}>{t('gift.start')}</button>
             : <button type="button" className="console-btn primary" disabled={state === 'busy'} onClick={take}>{state === 'busy' ? '…' : t('gift.take')}</button>}
           {error && <p role="alert" className="gift-err">{error}</p>}
