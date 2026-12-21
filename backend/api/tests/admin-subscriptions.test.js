@@ -90,6 +90,18 @@ describe('админ: промокоды на план и подписки', () 
     expect(await Payment.count()).toBe(0);
   });
 
+  test('выданный план (VIP) — безлимит ИИ без бесплатных консультаций; оплаченный — с ними', async () => {
+    const gift = await makeClient('subs-gift@test.uz');
+    await request(app).put(`/api/admin/subscriptions/${gift.id}`).set('Authorization', adminAuth).send({ plan: 'pro', expiresAt: null });
+    const my = await request(app).get('/api/subscriptions/my').set('Authorization', asUser(gift));
+    expect(my.body).toMatchObject({ plan: 'pro', aiLimit: null, consultationsPerMonth: 0, consultationsLeft: 0 });
+
+    const paid = await makeClient('subs-paid@test.uz');
+    await Subscription.create({ userId: paid.id, plan: 'pro', expiresAt: new Date(Date.now() + 86400000), source: 'paid' });
+    const myPaid = await request(app).get('/api/subscriptions/my').set('Authorization', asUser(paid));
+    expect(myPaid.body.consultationsPerMonth).toBe(3);
+  });
+
   test('перебор кодов: 11-я попытка за час — 429', async () => {
     const u = await makeClient('subs-brute@test.uz');
     for (let i = 0; i < 10; i += 1) expect((await redeem(u, `GUESS${i}`)).status).toBe(400);

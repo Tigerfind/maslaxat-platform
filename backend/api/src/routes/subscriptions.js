@@ -49,7 +49,7 @@ router.get('/my', authenticate, async (req, res, next) => {
       isExpired,
       aiLimit: PLANS[activePlan].aiLimit === Infinity ? null : PLANS[activePlan].aiLimit,
       aiUsedToday: Math.min(used, FREE_LIMIT),
-      consultationsPerMonth: PLANS[activePlan].consultations,
+      consultationsPerMonth: benefit.limit,
       consultationsLeft: benefit.remaining,
       consultationsUsed: benefit.used,
       price: PLANS[activePlan].price,

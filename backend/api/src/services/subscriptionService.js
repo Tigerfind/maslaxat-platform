@@ -7,9 +7,12 @@ const PLAN_CONSULTATIONS = { free: 0, basic: 1, pro: 3 };
 // Активный план пользователя (free, если подписки нет или истекла)
 async function activePlan(userId) {
   const sub = await Subscription.findOne({ where: { userId } });
-  if (!sub) return { plan: 'free', expiresAt: null };
+  if (!sub) return { plan: 'free', expiresAt: null, gift: false };
   const expired = sub.expiresAt && new Date(sub.expiresAt) < new Date();
-  return { plan: expired ? 'free' : sub.plan, expiresAt: sub.expiresAt };
+  // Выдан админом или промокодом: только безлимит ИИ, без бесплатных консультаций
+  // (решение владельца 21.12.2026: юристу за них никто бы не заплатил). null у старых строк = оплачен.
+  const gift = Boolean(sub.source) && sub.source !== 'paid';
+  return { plan: expired ? 'free' : sub.plan, expiresAt: sub.expiresAt, gift };
 }
 
 // Начало текущего календарного месяца
@@ -26,8 +29,8 @@ async function computeSubscriptionBenefit(userId, opts = {}) {
   // opts.transaction — чтобы пересчёт шёл на той же транзакции, что и advisory-lock
   // при бронировании (re-check внутри лока). Read-only вызовы — без аргумента.
   const transaction = opts.transaction;
-  const { plan } = await activePlan(userId);
-  const limit = PLAN_CONSULTATIONS[plan] || 0;
+  const { plan, gift } = await activePlan(userId);
+  const limit = gift ? 0 : PLAN_CONSULTATIONS[plan] || 0;
   if (limit === 0) return { plan, limit: 0, used: 0, remaining: 0 };
 
   // Считаем уже использованные подписочные бесплатные брони этого месяца
