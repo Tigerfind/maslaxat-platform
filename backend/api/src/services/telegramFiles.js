@@ -194,14 +194,15 @@ const PURPOSES = ['self', 'lawyer', 'reply', 'sign', 'court'];
 const cut = (text, n = 4000) => (text.length > n ? `${text.slice(0, n - 1)}…` : text); // в сообщение Telegram входит 4096 знаков
 
 /** Справка текстом для Telegram: заголовок, суть, затем разделы, где есть что сказать. */
-const noteText = (name, note, t) => cut([
-  `${t.noteTitle(name)}\n${t.purposes[note.purpose]}${note.documentType ? ` · ${note.documentType}` : ''}`,
-  note.summary,
+const h = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); // для parse_mode HTML
+const noteText = (name, note, t, inCase) => cut([
+  `<b>${h(t.noteTitle(name))}</b>\n${h(t.purposes[note.purpose])}${note.documentType ? ` · ${h(note.documentType)}` : ''}`,
+  note.summary && h(note.summary),
   ...[['points', '•'], ['dates', '•'], ['todo', 'n'], ['questions', '•']]
     .filter(([k]) => note[k]?.length)
-    .map(([k, mark]) => `${t.noteParts[k]}\n${note[k].slice(0, 5).map((x, i) => `${mark === 'n' ? `${i + 1}.` : mark} ${short(String(x), 300)}`).join('\n')}`),
-  t.noteSaved,
-].filter(Boolean).join('\n\n'));
+    .map(([k, mark]) => `<b>${h(t.noteParts[k])}</b>\n${note[k].slice(0, 5).map((x, i) => `${mark === 'n' ? `${i + 1}.` : mark} ${h(short(String(x), 300))}`).join('\n')}`),
+  inCase ? t.noteSaved : t.noteLoose, // без дела справку на сайте не видно: так и говорим
+].filter(Boolean).join('\n\n'), 3900); // запас под теги: длину Telegram считает без них, но обрезка не должна резать тег
 
 /** «Сделать справку»: сначала спросить, для чего она. */
 async function askPurpose(query, data, ctx) {
@@ -223,10 +224,13 @@ async function makeNote(query, data, ctx) {
   const user = await User.findOne({ where: { telegramId: String(query.from.id) } });
   const doc = user && PURPOSES.includes(purpose) && await Document.findOne({ where: { id, userId: user.id, archivedAt: null } });
   if (!doc) return done(t.placeGone, true);
-  const chat = query.message.chat.id;
-  const send = (text) => ctx.call('sendMessage', { chat_id: chat, text, reply_markup: { inline_keyboard: [[ctx.opens(t.open, doc.clientCaseId ? `/tg?to=/cases/${doc.clientCaseId}` : '/tg?to=/documents')]] } });
+  // Вопрос «для чего» становится справкой: сначала видно, что она готовится, потом она сама — одно сообщение, без минуты тишины
+  const where = { chat_id: query.message.chat.id, message_id: query.message.message_id };
+  const opensNote = doc.clientCaseId
+    ? ctx.opens(t.openNote, `/tg?to=${encodeURIComponent(`/cases/${doc.clientCaseId}#documents`)}`) : ctx.opens(t.open, '/tg?to=/documents');
+  const show = (text, buttons = [opensNote]) => ctx.call('editMessageText', { ...where, text, parse_mode: 'HTML', reply_markup: { inline_keyboard: buttons.map((b) => [b]) } });
   const ready = doc.aiAnalysis?.notes?.find((n) => n.purpose === purpose);
-  if (ready) { send(noteText(doc.name, ready, t)).catch(() => {}); return done(); }
+  if (ready) { show(noteText(doc.name, ready, t, Boolean(doc.clientCaseId))).catch(() => {}); return done(); }
 
   const redis = getRedis();
   if (!redis) return done(t.noFiles, true);
@@ -234,6 +238,7 @@ async function makeNote(query, data, ctx) {
   if (!await redis.set(lock, '1', { NX: true, EX: 900 })) return done(t.noting);
   const slot = await require('../middleware/aiLimit').reserveAi(user.id);
   if (!slot.ok) { redis.del(lock).catch(() => {}); return done(t.limit, true); }
+  show(h(t.notingFor(t.purposes[purpose], doc.name)), []).catch(() => {});
   (async () => {
     let note = null;
     try {
@@ -247,9 +252,9 @@ async function makeNote(query, data, ctx) {
       logger.error(`[Telegram] note: ${err.message}`);
       note = null;
     } finally { redis.del(lock).catch(() => {}); }
-    await send(note ? noteText(doc.name, note, t) : t.failed);
+    await show(note ? noteText(doc.name, note, t, Boolean(doc.clientCaseId)) : h(t.failed));
   })().catch(() => {});
-  return done(t.noting);
+  return done();
 }
 
 /** Справка — событие дела; юрист, которому клиент открыл материалы, узнаёт о ней. */

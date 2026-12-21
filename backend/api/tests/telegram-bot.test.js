@@ -300,12 +300,19 @@ describe('файл в бот → в досье', () => {
     const note = jest.spyOn(legalAi, 'documentNote').mockResolvedValue({
       documentType: 'Договор аренды', summary: 'Аренда квартиры на год.', points: ['п. 2: плата 3 000 000 сум'], dates: ['до 01.02.2027 внести залог'], todo: ['Проверить акт приёма'], questions: [], relevantLaws: [],
     });
-    expect((await press(buttons(purpose)[1].callback_data)).body.text).toContain('Готовлю справку');
-    await until(() => calls('sendMessage').length === 2);
+    const edits = () => calls('editMessageText').filter((b) => /^(Готовлю|<b>Справка)/.test(b.text));
+    expect((await press(buttons(purpose)[1].callback_data)).body).toMatchObject({ method: 'answerCallbackQuery' });
+    // вопрос «для чего» сразу становится строкой «готовлю», а не исчезающей подсказкой
+    await until(() => edits().length === 2);
+    expect(edits()[0]).toMatchObject({ text: 'Готовлю справку по «Договор аренды.pdf»: для юриста. Это около минуты, пришлю сюда же.', reply_markup: { inline_keyboard: [] } });
     expect(note).toHaveBeenCalledWith({ path: doc.path, name: doc.name }, 'lawyer');
-    expect(calls('sendMessage')[1].text).toBe('Справка по «Договор аренды.pdf»\nДля юриста · Договор аренды\n\nАренда квартиры на год.\n\n'
-      + 'Главное\n• п. 2: плата 3 000 000 сум\n\nСроки и суммы\n• до 01.02.2027 внести залог\n\nЧто сделать\n1. Проверить акт приёма\n\n'
+    const result = edits()[1];
+    expect(result).toMatchObject({ parse_mode: 'HTML', message_id: 5 });
+    expect(result.text).toBe('<b>Справка по «Договор аренды.pdf»</b>\nДля юриста · Договор аренды\n\nАренда квартиры на год.\n\n'
+      + '<b>Главное</b>\n• п. 2: плата 3 000 000 сум\n\n<b>Сроки и суммы</b>\n• до 01.02.2027 внести залог\n\n<b>Что сделать</b>\n1. Проверить акт приёма\n\n'
       + 'Справка лежит в деле рядом с документом. Если вы открыли юристу материалы дела, он видит её там же.');
+    // кнопка ведёт прямо к документам дела, где лежит справка
+    expect(result.reply_markup.inline_keyboard[0][0]).toEqual({ text: 'Открыть справку в деле', web_app: { url: `https://site.test/tg?to=%2Fcases%2F${made.id}%23documents` } });
     await doc.reload();
     expect(doc.aiAnalysis).toMatchObject({ score: 70, notes: [{ purpose: 'lawyer', summary: 'Аренда квартиры на год.' }] });
     let told = 0;
@@ -322,18 +329,26 @@ describe('файл в бот → в досье', () => {
 
     // та же цель ещё раз — готовая справка, elex второй раз не зовём
     await press(buttons(purpose)[1].callback_data);
-    await until(() => calls('sendMessage').length === 3);
+    await until(() => edits().length === 3);
+    expect(edits()[2].text).toBe(result.text);
     expect(note).toHaveBeenCalledTimes(1);
   });
 
-  test('справка не вышла — вопрос возвращается', async () => {
+  test('справка без дела честно говорит, где она; сбой возвращает вопрос', async () => {
     const anna = await person('anna@test.uz');
     const doc = await models.Document.create({ userId: anna.id, name: 'a.pdf', type: 'PDF', size: 1, path: '/nope', status: 'pending' });
     jest.spyOn(legalAi, 'documentNote').mockRejectedValue(new Error('elex down'));
+    jest.spyOn(legalAi, 'documentNote').mockResolvedValueOnce({ summary: 'A < B & C' });
+    await press(`p:${doc.id}:reply`); // документ без дела: справка честно говорит, что на сайте её пока не видно; < и & не ломают HTML
+    await until(() => calls('editMessageText').some((b) => b.text.includes('A &lt; B &amp; C')));
+    expect(calls('editMessageText').at(-1).text).toContain('Документ не в деле');
+    expect(calls('editMessageText').at(-1).reply_markup.inline_keyboard[0][0].web_app.url).toBe('https://site.test/tg?to=/documents');
+    await reserveAi(anna.id); // из трёх бесплатных: одно ушло на справку выше, одно сейчас — остаётся последнее
     await press(`p:${doc.id}:self`);
-    await until(() => calls('sendMessage').some((b) => b.text.startsWith('Не получилось')));
-    for (let i = 0; i < 3; i += 1) expect((await reserveAi(anna.id)).ok).toBe(true); // все три бесплатных на месте
-    expect((await doc.reload()).aiAnalysis).toBeNull();
+    await until(() => calls('editMessageText').some((b) => b.text.startsWith('Не получилось')));
+    expect((await reserveAi(anna.id)).ok).toBe(true); // неудачная справка вопрос вернула
+    expect((await reserveAi(anna.id)).ok).toBe(false);
+    expect((await doc.reload()).aiAnalysis.notes.map((n) => n.purpose)).toEqual(['reply']);
     expect((await press(`p:${doc.id}:hack`)).body).toMatchObject({ show_alert: true });
   });
 
