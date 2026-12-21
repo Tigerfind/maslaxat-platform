@@ -1923,7 +1923,7 @@ const translations = {
     ru: {
       title: 'Поддержка', subtitle: 'Мы на связи — ответим и поможем', faqTitle: 'Частые вопросы',
       faq1q: 'Как отменить или перенести консультацию?', faq1a: 'Откройте «Консультации» → нужная запись → «Отменить» или «Перенести». Бесплатно при отмене за 24 часа до начала.',
-      faq2q: 'Возвращаются ли деньги при отмене?', faq2a: 'Да. При отмене за сутки — полный возврат на карту в течение 3–5 рабочих дней. При отмене позже удерживается 30%.',
+      faq2q: 'Возвращаются ли деньги при отмене?', faq2a: 'Если отменить до начала консультации — да: резерв снимается, и возврат уходит в Payme. Когда деньги придут на карту, зависит от банка. После начала можно открыть спор, если встреча не состоялась. Подробно — в «Правилах отмены и возврата» (/refund-policy).',
       faq3q: 'Насколько надёжен elɘx?', faq3a: 'elɘx даёт справочную информацию по законодательству РУз и не заменяет юриста. Для юридически значимых решений подключайте специалиста через платформу.',
       faq4q: 'Как стать юристом на платформе?', faq4a: 'Пройдите анкету «Стать юристом» в профиле: укажите специализации, опыт и загрузите документы. Модерация занимает до 2 рабочих дней.',
       catGeneral: 'Общий вопрос', catPayment: 'Оплата', catTech: 'Технический сбой', catComplaint: 'Жалоба',
@@ -1934,7 +1934,7 @@ const translations = {
     uz: {
       title: 'Қўллаб-қувватлаш', subtitle: 'Биз алоқадамиз — жавоб берамиз ва ёрдам берамиз', faqTitle: 'Кўп сўраладиган саволлар',
       faq1q: 'Консультацияни қандай бекор қилиш ёки кўчириш мумкин?', faq1a: '«Консультациялар» → керакли ёзув → «Бекор қилиш» ёки «Кўчириш». Бошланишидан 24 соат олдин бекор қилинса — бепул.',
-      faq2q: 'Бекор қилинганда пул қайтариладими?', faq2a: 'Ҳа. Бир кун олдин бекор қилинса — картага 3–5 иш кунида тўлиқ қайтарилади. Кейинроқ бекор қилинса — 30% ушлаб қолинади.',
+      faq2q: 'Бекор қилинганда пул қайтариладими?', faq2a: 'Консультация бошланишидан олдин бекор қилинса — ҳа: резерв ечилади ва қайтариш Payme га юборилади. Пул картага қачон тушиши банкка боғлиқ. Бошланганидан кейин учрашув бўлмаган бўлса, низо очиш мумкин. Батафсил — «Бекор қилиш ва пул қайтариш қоидалари»да (/refund-policy).',
       faq3q: 'elɘx қанчалик ишончли?', faq3a: 'elɘx РУз қонунчилиги бўйича маълумот беради ва юристни алмаштирмайди. Юридик аҳамиятли қарорлар учун платформа орқали мутахассисни жалб қилинг.',
       faq4q: 'Платформада қандай юрист бўлиш мумкин?', faq4a: 'Профилдаги «Юрист бўлиш» анкетасини тўлдиринг: ихтисосликлар, тажриба ва ҳужжатларни юкланг. Модерация 2 иш кунигача давом этади.',
       catGeneral: 'Умумий савол', catPayment: 'Тўлов', catTech: 'Техник носозлик', catComplaint: 'Шикоят',
@@ -1945,7 +1945,7 @@ const translations = {
     en: {
       title: 'Support', subtitle: 'We are here — we will answer and help', faqTitle: 'Frequently asked questions',
       faq1q: 'How do I cancel or reschedule a consultation?', faq1a: 'Open "Consultations" → the entry → "Cancel" or "Reschedule". Free if cancelled 24 hours before the start.',
-      faq2q: 'Are refunds available on cancellation?', faq2a: 'Yes. If cancelled a day in advance — a full refund to your card within 3–5 business days. Later cancellations retain 30%.',
+      faq2q: 'Are refunds available on cancellation?', faq2a: 'If you cancel before the consultation starts — yes: the hold is released and the refund goes to Payme. When it reaches your card depends on your bank. After it starts you can open a dispute if the meeting did not happen. Details are in the cancellation and refund policy (/refund-policy).',
       faq3q: 'How reliable is elɘx?', faq3a: 'elɘx provides reference information on Uzbek law and does not replace a lawyer. For legally significant decisions, engage a specialist via the platform.',
       faq4q: 'How do I become a lawyer on the platform?', faq4a: 'Complete the "Become a lawyer" form in your profile: list specializations, experience and upload documents. Moderation takes up to 2 business days.',
       catGeneral: 'General question', catPayment: 'Payment', catTech: 'Technical issue', catComplaint: 'Complaint',
