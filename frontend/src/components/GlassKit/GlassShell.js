@@ -31,7 +31,6 @@ export const NAV = {
     { key: '/ai-chat', place: 'ask', tKey: 'menu.ask' },
     { key: '/lawyers', tKey: 'nav.findLawyer', mark: 'people' },
     { key: '/calc', tKey: 'nav.groupTools', mark: 'layers' },
-    { key: '/dashboard', tKey: 'nav.overview', mark: 'grid' },
     { key: '/cases', place: 'tree', after: 'case', tKey: 'nav.cases' },
   ],
   lawyer: [

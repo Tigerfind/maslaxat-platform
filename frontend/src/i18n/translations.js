@@ -1462,18 +1462,21 @@ const translations = {
     ru: {
       ask: 'Новый вопрос', chats: 'Беседы', today: 'Сегодня', calendar: 'Календарь и сроки', tools: 'Шаблоны и инструменты', office: 'Профиль и доход', meetings: 'Встречи', officeHours: 'Часы приёма', requests: 'Новых записей: {{n}}',
       documents: 'Документы', lawyerChat: 'Переписка с юристом', chat: 'Переписка', meeting: 'Встреча', meeting_payment_pending: 'не оплачена', meeting_pending: 'ждём ответа', meeting_in_progress: 'идёт сейчас',
+      board: 'Доска дела', sheets: 'листов: {{n}}', boardEmpty: 'пусто', boardFirst: 'с первым вопросом',
       pay: 'Оплата', invoice: 'новый счёт', hoursOf: '{{n}} ч из {{of}}', aiChat: 'Беседа с elɘx', onlyYou: 'только вы', callLawyer: 'Позвать юриста', offer: 'Предложение юриста', needAnswer: 'нужен ответ',
       until: 'до {{date}}', fresh: '{{n}} нов.', files: 'Материалы', filesOpen: 'открыты вам', hours: 'Часы и счёт', running: 'идёт время', waiting: 'ждём ответа', cases: 'дел: {{n}}',
     },
     uz: {
       ask: 'Янги савол', chats: 'Суҳбатлар', today: 'Бугун', calendar: 'Тақвим ва муддатлар', tools: 'Шаблон ва воситалар', office: 'Профил ва даромад', meetings: 'Учрашувлар', officeHours: 'Қабул соатлари', requests: 'Янги ёзилишлар: {{n}}',
       documents: 'Ҳужжатлар', lawyerChat: 'Юрист билан ёзишма', chat: 'Ёзишма', meeting: 'Учрашув', meeting_payment_pending: 'тўланмаган', meeting_pending: 'жавоб кутяпмиз', meeting_in_progress: 'ҳозир давом этяпти',
+      board: 'Иш тахтаси', sheets: 'варақ: {{n}}', boardEmpty: 'бўш', boardFirst: 'биринчи саволдан',
       pay: 'Тўлов', invoice: 'янги ҳисоб', hoursOf: '{{of}} соатдан {{n}}', aiChat: 'ИИ билан суҳбат', onlyYou: 'фақат сиз', callLawyer: 'Юристни чақириш', offer: 'Юрист таклифи', needAnswer: 'жавоб керак',
       until: '{{date}} гача', fresh: '{{n}} янги', files: 'Материаллар', filesOpen: 'сизга очиқ', hours: 'Соат ва ҳисоб', running: 'вақт кетяпти', waiting: 'жавоб кутяпмиз', cases: 'ишлар: {{n}}',
     },
     en: {
       ask: 'New question', chats: 'Chats', today: 'Today', calendar: 'Calendar and deadlines', tools: 'Templates and tools', office: 'Profile and income', meetings: 'Meetings', officeHours: 'Office hours', requests: 'New requests: {{n}}',
       documents: 'Documents', lawyerChat: 'Chat with the lawyer', chat: 'Messages', meeting: 'Meeting', meeting_payment_pending: 'not paid', meeting_pending: 'awaiting reply', meeting_in_progress: 'on now',
+      board: 'Case board', sheets: '{{n}} sheets', boardEmpty: 'empty', boardFirst: 'after your first question',
       pay: 'Payment', invoice: 'new invoice', hoursOf: '{{n}} of {{of}} h', aiChat: 'chat with elɘx', onlyYou: 'only you', callLawyer: 'Bring in a lawyer', offer: "Lawyer's offer", needAnswer: 'needs a reply',
       until: 'by {{date}}', fresh: '{{n}} new', files: 'Case files', filesOpen: 'shared with you', hours: 'Hours and invoice', running: 'timer on', waiting: 'awaiting reply', cases: 'cases: {{n}}',
     },

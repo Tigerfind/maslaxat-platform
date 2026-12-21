@@ -411,7 +411,7 @@ test('клиент приходит по ссылке юриста: видит �
 
   // Чат открыт обеим сторонам, в меню дело лежит папкой
   const menu = (await as(client).get('/menu')).body;
-  expect(menu.cases[0]).toMatchObject({ id: caseId, lawyer: lawyer.name, work: { status: 'active', hoursTo: 8 }, meeting: null });
+  expect(menu.cases[0]).toMatchObject({ id: caseId, lawyer: lawyer.name, work: { status: 'active', hoursTo: 8 }, meeting: null, sheets: 0 });
   const chat = menu.cases[0].chat.id;
   const sent = await request(app).post(`/api/chat/${chat}/messages`).set('Authorization', `Bearer ${tokenFor(client)}`).send({ text: 'Здравствуйте' });
   expect(sent.status).toBeLessThan(300);
@@ -573,6 +573,8 @@ test('доску дела чертят юрист и клиент; чужой н
   expect(drawn.body).toMatchObject({ rev: 1, sheets: [{ id: 'u1', by: 'lawyer' }], links: [{ from: 'e1', to: 'u1', by: 'lawyer' }] });
   expect((await as(lawyer).get(`/${id}/case`)).body.analysis.board).toBeUndefined();
   expect((await as(lawyer).get(`/${id}/case`)).body.board.rev).toBe(1);
+  // меню клиента: на доске дела лист разбора и начерченный юристом
+  expect((await as(client).get('/menu')).body.cases.find((c) => c.id === clientCaseId).sheets).toBe(2);
 
   expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 0, sheets: [] })).status).toBe(409); // устаревшая версия
   expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 1, links: [{ from: 'e1', to: 'nope' }] })).status).toBe(400);

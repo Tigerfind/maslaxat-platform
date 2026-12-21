@@ -1,4 +1,4 @@
-const { Op, fn, col } = require('sequelize');
+const { Op, fn, col, literal } = require('sequelize');
 const { ClientCase, Consultation, Document, CaseDeadline, Message, User } = require('../models');
 const matters = require('./matterService');
 const invites = require('./inviteService');
@@ -33,7 +33,9 @@ const FIELDS = ['id', 'status', 'type', 'question', 'scheduledStartAt', 'payment
 const forClient = async (user) => {
   const where = { clientId: user.id, archivedAt: null };
   const [{ rows, count }, consultations, works] = await Promise.all([
-    ClientCase.findAndCountAll({ where, attributes: ['id', 'title', 'conversationId', 'updatedAt'], order: [['updatedAt', 'DESC']], limit: SHOWN }),
+    ClientCase.findAndCountAll({ where, attributes: ['id', 'title', 'conversationId', 'updatedAt',
+      // листов на доске: звенья разбора elɘx + начерченное людьми; jsonb_typeof — у старых дел поля нет или оно не массив
+      [literal(`(CASE WHEN jsonb_typeof("analysis"->'chain') = 'array' THEN jsonb_array_length("analysis"->'chain') ELSE 0 END) + (CASE WHEN jsonb_typeof("board"->'sheets') = 'array' THEN jsonb_array_length("board"->'sheets') ELSE 0 END)`), 'sheets']], order: [['updatedAt', 'DESC']], limit: SHOWN }),
     Consultation.findAll({ where: { ...where, status: [...new Set([...AHEAD, ...TALK])] }, attributes: FIELDS, include: people('lawyer'), order: [['createdAt', 'DESC']], limit: 200 }),
     matters.list(user),
   ]);
@@ -52,7 +54,7 @@ const forClient = async (user) => {
       const work = works.find((m) => m.caseId === item.id && m.status === 'active') || works.find((m) => m.caseId === item.id && m.status === 'offered');
       const due = deadlines.find((d) => d.clientCaseId === item.id);
       return {
-        id: item.id, title: item.title, conversationId: item.conversationId,
+        id: item.id, title: item.title, conversationId: item.conversationId, sheets: Number(item.get('sheets')) || 0,
         documents: docsBy.get(item.id) || 0, deadline: due ? { title: due.title, dueAt: due.dueAt } : null,
         lawyer: work?.lawyer?.name || own.find((c) => c.status !== 'payment_pending')?.lawyer?.name || null,
         work: work ? { id: work.id, status: work.status, minutes: work.minutes, hoursTo: work.hoursTo, owed: owedOf(work) } : null,

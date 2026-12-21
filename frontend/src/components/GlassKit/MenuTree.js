@@ -33,6 +33,7 @@ export const caseRows = (c, t, language) => {
   const led = c.work?.status === 'active';
   return [
     c.work?.status === 'offered' && { key: 'offer', to: page, label: t('menu.offer'), note: t('menu.needAnswer'), hot: true },
+    { key: 'board', to: `${page}#board`, label: t('menu.board'), note: c.sheets ? t('menu.sheets', { n: c.sheets }) : t('menu.boardEmpty'), sheets: c.sheets || 0 },
     chatRow(c.chat, t('menu.lawyerChat'), t),
     meetingRow(c.meeting, `/consultations/${c.meeting?.id}`, t, language),
     { key: 'documents', to: `${page}#documents`, label: t('menu.documents'), note: c.documents || '' },
@@ -63,8 +64,20 @@ export const useMenu = (role) => {
   return data;
 };
 
-const Row = ({ label, note, hot, on, onClick }) => (
-  <li><button type="button" aria-current={on ? 'page' : undefined} onClick={onClick} title={label}><span>{label}</span>{note !== '' && note != null && <i className={hot ? 'hot' : undefined}>{note}</i>}</button></li>
+/** Эскиз доски: столько листов, сколько на ней (до шести), по два ряда, связаны нитью — видно, что доска не пустая. */
+export const BoardThumb = ({ n }) => {
+  const k = Math.min(n, 6);
+  const at = (i) => ({ x: 6 + Math.floor(i / 2) * 44 + (i % 2) * 14, y: 6 + (i % 2) * 20 });
+  return (
+    <svg className="mt-thumb" viewBox="0 0 150 44" aria-hidden="true">
+      {Array.from({ length: k - 1 }, (_, i) => { const a = at(i); const b = at(i + 1); return <line key={`l${i}`} x1={a.x + 13} y1={a.y + 7} x2={b.x + 13} y2={b.y + 7} />; })}
+      {Array.from({ length: k }, (_, i) => <rect key={i} x={at(i).x} y={at(i).y} width="26" height="14" rx="3" />)}
+    </svg>
+  );
+};
+
+const Row = ({ label, note, hot, on, onClick, sheets }) => (
+  <li><button type="button" aria-current={on ? 'page' : undefined} onClick={onClick} title={label}><span>{label}</span>{note !== '' && note != null && <i className={hot ? 'hot' : undefined}>{note}</i>}</button>{sheets > 0 && <BoardThumb n={sheets} />}</li>
 );
 
 const Folder = ({ id, title, note, rows, open, on, here, go, onToggle }) => (
@@ -94,7 +107,11 @@ const MenuTree = ({ role, go: navigateTo, onInvite }) => {
   useEffect(() => { if (picked != null) sessionStorage.setItem(key, picked); }, [picked, key]);
   const openId = picked ?? items[0]?.id;
 
-  if (!data || (!lawyer && !items.length && !data.offers.length && !data.meetings.length)) return null;
+  if (!data) return null;
+  // дел ещё нет: доска появится из первого вопроса — строка ведёт туда, а не прячется
+  if (!lawyer && !items.length && !data.offers.length && !data.meetings.length) {
+    return <section className="mt" aria-label={t('menu.board')}><button type="button" className="mt-head loose" onClick={() => go('/ai-chat')}><span>{t('menu.board')}</span><i>{t('menu.boardFirst')}</i></button></section>;
+  }
   const list = lawyer ? '/lawyer/clients' : '/cases';
   return (
     <section className="mt" aria-label={t(lawyer ? 'nav.clients' : 'nav.cases')}>
