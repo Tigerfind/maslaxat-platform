@@ -211,6 +211,10 @@ export const adminPromoService = {
     const response = await api.delete(`/admin/promos/${id}`);
     return response.data;
   },
+  redemptions: async (id) => {
+    const response = await api.get(`/admin/promos/${id}/redemptions`);
+    return response.data;
+  },
 };
 
 // Финансы: заявки на вывод и журнал платежей
@@ -250,6 +254,10 @@ const adminService = {
   consultations: adminConsultationService,
   support: adminSupportService,
   promos: adminPromoService,
+  subscriptions: {
+    list: async (params) => (await api.get('/admin/subscriptions', { params })).data,
+    set: async (userId, data) => (await api.put(`/admin/subscriptions/${userId}`, data)).data,
+  },
   reviews: adminReviewService,
   finance: adminFinanceService,
 };

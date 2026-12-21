@@ -4,7 +4,7 @@ const fs = require('fs');
 const {
   sequelize, User, LawyerProfile, LawyerExperience, LawyerEducation, LawyerCertificate,
   LawyerProfileStatusHistory, Consultation, Review, Specialization, SupportTicket,
-  Promo, LawyerDocument, Withdrawal, Payment, FinancialEvent, ConsultationMeeting, MeetingEvent, ZoomConnection,
+  Promo, PromoRedemption, Subscription, LawyerDocument, Withdrawal, Payment, FinancialEvent, ConsultationMeeting, MeetingEvent, ZoomConnection,
 } = require('../models');
 const { authenticate, authorize } = require('../middleware/auth');
 const { recomputeLawyerRating } = require('../services/ratingService');
@@ -12,6 +12,9 @@ const { withLawyerCounts } = require('../services/specializationStats');
 const notifications = require('../services/notificationService');
 const { computeProfileCompleteness } = require('../services/lawyerProfileCompleteness');
 const { disconnectUserSockets } = require('../socket/io');
+const { setPlan } = require('../services/subscriptionService');
+
+const PLAN_CODES = ['basic', 'pro'];
 
 // All routes require admin authentication
 router.use(authenticate, authorize('admin'));
@@ -742,10 +745,17 @@ router.get('/promos', async (req, res, next) => {
 // POST /admin/promos — создать промокод
 router.post('/promos', async (req, res, next) => {
   try {
-    const { code, discountPercent, minAmount, usageLimit, expiresAt, isActive } = req.body;
+    const { code, discountPercent, minAmount, usageLimit, expiresAt, isActive, plan, planDays } = req.body;
     if (!code || !String(code).trim()) return res.status(400).json({ error: 'Укажите код' });
-    const pct = Number(discountPercent);
-    if (!Number.isInteger(pct) || pct < 1 || pct > 100) {
+    // Код либо на скидку при записи, либо на план — не то и другое сразу
+    const isPlan = plan != null && plan !== '';
+    if (isPlan && !PLAN_CODES.includes(plan)) return res.status(400).json({ error: 'План: basic или pro' });
+    const days = planDays === '' || planDays == null ? null : Number(planDays);
+    if (isPlan && days != null && !(Number.isInteger(days) && days >= 1 && days <= 3650)) {
+      return res.status(400).json({ error: 'Срок плана — от 1 до 3650 дней или пусто (бессрочно)' });
+    }
+    const pct = isPlan ? null : Number(discountPercent);
+    if (!isPlan && (!Number.isInteger(pct) || pct < 1 || pct > 100)) {
       return res.status(400).json({ error: 'Скидка должна быть от 1 до 100%' });
     }
     // Дата в прошлом молча создавала мёртвый код: promoService всегда отклонял бы его.
@@ -763,7 +773,9 @@ router.post('/promos', async (req, res, next) => {
       defaults: {
         code: String(code).trim().toUpperCase(),
         discountPercent: pct,
-        minAmount: Number(minAmount) || 0,
+        plan: isPlan ? plan : null,
+        planDays: isPlan ? days : null,
+        minAmount: isPlan ? 0 : Number(minAmount) || 0,
         usageLimit: usageLimit != null && usageLimit !== '' ? Number(usageLimit) : null,
         expiresAt: expiresAt || null,
         isActive: isActive !== false,
@@ -781,8 +793,15 @@ router.patch('/promos/:id', async (req, res, next) => {
   try {
     const promo = await Promo.findByPk(req.params.id);
     if (!promo) return res.status(404).json({ error: 'Промокод не найден' });
-    const { discountPercent, minAmount, usageLimit, expiresAt, isActive } = req.body;
-    if (discountPercent != null) {
+    const { discountPercent, minAmount, usageLimit, expiresAt, isActive, planDays } = req.body;
+    if (promo.plan && planDays !== undefined) {
+      const days = planDays === '' || planDays == null ? null : Number(planDays);
+      if (days != null && !(Number.isInteger(days) && days >= 1 && days <= 3650)) {
+        return res.status(400).json({ error: 'Срок плана — от 1 до 3650 дней или пусто (бессрочно)' });
+      }
+      promo.planDays = days;
+    }
+    if (discountPercent != null && !promo.plan) {
       const pct = Number(discountPercent);
       if (!Number.isInteger(pct) || pct < 1 || pct > 100) {
         return res.status(400).json({ error: 'Скидка должна быть от 1 до 100%' });
@@ -815,6 +834,20 @@ router.patch('/promos/:id', async (req, res, next) => {
   }
 });
 
+// GET /admin/promos/:id/redemptions — кто воспользовался кодом на план
+router.get('/promos/:id/redemptions', async (req, res, next) => {
+  try {
+    const rows = await PromoRedemption.findAll({
+      where: { promoId: req.params.id },
+      include: [{ model: User, as: 'user', attributes: ['id', 'name', 'email', 'phone'] }],
+      order: [['createdAt', 'DESC']],
+    });
+    res.json(rows.map((r) => ({ id: r.id, at: r.createdAt, user: r.user })));
+  } catch (err) {
+    next(err);
+  }
+});
+
 // DELETE /admin/promos/:id — удалить
 router.delete('/promos/:id', async (req, res, next) => {
   try {
@@ -822,6 +855,55 @@ router.delete('/promos/:id', async (req, res, next) => {
     if (!promo) return res.status(404).json({ error: 'Промокод не найден' });
     await promo.destroy();
     res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── ПОДПИСКИ ───────────────────────────────────────────────
+// Платежи здесь не трогаются: выдача и отключение плана ничего не списывают и не возвращают.
+const subStatus = (s, now = new Date()) => (s.plan === 'free' ? 'off'
+  : !s.expiresAt ? 'forever'
+    : new Date(s.expiresAt) > now ? 'active' : 'expired');
+
+// GET /admin/subscriptions?status=active|forever|expired|all&q= — платные и выданные планы
+router.get('/subscriptions', async (req, res, next) => {
+  try {
+    const { status = 'all', q } = req.query;
+    const userWhere = q ? { [Op.or]: [
+      { name: { [Op.iLike]: `%${q}%` } }, { email: { [Op.iLike]: `%${q}%` } }, { phone: { [Op.iLike]: `%${q}%` } },
+    ] } : undefined;
+    const rows = await Subscription.findAll({
+      where: { plan: { [Op.ne]: 'free' } }, // бесплатные строки создаются всем автоматически
+      include: [{ model: User, attributes: ['id', 'name', 'email', 'phone', 'role'], where: userWhere, required: true }],
+      order: [['updatedAt', 'DESC']],
+      limit: 500,
+    });
+    const list = rows.map((s) => ({
+      userId: s.userId, user: s.User, plan: s.plan, expiresAt: s.expiresAt,
+      source: s.source, price: s.price, status: subStatus(s), updatedAt: s.updatedAt,
+    }));
+    res.json(status === 'all' ? list : list.filter((s) => s.status === status));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /admin/subscriptions/:userId — выдать план вручную или отключить ({ plan: 'free' })
+// { plan: 'basic'|'pro'|'free', expiresAt: 'YYYY-MM-DD' | null (бессрочно) }
+router.put('/subscriptions/:userId', async (req, res, next) => {
+  try {
+    const { plan, expiresAt } = req.body;
+    if (![...PLAN_CODES, 'free'].includes(plan)) return res.status(400).json({ error: 'План: basic, pro или free' });
+    let until = null;
+    if (plan !== 'free' && expiresAt) {
+      until = new Date(`${String(expiresAt).slice(0, 10)}T23:59:59+05:00`); // до конца дня по Ташкенту
+      if (Number.isNaN(until.getTime()) || until < new Date()) return res.status(400).json({ error: 'Дата окончания должна быть в будущем' });
+    }
+    const user = await User.findByPk(req.params.userId, { attributes: ['id'] });
+    if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
+    const result = await setPlan(user.id, plan, { until, source: 'admin' });
+    res.json({ success: true, ...result, status: subStatus(result) });
   } catch (err) {
     next(err);
   }

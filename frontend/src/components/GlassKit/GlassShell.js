@@ -4,7 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { useMediaQuery } from '@mui/material';
 import {
-  GridViewOutlined, GavelOutlined, CalendarMonthOutlined, DescriptionOutlined, ReceiptLongOutlined, ForumOutlined, SettingsOutlined, HelpOutlineOutlined, LogoutOutlined, AccountBalanceWalletOutlined, PeopleAltOutlined, StarBorderOutlined,
+  GridViewOutlined, GavelOutlined, CalendarMonthOutlined, DescriptionOutlined, ReceiptLongOutlined, ForumOutlined, SettingsOutlined, HelpOutlineOutlined, LogoutOutlined, AccountBalanceWalletOutlined, PeopleAltOutlined, StarBorderOutlined, WorkspacePremiumOutlined,
 } from '../UI/iconSet';
 import { logout } from '../../store/slices/authSlice';
 import { useTranslation } from '../../i18n';
@@ -52,6 +52,7 @@ export const NAV = {
     { key: '/admin/promos', tKey: 'admin.promos', icon: <ReceiptLongOutlined sx={{ fontSize: 20 }} /> },
     { key: '/admin/reviews', tKey: 'nav.reviews', icon: <StarBorderOutlined sx={{ fontSize: 20 }} /> },
     { key: '/admin/finance', group: 'nav.groupMoney', tKey: 'adminFinance.title', icon: <AccountBalanceWalletOutlined sx={{ fontSize: 20 }} /> },
+    { key: '/admin/subscriptions', tKey: 'adminSubs.title', icon: <WorkspacePremiumOutlined sx={{ fontSize: 20 }} /> },
   ],
 };
 

@@ -4,6 +4,7 @@ import {
   Box, Container, IconButton, Button, Switch, CircularProgress,
   Table, TableBody, TableCell, TableHead, TableRow, TableContainer, Paper,
   Dialog, DialogTitle, DialogContent, DialogActions, TextField, Chip, Stack, FormControlLabel, useMediaQuery,
+  ToggleButton, ToggleButtonGroup, MenuItem,
 } from '@mui/material';
 import { Add, DeleteOutline, EditOutlined } from '../../components/UI/iconSet';
 import adminService from '../../services/adminService';
@@ -25,10 +26,28 @@ const AdminPromosPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [form, setForm] = useState({ code: '', discountPercent: 10, minAmount: 0, usageLimit: '', expiresAt: '' });
+  const [form, setForm] = useState({ kind: 'discount', code: '', discountPercent: 10, minAmount: 0, usageLimit: '', expiresAt: '', plan: 'pro', planDays: '' });
   const [editId, setEditId] = useState(null); // null = создание, иначе id редактируемого промо
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [who, setWho] = useState(null); // { promo, rows|null } — кто воспользовался кодом
+
+  // «Про · 30 дн.» / «Про · бессрочно» для кода на план, «−10%» для скидки
+  const benefit = (p) => (p.plan
+    ? `${t(`aiLimit.plan_${p.plan}`)} · ${p.planDays ? t('adminPromo.days', { n: p.planDays }) : t('adminPromo.forever')}`
+    : `−${p.discountPercent}%`);
+  const openWho = async (p) => {
+    setWho({ promo: p, rows: null });
+    try { setWho({ promo: p, rows: await adminService.promos.redemptions(p.id) }); }
+    catch (e) { setWho(null); toast.error(e.response?.data?.error || t('common.error')); }
+  };
+  // Число «использован» у кода на план открывает список людей
+  const usedCell = (p) => {
+    const n = `${p.usedCount || 0}${p.usageLimit ? ` / ${p.usageLimit}` : ''}`;
+    return p.plan && p.usedCount ? (
+      <Button size="small" onClick={() => openWho(p)} sx={{ minWidth: 0, p: 0, textTransform: 'none', color: axelionColors.gold, textDecoration: 'underline', textUnderlineOffset: 3 }}>{n}</Button>
+    ) : n;
+  };
 
   const load = async () => {
     setLoading(true);
@@ -48,13 +67,16 @@ const AdminPromosPage = () => {
 
   const openCreate = () => {
     setEditId(null);
-    setForm({ code: '', discountPercent: 10, minAmount: 0, usageLimit: '', expiresAt: '' });
+    setForm({ kind: 'discount', code: '', discountPercent: 10, minAmount: 0, usageLimit: '', expiresAt: '', plan: 'pro', planDays: '' });
     setDialogOpen(true);
   };
 
   const openEdit = (p) => {
     setEditId(p.id);
     setForm({
+      kind: p.plan ? 'plan' : 'discount',
+      plan: p.plan || 'pro',
+      planDays: p.planDays ?? '',
       code: p.code || '',
       discountPercent: p.discountPercent ?? 10,
       minAmount: p.minAmount ?? 0,
@@ -75,7 +97,11 @@ const AdminPromosPage = () => {
     try {
       if (editId) {
         // Код не меняем (идентификатор промо); PATCH правит остальные поля.
-        await adminService.promos.update(editId, {
+        await adminService.promos.update(editId, form.kind === 'plan' ? {
+          planDays: form.planDays,
+          usageLimit: form.usageLimit,
+          expiresAt: form.expiresAt || null,
+        } : {
           discountPercent: form.discountPercent,
           minAmount: form.minAmount,
           usageLimit: form.usageLimit,
@@ -83,7 +109,8 @@ const AdminPromosPage = () => {
         });
         toast.success(t('adminPromo.updated'));
       } else {
-        await adminService.promos.create(form);
+        const { kind, plan, planDays, discountPercent, minAmount, ...rest } = form;
+        await adminService.promos.create(kind === 'plan' ? { ...rest, plan, planDays } : { ...rest, discountPercent, minAmount });
         toast.success(t('adminPromo.created'));
       }
       setDialogOpen(false);
@@ -147,9 +174,9 @@ const AdminPromosPage = () => {
               <Stack spacing={1.5}>
                 <Chip label={p.code} sx={{ alignSelf: 'flex-start', fontWeight: 600, bgcolor: axelionColors.bgCream }} />
                 <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
-                  <MobileDataField label={t('adminPromo.discount')}>−{p.discountPercent}%</MobileDataField>
-                  <MobileDataField label={t('adminPromo.minAmount')}>{(p.minAmount || 0).toLocaleString(dateLocale)}</MobileDataField>
-                  <MobileDataField label={t('adminPromo.used')}>{p.usedCount || 0}{p.usageLimit ? ` / ${p.usageLimit}` : ''}</MobileDataField>
+                  <MobileDataField label={t('adminPromo.gives')}>{benefit(p)}</MobileDataField>
+                  <MobileDataField label={t('adminPromo.minAmount')}>{p.plan ? '—' : (p.minAmount || 0).toLocaleString(dateLocale)}</MobileDataField>
+                  <MobileDataField label={t('adminPromo.used')}>{usedCell(p)}</MobileDataField>
                   <MobileDataField label={t('adminPromo.expiresAt')}>{!p.expiresAt ? t('adminPromo.noExpiry') : new Date(p.expiresAt).toLocaleDateString(dateLocale)}</MobileDataField>
                 </Box>
                 <FormControlLabel control={<Switch checked={p.isActive} onChange={() => toggleActive(p)} inputProps={{ 'aria-label': `${t('adminPromo.active')}: ${p.code}` }} sx={{ minHeight: 44 }} />} label={t('adminPromo.active')} sx={{ minHeight: 44, m: 0 }} />
@@ -166,7 +193,7 @@ const AdminPromosPage = () => {
               <TableHead>
                 <TableRow sx={{ bgcolor: axelionColors.bgCream }}>
                   <TableCell>{t('adminPromo.code')}</TableCell>
-                  <TableCell>{t('adminPromo.discount')}</TableCell>
+                  <TableCell>{t('adminPromo.gives')}</TableCell>
                   <TableCell>{t('adminPromo.minAmount')}</TableCell>
                   <TableCell>{t('adminPromo.used')}</TableCell>
                   <TableCell>{t('adminPromo.expiresAt')}</TableCell>
@@ -180,9 +207,9 @@ const AdminPromosPage = () => {
                 ) : promos.map((p) => (
                   <TableRow key={p.id}>
                     <TableCell><Chip label={p.code} sx={{ fontWeight: 600, bgcolor: axelionColors.bgCream }} /></TableCell>
-                    <TableCell>−{p.discountPercent}%</TableCell>
-                    <TableCell>{(p.minAmount || 0).toLocaleString(dateLocale)}</TableCell>
-                    <TableCell>{p.usedCount || 0}{p.usageLimit ? ` / ${p.usageLimit}` : ''}</TableCell>
+                    <TableCell>{benefit(p)}</TableCell>
+                    <TableCell>{p.plan ? '—' : (p.minAmount || 0).toLocaleString(dateLocale)}</TableCell>
+                    <TableCell>{usedCell(p)}</TableCell>
                     {/* Срок редактировался в форме, но в таблице его не было —
                         нельзя было увидеть, какие коды уже мертвы. */}
                     <TableCell sx={{ whiteSpace: 'nowrap', fontSize: 13 }}>
@@ -216,8 +243,22 @@ const AdminPromosPage = () => {
         <DialogTitle>{editId ? t('adminPromo.edit') : t('adminPromo.add')}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           <TextField label={t('adminPromo.code')} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} fullWidth disabled={!!editId} helperText={editId ? t('adminPromo.codeLocked') : undefined} />
-          <TextField label={t('adminPromo.discountPct')} type="number" value={form.discountPercent} onChange={(e) => setForm({ ...form, discountPercent: e.target.value })} fullWidth />
-          <TextField label={t('adminPromo.minAmount')} type="number" value={form.minAmount} onChange={(e) => setForm({ ...form, minAmount: e.target.value })} fullWidth />
+          {/* Вид кода выбирается один раз: у созданного кода он не меняется */}
+          <ToggleButtonGroup exclusive fullWidth size="small" value={form.kind} disabled={!!editId}
+            onChange={(_, v) => v && setForm({ ...form, kind: v })} aria-label={t('adminPromo.kind')}>
+            <ToggleButton value="discount" sx={{ textTransform: 'none' }}>{t('adminPromo.kindDiscount')}</ToggleButton>
+            <ToggleButton value="plan" sx={{ textTransform: 'none' }}>{t('adminPromo.kindPlan')}</ToggleButton>
+          </ToggleButtonGroup>
+          {form.kind === 'plan' ? (<>
+            <TextField select label={t('adminPromo.plan')} value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })} fullWidth disabled={!!editId}>
+              <MenuItem value="basic">{t('aiLimit.plan_basic')}</MenuItem>
+              <MenuItem value="pro">{t('aiLimit.plan_pro')}</MenuItem>
+            </TextField>
+            <TextField label={t('adminPromo.planDays')} type="number" inputProps={{ min: 1 }} value={form.planDays} onChange={(e) => setForm({ ...form, planDays: e.target.value })} fullWidth helperText={t('adminPromo.planDaysHint')} />
+          </>) : (<>
+            <TextField label={t('adminPromo.discountPct')} type="number" value={form.discountPercent} onChange={(e) => setForm({ ...form, discountPercent: e.target.value })} fullWidth />
+            <TextField label={t('adminPromo.minAmount')} type="number" value={form.minAmount} onChange={(e) => setForm({ ...form, minAmount: e.target.value })} fullWidth />
+          </>)}
           <TextField label={t('adminPromo.usageLimit')} type="number" value={form.usageLimit} onChange={(e) => setForm({ ...form, usageLimit: e.target.value })} fullWidth helperText={t('adminPromo.usageLimitHint')} />
           <TextField label={t('adminPromo.expiresAt')} type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} fullWidth InputLabelProps={{ shrink: true }} helperText={t('adminPromo.expiresAtHint')} />
         </DialogContent>
@@ -227,6 +268,27 @@ const AdminPromosPage = () => {
             {saving ? t('adminPromo.saving') : (editId ? t('adminPromo.saveEdit') : t('adminPromo.save'))}
           </Button>
         </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(who)} onClose={() => setWho(null)} maxWidth="xs" fullWidth fullScreen={phone}>
+        <DialogTitle>{t('adminPromo.whoUsed')} {who?.promo.code}</DialogTitle>
+        <DialogContent>
+          {!who?.rows ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={24} sx={{ color: axelionColors.gold }} /></Box>
+            : who.rows.length === 0 ? <Box sx={{ color: axelionColors.textMuted, py: 2 }}>{t('adminPromo.nobody')}</Box>
+              : (
+                <Box component="ol" sx={{ m: 0, pl: 2.5 }}>
+                  {who.rows.map((r) => (
+                    <Box component="li" key={r.id} sx={{ py: 1, borderBottom: `1px solid ${axelionColors.borderLight}` }}>
+                      <b>{r.user?.name || '—'}</b>
+                      <Box sx={{ fontSize: 13, color: axelionColors.textSecondary }}>
+                        {[r.user?.email, r.user?.phone].filter(Boolean).join(' · ')} · {new Date(r.at).toLocaleDateString(dateLocale)}
+                      </Box>
+                    </Box>
+                  ))}
+                </Box>
+              )}
+        </DialogContent>
+        <DialogActions><Button onClick={() => setWho(null)} sx={{ textTransform: 'none', color: axelionColors.textMuted }}>{t('common.close')}</Button></DialogActions>
       </Dialog>
 
       <ConfirmDialog

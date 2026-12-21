@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Typography, TextField, Button, Container, Alert } from '@mui/material';
 import { ArrowBack, Email } from '../../components/UI/iconSet';
@@ -16,6 +16,9 @@ const ForgotPasswordPage = () => {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  // Без почты на сервере письмо не уйдёт: говорим об этом сразу, а не после ввода адреса
+  const [emailOff, setEmailOff] = useState(false);
+  useEffect(() => { api.get('/system/capabilities').then(({ data }) => setEmailOff(data?.email === false)).catch(() => {}); }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -44,7 +47,14 @@ const ForgotPasswordPage = () => {
             </Typography>
           </Box>
 
-          {sent ? (
+          {emailOff && !sent ? (
+            <Box sx={{ textAlign: 'center' }}>
+              <Typography sx={{ color: axelionColors.textDark, mb: 3, fontSize: '0.95rem', lineHeight: 1.6 }}>{t('authFlow.emailOff')}</Typography>
+              <Button startIcon={<ArrowBack />} onClick={() => navigate('/login')} sx={{ color: axelionColors.gold, textTransform: 'none' }}>
+                {t('authFlow.backToLogin')}
+              </Button>
+            </Box>
+          ) : sent ? (
             <Box sx={{ textAlign: 'center' }}>
               <Email sx={{ fontSize: 64, color: axelionColors.gold, mb: 2, opacity: 0.6 }} />
               <Typography sx={{ color: axelionColors.textDark, mb: 1, fontWeight: 500 }}>

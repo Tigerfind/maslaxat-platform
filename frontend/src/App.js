@@ -62,6 +62,7 @@ const SpecializationsPageGlass = lazy(() => import('./pages/Admin/Specialization
 const AdminLawyersPage = lazy(() => import('./pages/Admin/AdminLawyersPage'));
 const AdminUsersPage = lazy(() => import('./pages/Admin/AdminUsersPage'));
 const AdminPromosPage = lazy(() => import('./pages/Admin/AdminPromosPage'));
+const AdminSubscriptionsPage = lazy(() => import('./pages/Admin/AdminSubscriptionsPage'));
 const AdminSupportPage = lazy(() => import('./pages/Admin/AdminSupportPage'));
 const AdminReviewsPage = lazy(() => import('./pages/Admin/AdminReviewsPage'));
 const AdminFinancePage = lazy(() => import('./pages/Admin/AdminFinancePage'));
@@ -337,6 +338,11 @@ const AppContent = () => {
         <Route path="/admin/promos" element={
           <ProtectedRoute allowedRoles={['admin']}>
             <AdminPromosPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/subscriptions" element={
+          <ProtectedRoute allowedRoles={['admin']}>
+            <AdminSubscriptionsPage />
           </ProtectedRoute>
         } />
         <Route path="/admin/support" element={

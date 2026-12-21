@@ -3,6 +3,7 @@ const { Subscription, Payment } = require('../models');
 const { authenticate } = require('../middleware/auth');
 const { aiUsedToday, FREE_LIMIT } = require('../middleware/aiLimit');
 const { computeSubscriptionBenefit } = require('../services/subscriptionService');
+const { redeemPlanPromo } = require('../services/promoService');
 const { paymentProvider, testPaymentsAllowed } = require('../services/paymeCheckout');
 
 const PLANS = {
@@ -96,9 +97,9 @@ router.post('/upgrade', authenticate, async (req, res, next) => {
     expiresAt.setMonth(expiresAt.getMonth() + 1); // +1 месяц
 
     if (subscription) {
-      await subscription.update({ plan, price, expiresAt });
+      await subscription.update({ plan, price, expiresAt, source: 'paid' });
     } else {
-      subscription = await Subscription.create({ userId: req.userId, plan, price, expiresAt });
+      subscription = await Subscription.create({ userId: req.userId, plan, price, expiresAt, source: 'paid' });
     }
 
     res.json({
@@ -108,6 +109,27 @@ router.post('/upgrade', authenticate, async (req, res, next) => {
       message: `Подписка "${PLANS[plan].label}" оплачена (тест) и активирована до ${expiresAt.toLocaleDateString('ru-RU')}`,
     });
   } catch (err) {
+    next(err);
+  }
+});
+
+// ─── POST /api/subscriptions/redeem ──────────────────────────
+// Промокод на план: { code }. Без оплаты, один раз на человека.
+const REDEEM_ERRORS = {
+  empty: 'Введите промокод',
+  notfound: 'Промокод не найден или неактивен',
+  expired: 'Срок действия промокода истёк',
+  limit: 'Промокод уже использован максимальное число раз',
+  used: 'Вы уже воспользовались этим промокодом',
+  better: 'У вас уже действует такой же или более полный план',
+};
+router.post('/redeem', authenticate, async (req, res, next) => {
+  try {
+    const r = await redeemPlanPromo(req.body?.code, req.userId);
+    if (!r.valid) return res.status(r.reason === 'used' ? 409 : 400).json({ reason: r.reason, error: REDEEM_ERRORS[r.reason] });
+    res.json({ success: true, plan: r.plan, expiresAt: r.expiresAt });
+  } catch (err) {
+    if (err.name === 'SequelizeUniqueConstraintError') return res.status(409).json({ reason: 'used', error: REDEEM_ERRORS.used });
     next(err);
   }
 });

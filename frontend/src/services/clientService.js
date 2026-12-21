@@ -502,6 +502,8 @@ export const clientSubscriptionService = {
     const response = await api.post('/subscriptions/upgrade', { plan });
     return response.data;
   },
+  // Промокод на план: без оплаты
+  redeem: async (code) => (await api.post('/subscriptions/redeem', { code })).data,
 };
 
 export const clientPromoService = {

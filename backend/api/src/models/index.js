@@ -993,6 +993,10 @@ const Subscription = sequelize.define('Subscription', {
     type: DataTypes.INTEGER,
     defaultValue: 0,
   },
+  // Откуда план: 'paid' | 'admin' | 'promo:КОД'; null у старых строк
+  source: {
+    type: DataTypes.STRING(64),
+  },
 });
 
 // ─── PAYMENT MODEL ──────────────────────────────────────────
@@ -1224,8 +1228,15 @@ const Promo = sequelize.define('Promo', {
   },
   discountPercent: {
     type: DataTypes.INTEGER,
-    allowNull: false,
+    allowNull: true, // null у кода на план
     validate: { min: 1, max: 100 },
+  },
+  // Код на план вместо скидки: 'basic' | 'pro'; null = скидка на консультацию
+  plan: {
+    type: DataTypes.STRING(16),
+  },
+  planDays: {
+    type: DataTypes.INTEGER, // на сколько дней план; null = бессрочно
   },
   isActive: {
     type: DataTypes.BOOLEAN,
@@ -1247,6 +1258,16 @@ const Promo = sequelize.define('Promo', {
   },
 }, {
   indexes: [{ name: 'promos_code_key', unique: true, fields: ['code'] }],
+});
+
+// Кто воспользовался кодом на план: один раз на человека
+const PromoRedemption = sequelize.define('PromoRedemption', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  promoId: { type: DataTypes.UUID, allowNull: false },
+  userId: { type: DataTypes.UUID, allowNull: false },
+}, {
+  updatedAt: false,
+  indexes: [{ name: 'promo_redemptions_promo_user_unique', unique: true, fields: ['promo_id', 'user_id'] }],
 });
 
 // ─── WITHDRAWAL MODEL (леджер выводов юриста) ───────────────
@@ -1497,6 +1518,10 @@ Payment.belongsTo(Invoice, { foreignKey: 'invoiceId', as: 'invoice' });
 User.hasMany(Withdrawal, { foreignKey: 'lawyerId', as: 'withdrawals' });
 Withdrawal.belongsTo(User, { foreignKey: 'lawyerId', as: 'lawyer' });
 
+Promo.hasMany(PromoRedemption, { foreignKey: 'promoId', as: 'redemptions', onDelete: 'CASCADE' });
+PromoRedemption.belongsTo(Promo, { foreignKey: 'promoId' });
+PromoRedemption.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
 // User <-> Subscription (1:1 — у каждого пользователя одна активная подписка)
 User.hasOne(Subscription, { foreignKey: 'userId', as: 'subscription' });
 Subscription.belongsTo(User, { foreignKey: 'userId' });
@@ -1542,6 +1567,7 @@ module.exports = {
   Subscription,
   SupportTicket,
   Promo,
+  PromoRedemption,
   Withdrawal,
   FinancialEvent,
   PushSubscription,

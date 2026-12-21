@@ -44,4 +44,29 @@ async function computeSubscriptionBenefit(userId, opts = {}) {
   return { plan, limit, used, remaining: Math.max(0, limit - used) };
 }
 
-module.exports = { computeSubscriptionBenefit, activePlan, PLAN_CONSULTATIONS };
+const PLAN_RANK = { free: 0, basic: 1, pro: 2 };
+
+/**
+ * Поставить план человеку без оплаты (админ или промокод).
+ * days — срок в днях, null = бессрочно; until — точная дата (только админ).
+ * extendOnly: не понижать и не укорачивать действующий план, тот же план — продлить с конца срока;
+ *   вернёт null, если код ничего бы не дал.
+ * plan 'free' = отключить подписку.
+ */
+async function setPlan(userId, plan, { days = null, until, source, extendOnly = false, transaction } = {}) {
+  if (!(plan in PLAN_RANK)) throw new Error(`unknown plan ${plan}`);
+  const sub = await Subscription.findOne({ where: { userId }, transaction, lock: transaction ? transaction.LOCK.UPDATE : undefined });
+  const now = new Date();
+  const live = sub && sub.plan !== 'free' && (!sub.expiresAt || new Date(sub.expiresAt) > now);
+  let expiresAt = plan === 'free' ? null : until !== undefined ? until : days ? new Date(now.getTime() + days * 86400000) : null;
+  if (extendOnly && live) {
+    const rank = PLAN_RANK[sub.plan], want = PLAN_RANK[plan];
+    if (rank > want || (rank === want && !sub.expiresAt)) return null;
+    if (rank === want) expiresAt = days ? new Date(new Date(sub.expiresAt).getTime() + days * 86400000) : null;
+  }
+  const values = { plan, expiresAt, price: 0, source: plan === 'free' ? null : source };
+  const row = sub ? await sub.update(values, { transaction }) : await Subscription.create({ userId, ...values }, { transaction });
+  return { plan: row.plan, expiresAt: row.expiresAt };
+}
+
+module.exports = { computeSubscriptionBenefit, activePlan, setPlan, PLAN_RANK, PLAN_CONSULTATIONS };
