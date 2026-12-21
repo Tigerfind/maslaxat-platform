@@ -126,6 +126,7 @@ const RegisterPage = () => {
             {step === 'account' && <>
               {!lawyer && social?.phone?.enabled && <button type="button" className="login-ghost" onClick={() => { setError(''); setStep('phone'); }}><Icon name="phone" />{t('register.byPhone')}</button>}
               <SocialLogin bare config={social} role={role} onSuccess={quickDone} onError={setError} />
+              {lawyer && social?.linkedin?.enabled && <p className="login-hint">{t('register.linkedinBrings')}</p>}
               {(!social || (!lawyer && social.phone?.enabled) || socialButtons(social, role).length > 0) && <p className="login-or"><span>{t('register.orEmail')}</span></p>}
               <form onSubmit={submit} noValidate>
                 <label className="login-field"><span>{t('register.fullName')}</span>

@@ -103,7 +103,7 @@ const CompareModal = ({ open, onClose, lawyers = [], onBook, onViewProfile, t })
             <Row label={t('compare.price')} bestSet={bestPrice} render={(l) => `${(l.priceFrom || 0).toLocaleString()} ${t('lawyers.sum')}`} />
             <Row label={t('compare.specialization')} render={(l) => specLabel(t, l.specializations?.[0]) || '—'} />
             <Row label={t('compare.region')} render={(l) => l.region || '—'} />
-            <Row label={t('compare.languages')} render={(l) => (l.languages && l.languages.length ? l.languages.join(', ') : '—')} />
+            <Row label={t('compare.languages')} render={(l) => (l.languages && l.languages.length ? l.languages.map((code) => t('lawyerProfile.langNames')[code] || code).join(', ') : '—')} />
             <Row label={t('compare.online')} render={(l) => (
               l.isAvailable
                 ? <span style={{ color: '#5AA06A', fontWeight: 600 }}>{t('compare.yes')}</span>

@@ -115,6 +115,7 @@ const OnboardingWizard = ({ onComplete }) => {
     const payload = { ...(auto ? autosaveDraft(data) : data), step: nextStep };
     delete payload.avatar;
     delete payload.email;
+    if (!String(payload.phone || '').trim()) delete payload.phone; // телефона нет в LinkedIn: черновик сохраняем и без него, нужен он только к отправке
     setSaving(true);
     const save = async () => {
       try {
@@ -162,7 +163,7 @@ const OnboardingWizard = ({ onComplete }) => {
       const { data: found } = await api.post('/lawyer/profile/linkedin-pdf', form, { headers: { 'Content-Type': 'multipart/form-data' } });
       const { next, fields, jobs, edu, certs } = mergeLinkedin(data, found);
       setData(next);
-      setFromLinkedin({ busy: false, done: t('onboarding.liDone', { fields, jobs, edu, certs }) });
+      setFromLinkedin({ busy: false, done: `${t('onboarding.liDone', { fields, jobs, edu, certs })} ${t(next.avatar ? 'onboarding.liHasPhoto' : 'onboarding.liNoPhoto')}` });
     } catch (error) {
       setFromLinkedin({ busy: false, done: '' });
       setProblem(error.response?.data?.error || t('onboarding.liFailed'));

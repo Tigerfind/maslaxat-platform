@@ -672,7 +672,7 @@ const LawyersPageGlass = () => {
             style={selectFilterStyle}
           >
             <option value="">{t('lawyers.allLanguages')}</option>
-            {filterOptions.languages.map((l) => <option key={l} value={l}>{l}</option>)}
+            {filterOptions.languages.map((l) => <option key={l} value={l}>{t('lawyerProfile.langNames')[l] || l}</option>)}
           </select>
         </>
       )}
@@ -918,7 +918,7 @@ const LawyersPageGlass = () => {
             <div style={{ fontSize: 11.5, color: 'var(--text3)', marginBottom: 10, lineHeight: 1.5 }}>
               {lawyer.primaryEducation && <span>{lawyer.primaryEducation.university || lawyer.primaryEducation.title}{lawyer.primaryEducation.degree ? ` · ${lawyer.primaryEducation.degree}` : ''}</span>}
               {lawyer.primaryEducation && languages.length > 0 && <span> · </span>}
-              {languages.length > 0 && <span>{languages.join(', ')}</span>}
+              {languages.length > 0 && <span>{languages.map((code) => t('lawyerProfile.langNames')[code] || code).join(', ')}</span>}
             </div>
           )}
 

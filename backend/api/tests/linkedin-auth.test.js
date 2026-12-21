@@ -134,3 +134,30 @@ test('фото не с серверов LinkedIn не скачиваем', async
   expect((await models.User.findOne({ where: { email: 'linkedin-lawyer@test.uz' } })).avatar).toBeNull();
   get.mockRestore();
 });
+
+test('привязка LinkedIn берёт фото, только если своего нет', async () => {
+  const fs = require('fs'); const path = require('path');
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
+  const get = jest.spyOn(require('axios'), 'get').mockResolvedValue({ data: jpeg });
+  const link = async (user, subject) => {
+    linkedin.exchangeCallback.mockResolvedValueOnce({ subject, email: user.email, emailVerified: true, givenName: 'A', familyName: 'B', picture: 'https://media.licdn.com/dms/image/x.jpg' });
+    const auth = `Bearer ${tokenFor(user)}`;
+    const start = await request(app).post('/api/auth/linkedin/link/start').set('Authorization', auth).send({});
+    const callback = await request(app).get('/api/auth/linkedin/callback?code=code&state=linkedin-state-test');
+    const { ticket } = Object.fromEntries(new URLSearchParams(callback.headers.location.split('#')[1]));
+    return request(app).post('/api/auth/linkedin/link/complete').set('Authorization', auth).send({ ticket, binding: start.body.binding });
+  };
+  try {
+    const { user: bare } = await makeLawyer('li-photo-bare@test.uz');
+    await bare.update({ avatar: null });
+    const done = await link(bare, 'li-photo-1');
+    expect(done.status).toBe(200);
+    expect(done.body.avatar).toMatch(/^\/uploads\/avatar-li-.+\.jpg$/);
+    expect((await models.User.findByPk(bare.id)).avatar).toBe(done.body.avatar);
+    fs.rmSync(path.join(process.env.UPLOAD_DIR || './uploads', path.basename(done.body.avatar)), { force: true });
+
+    const { user: own } = await makeLawyer('li-photo-own@test.uz');
+    await own.update({ avatar: '/uploads/mine.jpg' });
+    expect((await link(own, 'li-photo-2')).body.avatar).toBe('/uploads/mine.jpg');
+  } finally { get.mockRestore(); }
+});
