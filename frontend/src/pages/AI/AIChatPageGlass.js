@@ -27,6 +27,7 @@ import MarkdownMessage, { lawNumber } from '../../components/MarkdownMessage';
 import { useTranslation } from '../../i18n';
 import api from '../../services/api';
 import Logo, { meetLogo } from '../../components/Brand/Logo';
+import ElexMark from '../../components/Brand/ElexMark';
 import SwipeRow from '../../components/UI/SwipeRow';
 import { useNews } from '../../utils/news';
 import { notGone, removeChat } from '../../utils/goneChats';
@@ -768,17 +769,18 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {!online && <div role="status" style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(176,112,112,0.10)', color: 'var(--error)', fontSize: 13 }}>{t('ai.offline')}</div>}
         {isEmpty && isPhone && (
           <div className="aip-hello">
-            <div><Logo markOnly height={44} style={{ margin: '0 auto' }} /><h1>{firstName ? t('ai.helloName', { name: firstName }) : t('ai.hello')}</h1><p>{t('ai.welcomeSub')}</p></div>
+            <div><ElexMark height={30} style={{ margin: '0 auto 10px' }} /><h1>{firstName ? t('ai.helloName', { name: firstName }) : t('ai.hello')}</h1><p>{t('ai.welcomeSub')}</p><p className="ai-elex-note">{t('ai.elexNote')}</p></div>
             <ul>{t(lawyerMode ? 'ai.examplesLawyer' : 'ai.examples').map((q) => <li key={q}><button type="button" onClick={() => draft(q)}>{q}</button></li>)}</ul>
           </div>
         )}
         {isEmpty && !isPhone && (
           <div style={{ textAlign: 'center', marginBottom: 6, marginTop: 'auto' }}>
-            <Logo markOnly height={40} style={{ margin: '0 auto 14px' }} />
+            <ElexMark height={28} style={{ margin: '0 auto 14px' }} />
             <h1 className="ai-hello">{firstName ? t('ai.helloName', { name: firstName }) : t('ai.hello')}</h1>
             <div style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.5 }}>
               {t('ai.welcomeSub')}
             </div>
+            <div className="ai-elex-note">{t('ai.elexNote')}</div>
             {/* примеры простыми словами: нажатие кладёт вопрос в поле, его можно поправить под себя — попытка не тратится */}
             <ul className="ai-examples">
               {t(lawyerMode ? 'ai.examplesLawyer' : 'ai.examples').map((q) => (

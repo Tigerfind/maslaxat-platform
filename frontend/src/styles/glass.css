@@ -1178,3 +1178,6 @@ details .ask-text { margin: 0 0 10px; }
 .talk-wait i { flex: none; width: 9px; height: 9px; background: var(--accent); transform: rotate(45deg); animation: talk-wait 1.4s ease-in-out infinite; }
 @keyframes talk-wait { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .talk-wait i { animation: none; } }
+
+/* Подпись под знаком elex в пустом чате: кто отвечает, тише основного текста */
+.ai-elex-note { margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--text3, var(--text2)); }

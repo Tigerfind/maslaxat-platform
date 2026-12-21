@@ -181,7 +181,7 @@ test('«Проверить связи»: счёт нитей по тому, на
   expect(counts).toEqual({ good: '1', warn: '1', bad: '1' });
   const rows = [...container.querySelectorAll('.chain-check p[data-sure]')].map((x) => x.textContent);
   expect(rows[0]).toMatch(/Сертификат качества — бумаги нет в деле/);
-  expect(rows[1]).toMatch(/Ответ на претензию — вывод ИИ, цитата в документах не найдена/);
+  expect(rows[1]).toMatch(/Ответ на претензию — вывод elex, цитата в документах не найдена/);
   fireEvent.click(container.querySelector('.chain-check').querySelector('button:last-child'));
   expect(onAttach).toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
