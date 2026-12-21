@@ -4,6 +4,10 @@ const { authenticate } = require('../middleware/auth');
 const { aiUsedToday, FREE_LIMIT } = require('../middleware/aiLimit');
 const { computeSubscriptionBenefit } = require('../services/subscriptionService');
 const { redeemPlanPromo } = require('../services/promoService');
+const { distributedRateLimit } = require('../middleware/distributedRateLimit');
+
+// Код на план стоит денег: перебор ограничен 10 попытками в час на человека
+const redeemLimiter = distributedRateLimit({ prefix: 'promo-redeem', windowSeconds: 60 * 60, max: 10, keyGenerator: (req) => req.userId });
 const { paymentProvider, testPaymentsAllowed } = require('../services/paymeCheckout');
 
 const PLANS = {
@@ -123,7 +127,7 @@ const REDEEM_ERRORS = {
   used: 'Вы уже воспользовались этим промокодом',
   better: 'У вас уже действует такой же или более полный план',
 };
-router.post('/redeem', authenticate, async (req, res, next) => {
+router.post('/redeem', authenticate, redeemLimiter, async (req, res, next) => {
   try {
     const r = await redeemPlanPromo(req.body?.code, req.userId);
     if (!r.valid) return res.status(r.reason === 'used' ? 409 : 400).json({ reason: r.reason, error: REDEEM_ERRORS[r.reason] });

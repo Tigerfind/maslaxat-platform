@@ -90,6 +90,12 @@ describe('админ: промокоды на план и подписки', () 
     expect(await Payment.count()).toBe(0);
   });
 
+  test('перебор кодов: 11-я попытка за час — 429', async () => {
+    const u = await makeClient('subs-brute@test.uz');
+    for (let i = 0; i < 10; i += 1) expect((await redeem(u, `GUESS${i}`)).status).toBe(400);
+    expect((await redeem(u, 'GUESS10')).status).toBe(429);
+  });
+
   test('код на план с неверным планом или сроком отклоняется', async () => {
     expect((await createPromo({ code: 'BAD1', plan: 'gold' })).status).toBe(400);
     expect((await createPromo({ code: 'BAD2', plan: 'pro', planDays: 0 })).status).toBe(400);
