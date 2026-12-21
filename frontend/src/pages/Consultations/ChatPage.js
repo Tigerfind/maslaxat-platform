@@ -118,9 +118,11 @@ const ChatPage = () => {
       transports: ['websocket', 'polling'],
     });
 
-    socket.on('connect', () => {
-      socket.emit('join-chat', { consultationId });
-    });
+    // watching: вкладку видно — сервер не шлёт уведомление о сообщении, которое человек и так видит
+    const join = () => socket.emit('join-chat', { consultationId, watching: !document.hidden });
+    socket.on('connect', join);
+    const seen = () => { if (socket.connected) join(); };
+    document.addEventListener('visibilitychange', seen);
     socket.on('disconnect', (reason) => {
       if (reason === 'io server disconnect') setTimeout(() => socket.connect(), 250);
     });
@@ -147,6 +149,7 @@ const ChatPage = () => {
     socketRef.current = socket;
 
     return () => {
+      document.removeEventListener('visibilitychange', seen);
       socket.disconnect();
     };
   }, [consultationId, authToken, consultation, loadError, loading]);

@@ -58,7 +58,7 @@ const missed = () => models.Notification.count({ where: { userId: client.id } })
 test('во входящем есть время, роль и полный адрес фото', async () => {
   const web = open(client), caller = open(lawyer);
   await caller.do('call-user', about());
-  const [call] = web.heard('incoming-call');
+  const [{ webOpen, ...call }] = web.heard('incoming-call'); // webOpen — только для программы на компьютере
   expect(call).toMatchObject({ callerRole: 'lawyer', startsAt: meeting.scheduledStartAt.toISOString(), callerAvatar: 'https://api.test/uploads/avatar-1.png' });
   expect(call.key).toBeUndefined(); // ключ отказа знает только телефон
   expect(pushed[0]).toMatchObject({ ...call, key: expect.stringMatching(/^\w{32}$/) });
@@ -134,4 +134,27 @@ test('собеседник уже в комнате — не звоним пов
   await caller.do('call-user', about());
   expect(web.heard('incoming-call')).toHaveLength(0);
   expect(pushed).toHaveLength(0);
+});
+
+test('вкладка открыта — программа для компьютера молчит; без вкладки звонит сама', async () => {
+  const desk = open(client);
+  desk.data.desktop = true;
+  const caller = open(lawyer);
+  await caller.do('call-user', about());
+  expect(desk.heard('incoming-call')[0].webOpen).toBe(false);
+  await caller.do('call-cancel', about());
+  const web = open(client);
+  caller._lastCallAt = 0;
+  await caller.do('call-user', about());
+  expect(desk.heard('incoming-call')[1].webOpen).toBe(true);
+  expect(web.heard('incoming-call')[0].webOpen).toBe(true);
+});
+
+test('программа подключилась посреди звонка без вкладки — тоже знает, что звонить ей', async () => {
+  const caller = open(lawyer);
+  await caller.do('call-user', about()); // ни окна, ни соединения: звонит только телефон
+  const desk = open(client);
+  desk.data.desktop = true; // в настоящем io.use флаг ставится до connection, здесь — сразу после
+  await new Promise((r) => { setImmediate(r); });
+  expect(desk.heard('incoming-call').at(-1)?.webOpen).toBe(false);
 });

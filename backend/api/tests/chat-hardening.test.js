@@ -198,3 +198,18 @@ test('typing is relayed only while participant consultation is writable', async 
   await outsiderSocket.handlers.typing({ consultationId: consultation.id });
   expect(outsiderSocket.peerEmit).not.toHaveBeenCalled();
 });
+
+test('получатель смотрит на этот чат — уведомления нет; вкладка спрятана — есть', async () => {
+  const { setIO } = require('../src/socket/io');
+  const { createIdempotentMessage } = require('../src/services/chatService');
+  const consultation = await makeConsultation('accepted');
+  let watching = true;
+  setIO({ to: () => ({ emit() {} }), in: (room) => ({ fetchSockets: async () => (room === `chat:${consultation.id}` ? [{ data: { userId: lawyer.id, watching } }] : []) }) });
+  try {
+    await createIdempotentMessage({ consultation, senderId: client.id, text: 'вижу' });
+    expect(await Notification.count({ where: { userId: lawyer.id, type: 'chat_message', metadata: { consultationId: consultation.id } } })).toBe(0);
+    watching = false;
+    await createIdempotentMessage({ consultation, senderId: client.id, text: 'не вижу' });
+    expect(await Notification.count({ where: { userId: lawyer.id, type: 'chat_message', metadata: { consultationId: consultation.id } } })).toBe(1);
+  } finally { setIO(null); }
+});

@@ -19,6 +19,14 @@ function sanitizeChatText(value) {
     .replace(/([\w.+-]+@[\w-]+\.[\w.-]+)/g, '***');
 }
 
+/** Получатель смотрит на этот чат во вкладке: сообщение он уже видит, уведомления и пуша не надо. */
+async function isWatching(userId, consultationId) {
+  const io = require('../socket/io').getIO();
+  if (!io) return false;
+  const sockets = await io.in(`chat:${consultationId}`).fetchSockets().catch(() => []);
+  return sockets.some((s) => s.data?.userId === userId && s.data?.watching);
+}
+
 async function fullMessage(id) {
   return Message.findByPk(id, { include: MESSAGE_INCLUDE });
 }
@@ -43,13 +51,15 @@ async function createIdempotentMessage({ consultation, senderId, text, clientMes
 
   if (created && notify) {
     const recipientId = consultation.clientId === senderId ? consultation.lawyerId : consultation.clientId;
-    await notificationService.createNotification(
-      recipientId,
-      'chat_message',
-      'Новое сообщение',
-      'У вас новое сообщение по консультации',
-      { consultationId: consultation.id, messageId: message.id, clientMessageId: clientMessageId || null },
-    );
+    if (!await isWatching(recipientId, consultation.id)) {
+      await notificationService.createNotification(
+        recipientId,
+        'chat_message',
+        'Новое сообщение',
+        'У вас новое сообщение по консультации',
+        { consultationId: consultation.id, messageId: message.id, clientMessageId: clientMessageId || null },
+      );
+    }
   }
   return { message: await fullMessage(message.id), created };
 }

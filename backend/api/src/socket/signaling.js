@@ -32,6 +32,8 @@ const fullAvatar = (socket) => {
   const base = process.env.PUBLIC_API_URL || (host ? `${String(proto || 'http').split(',')[0]}://${host}` : '');
   return base ? base.replace(/\/$/, '') + avatar : '';
 };
+// Есть ли вкладка сайта: мелодию играет она, а без неё — программа для компьютера
+const webOpen = (sockets) => sockets.some((candidate) => !candidate.data?.desktop);
 const hasUserSocket = (sockets, userId) => sockets.some((candidate) => socketUserId(candidate) === userId);
 
 /**
@@ -60,6 +62,8 @@ function initSignaling(io) {
     phoneService.hush(ring.calleeId, consultationId, device);
     io.to(`user:${ring.callerId}`).emit('call-declined', { consultationId, byUserId: ring.calleeId });
   };
+
+  const screensOf = async (userId) => (await io.in(`user:${userId}`).fetchSockets()).filter((candidate) => socketUserId(candidate) === userId);
 
   // Authenticate socket connections via JWT
   io.use(async (socket, next) => {
@@ -92,6 +96,7 @@ function initSignaling(io) {
       socket.data.userId = user.id;
       socket.data.role = user.role;
       socket.data.publicPresence = user.role === 'lawyer' && user.profile?.verificationStatus === 'approved';
+      socket.data.desktop = socket.handshake.auth?.app === 'desktop'; // программа для компьютера: сама звонит только без вкладки
       socket.userId = user.id;
       socket.userName = user.name;
       socket.userRole = user.role;
@@ -129,7 +134,7 @@ function initSignaling(io) {
       return true;
     };
     const ringing = rings.waiting(socket.data.userId);
-    if (ringing) socket.emit('incoming-call', ringing.payload);
+    if (ringing) screensOf(socket.data.userId).then((screens) => socket.emit('incoming-call', { ...ringing.payload, webOpen: webOpen(screens) }));
 
     // Join a consultation video room
     // seat — страница звонка: вернулась после обрыва, а её прежнее соединение сервер ещё считает живым
@@ -310,8 +315,9 @@ function initSignaling(io) {
         // Вызов заводим до пуша: телефон звонит и может отказать раньше, чем Apple ответит нам
         const key = declineKey(consultationId, calleeId);
         rings.start(consultationId, { callerId: socket.data.userId, calleeId, callerName: socket.userName, socketId: socket.id, key, payload });
-        const online = hasUserSocket(await io.in(`user:${calleeId}`).fetchSockets(), calleeId);
-        if (online) io.to(`user:${calleeId}`).emit('incoming-call', payload);
+        const screens = await screensOf(calleeId);
+        const online = screens.length > 0;
+        if (online) io.to(`user:${calleeId}`).emit('incoming-call', { ...payload, webOpen: webOpen(screens) });
         const phones = phoneService.ring(calleeId, { ...payload, key }).catch(() => 0);
         if (online || await phones) {
           if (rings.live(consultationId)) socket.emit('call-ringing', { consultationId }); // не успели отклонить или отменить
@@ -392,7 +398,7 @@ function initSignaling(io) {
 
     // ─── CHAT EVENTS ─────────────────────────────────────────
     // Join a chat room (separate from video room)
-    socket.on('join-chat', async ({ consultationId }) => {
+    socket.on('join-chat', async ({ consultationId, watching } = {}) => {
       try {
         const consultation = await Consultation.findByPk(consultationId);
         if (!consultation) {
@@ -409,6 +415,7 @@ function initSignaling(io) {
 
         const chatRoomId = `chat:${consultationId}`;
         socket.join(chatRoomId);
+        socket.data.watching = watching === true; // вкладка видна: уведомление о новом сообщении не нужно
         socket.chatRoomId = chatRoomId;
         socket.chatConsultationId = consultationId;
 
