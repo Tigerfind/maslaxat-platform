@@ -12,7 +12,7 @@ import { QRCodeSVG } from 'qrcode.react';
 const TEXT = {
   ru: {
     title: 'eMaslaXat на компьютере',
-    lead: 'Таймер по делам всегда под рукой: в углу экрана, без открытой вкладки.',
+    lead: 'Таймер по делам в углу экрана — без открытой вкладки браузера.',
     get: { mac: 'Скачать для Mac', macIntel: 'Скачать для Mac на Intel', win: 'Скачать для Windows' },
     other: 'Другие сборки', names: { mac: 'Mac на Apple-чипе', macIntel: 'Mac на Intel', win: 'Windows' },
     version: 'Версия {v}', soon: 'Ссылки на загрузку появятся здесь совсем скоро.',
@@ -20,7 +20,7 @@ const TEXT = {
     can: [
       'Таймер идёт по выбранному делу и встаёт сам, когда вы отошли от компьютера.',
       'На время видеоконсультации таймер ждёт, звонок записывается в дело клиента один раз.',
-      'Звонок клиента и новое сообщение приходят, даже если сайт закрыт.',
+      'Пока программа запущена, звонок клиента и новое сообщение приходят и при закрытом сайте.',
     ],
     first: 'Первый запуск',
     firstMac: 'Mac: откройте файл и перетащите eMaslaXat в «Программы». Программа подписана и проверена Apple.',
@@ -30,7 +30,7 @@ const TEXT = {
   },
   uz: {
     title: 'eMaslaXat компьютерда',
-    lead: 'Ишлар бўйича таймер доим ёнингизда: экран бурчагида, вкладка очмасдан.',
+    lead: 'Ишлар бўйича таймер экран бурчагида — браузер вкладкаси очмасдан.',
     get: { mac: 'Mac учун юклаб олиш', macIntel: 'Intel’ли Mac учун юклаб олиш', win: 'Windows учун юклаб олиш' },
     other: 'Бошқа версиялар', names: { mac: 'Apple чипли Mac', macIntel: 'Intel’ли Mac', win: 'Windows' },
     version: 'Версия {v}', soon: 'Юклаб олиш ҳаволалари шу ерда тез орада пайдо бўлади.',
@@ -38,7 +38,7 @@ const TEXT = {
     can: [
       'Таймер танланган иш бўйича юради ва компьютердан узоқлашсангиз ўзи тўхтайди.',
       'Видеоконсультация вақтида таймер кутади, қўнғироқ мижоз ишига бир марта ёзилади.',
-      'Мижоз қўнғироғи ва янги хабар сайт ёпиқ бўлса ҳам келади.',
+      'Дастур ишлаб турганда мижоз қўнғироғи ва янги хабар сайт ёпиқ бўлса ҳам келади.',
     ],
     first: 'Биринчи ишга тушириш',
     firstMac: 'Mac: файлни очинг ва eMaslaXat’ни «Программы» (Applications) папкасига судраб ўтказинг. Дастур имзоланган ва Apple томонидан текширилган.',
@@ -48,7 +48,7 @@ const TEXT = {
   },
   en: {
     title: 'eMaslaXat for desktop',
-    lead: 'Your matter timer always at hand: in the corner of the screen, no browser tab needed.',
+    lead: 'Your matter timer in the corner of the screen — no browser tab needed.',
     get: { mac: 'Download for Mac', macIntel: 'Download for Intel Mac', win: 'Download for Windows' },
     other: 'Other builds', names: { mac: 'Mac with Apple chip', macIntel: 'Intel Mac', win: 'Windows' },
     version: 'Version {v}', soon: 'Download links will appear here very soon.',
@@ -56,7 +56,7 @@ const TEXT = {
     can: [
       'The timer runs on the chosen matter and pauses by itself when you step away.',
       'During a video consultation the timer waits; the call is recorded in the client’s matter once.',
-      'Client calls and new messages reach you even with the website closed.',
+      'While the app is running, client calls and new messages reach you even with the website closed.',
     ],
     first: 'First launch',
     firstMac: 'Mac: open the file and drag eMaslaXat to Applications. The app is signed and notarized by Apple.',
