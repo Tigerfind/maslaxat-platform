@@ -31,7 +31,7 @@ export const stepsOf = (chain) => {
 
 /** Цепочка ИИ вместе с начерченным людьми: свои листы встают как звенья, свои нити дописываются к причинам. */
 export const withBoard = (chain, board) => {
-  const sheets = (board?.sheets || []).map((s) => ({ ...s, proof: 'drawn', from: [] }));
+  const sheets = (board?.sheets || []).filter((s) => !s.kind || s.kind === 'event').map((s) => ({ ...s, proof: 'drawn', from: [] }));
   const all = [...chain, ...sheets];
   const ids = new Set(all.map((e) => e.id));
   const links = (board?.links || []).filter((l) => ids.has(l.from) && ids.has(l.to));
@@ -46,3 +46,23 @@ export const withBoard = (chain, board) => {
 export const canLink = (chain, a, b) => a !== b
   && !chain.find((e) => e.id === b)?.from.some((f) => f.id === a)
   && !kinOf(chain, a).up.has(b);
+
+/**
+ * Кто участвует: люди и компании из разбора ИИ и начерченные вручную, с нитями к звеньям и друг к другу.
+ * Нить, где хоть один конец — участник, идёт сюда, а не в причины звена: человек не «шаг» дела.
+ */
+export const partiesOf = (parties = [], board, chain = []) => {
+  const mine = (board?.sheets || []).filter((s) => s.kind === 'person' || s.kind === 'company')
+    .map((s) => ({ id: s.id, kind: s.kind, name: s.title, role: s.role || '', side: s.side || 'neutral', seen: true, by: s.by || 'lawyer', text: s.text, ties: [] }));
+  const all = [...parties.map((p) => ({ ...p, ties: [...(p.ties || [])] })), ...mine];
+  const byId = new Map(all.map((p) => [p.id, p]));
+  const ids = new Set([...byId.keys(), ...chain.map((e) => e.id)]);
+  for (const l of board?.links || []) {
+    if (!ids.has(l.from) || !ids.has(l.to)) continue;
+    const [who, to] = byId.has(l.from) ? [l.from, l.to] : [l.to, l.from];
+    if (byId.has(who) && !byId.get(who).ties.some((x) => x.to === to)) byId.get(who).ties.push({ to, label: '', drawn: true, from: l.from });
+  }
+  // Человек, привязанный к компании, стоит внутри её листа
+  const inside = new Map(all.filter((p) => p.kind === 'person').map((p) => [p.id, p.ties.find((x) => byId.get(x.to)?.kind === 'company')]).filter(([, x]) => x));
+  return { all, byId, inside };
+};

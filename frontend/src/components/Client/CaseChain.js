@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { useTranslation } from '../../i18n';
-import { canLink, kinOf, stepsOf, withBoard } from './chainLinks';
+import { canLink, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
 import { PROOF_COLOR } from './caseUi';
 
 const KNOT_X = 30;
@@ -20,7 +20,9 @@ const wide = () => !window.matchMedia || window.matchMedia('(min-width: 760px)')
 const EMPTY = { rev: 0, sheets: [], links: [] };
 const newId = () => `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-const CaseChain = ({ chain: base, title = '', onAttach, loadPdf, defaultShape = 'thread', board: drawnIn, onBoardSave }) => {
+const SIDES = ['ours', 'theirs', 'neutral'];
+
+const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, loadPdf, defaultShape = 'thread', board: drawnIn, onBoardSave }) => {
   const { t } = useTranslation();
   // Начерченное людьми: свои листы и нити поверх цепочки ИИ (сохраняет onBoardSave)
   const [drawn, setDrawn] = useState(() => ({ ...EMPTY, ...drawnIn }));
@@ -28,6 +30,7 @@ const CaseChain = ({ chain: base, title = '', onAttach, loadPdf, defaultShape = 
   const [draft, setDraft] = useState(null); // { from } — форма своего листа открыта
   const [undo, setUndo] = useState(null);
   const chain = useMemo(() => withBoard(base, drawn), [base, drawn]);
+  const who = useMemo(() => partiesOf(partiesIn, drawn, chain), [partiesIn, drawn, chain]);
   const canDraw = Boolean(onBoardSave);
   const [view, setView] = useState('all');
   const [open, setOpen] = useState(null);
@@ -67,20 +70,36 @@ const CaseChain = ({ chain: base, title = '', onAttach, loadPdf, defaultShape = 
   const addSheet = (e) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const sheet = { id: newId(), title: String(f.get('title')).trim(), text: String(f.get('text') || '').trim() };
+    const kind = f.get('kind') || 'event';
+    const sheet = { id: newId(), kind, title: String(f.get('title')).trim(), text: String(f.get('text') || '').trim(), ...(kind !== 'event' && { role: String(f.get('role') || '').trim(), side: f.get('side') }) };
     if (!sheet.title) return;
-    commit({ sheets: [...drawn.sheets, sheet], links: draft.from ? [...drawn.links, { from: draft.from, to: sheet.id }] : drawn.links });
+    const link = draft.from && (kind === 'event' ? { from: draft.from, to: sheet.id } : { from: sheet.id, to: draft.from });
+    commit({ sheets: [...drawn.sheets, sheet], links: link ? [...drawn.links, link] : drawn.links });
     setDraft(null);
     setOpen(sheet.id);
   };
   const tie = (to) => {
-    if (!canLink(chain, pick, to)) { toast.info(t('cases.boardNoLoop')); return; }
+    const party = who.byId.has(pick) || who.byId.has(to);
+    const ok = party ? pick !== to && !who.byId.get(who.byId.has(pick) ? pick : to).ties.some((x) => x.to === (who.byId.has(pick) ? to : pick)) : canLink(chain, pick, to);
+    if (!ok) { toast.info(t('cases.boardNoLoop')); return; }
     commit({ sheets: drawn.sheets, links: [...drawn.links, { from: pick, to }] });
     setPick(null);
     setOpen(to);
   };
   const dropSheet = (id) => { commit({ sheets: drawn.sheets.filter((x) => x.id !== id), links: drawn.links.filter((l) => l.from !== id && l.to !== id) }, { undoable: true }); setOpen(null); };
   const dropLink = (from, to) => commit({ sheets: drawn.sheets, links: drawn.links.filter((l) => !(l.from === from && l.to === to)) }, { undoable: true });
+  const nameOf = (id) => byId[id]?.title || who.byId.get(id)?.name || '';
+  // Открыт участник — светятся его звенья и люди; открыто звено — его участники
+  const near = useMemo(() => {
+    const set = new Set();
+    if (!open) return set;
+    const own = who.byId.get(open);
+    const members = own ? who.all.filter((p) => who.inside.get(p.id)?.to === open) : [];
+    if (own) [own, ...members].forEach((p) => { set.add(p.id); p.ties.forEach((x) => set.add(x.to)); });
+    else who.all.forEach((p) => { if (p.ties.some((x) => x.to === open)) { set.add(p.id); const c = who.inside.get(p.id); if (c) set.add(c.to); } });
+    set.delete(open);
+    return set;
+  }, [open, who]);
   const proofText = (e) => t(e.proof === 'drawn' ? `cases.drawnBy_${e.by || 'lawyer'}` : `cases.proof_${e.proof}`);
   const pickShape = (v) => { setPicked(v); setOpen(null); try { localStorage.setItem(SHAPE_KEY, v); } catch { /* приватный режим */ } };
   const steps = useMemo(() => stepsOf(chain), [chain]);
@@ -118,21 +137,26 @@ const CaseChain = ({ chain: base, title = '', onAttach, loadPdf, defaultShape = 
         const m = (a.r + b.l) / 2;
         const loose = [e.proof, byId[f.id]?.proof].some((p) => p === 'words' || p === 'missing');
         return { key: `${f.id}-${e.id}`, d: `M${a.r} ${a.y} C${m} ${a.y}, ${m} ${b.y}, ${b.l} ${b.y}`, lit: lit.has(`${f.id}-${e.id}`), loose, drawn: f.drawn };
-      })).filter(Boolean));
+      })).concat(who.all.flatMap((p) => p.ties.filter((x) => byId[x.to]).map((x) => {
+        const a = box(p.id); const b = box(x.to);
+        if (!a || !b || b.l <= a.r) return null;
+        const m = (a.r + b.l) / 2;
+        return { key: `${p.id}-${x.to}`, d: `M${a.r} ${a.y} C${m} ${a.y}, ${m} ${b.y}, ${b.l} ${b.y}`, lit: open === p.id || open === x.to || who.inside.get(p.id)?.to === open, party: true, drawn: x.drawn };
+      }))).filter(Boolean));
     };
     draw();
     if (!window.ResizeObserver) return undefined;
     const watch = new ResizeObserver(draw);
     watch.observe(board.current);
     return () => watch.disconnect();
-  }, [shape, kin, view, chain, byId]);
+  }, [shape, kin, view, chain, byId, who, open]);
 
   const go = (id) => {
     setOpen(id);
     const where = shape === 'board' ? board : list;
     requestAnimationFrame(() => where.current?.querySelector(`[data-link="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   };
-  const roleOf = (id) => (id === open ? 'here' : kin?.up.has(id) ? 'up' : kin?.down.has(id) ? 'down' : open ? 'far' : undefined);
+  const roleOf = (id) => (id === open ? 'here' : kin?.up.has(id) ? 'up' : kin?.down.has(id) || near.has(id) ? 'down' : open ? 'far' : undefined);
   const more = (e) => {
     const next = chain.filter((x) => x.from.some((f) => f.id === e.id));
     return (
@@ -140,6 +164,7 @@ const CaseChain = ({ chain: base, title = '', onAttach, loadPdf, defaultShape = 
         {e.text && <p>{e.text}</p>}
         {e.from.map((f) => <p key={f.id} className="chain-why">{t('cases.follows')} <button type="button" className="chain-link" onClick={() => go(f.id)}>{byId[f.id].title}</button>{f.why && `: ${f.why}`}{f.drawn && canDraw && <> · <button type="button" className="chain-link chain-quiet" onClick={() => dropLink(f.id, e.id)}>{t('cases.boardDropLink')}</button></>}</p>)}
         {next.map((x) => <p key={x.id} className="chain-why">{t('cases.leadsTo')} <button type="button" className="chain-link" onClick={() => go(x.id)}>{x.title}</button></p>)}
+        {whoOf(e).length > 0 && <p className="chain-why">{t('cases.whoHere')} {whoOf(e).map((p, i) => <React.Fragment key={p.id}>{i > 0 && ', '}<button type="button" className="chain-link" onClick={() => go(p.id)}>{p.name}</button>{p.ties.find((x) => x.to === e.id)?.label && ` (${p.ties.find((x) => x.to === e.id).label})`}</React.Fragment>)}</p>}
         {e.quote && <blockquote>«{e.quote}»</blockquote>}
       </div>
     );
@@ -160,6 +185,28 @@ const CaseChain = ({ chain: base, title = '', onAttach, loadPdf, defaultShape = 
   const cols = [];
   shown.forEach((e) => { const n = Math.max(0, steps.get(e.id) || 0); (cols[n] = cols[n] || []).push(e); });
   const opened = open && byId[open];
+  const party = open && who.byId.get(open);
+  const partyMore = (p) => (
+    <div className="chain-board-more">
+      <div className="chain-title">{p.name}</div>
+      <p className="chain-why">{[p.role, t(`cases.side_${p.side || 'neutral'}`)].filter(Boolean).join(' · ')}</p>
+      {p.text && <p>{p.text}</p>}
+      {who.all.filter((m) => who.inside.get(m.id)?.to === p.id).map((m) => <p key={m.id} className="chain-why"><button type="button" className="chain-link" onClick={() => go(m.id)}>{m.name}</button>: {who.inside.get(m.id).label || m.role}</p>)}
+      {p.ties.map((x) => (
+        <p key={x.to} className="chain-why">{x.label ? `${x.label}: ` : `${t('cases.whoTied')} `}<button type="button" className="chain-link" onClick={() => go(x.to)}>{nameOf(x.to)}</button>
+          {x.drawn && canDraw && <> · <button type="button" className="chain-link chain-quiet" onClick={() => dropLink(x.from, x.from === p.id ? x.to : p.id)}>{t('cases.boardDropLink')}</button></>}</p>
+      ))}
+      {!p.seen && <p className="chain-why chain-unsure">{t('cases.whoCheckLong')}</p>}
+      {p.by && <div className="chain-proof"><span>{t(`cases.drawnBy_${p.by}`)}</span></div>}
+      {canDraw && (
+        <div className="chain-draw">
+          <button type="button" className="chain-link" onClick={() => setPick(p.id)}>{t('cases.boardTie')}</button>
+          {p.by && <button type="button" className="chain-link chain-quiet" onClick={() => dropSheet(p.id)}>{t('cases.boardDropSheet')}</button>}
+        </div>
+      )}
+    </div>
+  );
+  const whoOf = (e) => who.all.filter((p) => p.ties.some((x) => x.to === e.id));
   const save = async () => {
     setSaving(true);
     try {
@@ -193,8 +240,31 @@ const CaseChain = ({ chain: base, title = '', onAttach, loadPdf, defaultShape = 
           <div className="chain-board-wrap">
             <div className="chain-board" ref={board} data-open={open && !pick ? '' : undefined} data-pick={pick ? '' : undefined}>
               <svg className="chain-threads" aria-hidden="true">
-                {threads.map((l) => <path key={`${open}-${l.key}`} pathLength="1" d={l.d} className={[l.lit && 'lit', l.loose && 'loose', l.drawn && 'drawn'].filter(Boolean).join(' ') || undefined} />)}
+                {threads.map((l) => <path key={`${open}-${l.key}`} pathLength="1" d={l.d} className={[l.lit && 'lit', l.loose && 'loose', l.drawn && 'drawn', l.party && 'party'].filter(Boolean).join(' ') || undefined} />)}
               </svg>
+              {who.all.length > 0 && (
+                <div className="chain-col chain-who">
+                  <div className="chain-col-h">{t('cases.whoTitle')}</div>
+                  {SIDES.map((side) => {
+                    const list = who.all.filter((p) => (p.side || 'neutral') === side && !who.inside.has(p.id));
+                    return list.length > 0 && (
+                      <div key={side} className="chain-side">
+                        <div className="chain-side-h">{t(`cases.side_${side}`)}</div>
+                        {list.map((p) => (
+                          <button key={p.id} type="button" data-link={p.id} data-role={roleOf(p.id)} className={`chain-sheet chain-party chain-${p.kind}${p.by ? ' chain-drawn' : ''}`} aria-expanded={p.id === open} onClick={() => (pick ? tie(p.id) : setOpen(p.id === open ? null : p.id))}>
+                            <span className="chain-title">{p.name}</span>
+                            {p.role && <span className="chain-date">{p.role}</span>}
+                            {who.all.filter((m) => who.inside.get(m.id)?.to === p.id).map((m) => (
+                              <span key={m.id} className="chain-member" data-link={m.id} data-role={roleOf(m.id)}><span>{m.name}{!m.seen && <small className="chain-unsure" title={t('cases.whoCheckLong')}> · {t('cases.whoCheck')}</small>}</span><i>{who.inside.get(m.id).label || m.role}</i></span>
+                            ))}
+                            {!p.seen && <span className="chain-proof chain-unsure"><span>{t('cases.whoCheck')}</span></span>}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               {cols.map((col, i) => col && (
                 <div key={i} className="chain-col">
                   <div className="chain-col-h">{t('cases.chainStep', { n: i + 1 })}{(() => { const ds = col.map((e) => e.date).filter(Boolean); return ds.length ? <span>{ds[0] === ds[ds.length - 1] ? ds[0] : `${ds[0]} — ${ds[ds.length - 1]}`}</span> : null; })()}</div>
@@ -211,11 +281,21 @@ const CaseChain = ({ chain: base, title = '', onAttach, loadPdf, defaultShape = 
           {draft && (
             <form className="chain-draft" onSubmit={addSheet}>
               {draft.from && <p className="chain-why">{t('cases.follows')} {byId[draft.from]?.title}</p>}
-              <input name="title" required maxLength={120} autoFocus placeholder={t('cases.boardSheetTitle')} aria-label={t('cases.boardSheetTitle')} />
+              <div className="chain-kinds" role="radiogroup" aria-label={t('cases.boardKind')}>
+                {['event', 'person', 'company'].map((k) => <label key={k}><input type="radio" name="kind" value={k} checked={(draft.kind || 'event') === k} onChange={() => setDraft({ ...draft, kind: k })} /> {t(`cases.boardKind_${k}`)}</label>)}
+              </div>
+              <input name="title" required maxLength={120} autoFocus placeholder={t(draft.kind && draft.kind !== 'event' ? `cases.boardName_${draft.kind}` : 'cases.boardSheetTitle')} aria-label={t(draft.kind && draft.kind !== 'event' ? `cases.boardName_${draft.kind}` : 'cases.boardSheetTitle')} />
+              {draft.kind && draft.kind !== 'event' && (
+                <>
+                  <input name="role" maxLength={80} placeholder={t('cases.boardRole')} aria-label={t('cases.boardRole')} />
+                  <select name="side" defaultValue="theirs" aria-label={t('cases.boardSide')}>{SIDES.map((x) => <option key={x} value={x}>{t(`cases.side_${x}`)}</option>)}</select>
+                </>
+              )}
               <textarea name="text" rows={3} maxLength={1000} placeholder={t('cases.boardSheetText')} aria-label={t('cases.boardSheetText')} />
               <div><button type="submit" className="chain-put">{t('cases.boardPut')}</button> <button type="button" className="chain-link" onClick={() => setDraft(null)}>{t('common.cancel')}</button></div>
             </form>
           )}
+          {party && !draft && partyMore(party)}
           {opened && !draft && (
             <div className="chain-board-more">
               <div className="chain-title">{opened.title}</div>
@@ -232,6 +312,13 @@ const CaseChain = ({ chain: base, title = '', onAttach, loadPdf, defaultShape = 
           )}
         </>
       ) : (
+      <>
+      {who.all.length > 0 && (
+        <div className="chain-who-list">
+          <div className="chain-col-h">{t('cases.whoTitle')}</div>
+          {who.all.map((p) => <p key={p.id}><b>{p.name}</b>{(who.inside.get(p.id)?.label || p.role) && ` — ${who.inside.get(p.id)?.label || p.role}`}{who.inside.get(p.id) && `, ${nameOf(who.inside.get(p.id).to)}`}{!p.seen && <span className="chain-unsure"> · {t('cases.whoCheck')}</span>}</p>)}
+        </div>
+      )}
       <ol className="case-chain" ref={list} data-open={open ? '' : undefined}>
         <svg className="chain-arcs" aria-hidden="true">
           {arcs.map((a) => <path key={`${open}-${a.key}`} pathLength="1" className={a.up ? 'up' : 'down'} d={bend(a)} />)}
@@ -247,6 +334,7 @@ const CaseChain = ({ chain: base, title = '', onAttach, loadPdf, defaultShape = 
           );
         })}
       </ol>
+      </>
       )}
     </div>
   );

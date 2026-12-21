@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LanguageProvider } from '../../i18n';
 import CaseChain from './CaseChain';
-import { canLink, kinOf, stepsOf, withBoard } from './chainLinks';
+import { canLink, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
 
 const link = (id, from = [], more = {}) => ({ id, title: `Звено ${id}`, text: `текст ${id}`, proof: 'words', from: from.map((f) => ({ id: f, why: 'потому что' })), ...more });
 const chain = [link('e1'), link('e2', ['e1']), link('e3', ['e2'], { duty: { who: 'Работодатель', to: 'Работник', due: '10.11.2026', state: 'broken' } }), link('e4')];
@@ -85,4 +85,32 @@ test('на доске юрист кладёт свой лист отсюда и 
   fireEvent.click(container.querySelector(`[data-link="${id}"]`));
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Убрать лист' })); });
   await waitFor(() => expect(container.querySelector(`[data-link="${id}"]`)).toBeTruthy());
+});
+
+const parties = [
+  { id: 'p1', kind: 'company', name: 'ООО «Шахар Маркет»', role: 'покупатель', side: 'theirs', seen: true, ties: [{ to: 'e3', label: 'должен' }] },
+  { id: 'p2', kind: 'person', name: 'Юсупов А. А.', role: 'учредитель', side: 'theirs', seen: false, ties: [{ to: 'p1', label: 'учредитель · 60%' }] },
+];
+
+test('участники: человек компании встаёт внутрь её листа, начерченная нить к человеку не делает его шагом дела', () => {
+  const board = { sheets: [{ id: 'u1', kind: 'person', title: 'Рахимов Т. Ш.', role: 'учредитель, 40%', side: 'theirs' }], links: [{ from: 'u1', to: 'p1' }, { from: 'e1', to: 'u1' }] };
+  const who = partiesOf(parties, board, withBoard(chain, board));
+  expect(who.inside.get('p2')).toMatchObject({ to: 'p1', label: 'учредитель · 60%' });
+  expect(who.inside.get('u1')).toMatchObject({ to: 'p1', drawn: true });
+  expect(who.byId.get('u1').ties.map((x) => x.to)).toEqual(['p1', 'e1']);
+  expect(withBoard(chain, board).map((e) => e.id)).toEqual(['e1', 'e2', 'e3', 'e4']); // люди не попадают в звенья
+});
+
+test('на доске столбец «Кто участвует»: стороны, люди внутри компании, «проверьте имя»; открыть компанию — светятся её звенья', () => {
+  localStorage.clear();
+  const { container } = render(<LanguageProvider><CaseChain chain={chain} parties={parties} defaultShape="board" /></LanguageProvider>);
+  const col = container.querySelector('.chain-who');
+  expect(col.textContent).toMatch(/Кто участвует[\s\S]*Противная сторона[\s\S]*ООО «Шахар Маркет»[\s\S]*Юсупов А\. А\.[\s\S]*Проверьте имя/);
+  expect(col.querySelectorAll('button[data-link]').length).toBe(1);
+  fireEvent.click(container.querySelector('[data-link="p1"]'));
+  expect(container.querySelector('[data-link="e3"]').dataset.role).toBe('down');
+  expect(container.querySelector('[data-link="e4"]').dataset.role).toBe('far');
+  expect(screen.getByText(/учредитель · 60%/, { selector: 'p' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Нитью' }));
+  expect(container.querySelector('.chain-who-list').textContent).toMatch(/Юсупов А\. А\. — учредитель · 60%, ООО «Шахар Маркет»/);
 });

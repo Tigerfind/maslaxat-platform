@@ -87,13 +87,22 @@ const prove = async (result, { files, description = '' }) => {
     return named.length ? { ...base, proof: 'check', source: { name: source } } : { ...base, proof: 'words' };
   });
 
+  // Участники: имя сверяем с документами и рассказом; нити — только к тем, кто есть, и к звеньям цепочки
+  const material = squeeze([description, ...docs.flatMap((d) => d.pages.map((p) => p.text))].join(' '));
+  const known = new Set([...(result.parties || []).map((p) => p?.id), ...ids.keys()]);
+  const parties = (result.parties || []).filter((p) => /^p\d+$/.test(p?.id || '') && p.name).slice(0, 24).map(({ id, kind, name, role, side, ties }) => ({
+    id, kind, name, role, side,
+    seen: squeeze(name).length >= 3 && material.includes(squeeze(name).slice(0, 40)),
+    ties: (ties || []).filter((x) => known.has(x.to) && x.to !== id).map((x) => ({ to: x.to, label: x.label || '' })),
+  }));
+
   const risks = result.risks.map((r) => {
     const found = find(r.quote);
     if (found) return { ...r, source: found };
     // Выдуманную цитату не показываем; с фото сверить не можем, поэтому оставляем без источника
     return scans || (r.quote && squeeze(description).includes(squeeze(r.quote))) ? r : { ...r, quote: '' };
   });
-  return { ...result, chain, risks };
+  return { ...result, chain, risks, parties };
 };
 
 module.exports = { hasDate, inOrder, pagesOf, prove };

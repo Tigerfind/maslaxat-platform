@@ -28,3 +28,17 @@ test('обязанность помнит, кто кому должен и из 
   expect(text).toContain('Работодатель → Работник: Выплатить расчёт');
   expect(text).toContain('нарушено');
 });
+
+test('участники: имя сверено с документом, нити только к своим и к звеньям, чужие id выброшены', async () => {
+  const analysis = await prove({ risks: [], chain: [link('e1', 'event', 'Договор')], parties: [
+    { id: 'p1', kind: 'company', name: 'ООО «Шахар Маркет»', role: 'покупатель', side: 'theirs', ties: [{ to: 'e1', label: 'подписал' }, { to: 'e9', label: 'нет такого' }] },
+    { id: 'p2', kind: 'person', name: 'Юсупов А. А.', role: 'учредитель, 60%', side: 'theirs', ties: [{ to: 'p1', label: 'учредитель · 60%' }, { to: 'p2', label: 'сам себе' }] },
+    { id: 'x', kind: 'person', name: 'Без id', role: '', side: 'ours', ties: [] },
+  ] }, { files: [], description: 'Покупатель ООО «Шахар Маркет» не платит, учредитель — Юсупов А. А.' });
+  expect(analysis.parties).toEqual([
+    { id: 'p1', kind: 'company', name: 'ООО «Шахар Маркет»', role: 'покупатель', side: 'theirs', seen: true, ties: [{ to: 'e1', label: 'подписал' }] },
+    { id: 'p2', kind: 'person', name: 'Юсупов А. А.', role: 'учредитель, 60%', side: 'theirs', seen: true, ties: [{ to: 'p1', label: 'учредитель · 60%' }] },
+  ]);
+  const made = await prove({ risks: [], chain: [], parties: [{ id: 'p1', kind: 'person', name: 'Петров И. И.', role: '', side: 'ours', ties: [] }] }, { files: [], description: 'меня уволили' });
+  expect(made.parties[0].seen).toBe(false); // имени нет в материалах — на доске «проверьте имя»
+});

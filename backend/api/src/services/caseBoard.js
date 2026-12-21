@@ -9,17 +9,18 @@ const fail = (status, message) => Object.assign(new Error(message), { status, st
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 /** Проверяет присланную доску против цепочки дела. Чужие поля выбрасывает; нить — только между существующими листами. */
-const clean = (body, chain = []) => {
+const clean = (body, chain = [], parties = []) => {
   const sheetsIn = Array.isArray(body?.sheets) ? body.sheets : [];
   const linksIn = Array.isArray(body?.links) ? body.links : [];
   if (sheetsIn.length > LIMIT.sheets || linksIn.length > LIMIT.links) throw fail(400, 'Слишком много листов или нитей');
   const sheets = [];
-  const ids = new Set(chain.map((e) => e.id));
+  const ids = new Set([...chain.map((e) => e.id), ...parties.map((p) => p.id)]);
   for (const s of sheetsIn) {
     const title = str(s?.title, LIMIT.title);
     if (!ID.test(s?.id || '') || ids.has(s.id) || !title) throw fail(400, 'Неверный лист на доске');
     ids.add(s.id);
-    sheets.push({ id: s.id, title, text: str(s.text, LIMIT.text), by: s.by === 'client' ? 'client' : 'lawyer' });
+    const kind = ['person', 'company'].includes(s.kind) ? s.kind : 'event'; // человек и компания встают в столбец «Кто участвует»
+    sheets.push({ id: s.id, kind, title, text: str(s.text, LIMIT.text), ...(kind !== 'event' && { role: str(s.role, 80), side: ['ours', 'theirs'].includes(s.side) ? s.side : 'neutral' }), by: s.by === 'client' ? 'client' : 'lawyer' });
   }
   const seen = new Set();
   const links = [];
@@ -35,7 +36,7 @@ const clean = (body, chain = []) => {
 const save = async (item, body, by) => {
   const now = item.board || {};
   if (Number(body?.rev || 0) !== Number(now.rev || 0)) throw fail(409, 'Доску только что изменили. Обновите страницу.');
-  const { sheets, links } = clean(body, item.analysis?.chain || []);
+  const { sheets, links } = clean(body, item.analysis?.chain || [], item.analysis?.parties || []);
   // Подпись «кто начертил» ставит сервер: новое — от того, кто сохраняет, старое сохраняет свою подпись
   const prev = new Map((now.sheets || []).map((s) => [s.id, s.by]));
   const prevLinks = new Map((now.links || []).map((l) => [`${l.from}>${l.to}`, l.by]));

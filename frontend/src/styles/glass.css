@@ -195,6 +195,26 @@
 .chain-sheet.chain-drawn .chain-title { font-family: var(--font-serif, ui-serif, Georgia, serif); font-size: 15.5px; }
 .chain-board[data-pick] .chain-sheet { cursor: crosshair; }
 .chain-board[data-pick] .chain-sheet:hover { border-color: var(--accent); }
+.chain-threads path.party { stroke: var(--text3); stroke-width: 1; opacity: .35; }
+.chain-board[data-open] .chain-threads path.party.lit { stroke: var(--text2); opacity: .9; stroke-dasharray: 3 3; animation: none; }
+/* «Кто участвует» — первый столбец: люди и компании по сторонам, люди компании — строками внутри её листа */
+.chain-col.chain-who { width: 250px; padding-right: 10px; border-right: 1px solid var(--border); }
+.chain-side + .chain-side { margin-top: 14px; }
+.chain-side-h { margin-bottom: 6px; color: var(--text3); font-size: 12px; }
+.chain-sheet.chain-party { border-radius: 10px; background: var(--surface); }
+.chain-sheet.chain-party::after { display: none; }
+.chain-sheet.chain-person { border-radius: 999px; padding: 8px 16px; }
+.chain-member { display: flex !important; justify-content: space-between; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 13px; }
+.chain-member i { flex: none; max-width: 55%; font-style: normal; color: var(--text3); text-align: right; }
+.chain-member small { display: block; font-size: 11.5px; }
+.chain-board[data-open] .chain-member[data-role="down"], .chain-member[data-role="here"] { color: var(--accent); }
+.chain-unsure, .chain-unsure > span { color: var(--warning); }
+.chain-sheet .chain-unsure > span::before { background: var(--warning); }
+.chain-kinds { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
+.chain-kinds label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.chain-draft select { width: 100%; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+.chain-who-list { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.chain-who-list p { margin: 4px 0; font-size: 14px; }
 .chain-draw { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; }
 .chain-quiet { color: var(--text3); }
 .chain-draft { display: grid; gap: 10px; max-width: 520px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }

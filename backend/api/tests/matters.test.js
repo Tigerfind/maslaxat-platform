@@ -579,8 +579,10 @@ test('доску дела чертят юрист и клиент; чужой н
   expect((await put(stranger, `/api/client/cases/${clientCaseId}/board`, { rev: 1, sheets: [] })).status).toBe(404);
   expect((await put((await makeLawyer('board-other@test.uz')).user, `/api/matters/${id}/case/board`, { rev: 1 })).status).toBe(404);
 
-  const mine = await put(client, `/api/client/cases/${clientCaseId}/board`, { rev: 1, sheets: [sheet, { id: 'u2', title: 'Мой чек' }], links: [{ from: 'e1', to: 'u1' }, { from: 'u2', to: 'u1' }] });
+  const mine = await put(client, `/api/client/cases/${clientCaseId}/board`, { rev: 1, sheets: [sheet, { id: 'u2', title: 'Мой чек', kind: 'person', role: 'учредитель, 60%' }], links: [{ from: 'e1', to: 'u1' }, { from: 'u2', to: 'u1' }] });
   expect(mine.status).toBe(200);
   expect(mine.body.sheets.map((s) => s.by)).toEqual(['lawyer', 'client']); // подпись старого листа не меняется
+  expect(mine.body.sheets[1]).toMatchObject({ kind: 'person', role: 'учредитель, 60%' });
+  expect(mine.body.sheets[0].role).toBeUndefined();
   expect(mine.body.links.map((l) => l.by)).toEqual(['lawyer', 'client']);
 });

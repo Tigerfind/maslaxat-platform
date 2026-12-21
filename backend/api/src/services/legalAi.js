@@ -537,6 +537,11 @@ const CASE_SCHEMA = obj({
     who: str, to: str, due: str, state: { type: 'string', enum: ['open', 'done', 'broken', ''] },
     from: list(obj({ id: str, why: str })),
   })),
+  parties: list(obj({
+    id: str, kind: { type: 'string', enum: ['person', 'company', 'court', 'agency'] }, name: str, role: str,
+    side: { type: 'string', enum: ['ours', 'theirs', 'neutral'] },
+    ties: list(obj({ to: str, label: str })),
+  })),
   missing: list(str),
   questions: list(str),
   effort: obj({ why: str, stages: list(obj({ name: str, hoursFrom: { type: 'number' }, hoursTo: { type: 'number' } })) }),
@@ -555,6 +560,10 @@ const CASE_FORMAT = `Разбери дело человека так, будто
   У остальных звеньев who, to, due и state — пустые строки.
   kind=missing — бумага, которая должна быть в этом месте цепочки, но её нет; text — почему без неё слабо и чем заменить.
   from — из каких прошлых звеньев это следует: id и why — почему, 3–10 слов («срок возврата прошёл»).
+- parties: все участники дела, кто есть в рассказе и документах: люди, компании, суд, госорганы. id — p1, p2…
+  name — ФИО или название ровно как в документе («ООО «Шахар Маркет»», «Каримов Б. Р.»), не выдумывай; нет имени — называй ролью («Директор ответчика»).
+  role — кто он в деле, 1–4 слова: «директор», «учредитель, 60%», «работодатель», «истец», «свидетель». side — ours: наш человек и его сторона, theirs: противная сторона, neutral: суд, орган, свидетель.
+  ties — с кем и с чем связан: to — id другого участника (директор и учредитель — к своей компании) или звена цепочки (e1…), где он участвует; label — 1–4 слова: «директор», «учредитель · 60%», «подписал», «должен», «получил».
 - missing: каких документов и доказательств не хватает.
 - questions: до 3 вопросов, ответы на которые меняют вывод.
 - effort: сколько часов работы юриста нужно на это дело, 2–5 этапов с вилкой hoursFrom–hoursTo. Считай только труд юриста, без ожидания суда и ответов. why — от чего зависит объём, одно предложение. Денег не называй: ставку знает программа.`;
@@ -689,7 +698,7 @@ const analyze = async ({ instructions, schema, steps, files, content }) => {
 const analyzeCase = async ({ description, files }) => caseChain.prove(await analyze({
   instructions: CASE_FORMAT,
   schema: CASE_SCHEMA,
-  steps: [['title', 'category', 'summary', 'position', 'positionReason', 'risks', 'steps', 'missing', 'questions'], ['chain', 'effort']],
+  steps: [['title', 'category', 'summary', 'position', 'positionReason', 'risks', 'steps', 'missing', 'questions'], ['chain', 'parties'], ['effort']],
   files,
   content: `Моё дело:\n${description || 'Описания нет, смотри документы.'}`,
 }), { files, description });
