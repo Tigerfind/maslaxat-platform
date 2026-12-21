@@ -158,6 +158,15 @@ router.put('/:id/board', authenticate, authorize('client'), loadCase, async (req
   }
 });
 
+// POST /api/client/cases/:id/board/ask — вопрос по делу рядом с доской: ответ и ссылки на листы
+router.post('/:id/board/ask', authenticate, authorize('client'), loadCase, checkAIRateLimit, async (req, res, next) => {
+  try {
+    res.json(await require('../services/caseBoardAsk').ask(req.clientCase, req.body));
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/client/cases/:id/chat — диалог по делу: ИИ видит документы и разбор
 router.post('/:id/chat', authenticate, authorize('client'), loadCase, async (req, res, next) => {
   try {

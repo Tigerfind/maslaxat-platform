@@ -207,6 +207,10 @@ const saveBoard = async (user, id, body) => {
   const item = await ClientCase.findByPk(matter.clientCaseId);
   return require('./caseBoard').save(item, body, 'lawyer');
 };
+const askBoard = async (user, id, body) => {
+  const matter = await sharedMatter(user, id);
+  return require('./caseBoardAsk').ask(await ClientCase.findByPk(matter.clientCaseId), body);
+};
 const sharedDocument = async (user, id, documentId) => {
   const matter = await sharedMatter(user, id);
   const document = await Document.findOne({ where: { id: documentId, clientCaseId: matter.clientCaseId, archivedAt: null } });
@@ -822,5 +826,5 @@ const settlePayment = async (paymentId, performTime = Date.now()) => {
 
 module.exports = {
   OPEN_INVOICE, OUTCOMES, STAGES, addDeadline, answerOutcome, conflicts, publicOutcomes, setOutcome, addEntry, answer, answerLimit, askLimit, bill, cancelInvoice, autoPreview, clientReport, clients, clientsOverview, planCant, planSeen, remindPayment, reportEntry, reportFile, sendReport, close, dispute, getInvoice, list, offer, openPayment, removeEntry,
-  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, saveBoard, sharedDocument, start, pause, stop,
+  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, saveBoard, askBoard, sharedDocument, start, pause, stop,
 };

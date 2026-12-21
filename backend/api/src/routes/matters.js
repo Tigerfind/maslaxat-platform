@@ -8,6 +8,7 @@ const invites = require('../services/inviteService');
 const { menu } = require('../services/menuService');
 const { areaName, forecast, spent } = require('../services/costForecast');
 const { sendChain } = require('../services/chainPdf');
+const { checkAIRateLimit } = require('../middleware/aiLimit');
 const { checkoutUrl, paymentsConfigured, testPaymentsAllowed } = require('../services/paymeCheckout');
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -81,6 +82,7 @@ router.post('/:id/decline', run((req) => matters.answer(req.user, req.params.id,
 router.post('/:id/share', run((req) => matters.share(req.user, req.params.id, req.body.share === true)));
 router.post('/:id/nudge-case', authorize('client'), run((req) => matters.nudgeCase(req.user, req.params.id)));
 router.get('/:id/case', authorize('lawyer'), run((req) => matters.sharedCase(req.user, req.params.id)));
+router.post('/:id/case/board/ask', authorize('lawyer'), checkAIRateLimit, run((req) => matters.askBoard(req.user, req.params.id, req.body)));
 router.put('/:id/case/board', authorize('lawyer'), run((req) => matters.saveBoard(req.user, req.params.id, req.body)));
 router.get('/:id/case/chain.pdf', authorize('lawyer'), async (req, res, next) => {
   try {

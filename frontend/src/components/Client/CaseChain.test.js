@@ -119,3 +119,23 @@ test('на доске столбец «Кто участвует»: сторон
 test('значки листов по смыслу', () => {
   expect([iconOf({ title: 'Исковое заявление' }), iconOf({ title: 'Решение суда' }), iconOf({ title: 'Договор поставки' }), iconOf({ kind: 'person' }), iconOf({ proof: 'missing', title: 'Договор' })]).toEqual(['claim', 'ruling', 'contract', 'person', 'missing']);
 });
+
+test('«Спросить по делу»: кто за кем стоит — доска отвечает сама; вопрос к ИИ уходит с историей, ссылка открывает лист', async () => {
+  localStorage.clear();
+  const onAsk = vi.fn(async () => ({ text: 'Ссылаются на качество.', refs: ['e3'] }));
+  const { container } = render(<LanguageProvider><CaseChain chain={chain} parties={parties} defaultShape="board" onAsk={onAsk} /></LanguageProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Кто за кем стоит?' }));
+  expect(container.querySelector('.chain-ask-log').textContent).toMatch(/ООО «Шахар Маркет» \(покупатель\): Юсупов А\. А\. — учредитель · 60%/);
+  expect(onAsk).not.toHaveBeenCalled();
+  expect(container.querySelector('[data-link="p1"]').dataset.role).toBe('here');
+  fireEvent.click(screen.getByRole('button', { name: 'Чего не хватает?' }));
+  expect(container.querySelector('.chain-ask-log').textContent).toMatch(/Пустых мест на доске нет/);
+  fireEvent.change(screen.getByLabelText('Вопрос по делу…'), { target: { value: 'Чем возражают?' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Спросить' })); });
+  expect(onAsk).toHaveBeenCalledWith('Чем возражают?', expect.arrayContaining([{ role: 'user', content: 'Кто за кем стоит?' }]));
+  expect(screen.getByText('Ссылаются на качество.')).toBeTruthy();
+  expect(container.querySelector('[data-link="e3"]').dataset.role).toBe('here');
+  onAsk.mockRejectedValueOnce({ response: { data: { error: 'Достигнут дневной лимит' } } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Кто кому что должен?' })); });
+  expect(screen.getByText('Достигнут дневной лимит')).toBeTruthy();
+});

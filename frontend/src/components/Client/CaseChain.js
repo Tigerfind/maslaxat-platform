@@ -4,6 +4,7 @@ import { useTranslation } from '../../i18n';
 import { canLink, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
 import { PROOF_COLOR } from './caseUi';
 import ChainIcon from './chainIcons';
+import CaseAsk from './CaseAsk';
 
 const KNOT_X = 30;
 const KNOT_Y = 12;
@@ -23,7 +24,7 @@ const newId = () => `u${Date.now().toString(36)}${Math.random().toString(36).sli
 
 const SIDES = ['ours', 'theirs', 'neutral'];
 
-const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, loadPdf, defaultShape = 'thread', board: drawnIn, onBoardSave }) => {
+const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, loadPdf, defaultShape = 'thread', board: drawnIn, onBoardSave, onAsk }) => {
   const { t } = useTranslation();
   // Начерченное людьми: свои листы и нити поверх цепочки ИИ (сохраняет onBoardSave)
   const [drawn, setDrawn] = useState(() => ({ ...EMPTY, ...drawnIn }));
@@ -155,7 +156,7 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
   const go = (id) => {
     setOpen(id);
     const where = shape === 'board' ? board : list;
-    requestAnimationFrame(() => where.current?.querySelector(`[data-link="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+    requestAnimationFrame(() => where.current?.querySelector(`[data-link="${id}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   };
   const roleOf = (id) => (id === open ? 'here' : kin?.up.has(id) ? 'up' : kin?.down.has(id) || near.has(id) ? 'down' : open ? 'far' : undefined);
   const more = (e) => {
@@ -236,6 +237,8 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
             : t(shape === 'board' ? 'cases.chainBoardHint' : 'cases.chainHint')}
       </p>
 
+      <div className={onAsk ? 'chain-desk' : undefined}>
+      <div className="chain-desk-main">
       {shape === 'board' ? (
         <>
           <div className="chain-board-wrap">
@@ -341,6 +344,9 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
       </ol>
       </>
       )}
+      </div>
+      {onAsk && <CaseAsk onAsk={onAsk} go={go} nameOf={nameOf} who={who} chain={chain} />}
+      </div>
     </div>
   );
 };
