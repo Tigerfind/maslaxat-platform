@@ -3056,6 +3056,11 @@ const translations = {
     uz: { title: 'LinkedIn', checking: 'Текширилмоқда…', off: 'LinkedIn вақтинча ишламаяпти.', linkedAs: 'Боғланган: {{email}}', linked: 'Боғланган', notLinked: 'Боғланмаган. Боғлагач, LinkedIn тугмаси билан кирасиз; ўз расмингиз бўлмаса, расмни оламиз.', link: 'LinkedIn’ни боғлаш', done: 'LinkedIn боғланди', startErr: 'LinkedIn очилмади. Қайта уриниб кўринг.' },
     en: { title: 'LinkedIn', checking: 'Checking…', off: 'LinkedIn is temporarily unavailable.', linkedAs: 'Linked: {{email}}', linked: 'Linked', notLinked: 'Not linked. Once linked, sign in with the LinkedIn button; we take your photo if you have none yet.', link: 'Link LinkedIn', done: 'LinkedIn linked', startErr: 'Could not open LinkedIn. Please try again.' },
   },
+  linkedinBack: {
+    ru: { wait: 'Пара секунд — проверяем ответ LinkedIn.', cancelledTitle: 'Вход через LinkedIn отменён', cancelled: 'Ничего не сохранили. Можно попробовать ещё раз или войти по почте.', byEmail: 'Войти по почте', failed: 'LinkedIn не подтвердил вход. Попробуйте ещё раз через минуту или войдите по почте.', toSettings: 'Вернуться в настройки' },
+    uz: { wait: 'Бир неча сония — LinkedIn жавобини текширяпмиз.', cancelledTitle: 'LinkedIn орқали кириш бекор қилинди', cancelled: 'Ҳеч нарса сақланмади. Қайта уриниб кўринг ёки почта орқали киринг.', byEmail: 'Почта орқали кириш', failed: 'LinkedIn киришни тасдиқламади. Бир дақиқадан сўнг қайта уриниб кўринг ёки почта орқали киринг.', toSettings: 'Созламаларга қайтиш' },
+    en: { wait: 'A few seconds — checking LinkedIn’s answer.', cancelledTitle: 'LinkedIn sign-in cancelled', cancelled: 'Nothing was saved. Try again or sign in with email.', byEmail: 'Sign in with email', failed: 'LinkedIn did not confirm the sign-in. Try again in a minute or sign in with email.', toSettings: 'Back to settings' },
+  },
   settings: {
     ru: {
       title: 'Настройки',

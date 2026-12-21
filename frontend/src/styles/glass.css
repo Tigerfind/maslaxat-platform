@@ -1187,3 +1187,11 @@ details .ask-text { margin: 0 0 10px; }
 .chain-empty span { font-size: 18px; color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
 .chain-empty:hover, .chain-empty:focus-visible { border-color: var(--accent); color: var(--text2); }
 @media (prefers-reduced-motion: reduce) { .chain-empty { transition: none; } }
+
+/* Возврат из LinkedIn (/oauth/linkedin): один лист входа по центру; волосяная линия идёт, пока ждём ответ */
+.oauth-back { grid-template-columns: minmax(0, 434px); justify-content: center; }
+.oauth-back .login-sheet { gap: 16px; }
+.oauth-back-line { position: relative; display: block; height: 1px; overflow: hidden; background: var(--border); }
+.oauth-back-line::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 30%; background: var(--accent); animation: oauth-back-run 1.4s ease-in-out infinite; }
+@keyframes oauth-back-run { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .oauth-back-line::after { animation: none; width: 100%; opacity: .5; } }
