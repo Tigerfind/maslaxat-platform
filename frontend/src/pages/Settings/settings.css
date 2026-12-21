@@ -1,0 +1,12 @@
+/* Настройки: на широком экране слева список разделов, справа колонка; на узком — одна колонка как раньше */
+.set-wrap { display: flex; justify-content: center; gap: 40px; align-items: flex-start; }
+.set-col { width: 100%; max-width: 720px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.set-sec { scroll-margin-top: 16px; }
+.set-nav { display: none; }
+@media (min-width: 1100px) {
+  .set-nav { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 2px; width: 200px; flex-shrink: 0; }
+  .set-nav button { padding: 8px 12px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; text-align: left; color: var(--text2); cursor: pointer; transition: background-color .15s, color .15s; }
+  .set-nav button:hover { background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); }
+  .set-nav button[aria-current="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); font-weight: 500; }
+  .set-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+}

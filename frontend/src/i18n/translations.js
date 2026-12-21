@@ -3155,7 +3155,7 @@ const translations = {
     en: { wait: 'A few seconds — checking LinkedIn’s answer.', cancelledTitle: 'LinkedIn sign-in cancelled', cancelled: 'Nothing was saved. Try again or sign in with email.', byEmail: 'Sign in with email', failed: 'LinkedIn did not confirm the sign-in. Try again in a minute or sign in with email.', toSettings: 'Back to settings' },
   },
   settings: {
-    ru: {
+    ru: { nav2fa: 'Двухэтапный вход',
       title: 'Настройки',
       language: 'Язык',
       theme: 'Тема',
@@ -3178,7 +3178,7 @@ const translations = {
       saved: 'Настройки сохранены', saveErrorLocal: 'Не удалось сохранить на сервере (сохранено локально)', loadErrorCached: 'Серверные настройки недоступны. Показана сохранённая копия.', resetDefaults: 'Настройки сброшены к значениям по умолчанию', loggedOut: 'Вы вышли из аккаунта',
       fontSizePreview: 'Пример текста с выбранным размером шрифта', saveChanges: 'Сохранить изменения', reset: 'Сбросить', unsaved: 'У вас есть несохранённые изменения', logoutDesc: 'Завершить текущий сеанс и вернуться на страницу входа', logoutBtn: 'Выйти', syncNote: 'Настройки сохраняются на сервере и синхронизируются между устройствами.', logoutConfirmTitle: 'Подтверждение выхода', logoutConfirmText: 'Вы уверены, что хотите выйти из аккаунта?', cancel: 'Отмена',
     },
-    uz: {
+    uz: { nav2fa: 'Икки босқичли кириш',
       title: 'Созламалар',
       language: 'Тил',
       theme: 'Мавзу',
@@ -3201,7 +3201,7 @@ const translations = {
       saved: 'Созламалар сақланди', saveErrorLocal: 'Серверга сақлаб бўлмади (локал сақланди)', loadErrorCached: 'Сервер созламалари мавжуд эмас. Сақланган нусха кўрсатилди.', resetDefaults: 'Созламалар дастлабки ҳолатга қайтарилди', loggedOut: 'Ҳисобдан чиқдингиз',
       fontSizePreview: 'Танланган шрифт ўлчами намунаси', saveChanges: 'Ўзгаришларни сақлаш', reset: 'Тиклаш', unsaved: 'Сақланмаган ўзгаришлар бор', logoutDesc: 'Жорий сеансни якунлаб, кириш саҳифасига қайтиш', logoutBtn: 'Чиқиш', syncNote: 'Созламалар серверда сақланади ва қурилмалар ўртасида синхронланади.', logoutConfirmTitle: 'Чиқишни тасдиқлаш', logoutConfirmText: 'Ҳисобдан чиқмоқчимисиз?', cancel: 'Бекор қилиш',
     },
-    en: {
+    en: { nav2fa: 'Two-step sign-in',
       title: 'Settings',
       language: 'Language',
       theme: 'Theme',
