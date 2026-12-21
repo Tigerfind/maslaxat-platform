@@ -1,6 +1,7 @@
 {
   "version": "0.1.1",
   "page": "/desktop",
-  "mac": null,
-  "win": null
+  "mac": "https://dl.emaslaxat.com/desktop/eMaslaXat-0.1.1-mac-arm64.dmg",
+  "macIntel": "https://dl.emaslaxat.com/desktop/eMaslaXat-0.1.1-mac-x64.dmg",
+  "win": "https://dl.emaslaxat.com/desktop/eMaslaXat-0.1.1-win-x64.exe"
 }
