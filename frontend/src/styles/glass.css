@@ -304,7 +304,7 @@
 .chain-legend [data-kind="corp"] i { --kc: var(--k-corp); } .chain-legend [data-kind="party"] i { --kc: var(--k-party); } .chain-legend [data-kind="money"] i { --kc: var(--k-money); }
 .chain-legend [data-kind="demand"] i { --kc: var(--k-demand); } .chain-legend [data-kind="object"] i { --kc: var(--k-object); border-top-style: dashed; }
 .chain-legend [data-kind="miss"] i { --kc: var(--k-miss); border-top-style: dotted; } .chain-legend [data-kind="base"] i { --kc: var(--k-base); }
-.chain-legend [aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+.chain-legend [data-kind][aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
 .chain-legend .chain-legend-off { opacity: .45; }
 /* «Проверить связи»: нить цветом того, на чём стоят её концы */
 .chain-board-wrap, .chain-legend, .chain-check { --s-good: #4F7A4A; --s-warn: #B07A1E; --s-bad: #B23A2E; }
@@ -321,6 +321,19 @@
 .chain-check { max-width: 760px; margin-top: 14px; }
 .chain-check p.chain-why { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0; }
 .chain-check p.chain-why i { width: 16px; margin-right: 2px; }
+/* «А если её не примут?»: убранная бумага перечёркнута, всё, что падает следом, — красным пунктиром, устоявшее — янтарём */
+.chain-board[data-what] .chain-sheet:not([data-fall]) { opacity: .35; }
+.chain-board[data-what] .chain-sheet[data-fall] .chain-pic { background: var(--surface); }
+.chain-board[data-what] [data-fall="out"] .chain-pic { box-shadow: 0 0 0 1.5px var(--s-bad, #B23A2E); }
+.chain-board[data-what] [data-fall="out"] .chain-name { text-decoration: line-through; text-decoration-color: var(--s-bad, #B23A2E); }
+.chain-board[data-what] [data-fall="gone"] .chain-pic { box-shadow: 0 0 0 1.5px var(--s-bad, #B23A2E); opacity: .65; }
+.chain-board[data-what] [data-fall="gone"] .chain-name { color: var(--s-bad, #B23A2E); }
+.chain-board[data-what] [data-fall="held"] .chain-pic { box-shadow: 0 0 0 1.5px var(--s-warn, #B07A1E); }
+.chain-board[data-what] .chain-threads path { opacity: .12; }
+.chain-board[data-what] .chain-threads path.gone { opacity: 1; stroke: var(--s-bad, #B23A2E); stroke-dasharray: 3 6; stroke-width: 2.4; }
+.chain-what { margin-top: 10px; padding: 10px 14px; border-left: 2px solid var(--s-bad, #B23A2E); background: color-mix(in srgb, var(--s-bad, #B23A2E) 6%, transparent); border-radius: 0 8px 8px 0; }
+.chain-what p { margin: 4px 0; font-size: 14px; line-height: 1.55; }
+.chain-what [data-fall="gone"] { color: var(--s-bad, #B23A2E); }
 .chain-zoom { display: inline-flex; margin-left: auto; border: 1px solid var(--border-strong); border-radius: 7px; overflow: hidden; }
 .chain-zoom button { min-width: 30px; padding: 3px 8px; border: 0; background: var(--surface); color: var(--text2); font: inherit; font-size: 13px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .chain-zoom button + button { border-left: 1px solid var(--border); }

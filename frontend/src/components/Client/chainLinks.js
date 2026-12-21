@@ -66,3 +66,18 @@ export const partiesOf = (parties = [], board, chain = []) => {
   const inside = new Map(all.filter((p) => p.kind === 'person').map((p) => [p.id, p.ties.find((x) => byId.get(x.to)?.kind === 'company')]).filter(([, x]) => x));
   return { all, byId, inside };
 };
+
+/**
+ * «А если её не примут?»: убираем бумагу x и смотрим, что падает вслед.
+ * Звено падает, если у него были причины и все они упали; held — устояло, хотя одна из причин упала (держится на другой).
+ */
+export const fallOf = (chain, x) => {
+  const gone = new Set([x]);
+  for (let grew = true; grew;) {
+    grew = false;
+    chain.forEach((e) => { if (!gone.has(e.id) && e.from.length && e.from.every((f) => gone.has(f.id))) { gone.add(e.id); grew = true; } });
+  }
+  const held = chain.filter((e) => !gone.has(e.id) && e.from.some((f) => gone.has(f.id)));
+  gone.delete(x);
+  return { gone, held };
+};

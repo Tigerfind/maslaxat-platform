@@ -5,7 +5,7 @@ import { LanguageProvider } from '../../i18n';
 import CaseChain from './CaseChain';
 import { iconOf } from './chainIcons';
 import { artOf, partOf } from './chainArt';
-import { canLink, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
+import { canLink, fallOf, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
 
 const link = (id, from = [], more = {}) => ({ id, title: `Звено ${id}`, text: `текст ${id}`, proof: 'words', from: from.map((f) => ({ id: f, why: 'потому что' })), ...more });
 const chain = [link('e1'), link('e2', ['e1']), link('e3', ['e2'], { duty: { who: 'Работодатель', to: 'Работник', due: '10.11.2026', state: 'broken' } }), link('e4')];
@@ -186,4 +186,26 @@ test('«Проверить связи»: счёт нитей по тому, на
   expect(onAttach).toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
   expect(container.querySelector('.chain-check')).toBeNull();
+});
+
+test('«А если её не примут?»: что падает следом, что устоит на другой бумаге, Esc возвращает', () => {
+  localStorage.clear();
+  const items = [
+    { id: 'e1', title: 'Договор', proof: 'document', from: [] },
+    { id: 'e2', title: 'Накладная', proof: 'document', from: [{ id: 'e1', why: '' }] },
+    { id: 'e3', title: 'Акт сверки', proof: 'document', from: [{ id: 'e1', why: '' }] },
+    { id: 'e4', title: 'Долг', proof: 'document', from: [{ id: 'e2', why: '' }, { id: 'e3', why: '' }] },
+    { id: 'e5', title: 'Претензия', proof: 'document', from: [{ id: 'e2', why: '' }] },
+  ];
+  expect(fallOf(items, 'e1')).toMatchObject({ gone: new Set(['e2', 'e3', 'e4', 'e5']), held: [] });
+  const { container } = render(<LanguageProvider><CaseChain chain={items} defaultShape="board" /></LanguageProvider>);
+  fireEvent.click(container.querySelector('[data-link="e2"]'));
+  fireEvent.click(screen.getByRole('button', { name: 'А если её не примут?' }));
+  expect(container.querySelector('.chain-what').textContent).toMatch(/Без «Накладная» рушится: Претензия[\s\S]*Устоит, держится на другом: Долг — ещё на «Акт сверки»/);
+  expect(container.querySelector('[data-link="e5"]').dataset.fall).toBe('gone');
+  expect(container.querySelector('[data-link="e4"]').dataset.fall).toBe('held');
+  expect(container.querySelector('[data-link="e2"]').dataset.fall).toBe('out');
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(container.querySelector('.chain-what')).toBeNull();
+  expect(container.querySelector('[data-link="e5"]').dataset.fall).toBeUndefined();
 });

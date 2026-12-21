@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { useTranslation } from '../../i18n';
-import { canLink, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
+import { canLink, fallOf, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
 import { PROOF_COLOR } from './caseUi';
 import ChainIcon from './chainIcons';
 import ChainArt, { artOf, partOf } from './chainArt';
@@ -39,6 +39,7 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
   const [pick, setPick] = useState(null); // лист, от которого тянем нить: ждём, куда нажмут
   const [draft, setDraft] = useState(null); // { from } — форма своего листа открыта
   const [undo, setUndo] = useState(null);
+  const [what, setWhat] = useState(null); // «А если её не примут?» — какую бумагу убрали
   const chain = useMemo(() => withBoard(base, drawn), [base, drawn]);
   const who = useMemo(() => partiesOf(partiesIn, drawn, chain), [partiesIn, drawn, chain]);
   const canDraw = Boolean(onBoardSave);
@@ -59,12 +60,12 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
   }, []);
   const shape = roomy ? picked : 'thread';
   useEffect(() => {
-    if (!open && !pick && !draft) return undefined;
+    if (!open && !pick && !draft && !what) return undefined;
     // Esc снимает сначала начатое черчение, потом выделение
-    const esc = (x) => { if (x.key !== 'Escape') return; if (pick) setPick(null); else if (draft) setDraft(null); else setOpen(null); };
+    const esc = (x) => { if (x.key !== 'Escape') return; if (pick) setPick(null); else if (draft) setDraft(null); else if (what) setWhat(null); else setOpen(null); };
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
-  }, [open, pick, draft]);
+  }, [open, pick, draft, what]);
   const commit = async (next, { undoable = false } = {}) => {
     const before = drawn;
     setDrawn({ ...next, rev: before.rev });
@@ -135,7 +136,7 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
     chain.forEach((e) => { (byStep[steps.get(e.id) || 0] = byStep[steps.get(e.id) || 0] || []).push(e); });
     return new Set(Object.values(byStep).flatMap((col) => [...col].sort((a, b) => (deg[b.id] || 0) - (deg[a.id] || 0)).filter((e, i) => i < 2 || e.proof === 'missing' || e.proof === 'drawn')).map((e) => e.id));
   }, [chain, steps]);
-  const visible = (id) => !essence || full || view !== 'all' || essence.has(id) || reveal.has(id) || id === open;
+  const visible = (id) => !essence || full || what || view !== 'all' || essence.has(id) || reveal.has(id) || id === open;
   const near1 = (id) => [...(byId[id]?.from || []).map((f) => f.id), ...chain.filter((x) => x.from.some((f) => f.id === id)).map((x) => x.id)];
   const hidden = (id) => near1(id).filter((x) => !visible(x));
   const hiddenCount = essence && !full && view === 'all' ? chain.filter((e) => !visible(e.id)).length : 0;
@@ -229,6 +230,8 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
     const where = shape === 'board' ? board : list;
     requestAnimationFrame(() => where.current?.querySelector(`[data-link="${id}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   };
+  const fall = useMemo(() => what && byId[what] && fallOf(chain, what), [chain, byId, what]);
+  const fallRole = (id) => (!fall ? undefined : id === what ? 'out' : fall.gone.has(id) ? 'gone' : fall.held.some((e) => e.id === id) ? 'held' : undefined);
   const roleOf = (id) => (id === open ? 'here' : kin?.up.has(id) ? 'up' : kin?.down.has(id) || near.has(id) ? 'down' : open ? 'far' : undefined);
   const more = (e) => {
     const next = chain.filter((x) => x.from.some((f) => f.id === e.id));
@@ -280,8 +283,8 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
     const sub = party ? !x.seen && t('cases.whoCheck') : x.duty ? t('cases.dutyDue', { due: x.duty.due || '—' }) : x.date;
     return (
       <div key={x.id} className={`chain-node chain-tone-${toneOf(x)}`}>
-        <button type="button" data-link={x.id} data-role={roleOf(x.id)} className={`chain-sheet${x.by || x.proof === 'drawn' ? ' chain-drawn' : ''}`} aria-expanded={x.id === open} title={party ? undefined : proofText(x)}
-          onClick={() => (pick ? tie(x.id) : setOpen(x.id === open ? null : x.id))}>
+        <button type="button" data-link={x.id} data-role={roleOf(x.id)} data-fall={fallRole(x.id)} className={`chain-sheet${x.by || x.proof === 'drawn' ? ' chain-drawn' : ''}`} aria-expanded={x.id === open} title={party ? undefined : proofText(x)}
+          onClick={() => { setWhat(null); if (pick) tie(x.id); else setOpen(x.id === open ? null : x.id); }}>
           <span className="chain-pic"><ChainArt item={x} /></span>
           <span className="chain-tag">{tag}</span>
           <span className="chain-name">{nameOf2(x, tag)}</span>
@@ -349,9 +352,9 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
       {shape === 'board' ? (
         <>
           <div className="chain-board-wrap" ref={wrap} onPointerDown={grab}>
-            <div className="chain-board" ref={board} style={zoom === 1 ? undefined : { zoom }} data-check={check ? '' : undefined} data-open={open && !pick ? '' : undefined} data-pick={pick ? '' : undefined}>
+            <div className="chain-board" ref={board} style={zoom === 1 ? undefined : { zoom }} data-check={check ? '' : undefined} data-what={fall ? '' : undefined} data-open={open && !pick && !fall ? '' : undefined} data-pick={pick ? '' : undefined}>
               <svg className="chain-threads" aria-hidden="true">
-                {threads.filter((l) => check || !off.has(l.kind)).map((l) => <path key={`${open}-${l.key}`} pathLength={check || ['object', 'miss'].includes(l.kind) ? undefined : 1} d={l.d} data-kind={l.kind} data-sure={check ? l.sure : undefined} className={[l.lit && 'lit', l.loose && 'loose', l.drawn && 'drawn', l.party && 'party'].filter(Boolean).join(' ') || undefined} />)}
+                {threads.filter((l) => check || !off.has(l.kind)).map((l) => <path key={`${open}-${l.key}`} pathLength={check || fall || ['object', 'miss'].includes(l.kind) ? undefined : 1} d={l.d} data-kind={l.kind} data-sure={check ? l.sure : undefined} className={[l.lit && 'lit', l.loose && 'loose', l.drawn && 'drawn', l.party && 'party', fall && l.ends.every((id) => id === what || fall.gone.has(id)) && 'gone'].filter(Boolean).join(' ') || undefined} />)}
               </svg>
               {(() => {
                 const orgs = SIDES.flatMap((side) => who.all.filter((p) => p.kind !== 'person' && (p.side || 'neutral') === side));
@@ -435,6 +438,18 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
               <div className="chain-title">{opened.title}</div>
               {more(opened)}
               {proofOf(opened)}
+              <div className="chain-draw">
+                <button type="button" className="chain-link" aria-pressed={what === opened.id} onClick={() => setWhat(what === opened.id ? null : opened.id)}>{t(what === opened.id ? 'cases.whatIfOff' : 'cases.whatIf')}</button>
+              </div>
+              {fall && what === opened.id && (
+                <div className="chain-what" aria-live="polite">
+                  {fall.gone.size > 0 && <p><b>{t('cases.whatFalls', { title: opened.title })}</b> {[...fall.gone].map((id, i) => <React.Fragment key={id}>{i > 0 && ', '}<button type="button" className="chain-link" data-fall="gone" onClick={() => go(id)}>{byId[id].title}</button></React.Fragment>)}</p>}
+                  {fall.held.length > 0 && <p><b>{t('cases.whatHeld')}</b> {fall.held.map((e, i) => (
+                    <React.Fragment key={e.id}>{i > 0 && '; '}<button type="button" className="chain-link" onClick={() => go(e.id)}>{e.title}</button> — {t('cases.whatHeldBy')} {e.from.filter((f) => f.id !== what && !fall.gone.has(f.id)).map((f) => `«${byId[f.id]?.title}»`).join(', ')}</React.Fragment>
+                  ))}</p>}
+                  {!fall.gone.size && <p>{t(fall.held.length ? 'cases.whatNone' : 'cases.whatLeaf')}</p>}
+                </div>
+              )}
               {canDraw && (
                 <div className="chain-draw">
                   <button type="button" className="chain-link" onClick={() => setPick(opened.id)}>{t('cases.boardTie')}</button>
