@@ -108,6 +108,8 @@ const queryClient = new QueryClient({
 // Дело завели, переименовали или убрали в архив — меню слева показывает это сразу, а не через минуту
 api.interceptors.response.use((res) => {
   if (res.config?.method !== 'get' && /\/client\/cases/.test(res.config?.url || '')) queryClient.invalidateQueries('menu');
+  // оформили план или ввели промокод — бейдж, цвет и заставка подтягиваются сразу
+  if (res.config?.method !== 'get' && /\/subscriptions\//.test(res.config?.url || '')) queryClient.invalidateQueries('plan');
   return res;
 });
 

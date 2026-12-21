@@ -1740,6 +1740,12 @@ const translations = {
     en: { plan: 'Plan', free: 'Free', until: 'until {{date}}', change: 'Change', asks: 'elɘx questions today', left: '{{n}} of {{of}} left', noLimit: 'unlimited', meets: 'Consultations this month', pays: 'Payments', earned: 'Earnings', look: 'What clients see', settings: 'Settings', out: 'Log out', retry: 'Could not load, try again', pick: 'Switch to {{name}}', month: 'per month' },
   },
 
+  planMoment: {
+    ru: { kick: 'Подписка оформлена', title: 'Теперь у вас «{{plan}}»', skip: 'Пропустить', go: 'Продолжить', },
+    uz: { kick: 'Обуна расмийлаштирилди', title: '«{{plan}}» тарифи уланди', skip: 'Ўтказиб юбориш', go: 'Давом этиш', },
+    en: { kick: 'Subscription active', title: 'You are on {{plan}} now', skip: 'Skip', go: 'Continue', },
+  },
+
   aiLimit: {
     ru: {
       title: 'Дневной лимит исчерпан',
