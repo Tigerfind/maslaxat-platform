@@ -273,6 +273,59 @@ router.get('/admin/reports', authenticate, authorize('admin'), async (req, res, 
   }
 });
 
+// GET /api/dashboard/admin/kpi?days=7|30|90 — что требует админа и путь клиента за период.
+// Только числа: ни текстов вопросов ИИ, ни дел, ни документов. Заблокированные люди не считаются.
+const KPI_DAYS = [7, 30, 90];
+router.get('/admin/kpi', authenticate, authorize('admin'), async (req, res, next) => {
+  try {
+    const days = KPI_DAYS.includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+    const since = DateTime.now().setZone('Asia/Tashkent').startOf('day').minus({ days: days - 1 }).toJSDate();
+    const dayAgo = new Date(Date.now() - 24 * 3600 * 1000);
+    const T = (model) => model.getTableName();
+    const { LawyerProfile: LP, SupportTicket, Withdrawal, ClientCase, AIMessage, Subscription } = require('../models');
+    const one = async (sql) => (await sequelize.query(sql, { replacements: { since, dayAgo }, type: sequelize.QueryTypes.SELECT }))[0];
+    // count + самое старое: сколько ждёт и как давно
+    const waiting = (table, where, at = 'created_at') => one(
+      `SELECT COUNT(*)::int AS count, MIN(${at}) AS oldest FROM ${table} WHERE ${where}`);
+    const people = (sql) => one(`SELECT COUNT(DISTINCT x.uid)::int AS n FROM (${sql}) x JOIN ${T(User)} u ON u.id = x.uid AND u.is_active`).then((r) => r.n);
+
+    const [lawyers, support, withdrawals, disputes, stale, refunds] = await Promise.all([
+      waiting(T(LP), "verification_status = 'pending_review'", 'updated_at'),
+      waiting(T(SupportTicket), "status = 'open'"),
+      waiting(T(Withdrawal), "status IN ('pending', 'processing')"),
+      waiting(T(Invoice), "status = 'disputed'", 'updated_at'),
+      waiting(T(Consultation), "status = 'pending' AND created_at < :dayAgo"),
+      waiting(T(Payment), "refund_status = 'requested'", 'refund_requested_at'),
+    ]);
+
+    const [asked, dossier, booked, paid, matter, questions, response, subs] = await Promise.all([
+      people(`SELECT c.user_id AS uid FROM ${T(AIMessage)} m JOIN ${T(AIConversation)} c ON c.id = m.conversation_id
+        JOIN ${T(User)} r ON r.id = c.user_id AND r.role = 'client' WHERE m.is_user AND m.created_at >= :since`),
+      people(`SELECT client_id AS uid FROM ${T(ClientCase)} WHERE created_at >= :since`),
+      people(`SELECT client_id AS uid FROM ${T(Consultation)} WHERE created_at >= :since AND status NOT IN ('payment_pending', 'payment_expired')`),
+      people(`SELECT user_id AS uid FROM ${T(Payment)} WHERE status = 'paid' AND created_at >= :since`),
+      people(`SELECT client_id AS uid FROM ${T(Matter)} WHERE status IN ('active', 'closed') AND created_at >= :since`),
+      one(`SELECT COUNT(*)::int AS n FROM ${T(AIMessage)} WHERE is_user AND created_at >= :since`).then((r) => r.n),
+      one(`SELECT COUNT(*)::int AS n, percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM accepted_at - created_at) / 60) AS median
+        FROM ${T(Consultation)} WHERE accepted_at IS NOT NULL AND created_at >= :since`),
+      sequelize.query(`SELECT COALESCE(CASE WHEN source LIKE 'promo:%' THEN 'promo' ELSE source END, 'paid') AS source, plan, COUNT(*)::int AS count
+        FROM ${T(Subscription)} WHERE plan <> 'free' AND (expires_at IS NULL OR expires_at > now()) GROUP BY 1, 2 ORDER BY 1, 2`, { type: sequelize.QueryTypes.SELECT }),
+    ]);
+
+    res.json({
+      days,
+      since,
+      attention: { lawyers, support, withdrawals, disputes, stale, refunds },
+      funnel: { asked, dossier, booked, paid, matter },
+      questions,
+      response: { count: response.n, medianMinutes: response.median == null ? null : Math.round(response.median) },
+      subscriptions: subs,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/dashboard/admin/stats
 router.get('/admin/stats', authenticate, authorize('admin'), async (req, res, next) => {
   try {

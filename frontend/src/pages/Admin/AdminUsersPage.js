@@ -3,7 +3,7 @@ import { toast } from 'react-toastify';
 import {
   Container, Box, Typography, Grid, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, Chip, CircularProgress,
-  Card, Button, Avatar, Pagination, Stack,
+  Card, Button, Avatar, Pagination, Stack, TextField, Dialog, DialogTitle, DialogContent, DialogActions,
 } from '@mui/material';
 import {
   People, Gavel, Person, Block, LockOpen,
@@ -35,6 +35,9 @@ const AdminUsersPage = () => {
   const [counts, setCounts] = useState(null);
   const loadedOnce = useRef(false);
   const [confirmToggle, setConfirmToggle] = useState(null);
+  // Ссылка смены пароля: сначала подтверждение (старая ссылка перестанет работать, человек получит уведомление), потом сама ссылка
+  const [resetFor, setResetFor] = useState(null);
+  const [resetUrl, setResetUrl] = useState('');
 
   // Дебаунс-поиск по имени/email (бэкенд GET /admin/users?search=… уже поддерживает).
   // Первый прогон (search='') на монтировании грузит всех. Новый поиск сбрасывает
@@ -73,6 +76,23 @@ const AdminUsersPage = () => {
       setRefreshing(false);
     }
   };
+
+  const issueReset = async () => {
+    setActing(resetFor.id);
+    try {
+      const { url } = await adminUserService.resetLink(resetFor.id);
+      setResetUrl(url);
+    } catch (e) {
+      toast.error(e.response?.data?.error || t('adminKpi.resetFailed'));
+      setResetFor(null);
+    } finally {
+      setActing(null);
+    }
+  };
+  const copyReset = async () => {
+    try { await navigator.clipboard.writeText(resetUrl); toast.success(t('adminKpi.resetCopied')); } catch { /* поле выделено — скопирует руками */ }
+  };
+  const closeReset = () => { setResetFor(null); setResetUrl(''); };
 
   const goToPage = (p) => { setPage(p); load(search, p); };
 
@@ -190,6 +210,11 @@ const AdminUsersPage = () => {
                       {u.isActive ? t('adminManage.block') : t('adminManage.unblock')}
                     </Button>
                   )}
+                  {u.role !== 'admin' && (
+                    <Button fullWidth disabled={acting === u.id} onClick={() => setResetFor(u)} sx={{ textTransform: 'none', color: axelionColors.textSecondary, minHeight: 44 }}>
+                      {t('adminKpi.resetLink')}
+                    </Button>
+                  )}
                 </Stack>
               )}
               desktop={(
@@ -246,6 +271,11 @@ const AdminUsersPage = () => {
                             {u.isActive ? t('adminManage.block') : t('adminManage.unblock')}
                           </Button>
                         )}
+                        {u.role !== 'admin' && (
+                          <Button size="small" disabled={acting === u.id} onClick={() => setResetFor(u)} sx={{ ml: 1, textTransform: 'none', color: axelionColors.textSecondary }}>
+                            {t('adminKpi.resetLink')}
+                          </Button>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -288,6 +318,28 @@ const AdminUsersPage = () => {
         onConfirm={toggleStatus}
         onClose={() => setConfirmToggle(null)}
       />
+
+      <ConfirmDialog
+        open={Boolean(resetFor) && !resetUrl}
+        title={t('adminKpi.resetLink')}
+        message={`${resetFor?.name || ''} — ${t('adminKpi.resetLinkNote')}`}
+        confirmLabel={t('adminKpi.resetLink')}
+        busy={acting === resetFor?.id}
+        onConfirm={issueReset}
+        onClose={closeReset}
+      />
+      <Dialog open={Boolean(resetUrl)} onClose={closeReset} fullWidth maxWidth="sm">
+        <DialogTitle>{`${t('adminKpi.resetLink')}: ${resetFor?.name || ''}`}</DialogTitle>
+        <DialogContent>
+          <TextField fullWidth size="small" value={resetUrl} InputProps={{ readOnly: true }} autoFocus
+            onFocus={(e) => e.target.select()} inputProps={{ 'aria-label': t('adminKpi.resetLink') }} sx={{ mt: 1 }} />
+          <Typography sx={{ mt: 1.5, fontSize: 13, color: axelionColors.textSecondary }}>{t('adminKpi.resetLinkNote')}</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeReset} sx={{ textTransform: 'none', color: axelionColors.textSecondary }}>{t('common.close')}</Button>
+          <Button variant="contained" onClick={copyReset} sx={{ textTransform: 'none', bgcolor: axelionColors.gold, boxShadow: 'none', '&:hover': { bgcolor: axelionColors.goldDark, boxShadow: 'none' } }}>{t('adminKpi.resetCopy')}</Button>
+        </DialogActions>
+      </Dialog>
     </GlassShell>
   );
 };

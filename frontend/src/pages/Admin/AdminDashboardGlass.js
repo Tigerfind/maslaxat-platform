@@ -40,6 +40,7 @@ import {
 import adminService from '../../services/adminService';
 import { useTranslation } from '../../i18n';
 import MonthBars from '../../components/UI/MonthBars';
+import OwnerPulse from '../../components/Admin/OwnerPulse';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import { axelionColors } from '../../theme/axelionTheme';
 import ResponsiveDataView, { MobileDataField } from '../../components/UI/ResponsiveDataView';
@@ -204,6 +205,8 @@ const AdminDashboardGlass = () => {
             {t('common.loadFailed')}
           </Alert>
         )}
+
+        <OwnerPulse />
 
         {/* Stats Cards. При ошибке — «—», а не 0: ноль читался бы как факт. */}
         <Grid container spacing={3} sx={{ mb: 4 }}>

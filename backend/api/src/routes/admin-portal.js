@@ -143,6 +143,27 @@ router.get('/users/:id', async (req, res, next) => {
   }
 });
 
+// POST /users/:id/reset-link — одноразовая ссылка сброса пароля, когда почта не доходит.
+// Пароли админ не видит (их нет: только хеш). Ссылку он передаёт человеку сам, по телефону или в Telegram.
+// Риск: кто получил ссылку, тот войдёт в аккаунт. Поэтому 30 минут, одна, человек получает уведомление,
+// выдача пишется в журнал, а на админа ссылку выдать нельзя. 2FA и блокировка действуют и после неё.
+router.post('/users/:id/reset-link', async (req, res, next) => {
+  try {
+    const user = await User.findByPk(req.params.id);
+    if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
+    if (user.role === 'admin') return res.status(403).json({ error: 'Администратору ссылку не выдаём' });
+    const token = require('crypto').randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+    await user.update({ resetToken: token, resetTokenExpiry: expiresAt });
+    require('../config/logger').info('admin reset link issued', { adminId: req.userId, userId: user.id });
+    await notifications.createNotification(user.id, 'password_reset_link', 'Ссылка для смены пароля',
+      'Администратор выдал ссылку для смены пароля. Если вы её не просили, напишите в поддержку.', {});
+    res.json({ url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${token}`, expiresAt });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // PUT /users/:id/status — toggle active/blocked
 router.put('/users/:id/status', async (req, res, next) => {
   try {

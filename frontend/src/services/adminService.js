@@ -42,6 +42,9 @@ export const adminUserService = {
   },
 
   // Suspend/Activate user
+  // Одноразовая ссылка смены пароля (30 мин): админ передаёт её человеку сам
+  resetLink: async (userId) => (await api.post(`/admin/users/${userId}/reset-link`)).data,
+
   toggleUserStatus: async (userId, status) => {
     try {
       const response = await api.put(`/admin/users/${userId}/status`, { status });
