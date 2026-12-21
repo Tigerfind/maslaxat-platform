@@ -16,6 +16,7 @@ const memoryRedis = () => {
     incr: async (k) => { kv.set(k, (kv.get(k) || 0) + 1); return kv.get(k); },
     decr: async (k) => { kv.set(k, (kv.get(k) || 0) - 1); return kv.get(k); },
     expire: async () => 1,
+    get: async (k) => kv.get(k) ?? null,
     getDel: async (k) => { const v = kv.get(k) ?? null; kv.delete(k); return v; },
     zAdd: async (_q, { score, value }) => { queue.set(value, score); },
     zRangeByScore: async (_q, _min, max) => [...queue].filter(([, score]) => score <= max).map(([id]) => id),
@@ -273,14 +274,50 @@ describe('файл в бот → в досье', () => {
     expect((await doc.reload()).status).toBe('rejected');
   });
 
+  test('новое дело: своё название сообщением, «назад» возвращает к выбору', async () => {
+    const anna = await person('anna@test.uz');
+    axios.post.mockImplementation(async (url) => ({ data: { result: url.endsWith('/getFile') ? { file_path: 'documents/file_1.pdf' } : url.endsWith('/sendMessage') ? { message_id: 9 } : true } }));
+    const photo = (await hook(sent({ document: { file_id: 'F2', file_name: 'scan_001.pdf', file_size: 900 } }))).body;
+    await press(buttons(photo).find((b) => b.text === 'Новое дело').callback_data);
+    const naming = calls('editMessageText')[0];
+    expect(naming.reply_markup.inline_keyboard[0].map((b) => b.text)).toEqual(['Трудовой спор', 'Аренда']); // «scan_001» темой не предлагаем
+    // назад — снова список мест; «новое дело» ещё раз — снова вопрос
+    await press(naming.reply_markup.inline_keyboard.at(-1)[0].callback_data);
+    expect(calls('editMessageText')[1]).toMatchObject({ text: 'Куда положить «scan_001.pdf»?' });
+    expect(buttons(calls('editMessageText')[1]).map((b) => b.text)).toEqual(['Новое дело', 'Просто в документы']);
+    expect((await hook(said('просто текст'))).body.text).toMatch(/^Вопросы я принимаю/); // после «назад» текст — не название
+    await press(buttons(calls('editMessageText')[1])[0].callback_data);
+
+    expect((await hook(said('я'))).body.text).toBe('Название — от 2 до 120 знаков. Напишите ещё раз.');
+    expect((await hook(said('  Спор   с соседом о заборе '))).status).toBe(200);
+    await until(() => calls('editMessageText').some((b) => b.text.includes('в деле')));
+    expect(calls('editMessageText').find((b) => b.text.startsWith('Новое дело:'))).toMatchObject({ text: 'Новое дело: «Спор с соседом о заборе».', message_id: 5, reply_markup: { inline_keyboard: [] } });
+    expect(calls('sendMessage').at(-1)).toMatchObject({ text: 'Кладу «scan_001.pdf»…' });
+    expect(calls('editMessageText').at(-1)).toMatchObject({ message_id: 9 });
+    const made = await models.ClientCase.findOne({ where: { clientId: anna.id } });
+    expect(made.title).toBe('Спор с соседом о заборе');
+    expect(await models.Document.count({ where: { clientCaseId: made.id } })).toBe(1);
+    // название больше не ждём: следующее сообщение — обычное
+    expect((await hook(said('ещё текст'))).body.text).toMatch(/^Вопросы я принимаю/);
+  });
+
   test('новое дело → справка для юриста: elex читает файл, справка в деле у клиента и у юриста с доступом', async () => {
     const { makeLawyer } = require('./helpers');
     const anna = await person('anna@test.uz');
     const asked = (await hook(sent())).body;
     await press(buttons(asked).find((b) => b.text === 'Новое дело').callback_data);
+    // тот же вопрос становится «как назвать»: имя файла, темы по две в ряд, назад
+    const naming = calls('editMessageText')[0];
+    expect(naming.text).toMatch(/^Как назвать новое дело для «Договор аренды\.pdf»\?/);
+    expect(naming.reply_markup.inline_keyboard.map((row) => row.map((b) => b.text))).toEqual([
+      ['«Договор аренды»'], ['Трудовой спор', 'Аренда'], ['Долг', 'Семья'], ['Покупка и возврат', 'Штраф или проверка'], ['← Назад'],
+    ]);
+    expect(await models.ClientCase.count({ where: { clientId: anna.id } })).toBe(0); // пока не назвали — дела нет
+    await press(naming.reply_markup.inline_keyboard[1][1].callback_data);
     await until(() => calls('editMessageText').some((b) => b.text.includes('в деле')));
     const made = await models.ClientCase.findOne({ where: { clientId: anna.id } });
-    expect(made).toMatchObject({ title: 'Договор аренды', status: 'collecting_documents' });
+    expect(made).toMatchObject({ title: 'Аренда', status: 'collecting_documents' });
+    expect(calls('editMessageText').at(-1).text).toMatch(/^«Договор аренды\.pdf» в деле: Аренда\./);
     expect(await models.CaseAuditEvent.count({ where: { clientCaseId: made.id, eventType: 'case_created' } })).toBe(1);
     const doc = await models.Document.findOne({ where: { clientCaseId: made.id } });
     await doc.update({ aiAnalysis: { score: 70, risks: ['п. 1'] } }); // уже разобран: справка разбор не затирает
@@ -412,6 +449,9 @@ describe('файл в бот → в досье', () => {
     expect(calls('getFile')[0]).toEqual({ file_id: 'big' });
     const doc = await models.CaseDocument.findOne({ where: { consultationId: consultation.id } });
     expect(doc.name).toMatch(/^Фото 2025-12-21\.jpg$/);
-    expect(await models.Notification.count({ where: { userId: client.id, type: 'case_document' } })).toBe(1);
+    // уведомление уходит без ожидания: ждём его, а не считаем сразу
+    let told = 0;
+    for (let i = 0; i < 50 && !told; i += 1) { told = await models.Notification.count({ where: { userId: client.id, type: 'case_document' } }); if (!told) await new Promise((r) => { setTimeout(r, 30); }); }
+    expect(told).toBe(1);
   });
 });

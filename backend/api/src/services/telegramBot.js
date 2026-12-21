@@ -41,6 +41,11 @@ const TEXT = {
     saved: (name, place) => `«${name}» в деле: ${place}.`,
     next: 'Разобрать — найти риски. Справка — коротко о главном для того, кому она нужна.',
     newCase: 'Новое дело',
+    askName: (name) => `Как назвать новое дело для «${name}»?\n\nВыберите тему или напишите своё название сообщением, например «Спор с соседом о заборе».`,
+    topics: ['Трудовой спор', 'Аренда', 'Долг', 'Семья', 'Покупка и возврат', 'Штраф или проверка'],
+    back: '← Назад',
+    namedAs: (title) => `Новое дело: «${title}».`,
+    nameBad: 'Название — от 2 до 120 знаков. Напишите ещё раз.',
     analyze: 'Разобрать', note: 'Сделать справку',
     notePurpose: (name) => `Для чего справка по «${name}»?`,
     purposes: { self: 'Понять самому', lawyer: 'Для юриста', reply: 'Ответить на него', sign: 'Перед подписью', court: 'Для суда или госоргана' },
@@ -80,6 +85,11 @@ const TEXT = {
     saved: (name, place) => `«${name}» ishda: ${place}.`,
     next: 'Tahlil — xavflarni topish. Ma’lumotnoma — kerakli kishi uchun asosiylari qisqacha.',
     newCase: 'Yangi ish',
+    askName: (name) => `«${name}» uchun yangi ish qanday nomlansin?\n\nMavzuni tanlang yoki o‘z nomingizni xabar qilib yozing, masalan «Qo‘shni bilan devor nizosi».`,
+    topics: ['Mehnat nizosi', 'Ijara', 'Qarz', 'Oila', 'Xarid va qaytarish', 'Jarima yoki tekshiruv'],
+    back: '← Orqaga',
+    namedAs: (title) => `Yangi ish: «${title}».`,
+    nameBad: 'Nom 2 dan 120 belgigacha bo‘lsin. Qayta yozing.',
     analyze: 'Tahlil qilish', note: 'Ma’lumotnoma tayyorlash',
     notePurpose: (name) => `«${name}» bo‘yicha ma’lumotnoma nima uchun?`,
     purposes: { self: 'O‘zim tushunishim uchun', lawyer: 'Yurist uchun', reply: 'Unga javob berish', sign: 'Imzolashdan oldin', court: 'Sud yoki davlat organi uchun' },
@@ -185,6 +195,8 @@ async function reply(update) {
   }
   if (command === 'settings') return answer(t.settings, opens(t.toSettings, '/tg?open=settings'));
   if (command === 'app' || command === 'help') return answer(t[command], opens(t.open, '/tg'));
+  const named = await files.named(message, { t, call, opens });
+  if (named !== undefined) return named;
   return answer(t.other, opens(t.open, '/tg'));
 }
 

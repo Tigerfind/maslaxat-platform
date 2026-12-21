@@ -16,6 +16,7 @@ const MAX = Number(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024; // как п�
 const KEEP = 30 * 60; // сколько ждём выбора места
 const uploadDir = () => process.env.UPLOAD_DIR || './uploads';
 const pendingKey = (token) => `tg:file:${token}`;
+const namingKey = (telegramId) => `tg:naming:${telegramId}`; // ждём название нового дела сообщением
 
 /** Что за файл в сообщении: документ или фото (берём самое крупное). */
 const fileOf = (message) => {
@@ -40,6 +41,19 @@ async function placesFor(user) {
 
 const short = (text, n = 40) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
 
+/** Кнопки «куда положить»: дела, новое дело, просто в документы. */
+async function placeButtons(user, token, t) {
+  const places = [...await placesFor(user), ...(user.role === 'lawyer' ? [] : [{ key: 'new', title: t.newCase }]), { key: 'n', title: user.role === 'lawyer' ? t.myDocs : t.noCase }];
+  return places.map((p) => [{ text: short(p.title), callback_data: `f:${token}:${p.key}` }]);
+}
+
+/** Как назвать новое дело: имя файла, если оно что-то говорит, и частые темы. */
+const namesFor = (file, t) => {
+  const base = path.parse(file.name).name.trim();
+  const own = base && !/^(фото \d|document$|scan|img|image|photo|dsc)/i.test(base) ? [short(base, 60)] : [];
+  return [...own, ...t.topics];
+};
+
 /** Человек прислал файл: спросить, куда положить. Возвращает ответ на вебхук. */
 async function offer(message, { t, answer, opens }) {
   const file = fileOf(message);
@@ -52,11 +66,7 @@ async function offer(message, { t, answer, opens }) {
 
   const token = crypto.randomBytes(9).toString('base64url');
   await redis.set(pendingKey(token), JSON.stringify({ userId: user.id, telegramId: String(message.from.id), file }), { EX: KEEP });
-  const places = [...await placesFor(user), ...(user.role === 'lawyer' ? [] : [{ key: 'new', title: t.newCase }]), { key: 'n', title: user.role === 'lawyer' ? t.myDocs : t.noCase }];
-  return {
-    method: 'sendMessage', chat_id: message.chat.id, text: t.where(file.name),
-    reply_markup: { inline_keyboard: places.map((p) => [{ text: short(p.title), callback_data: `f:${token}:${p.key}` }]) },
-  };
+  return { method: 'sendMessage', chat_id: message.chat.id, text: t.where(file.name), reply_markup: { inline_keyboard: await placeButtons(user, token, t) } };
 }
 
 /** Скачать файл из Telegram во временный путь; проверка формата — по содержимому, как на сайте. */
@@ -78,16 +88,16 @@ async function download(file, call) {
 }
 
 /** Положить скачанный файл. Вернёт { text, buttons } для сообщения или бросит ошибку с userFacing. */
-async function store(user, key, file, saved, ctx) {
+async function store(user, key, file, saved, ctx, title) {
   try {
-    return await put(user, key, file, saved, ctx);
+    return await put(user, key, file, saved, ctx, title);
   } catch (err) {
     await fs.promises.unlink(saved.path).catch(() => {});
     throw err;
   }
 }
 
-async function put(user, key, file, saved, { t, opens }) {
+async function put(user, key, file, saved, { t, opens }, title) {
   const type = path.extname(file.name).replace('.', '').toUpperCase();
   const refuse = (text) => { fs.promises.unlink(saved.path).catch(() => {}); return { text }; };
 
@@ -105,9 +115,9 @@ async function put(user, key, file, saved, { t, opens }) {
 
   let clientCase = null;
   if (key === 'new') {
-    // Новое дело называется по файлу: переименовать можно на сайте
+    // Название человек выбрал или написал; без него — по файлу. Переименовать можно на сайте
     clientCase = await sequelize.transaction(async (transaction) => {
-      const made = await ClientCase.create({ clientId: user.id, title: short(path.parse(file.name).name || file.name, 200), status: 'collecting_documents' }, { transaction });
+      const made = await ClientCase.create({ clientId: user.id, title: short(title || path.parse(file.name).name || file.name, 200), status: 'collecting_documents' }, { transaction });
       await CaseAuditEvent.create({ clientCaseId: made.id, actorUserId: user.id, eventType: 'case_created', metadata: { status: made.status, source: 'telegram' } }, { transaction });
       return made;
     });
@@ -130,27 +140,97 @@ async function put(user, key, file, saved, { t, opens }) {
   };
 }
 
-/** Нажата кнопка «куда положить». Сразу отвечаем Telegram, скачивание и запись — следом. */
-async function choose(query, data, ctx) {
-  const [, token, key] = data.split(':');
-  const redis = getRedis();
-  const raw = redis && await redis.getDel(pendingKey(token));
-  const pending = raw && JSON.parse(raw);
-  if (!pending || pending.telegramId !== String(query.from.id)) return { method: 'answerCallbackQuery', callback_query_id: query.id, text: ctx.t.stale, show_alert: true };
-
-  const where = { chat_id: query.message.chat.id, message_id: query.message.message_id };
+/** Скачать и положить файл, показывая ход в сообщении where. fresh — сообщение уже говорит «кладу». */
+async function save(pending, key, where, ctx, { title, fresh } = {}) {
   const show = ({ text, buttons = [] }) => ctx.call('editMessageText', { ...where, text, reply_markup: { inline_keyboard: buttons.map((b) => [b]) } });
-  (async () => {
-    await show({ text: ctx.t.saving(pending.file.name) });
+  try {
+    if (!fresh) await show({ text: ctx.t.saving(pending.file.name) });
     const user = await User.findByPk(pending.userId);
     if (user?.telegramId !== pending.telegramId) return show({ text: ctx.t.placeGone });
     let saved;
     try { saved = await download(pending.file, ctx.call); } catch (err) {
       return show({ text: err.message?.startsWith('INVALID') ? ctx.t.badType : ctx.t.failed });
     }
-    return show(await store(user, key, pending.file, saved, ctx));
-  })().catch((err) => { logger.error(`[Telegram] file: ${err.message}`); show({ text: ctx.t.failed }).catch(() => {}); });
+    return show(await store(user, key, pending.file, saved, ctx, title));
+  } catch (err) {
+    logger.error(`[Telegram] file: ${err.message}`);
+    return show({ text: ctx.t.failed }).catch(() => {});
+  }
+}
+
+/** Ждущий файл по кнопке или сообщению: забираем один раз, чужой не отдаём. */
+async function take(token, telegramId) {
+  const redis = getRedis();
+  const raw = redis && await redis.getDel(pendingKey(token));
+  const pending = raw && JSON.parse(raw);
+  return pending?.telegramId === String(telegramId) ? pending : null;
+}
+
+/** «Новое дело»: тот же вопрос превращается в «как назвать» — темы кнопками, своё название сообщением. */
+async function askName(query, token, pending, ctx) {
+  const { t } = ctx;
+  const names = namesFor(pending.file, t);
+  const where = { chat_id: query.message.chat.id, message_id: query.message.message_id };
+  const redis = getRedis();
+  await redis.set(pendingKey(token), JSON.stringify({ ...pending, names, ask: where }), { EX: KEEP });
+  await redis.set(namingKey(pending.telegramId), token, { EX: KEEP });
+  const own = names.length > t.topics.length ? 1 : 0;
+  const pick = (i) => ({ text: own && i === 0 ? `«${names[0]}»` : names[i], callback_data: `t:${token}:${i}` });
+  const rows = own ? [[pick(0)]] : [];
+  for (let i = own; i < names.length; i += 2) rows.push([pick(i), ...(names[i + 1] ? [pick(i + 1)] : [])]);
+  rows.push([{ text: t.back, callback_data: `f:${token}:back` }]);
+  await ctx.call('editMessageText', { ...where, text: t.askName(pending.file.name), reply_markup: { inline_keyboard: rows } });
   return { method: 'answerCallbackQuery', callback_query_id: query.id };
+}
+
+/** Нажата кнопка «куда положить». Сразу отвечаем Telegram, скачивание и запись — следом. */
+async function choose(query, data, ctx) {
+  const [, token, key] = data.split(':');
+  const pending = await take(token, query.from.id);
+  if (!pending) return { method: 'answerCallbackQuery', callback_query_id: query.id, text: ctx.t.stale, show_alert: true };
+  const redis = getRedis();
+  await redis.del(namingKey(pending.telegramId));
+  if (key === 'new') return askName(query, token, pending, ctx);
+  const where = { chat_id: query.message.chat.id, message_id: query.message.message_id };
+  if (key === 'back') {
+    const user = await User.findByPk(pending.userId);
+    await redis.set(pendingKey(token), JSON.stringify(pending), { EX: KEEP });
+    await ctx.call('editMessageText', { ...where, text: ctx.t.where(pending.file.name), reply_markup: { inline_keyboard: await placeButtons(user, token, ctx.t) } });
+    return { method: 'answerCallbackQuery', callback_query_id: query.id };
+  }
+  save(pending, key, where, ctx);
+  return { method: 'answerCallbackQuery', callback_query_id: query.id };
+}
+
+/** Выбрана тема нового дела. */
+async function chooseName(query, data, ctx) {
+  const [, token, i] = data.split(':');
+  const pending = await take(token, query.from.id);
+  const title = pending?.names?.[Number(i)];
+  if (!title) return { method: 'answerCallbackQuery', callback_query_id: query.id, text: ctx.t.stale, show_alert: true };
+  await getRedis().del(namingKey(pending.telegramId));
+  save(pending, 'new', { chat_id: query.message.chat.id, message_id: query.message.message_id }, ctx, { title });
+  return { method: 'answerCallbackQuery', callback_query_id: query.id };
+}
+
+/** Человек написал название нового дела. undefined — название сейчас не ждём, сообщение не про это. */
+async function named(message, ctx) {
+  const redis = getRedis();
+  const title = String(message.text || '').replace(/\s+/g, ' ').trim();
+  const token = redis && title && !title.startsWith('/') && await redis.get(namingKey(message.from.id));
+  if (!token) return undefined;
+  const answer = (text) => ({ method: 'sendMessage', chat_id: message.chat.id, text });
+  if (title.length < 2 || title.length > 120) return answer(ctx.t.nameBad);
+  await redis.del(namingKey(message.from.id));
+  const pending = await take(token, message.from.id);
+  if (!pending) return answer(ctx.t.stale);
+  (async () => {
+    // Вопрос выше теряет кнопки и показывает выбор; ход и итог — новым сообщением под ответом человека
+    await ctx.call('editMessageText', { ...pending.ask, text: ctx.t.namedAs(title), reply_markup: { inline_keyboard: [] } }).catch(() => {});
+    const sent = await ctx.call('sendMessage', { chat_id: message.chat.id, text: ctx.t.saving(pending.file.name) });
+    await save(pending, 'new', { chat_id: message.chat.id, message_id: sent.message_id }, ctx, { title, fresh: true });
+  })().catch((err) => logger.error(`[Telegram] name: ${err.message}`));
+  return null;
 }
 
 const bullet = (items) => items.slice(0, 3).map((r) => `• ${short(String(r), 220)}`).join('\n');
@@ -271,8 +351,9 @@ function onButton(query, ctx) {
   if (data.startsWith('n:')) return askPurpose(query, data, ctx);
   if (data.startsWith('p:')) return makeNote(query, data, ctx);
   if (data.startsWith('f:')) return choose(query, data, ctx);
+  if (data.startsWith('t:')) return chooseName(query, data, ctx);
   if (data.startsWith('a:')) return analyze(query, data, ctx);
   return { method: 'answerCallbackQuery', callback_query_id: query.id };
 }
 
-module.exports = { offer, onButton, fileOf, noteText };
+module.exports = { offer, onButton, named, fileOf, noteText };
