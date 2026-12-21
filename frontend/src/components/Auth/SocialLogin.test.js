@@ -48,3 +48,15 @@ test('приложение открылось ссылкой с ответом T
   expect(window.Capacitor.Plugins.Browser.close).toHaveBeenCalled();
   expect(api.post).toHaveBeenCalledWith('/auth/telegram', expect.objectContaining({ id: 7, hash: 'h', role: 'lawyer', acceptedTerms: true }));
 });
+
+test('LinkedIn в приложении открывается в браузере телефона через страницу сайта, а не уводит само приложение', async () => {
+  const open = vi.fn(() => Promise.resolve());
+  window.Capacitor = { isNativePlatform: () => true, Plugins: { Browser: { open, addListener: vi.fn(() => Promise.resolve({ remove: vi.fn() })) } } };
+  api.post.mockResolvedValue({ data: { authorizationUrl: 'https://www.linkedin.com/oauth/v2/authorization?state=s', binding: 'b' } });
+  const { findByText } = render(<LanguageProvider><SocialLogin config={config} role="lawyer" onSuccess={vi.fn()} onError={vi.fn()} /></LanguageProvider>);
+  (await findByText(/LinkedIn/)).click();
+  await waitFor(() => expect(open).toHaveBeenCalled());
+  const { url } = open.mock.calls[0][0];
+  expect(url).toMatch(/\/linkedin-app\.html#go=/);
+  expect(decodeURIComponent(url.split('#go=')[1])).toBe('https://www.linkedin.com/oauth/v2/authorization?state=s');
+});

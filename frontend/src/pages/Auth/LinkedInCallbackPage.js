@@ -5,6 +5,7 @@ import api from '../../services/api';
 import { loginSuccess } from '../../store/slices/authSlice';
 import { useTranslation } from '../../i18n';
 import Logo from '../../components/Brand/Logo';
+import { closeBrowser, isNative } from '../../utils/native';
 
 const LinkedInCallbackPage = () => {
   const dispatch = useDispatch();
@@ -17,6 +18,14 @@ const LinkedInCallbackPage = () => {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    // Вход начат в приложении, а LinkedIn вернул в браузер телефона: отдаём ответ приложению (отметку ставит linkedin-app.html)
+    const fromApp = Number(localStorage.getItem('linkedin-from-app') || 0);
+    if (!isNative() && fromApp > Date.now() - 15 * 60e3) {
+      localStorage.removeItem('linkedin-from-app');
+      window.location.replace(`emaslaxat://oauth/linkedin${window.location.hash}`);
+      return;
+    }
+    closeBrowser();
     const params = new URLSearchParams(window.location.hash.slice(1));
     const ticket = params.get('ticket');
     const mode = params.get('mode') || 'register';

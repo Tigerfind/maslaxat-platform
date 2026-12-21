@@ -173,7 +173,9 @@ const SocialLogin = ({ config, onSuccess, onError, role = 'client', bare = false
         sending.current = true;
         const { data } = await api.post('/auth/linkedin/start', { ...LEGAL, role });
         localStorage.setItem('linkedin-binding', data.binding); // предъявим, когда вернёмся; localStorage — возврат может прийти в новой вкладке (приложение LinkedIn на iPhone)
-        window.location.assign(data.authorizationUrl);
+        // Приложение: LinkedIn — в браузере телефона, через страницу сайта, которая помнит, что вернуть надо в приложение (см. linkedin-app.html)
+        if (isNative()) await openBrowser(`${publicOrigin()}/linkedin-app.html#go=${encodeURIComponent(data.authorizationUrl)}`, () => { sending.current = false; setBusy(''); });
+        else window.location.assign(data.authorizationUrl);
         return;
       }
       const provider = PROVIDERS[name];
