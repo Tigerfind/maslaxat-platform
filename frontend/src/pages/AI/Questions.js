@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from '../../i18n';
 
 /** Одно сообщение для ИИ: по строке «вопрос — ответ»; вопросы без ответа пропускаем. */
@@ -19,27 +19,42 @@ export default function Questions({ clarify, lang, onSend }) {
   const { t: tr } = useTranslation();
   const t = (key, params) => tr(key, params, lang);
   const [answers, setAnswers] = useState({});
+  const fields = useRef([]);
   const set = (i, v) => setAnswers((was) => ({ ...was, [i]: v }));
-  const text = answersText(clarify.questions, answers);
+  const { questions } = clarify;
+  const text = answersText(questions, answers);
+  const filled = questions.filter((_, i) => (answers[i] || '').trim()).length;
   return (
-    <form className="ai-cell ai-questions" onSubmit={(e) => { e.preventDefault(); if (text) onSend(text); }}>
-      {clarify.questions.map((q, i) => {
-        const own = answers[i] && !q.options.includes(answers[i]) ? answers[i] : '';
-        return (
-          <fieldset key={q.question}>
-            <legend className="ai-ask">{q.question}</legend>
-            {q.options.length > 0 && (
-              <div className="ai-options">
-                {q.options.map((o) => <button key={o} type="button" aria-pressed={answers[i] === o} onClick={() => set(i, answers[i] === o ? '' : o)}>{o}</button>)}
-              </div>
-            )}
-            <input value={own} onChange={(e) => set(i, e.target.value)} placeholder={t(q.options.length ? 'ai.clarifyOwnField' : 'ai.clarifyAnswerField')} aria-label={`${q.question}: ${t('ai.clarifyOwnField')}`} enterKeyHint="next" />
-          </fieldset>
-        );
-      })}
-      <div className="ai-questions-send">
+    // тот же вид, что у ClarifyForm: пункты на нити, отвеченный ромб меняется на галочку
+    <form className="ai-answer ai-cell ai-clarify" onSubmit={(e) => { e.preventDefault(); if (text) onSend(text); }}>
+      <h3>{t('ai.clarifyTitle')}{questions.length > 1 && ` · ${t('ai.clarifyCount', { n: filled, of: questions.length })}`}</h3>
+      <ol className="ai-steps">
+        {questions.map((q, i) => {
+          const own = answers[i] && !q.options.includes(answers[i]) ? answers[i] : '';
+          return (
+            <li key={q.question} style={{ '--i': i }} className={(answers[i] || '').trim() ? 'done' : undefined}>
+              <span className="ai-num" aria-hidden="true">{(answers[i] || '').trim() ? '✓' : i + 1}</span>
+              <fieldset>
+                <legend>{q.question}</legend>
+                {q.options.length > 0 && (
+                  <div className="ai-options">
+                    {q.options.map((o) => <button key={o} type="button" aria-pressed={answers[i] === o} onClick={() => set(i, answers[i] === o ? '' : o)}>{o}</button>)}
+                  </div>
+                )}
+                <input
+                  ref={(el) => { fields.current[i] = el; }} value={own} onChange={(e) => set(i, e.target.value)}
+                  placeholder={t(q.options.length ? 'ai.clarifyOwnField' : 'ai.clarifyAnswerField')} aria-label={`${q.question}: ${t(q.options.length ? 'ai.clarifyOwnField' : 'ai.clarifyAnswerField')}`}
+                  enterKeyHint={i < questions.length - 1 ? 'next' : 'send'}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && i < questions.length - 1) { e.preventDefault(); fields.current[i + 1]?.focus(); } }}
+                />
+              </fieldset>
+            </li>
+          );
+        })}
+      </ol>
+      <div>
         <button type="submit" className="console-btn primary" disabled={!text}>{t('ai.clarifySend')}</button>
-        {clarify.skip && <button type="button" className="ai-pill" onClick={() => onSend(clarify.skip)}>{clarify.skip}</button>}
+        {clarify.skip && <button type="button" className="ai-skip" onClick={() => onSend(clarify.skip)}>{clarify.skip}</button>}
       </div>
     </form>
   );
