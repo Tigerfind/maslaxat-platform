@@ -83,6 +83,7 @@ const TelegramPage = lazy(() => import('./pages/Auth/TelegramPage'));
 const HomePage = lazy(() => import('./pages/Home/HomePage'));
 const LegalPage = lazy(() => import('./pages/Legal/LegalPage'));
 const DesktopPage = lazy(() => import('./pages/Desktop/DesktopPage'));
+const DesktopLinkPage = lazy(() => import('./pages/Desktop/DesktopLinkPage'));
 const MyLawyersPage = lazy(() => import('./pages/Client/MyLawyersPage'));
 const MessagesPage = lazy(() => import('./pages/Client/MessagesPage'));
 const DeadlinesPage = lazy(() => import('./pages/Client/DeadlinesPage'));
@@ -184,6 +185,7 @@ const AppContent = () => {
         <Route path="/privacy" element={<LegalPage documentType="privacy" />} />
         <Route path="/refund-policy" element={<LegalPage documentType="refund" />} />
         <Route path="/desktop" element={<DesktopPage />} />
+        <Route path="/desktop/link" element={<ProtectedRoute allowedRoles={['client', 'lawyer']}><DesktopLinkPage /></ProtectedRoute>} />
 
         <Route element={
           <ProtectedRoute allowedRoles={['client']}>

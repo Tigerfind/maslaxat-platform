@@ -6,7 +6,7 @@ const Joi = require('joi');
 const { Op, UniqueConstraintError } = require('sequelize');
 const { authenticate } = require('../middleware/auth');
 const rateLimit = require('express-rate-limit');
-const { sequelize, User, LawyerProfile, PhoneOtp } = require('../models');
+const { sequelize, User, LawyerProfile, PhoneOtp, DesktopLink } = require('../models');
 const { isEmailConfigured, sendPasswordResetEmail, sendVerificationEmail } = require('../services/emailService');
 const smsService = require('../services/smsService');
 const { distributedRateLimit } = require('../middleware/distributedRateLimit');
@@ -307,6 +307,59 @@ router.post('/login', loginAccountLimiter, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// ─── Вход в программу для компьютера через сайт ─────────────────
+// Программа показывает код и открывает сайт; юрист, уже вошедший любым способом (пароль, Google, Telegram, 2FA),
+// подтверждает тот же код; программа забирает вход по секрету, который в адрес не попадает.
+const DESKTOP_TTL = 10 * 60 * 1000;
+const CODE_ABC = 'BCDFGHJKLMNPQRSTVWXZ23456789'; // без похожих 0/O, 1/I
+const desktopStartLimiter = distributedRateLimit({ prefix: 'desktop-start', windowSeconds: 15 * 60, max: productionMax(20), keyGenerator: (req) => req.ip });
+// за одним адресом бывает целый офис: до 10 минут опроса раз в 3 с на каждого входящего
+const desktopPollLimiter = distributedRateLimit({ prefix: 'desktop-poll', windowSeconds: 15 * 60, max: productionMax(1200), keyGenerator: (req) => req.ip });
+const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
+const userCodeOf = () => {
+  const pick = () => Array.from(crypto.randomBytes(4), (b) => CODE_ABC[b % CODE_ABC.length]).join('');
+  return `${pick()}-${pick()}`;
+};
+
+router.post('/desktop/start', desktopStartLimiter, async (req, res, next) => {
+  try {
+    await DesktopLink.destroy({ where: { expiresAt: { [Op.lt]: new Date(Date.now() - DESKTOP_TTL) } } }); // старые не копим
+    const pollToken = crypto.randomBytes(32).toString('hex');
+    const link = await DesktopLink.create({ userCode: userCodeOf(), pollHash: sha256(pollToken), expiresAt: new Date(Date.now() + DESKTOP_TTL) });
+    return res.json({ userCode: link.userCode, pollToken, expiresIn: DESKTOP_TTL / 1000, interval: 3 });
+  } catch (err) {
+    if (err instanceof UniqueConstraintError) return res.status(503).json({ error: 'Попробуйте ещё раз' }); // совпал код: редкость
+    return next(err);
+  }
+});
+
+router.post('/desktop/approve', authenticate, async (req, res, next) => {
+  try {
+    if (req.user.role !== 'lawyer') return res.status(403).json({ error: 'Программа для компьютера — для юристов', code: 'NOT_LAWYER' });
+    const code = String(req.body?.code || '').trim().toUpperCase();
+    const [hit] = await DesktopLink.update({ userId: req.user.id, approvedAt: new Date() }, {
+      where: { userCode: code, approvedAt: null, expiresAt: { [Op.gt]: new Date() } },
+    });
+    if (!hit) return res.status(410).json({ error: 'Код устарел или уже использован. Нажмите «Войти через браузер» в программе ещё раз.', code: 'CODE_GONE' });
+    return res.json({ ok: true });
+  } catch (err) { return next(err); }
+});
+
+router.post('/desktop/poll', desktopPollLimiter, async (req, res, next) => {
+  try {
+    const link = await DesktopLink.findOne({ where: { pollHash: sha256(req.body?.pollToken || '') } });
+    if (!link || link.usedAt || link.expiresAt < new Date()) return res.status(410).json({ error: 'Код устарел', code: 'CODE_GONE' });
+    if (!link.approvedAt) return res.status(202).json({ pending: true });
+    const [taken] = await DesktopLink.update({ usedAt: new Date() }, { where: { id: link.id, usedAt: null } }); // вход выдаётся один раз
+    if (!taken) return res.status(410).json({ error: 'Код устарел', code: 'CODE_GONE' });
+    const user = await User.findByPk(link.userId);
+    if (!user || user.role !== 'lawyer') return res.status(403).json({ error: 'Программа для компьютера — для юристов', code: 'NOT_LAWYER' });
+    if (!user.isActive) return res.status(403).json({ error: 'Аккаунт заблокирован' });
+    // второй шаг (2FA) юрист уже прошёл на сайте, когда входил туда
+    return res.json({ user: user.toJSON(), token: signToken(user), role: user.role });
+  } catch (err) { return next(err); }
 });
 
 // POST /api/auth/login/2fa — второй шаг входа: проверка кода TOTP или резервного

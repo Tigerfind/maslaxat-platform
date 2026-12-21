@@ -1191,6 +1191,20 @@ const PhoneOtp = sequelize.define('PhoneOtp', {
   indexes: [{ name: 'phone_otps_phone_key', unique: true, fields: ['phone'] }],
 });
 
+// ─── ВХОД В ПРОГРАММУ ДЛЯ КОМПЬЮТЕРА ───────────────────────────
+// Код с экрана программы юрист подтверждает на сайте; программа забирает вход по своему секрету (храним только его хэш)
+const DesktopLink = sequelize.define('DesktopLink', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  userCode: { type: DataTypes.STRING(9), allowNull: false },
+  pollHash: { type: DataTypes.STRING(64), allowNull: false },
+  userId: { type: DataTypes.UUID, allowNull: true },
+  approvedAt: { type: DataTypes.DATE, allowNull: true },
+  usedAt: { type: DataTypes.DATE, allowNull: true },
+  expiresAt: { type: DataTypes.DATE, allowNull: false },
+}, {
+  indexes: [{ name: 'desktop_links_poll_hash', unique: true, fields: ['poll_hash'] }, { name: 'desktop_links_user_code', unique: true, fields: ['user_code'] }],
+});
+
 // ─── SUPPORT TICKET MODEL ───────────────────────────────────
 const SupportTicket = sequelize.define('SupportTicket', {
   id: {
@@ -1554,6 +1568,7 @@ module.exports = {
   PushSubscription,
   DeviceToken,
   PhoneOtp,
+  DesktopLink,
   ClientCase,
   AiUsage,
   CaseDeadline,

@@ -26,7 +26,7 @@ const TEXT = {
     firstMac: 'Mac: откройте файл и перетащите eMaslaXat в «Программы». Программа подписана и проверена Apple.',
     firstWin: 'Windows: если появится синее окно «Windows защитила ваш компьютер», нажмите «Подробнее», затем «Выполнить в любом случае».',
     qr: 'eMaslaXat на телефоне: наведите камеру — откроется сайт, его можно добавить на экран «Домой».',
-    need: 'Нужно: macOS 12 или новее, Windows 10 или 11 (64-бит). Вход — почта и пароль юриста eMaslaXat.',
+    need: 'Нужно: macOS 12 или новее, Windows 10 или 11 (64-бит). Вход — через браузер (Google, Telegram или пароль) или почтой и паролем юриста eMaslaXat.',
   },
   uz: {
     title: 'eMaslaXat компьютерда',
@@ -44,7 +44,7 @@ const TEXT = {
     firstMac: 'Mac: файлни очинг ва eMaslaXat’ни «Программы» (Applications) папкасига судраб ўтказинг. Дастур имзоланган ва Apple томонидан текширилган.',
     firstWin: 'Windows: «Windows компьютерингизни ҳимоя қилди» деган кўк ойна чиқса, «Подробнее», кейин «Выполнить в любом случае» тугмасини босинг.',
     qr: 'eMaslaXat телефонда: камерани йўналтиринг — сайт очилади, уни «Бош экран»га қўшиш мумкин.',
-    need: 'Керак: macOS 12 ёки янгироқ, Windows 10 ёки 11 (64-бит). Кириш — eMaslaXat юристининг почтаси ва пароли.',
+    need: 'Керак: macOS 12 ёки янгироқ, Windows 10 ёки 11 (64-бит). Кириш — браузер орқали (Google, Telegram ёки парол) ёки eMaslaXat юристининг почтаси ва пароли билан.',
   },
   en: {
     title: 'eMaslaXat for desktop',
@@ -62,7 +62,7 @@ const TEXT = {
     firstMac: 'Mac: open the file and drag eMaslaXat to Applications. The app is signed and notarized by Apple.',
     firstWin: 'Windows: if a blue “Windows protected your PC” window appears, click “More info”, then “Run anyway”.',
     qr: 'eMaslaXat on your phone: point the camera — the site opens, and you can add it to the Home screen.',
-    need: 'Requires macOS 12 or later, Windows 10 or 11 (64-bit). Sign in with your eMaslaXat lawyer email and password.',
+    need: 'Requires macOS 12 or later, Windows 10 or 11 (64-bit). Sign in through the browser (Google, Telegram or password) or with your eMaslaXat lawyer email and password.',
   },
 };
 
