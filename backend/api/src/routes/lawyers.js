@@ -21,13 +21,13 @@ const { responseTimesByLawyerIds } = require('../services/lawyerResponseTime');
 const HIGH_RATING_FROM = 4.5;
 const EXPERIENCED_FROM = 10;
 const PUBLIC_PROFILE_ATTRIBUTES = [
-  'professionalTitle', 'specialization', 'specializations', 'description', 'experience', 'price',
+  'professionalTitle', 'specialization', 'specializations', 'skills', 'description', 'experience', 'price',
   'rating', 'reviewsCount', 'completedCases', 'location', 'languages',
   'region', 'linkedinUrl', 'licenseNumber', 'licenseIssuer', 'licenseIssuedAt', 'licenseExpiresAt',
   'consultationFormats', 'consultationDurations', 'durationPrices', 'timezone', 'isAvailable', 'showOutcomes',
 ];
 const CATALOG_PROFILE_ATTRIBUTES = [
-  'professionalTitle', 'specialization', 'specializations', 'experience', 'price',
+  'professionalTitle', 'specialization', 'specializations', 'skills', 'experience', 'price',
   'rating', 'reviewsCount', 'completedCases', 'location', 'region', 'languages',
   'education', 'consultationFormats', 'consultationDurations', 'durationPrices', 'isAvailable',
 ];

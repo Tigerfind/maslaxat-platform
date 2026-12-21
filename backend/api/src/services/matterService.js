@@ -223,6 +223,26 @@ const sharedDocument = async (user, id, documentId) => {
 
 // ─── Стадия и общие сроки ───────────────────────────────────
 
+// Дело, которое юрист выбрал в чате ИИ: сводка текстом идёт в начало беседы с elex (файлы elex не читает).
+// Своё дело видно всегда — название, клиент, стадия, предмет; рассказ, разбор и сроки клиента — только пока он открыл материалы.
+const BRIEF_MAX = 8000;
+const aiBrief = async (user, id) => {
+  const matter = await Matter.findOne({ where: { id, lawyerId: user.id }, include: [people[1]] });
+  if (!matter) throw fail(404, 'Дело не найдено');
+  const lines = [`Я юрист. Вопрос по моему делу «${matter.title}». Клиент: ${matter.client?.name || '—'}.`,
+    matter.stage && `Стадия: ${STAGE_NAMES[matter.stage]}.`, matter.scope && `Что я делаю по делу: ${matter.scope}`];
+  if (matter.status === 'active' && matter.caseSharedAt && matter.clientCaseId) {
+    const item = await ClientCase.findByPk(matter.clientCaseId);
+    const deadlines = await CaseDeadline.findAll({ where: { clientCaseId: item.id, status: 'pending' }, attributes: ['title', 'dueAt'], order: [['dueAt', 'ASC']], limit: 10 });
+    const { sources, ...analysis } = item.analysis || {};
+    lines.push(`Рассказ клиента: ${item.description || '—'}`,
+      deadlines.length && `Сроки: ${deadlines.map((d) => `${d.title} — ${new Date(d.dueAt).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' })}`).join('; ')}`,
+      item.analysis && `Прошлый разбор: ${JSON.stringify(analysis)}`);
+    await CaseAuditEvent.create({ clientCaseId: item.id, actorUserId: user.id, eventType: 'case_viewed_by_lawyer', metadata: { matterId: matter.id, via: 'ai' } });
+  }
+  return { id: matter.id, title: matter.title, client: matter.client?.name, text: lines.filter(Boolean).join('\n').slice(0, BRIEF_MAX) };
+};
+
 const setStage = async (user, id, stage) => {
   if (!STAGES.includes(stage)) throw fail(400, 'Неизвестная стадия дела');
   const matter = await change(user, id, 'lawyer', ['active'], async (m, transaction) => {
@@ -888,5 +908,5 @@ const callEnded = async (consultationId, at = new Date()) => {
 module.exports = {
   callStarted, callEnded, LIVE_HOURS,
   OPEN_INVOICE, OUTCOMES, STAGES, addDeadline, answerOutcome, conflicts, publicOutcomes, setOutcome, addEntry, answer, answerLimit, askLimit, bill, cancelInvoice, autoPreview, clientReport, clients, clientsOverview, planCant, planSeen, remindPayment, reportEntry, reportFile, sendReport, close, dispute, getInvoice, list, offer, openPayment, removeEntry,
-  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, saveBoard, askBoard, sharedDocument, start, pause, stop,
+  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, aiBrief, saveBoard, askBoard, sharedDocument, start, pause, stop,
 };

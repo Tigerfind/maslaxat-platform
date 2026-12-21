@@ -94,4 +94,10 @@ test('M4A onboarding is a keyboard-accessible full-height mobile dialog', async 
   await expectNoPageOverflow(page);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeVisible();
+  // Из анкеты есть выход, а неподтверждённая почта ведёт на ввод кода, а не в тупик
+  await expect(dialog.getByRole('button', { name: 'Выход' })).toBeVisible();
+  await dialog.getByRole('tab', { name: /6\./ }).click();
+  await dialog.getByRole('button', { name: 'Отправить на проверку' }).click();
+  await dialog.getByRole('button', { name: 'Подтвердить email или телефон' }).click();
+  await expect(page).toHaveURL(/\/verify-email/);
 });

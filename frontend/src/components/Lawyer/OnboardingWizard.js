@@ -1,10 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@mui/material';
 import { toast } from 'react-toastify';
+import { useDispatch } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import { logout } from '../../store/slices/authSlice';
 import api from '../../services/api';
 import lawyerService from '../../services/lawyerService';
 import { useTranslation } from '../../i18n';
 import { SPECIALIZATION_NAMES } from '../../constants/specializations';
+import SkillsField from './SkillsField';
 import { specLabel } from '../../utils/specLabel';
 import { MIN_WEEKLY_SLOTS, countWeeklySlots } from '../../utils/schedulePolicy';
 import { resolvePublicAssetUrl } from '../../services/clientService';
@@ -17,6 +21,7 @@ const emptyCertificate = { title: '', organization: '', issuedAt: '', credential
 const field = { width: '100%', minHeight: 44, padding: '11px 13px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface)', color: 'var(--text)', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 16 };
 const btnPrimary = { minHeight: 44, padding: '0 22px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--on-accent)', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))' };
 const btnGhost = { minHeight: 44, padding: '0 18px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text2)' };
+const chip = (on) => ({ minHeight: 44, padding: '0 16px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13.5, border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'var(--accent)' : 'var(--surface)', color: on ? 'var(--on-accent)' : 'var(--text2)' });
 const card = { background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0, padding: 18 };
 
 // Поле с подписью. Раньше подписи не было вовсе: имя поля подставлялось как
@@ -68,6 +73,8 @@ const OnboardingWizard = ({ onComplete }) => {
   const [savedAt, setSavedAt] = useState(null);
   const [problem, setProblem] = useState('');
   const [missing, setMissing] = useState(null);
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [docs, setDocs] = useState([]);
   const [docType, setDocType] = useState('license');
   const hydrated = useRef(false);
@@ -77,7 +84,7 @@ const OnboardingWizard = ({ onComplete }) => {
   const skipNextAutosave = useRef(false);
   const [data, setData] = useState({
     name: '', email: '', phone: '', avatar: '', professionalTitle: '', description: '',
-    location: '', region: '', languages: ['ru', 'uz'], linkedinUrl: '', specializations: [],
+    location: '', region: '', languages: ['ru', 'uz'], linkedinUrl: '', specializations: [], skills: [],
     licenseNumber: '', licenseIssuer: '', licenseIssuedAt: '', licenseExpiresAt: '',
     experience: 0, price: 100000, consultationFormats: ['chat', 'webrtc'],
     consultationDurations: [30, 60], timezone: 'Asia/Tashkent', schedule: {},
@@ -109,6 +116,7 @@ const OnboardingWizard = ({ onComplete }) => {
     const payload = { ...(auto ? autosaveDraft(data) : data), step: nextStep };
     delete payload.avatar;
     delete payload.email;
+    if (!String(payload.phone || '').trim()) delete payload.phone; // телефона нет в LinkedIn: черновик сохраняем и без него, нужен он только к отправке
     setSaving(true);
     const save = async () => {
       try {
@@ -154,9 +162,9 @@ const OnboardingWizard = ({ onComplete }) => {
       const form = new FormData();
       form.append('file', file);
       const { data: found } = await api.post('/lawyer/profile/linkedin-pdf', form, { headers: { 'Content-Type': 'multipart/form-data' } });
-      const { next, fields, jobs, edu } = mergeLinkedin(data, found);
+      const { next, fields, jobs, edu, certs } = mergeLinkedin(data, found);
       setData(next);
-      setFromLinkedin({ busy: false, done: t('onboarding.liDone', { fields, jobs, edu }) });
+      setFromLinkedin({ busy: false, done: `${t('onboarding.liDone', { fields, jobs, edu, certs })} ${t(next.avatar ? 'onboarding.liHasPhoto' : 'onboarding.liNoPhoto')}` });
     } catch (error) {
       setFromLinkedin({ busy: false, done: '' });
       setProblem(error.response?.data?.error || t('onboarding.liFailed'));
@@ -218,7 +226,10 @@ const OnboardingWizard = ({ onComplete }) => {
     >
       <div className="onboarding-scroll" style={{ minHeight: '100dvh', overflowY: 'auto', padding: 'max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(80px, calc(24px + env(safe-area-inset-bottom))) max(16px, env(safe-area-inset-left))' }}>
       <div style={{ maxWidth: 900, minWidth: 0, margin: '0 auto' }}>
-        <h1 id="lawyer-onboarding-title" style={{ fontWeight: 400 }}>{t('onboarding.title')}</h1>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+          <h1 id="lawyer-onboarding-title" style={{ fontWeight: 400 }}>{t('onboarding.title')}</h1>
+          <button type="button" onClick={() => { dispatch(logout()); navigate('/login'); }} style={{ ...btnGhost, border: 'none', flex: 'none' }}>{t('nav.logout')}</button>
+        </div>
         <div role="tablist" aria-label={t('onboarding.title')} ref={tabs} className="onboarding-tabs">
           {steps.map((title, index) => <button key={title} type="button" role="tab" aria-selected={index === step} onClick={() => setStep(index)} style={{ flex: 'none', minHeight: 44, padding: '8px 14px', whiteSpace: 'nowrap', borderRadius: 999, border: '1px solid var(--border)', background: index === step ? 'var(--accent)' : 'var(--surface)', color: index === step ? 'var(--on-accent)' : 'var(--text2)' }}>{index + 1}. {title}</button>)}
         </div>
@@ -268,6 +279,7 @@ const OnboardingWizard = ({ onComplete }) => {
         {step === 1 && <div style={{ ...card, display: 'grid', gap: 16 }}>
           <span style={{ fontSize: 12.5, color: 'var(--text2)', fontWeight: 500 }}>{t('onboarding.specMultiHint')}<span style={{ color: 'var(--accent-dark)' }}> *</span></span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{SPECIALIZATION_NAMES.map((spec) => <button type="button" key={spec} onClick={() => update('specializations', data.specializations.includes(spec) ? data.specializations.filter((item) => item !== spec) : [...data.specializations, spec])} aria-pressed={data.specializations.includes(spec)} style={{ minHeight: 44, padding: '0 16px', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13.5, borderRadius: 999, border: '1px solid var(--border)', background: data.specializations.includes(spec) ? 'var(--accent)' : 'var(--surface)', color: data.specializations.includes(spec) ? 'var(--on-accent)' : 'var(--text)' }}>{specLabel(t, spec)}</button>)}</div>
+          <SkillsField value={data.skills || []} onChange={(list) => update('skills', list)} t={t} inputStyle={field} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 12 }}>
             <Labeled label={t('onboarding.lblLicenseNo')} required>
               <input style={field} value={data.licenseNumber || ''} onChange={(e) => update('licenseNumber', e.target.value)} />
@@ -285,10 +297,15 @@ const OnboardingWizard = ({ onComplete }) => {
               <input style={field} type="number" min="0" max="80" value={data.experience} onChange={(e) => update('experience', Number(e.target.value))} />
             </Labeled>
             <Labeled label={t('onboarding.lblPrice')} hint={t('onboarding.priceFrom')} required>
-              <input style={field} type="number" min="0" value={data.price} onChange={(e) => update('price', Number(e.target.value))} />
+              <input style={field} type="number" min="0" value={data.price || ''} placeholder="100000" onChange={(e) => update('price', Number(e.target.value))} />
             </Labeled>
-            <Labeled label={t('onboarding.lblLanguages')} hint="ru, uz, en" required>
-              <input style={field} value={(data.languages || []).join(', ')} onChange={(e) => update('languages', e.target.value.split(',').map((value) => value.trim()).filter(Boolean))} />
+            <Labeled label={t('onboarding.lblLanguages')} required>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {Object.entries(t('lawyerProfile.langNames')).map(([code, name]) => {
+                  const on = (data.languages || []).includes(code);
+                  return <button type="button" key={code} aria-pressed={on} onClick={() => update('languages', on ? data.languages.filter((item) => item !== code) : [...(data.languages || []), code])} style={chip(on)}>{name}</button>;
+                })}
+              </div>
             </Labeled>
             <Labeled label={t('onboarding.lblTimezone')}>
               <input style={field} value={data.timezone || ''} onChange={(e) => update('timezone', e.target.value)} placeholder="Asia/Tashkent" />
@@ -310,7 +327,7 @@ const OnboardingWizard = ({ onComplete }) => {
                     key={v}
                     onClick={() => update('consultationFormats', on ? data.consultationFormats.filter((item) => item !== v) : [...data.consultationFormats, v])}
                     aria-pressed={on}
-                    style={{ minHeight: 44, padding: '0 16px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13.5, border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'var(--accent)' : 'var(--surface)', color: on ? 'var(--on-accent)' : 'var(--text2)' }}
+                    style={chip(on)}
                   >{label}</button>
                 );
               })}
@@ -419,10 +436,10 @@ const OnboardingWizard = ({ onComplete }) => {
           <h2>{t('onboarding.missTitle')}</h2>
           <ul>{missing.map((key) => {
             const [at, label] = MISSING[key] || [null, key];
-            return <li key={key}>{at === null ? t(label) : <button type="button" onClick={() => setStep(at)}><span>{t(label)}</span><small>{steps[at]}</small></button>}</li>;
+            return <li key={key}>{key === 'verifiedContact' ? <button type="button" onClick={() => navigate('/verify-email')}><span>{t(label)}</span></button> : at === null ? t(label) : <button type="button" onClick={() => setStep(at)}><span>{t(label)}</span><small>{steps[at]}</small></button>}</li>;
           })}</ul>
         </section>}
-        {step === 5 && <div style={{ ...card, display: 'grid', gap: 12 }}><h2>{data.name}</h2><strong>{data.professionalTitle}</strong><p>{data.description}</p><p>{data.specializations.map((s) => specLabel(t, s)).join(' · ')}</p><p>{data.location}{data.region ? `, ${data.region}` : ''} · {data.languages.join(', ')}</p><p>{Number(data.price).toLocaleString()} {t('lawyers.sum')} · {data.experience} {t('lawyerProfile.years')}</p><h3>{t('onboarding.experience')}</h3>{data.experiences.map((item) => <p key={`${item.organization}-${item.position}`}>{item.position} — {item.organization}</p>)}<h3>{t('lawyerProfile.education')}</h3>{data.educations.map((item) => <p key={`${item.university}-${item.specialty}`}>{item.university}, {item.specialty}</p>)}</div>}
+        {step === 5 && <div style={{ ...card, display: 'grid', gap: 12 }}><h2>{data.name}</h2><strong>{data.professionalTitle}</strong><p>{data.description}</p><p>{data.specializations.map((s) => specLabel(t, s)).join(' · ')}</p>{data.skills?.length > 0 && <p>{data.skills.join(' · ')}</p>}<p>{data.location}{data.region ? `, ${data.region}` : ''} · {data.languages.map((code) => t('lawyerProfile.langNames')[code] || code).join(', ')}</p><p>{[Number(data.price) > 0 && `${Number(data.price).toLocaleString()} ${t('lawyers.sum')}`, `${data.experience} ${t('lawyerProfile.years')}`].filter(Boolean).join(' · ')}</p><h3>{t('onboarding.experience')}</h3>{data.experiences.map((item) => <p key={`${item.organization}-${item.position}`}>{item.position} — {item.organization}</p>)}<h3>{t('lawyerProfile.education')}</h3>{data.educations.map((item) => <p key={`${item.university}-${item.specialty}`}>{item.university}, {item.specialty}</p>)}{data.certificates.length > 0 && <><h3>{t('lawyerProfile.achievements')}</h3>{data.certificates.map((item) => <p key={`${item.title}-${item.organization}`}>{item.title}{item.organization ? ` — ${item.organization}` : ''}</p>)}</>}</div>}
 
         <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap', alignItems: 'center' }}>
           {step > 0 && <button type="button" onClick={() => setStep((current) => current - 1)} style={btnGhost}>{t('onboarding.back')}</button>}

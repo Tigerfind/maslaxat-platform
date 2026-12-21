@@ -159,6 +159,8 @@ const LawyerProfile = sequelize.define('LawyerProfile', {
     type: DataTypes.ARRAY(DataTypes.STRING),
     defaultValue: [],
   },
+  // Навыки своими словами (из LinkedIn Top Skills или вручную), до 15: «Due diligence», «Переговоры»
+  skills: { type: DataTypes.ARRAY(DataTypes.TEXT), allowNull: false, defaultValue: [] },
   description: {
     type: DataTypes.TEXT,
   },
