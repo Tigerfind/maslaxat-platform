@@ -36,9 +36,16 @@ export default function Questions({ clarify, lang, onSend }) {
               <span className="ai-num" aria-hidden="true">{(answers[i] || '').trim() ? '✓' : i + 1}</span>
               <fieldset>
                 <legend>{q.question}</legend>
+                {q.why && <small className="ai-why">{q.why}</small>}
                 {q.options.length > 0 && (
-                  <div className="ai-options">
-                    {q.options.map((o) => <button key={o} type="button" aria-pressed={answers[i] === o} onClick={() => set(i, answers[i] === o ? '' : o)}>{o}</button>)}
+                  // с пояснениями варианты идут строками: название, ниже — что это и чем хорошо; совет elɘx отмечен
+                  <div className={q.hints ? 'ai-options ai-options-rich' : 'ai-options'}>
+                    {q.options.map((o, k) => (
+                      <button key={o} type="button" aria-pressed={answers[i] === o} className={q.recommended === o ? 'ai-rec' : undefined} onClick={() => set(i, answers[i] === o ? '' : o)}>
+                        <b>{o}{q.recommended === o && <em>{t('ai.optRecommended')}</em>}</b>
+                        {q.hints?.[k] && <span>{q.hints[k]}</span>}
+                      </button>
+                    ))}
                   </div>
                 )}
                 <input

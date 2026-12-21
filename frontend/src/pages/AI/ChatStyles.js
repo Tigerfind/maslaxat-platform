@@ -73,6 +73,13 @@ const ChatStyles = () => (
 .ai-clarify label{display:grid;gap:8px}
 .ai-clarify label>b{font-weight:600}
 .ai-clarify fieldset{margin:0;padding:0;border:0;min-width:0;display:grid;gap:8px}.ai-clarify legend{padding:0;margin-bottom:8px;font-weight:600}
+.ai-why{display:block;margin:-4px 0 4px;font-size:13px;color:var(--text3)}
+.ai-clarify .ai-options b{font-weight:inherit}
+.ai-clarify .ai-options em{font-style:normal;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--accent);color:var(--surface);font-size:11.5px;font-weight:600;vertical-align:1px;white-space:nowrap}
+.ai-clarify .ai-options-rich{display:grid;gap:8px}
+.ai-clarify .ai-options.ai-options-rich button{width:100%;box-sizing:border-box;display:grid;gap:2px;border-radius:14px;padding:10px 14px;text-align:left}
+.ai-clarify .ai-options.ai-options-rich button span{font-size:13px;font-weight:400;color:var(--text2);line-height:1.4}
+.ai-clarify .ai-options button.ai-rec{border-color:var(--accent)}
 .ai-skip{font:inherit;font-size:13.5px;min-height:44px;padding:0 4px;border:0;background:none;color:var(--text2);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.ai-skip:hover{color:var(--accent-dark)}
 .ai-clarify .ai-options button{font-weight:500;color:var(--text)}
 .ai-clarify .ai-options button[aria-pressed="true"]{background:var(--nav-active);border-color:var(--accent);color:var(--accent-dark);font-weight:600;text-decoration:none !important}
