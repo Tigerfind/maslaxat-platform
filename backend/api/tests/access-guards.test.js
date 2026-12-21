@@ -37,17 +37,29 @@ describe('гварды доступа/валидации — фиксы ауди
     const res = await request(app).post(`/api/lawyer/reviews/${review.id}/reply`)
       .set('Authorization', `Bearer ${tokenFor(lawyer)}`).send({ reply: '   ' });
     expect(res.status).toBe(400);
+
+    // настоящий ответ: клиент получает уведомление со ссылкой на юриста
+    const ok = await request(app).post(`/api/lawyer/reviews/${review.id}/reply`)
+      .set('Authorization', `Bearer ${tokenFor(lawyer)}`).send({ reply: 'Спасибо за отзыв!' });
+    expect(ok.status).toBe(200);
+    const note = await models.Notification.findOne({ where: { userId: client.id, type: 'review_reply' } });
+    expect(note.metadata).toMatchObject({ reviewId: review.id, lawyerId: lawyer.id });
+    expect(note.message).toContain('Спасибо за отзыв!');
   });
 
-  test('helpful — нельзя накрутить свой отзыв 403', async () => {
+  test('helpful — юрист не накручивает ни свой, ни чужой отзыв (пути нет)', async () => {
     const client = await makeClient('ag-c4@test.uz');
-    const { user: lawyer } = await makeLawyer('ag-l4@test.uz');
-    const cons = await Consultation.create({ clientId: client.id, lawyerId: lawyer.id, question: 'q', status: 'completed', price: 100000 });
-    const review = await Review.create({ clientId: client.id, lawyerId: lawyer.id, consultationId: cons.id, rating: 5, text: 'ок' });
+    const { user: lawyer } = await makeLawyer('ag-l4b@test.uz');
+    const { user: owner } = await makeLawyer('ag-l4@test.uz');
+    const cons = await Consultation.create({ clientId: client.id, lawyerId: owner.id, question: 'q', status: 'completed', price: 100000 });
+    const review = await Review.create({ clientId: client.id, lawyerId: owner.id, consultationId: cons.id, rating: 5, text: 'ок' });
 
-    const res = await request(app).post(`/api/lawyer/reviews/${review.id}/helpful`)
-      .set('Authorization', `Bearer ${tokenFor(lawyer)}`);
-    expect(res.status).toBe(403);
+    for (const who of [lawyer, owner]) {
+      const res = await request(app).post(`/api/lawyer/reviews/${review.id}/helpful`)
+        .set('Authorization', `Bearer ${tokenFor(who)}`);
+      expect(res.status).toBe(404);
+    }
+    expect((await review.reload()).helpfulCount || 0).toBe(0);
   });
 
   test('book — неверный формат даты 400', async () => {

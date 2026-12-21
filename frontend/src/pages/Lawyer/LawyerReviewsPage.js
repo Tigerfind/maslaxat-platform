@@ -16,7 +16,7 @@ import { lawyerReviewsService } from '../../services/lawyerService';
        + review cards (avatar, stars, comment, your-reply block, reply / like).
    • Data  ← lawyerReviewsService.getReviews()  { reviews, stats }
    • Reply → lawyerReviewsService.replyToReview(id, text)
-   • Like  → lawyerReviewsService.markHelpful(id)
+   • (отметки «полезно» у юриста нет)
   Chrome (sidebar + topbar + dark toggle + lang + bell) = <GlassShell>.
   ─────────────────────────────────────────────────────────────
 */

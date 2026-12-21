@@ -353,6 +353,7 @@ router.post('/cases/:id/deadlines', async (req, res, next) => {
       return CaseDeadline.findByPk(deadline.id, { include: [{ model: DeadlineReminder, as: 'reminders' }], transaction });
     });
     if (!result) return res.status(404).json({ error: 'Дело не найдено' });
+    require('../services/notificationService').caseDeadlineAdded(result.clientCaseId, req.user?.name, result.title, result.dueAt);
     res.status(201).json(result);
   } catch (error) { next(error); }
 });

@@ -16,6 +16,16 @@ router.post('/webhook', async (req, res, next) => {
   }
 });
 
+// GET /api/telegram/ask/:token — вопрос, написанный боту, для чата elex; только владельцу и один раз
+router.get('/ask/:token', authenticate, async (req, res, next) => {
+  try {
+    const text = await bot.takeQuestion(req.params.token, req.userId);
+    return text ? res.json({ text }) : res.status(404).json({ error: 'Вопрос не найден' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // POST /api/telegram/link — одноразовая ссылка на бота: откроешь её в Telegram — аккаунт привяжется
 router.post('/link', authenticate, async (req, res, next) => {
   try {

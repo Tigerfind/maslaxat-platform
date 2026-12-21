@@ -4,6 +4,7 @@ import { useQuery } from 'react-query';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import CaseChain from '../../components/Client/CaseChain';
+import DocNotes from '../../components/Client/DocNotes';
 import { LEVELS, Risk, Section } from '../../components/Client/CaseAnalysis';
 import LawSources from '../../components/LawSources';
 import EmptyState from '../../components/UI/EmptyState';
@@ -59,9 +60,12 @@ const LawyerCasePage = () => {
           <Section title={t('matters.caseDocs')}>
             {c.documents.length === 0 && <p style={text2}>{t('matters.caseNoDocs')}</p>}
             {c.documents.map((d, i) => (
-              <div key={d.id} style={{ ...line, borderTop: i ? '1px solid var(--border)' : 'none' }}>
-                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{d.name}</span>
-                <button type="button" onClick={() => download(d)} style={{ ...linkBtn, flexShrink: 0 }}>{t('caseDocs.download')}</button>
+              <div key={d.id} style={{ borderTop: i ? '1px solid var(--border)' : 'none' }}>
+                <div style={line}>
+                  <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{d.name}</span>
+                  <button type="button" onClick={() => download(d)} style={{ ...linkBtn, flexShrink: 0 }}>{t('caseDocs.download')}</button>
+                </div>
+                <DocNotes notes={d.notes} />
               </div>
             ))}
           </Section>

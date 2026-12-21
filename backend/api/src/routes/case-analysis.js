@@ -46,6 +46,7 @@ const attachFiles = async (req, clientCase) => {
     if (!document) throw Object.assign(new Error('Превышен лимит хранилища документов'), { status: 413 });
     req.files.shift(); // файл теперь принадлежит делу, при ошибке дальше его не удаляем
     await audit(clientCase.id, req.userId, 'document_linked', { documentId: document.id });
+    require('../services/notificationService').caseDocumentAdded(clientCase.id, req.user?.name, document.name);
   }
 };
 

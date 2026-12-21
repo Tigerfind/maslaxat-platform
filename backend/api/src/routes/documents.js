@@ -134,10 +134,11 @@ router.patch('/:id/case', authenticate, async (req, res, next) => {
       if (caseId && previousCaseId !== caseId) {
         await CaseAuditEvent.create({ clientCaseId: caseId, actorUserId: req.userId, eventType: 'document_linked', metadata: { documentId: document.id } }, { transaction });
       }
-      return { document };
+      return { document, linked: Boolean(caseId && previousCaseId !== caseId) };
     });
     if (result.missing) return res.status(404).json({ error: 'Документ не найден' });
     if (result.missingCase) return res.status(404).json({ error: 'Дело не найдено' });
+    if (result.linked) notificationService.caseDocumentAdded(caseId, req.user?.name, result.document.name);
     return res.json(result.document);
   } catch (error) { return next(error); }
 });
@@ -289,7 +290,7 @@ router.post('/:id/ai-check', authenticate, aiCheckLimiter, async (req, res, next
     const result = await legalAi.analyzeDocument({ path: filePath, name: document.name }, side);
     if (side) result.side = side;
 
-    document.aiAnalysis = result;
+    document.aiAnalysis = { ...result, notes: document.aiAnalysis?.notes }; // справки из бота не затираем
     document.status = result.score >= 80 ? 'verified' : result.score >= 50 ? 'issues' : 'rejected';
     await document.save();
 
