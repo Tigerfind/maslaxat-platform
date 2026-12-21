@@ -201,6 +201,7 @@ const MatterCard = ({ matter: m, role, fold, share }) => {
               {(m.unbilledMinutes > 0 || m.status === 'active') && <button type="button" disabled={busy || !m.unbilledMinutes} title={m.unbilledMinutes ? undefined : t('matters.billNoneHint')} onClick={() => act({ action: 'invoices' })} style={{ ...ghostBtn, ...(m.unbilledMinutes ? {} : { opacity: 0.55, cursor: 'not-allowed' }) }}>{m.unbilledMinutes ? t('matters.bill', { sum: sumOf(m.unbilledMinutes) }) : t('matters.billNone')}</button>}
               <Link to={`/lawyer/clients/${other.id}?month=${new Date().toISOString().slice(0, 7)}`} style={{ ...ghostBtn, textDecoration: 'none' }}>{t('matters.reportBtn')}</Link>
               {m.status === 'active' && m.caseShared && <Link to={`/lawyer/matters/${m.id}/case`} title={m.caseWaitingSince ? t('matters.caseWaits', { when: daysAway(m.caseWaitingSince, language) }) : undefined} style={{ ...ghostBtn, textDecoration: 'none', ...(m.caseWaitingSince ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : {}) }}>{t('matters.openCase')}{m.caseWaitingSince ? ` · ${t('matters.caseNew')}` : ''}</Link>}
+              {m.status === 'active' && <Link to={`/lawyer/ai?matter=${m.id}`} style={{ ...ghostBtn, textDecoration: 'none' }}>{t('lawyerProfile.askAi')}</Link>}
             </div>
           )}
           {form === 'stop' && <WorkForm timer minutes={ticking} busy={busy} onSave={(body) => act({ action: 'stop', body })} onCancel={() => setForm(null)} />}

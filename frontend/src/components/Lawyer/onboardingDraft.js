@@ -43,5 +43,5 @@ export const mergeLinkedin = (data, found) => {
     next[list] = [...data[list], ...fresh];
     added[list] = fresh.length;
   });
-  return { next, fields: filled.length + next.specializations.length - data.specializations.length, jobs: added.experiences, edu: added.educations };
+  return { next, fields: filled.length + next.specializations.length - data.specializations.length, jobs: added.experiences, edu: added.educations, certs: added.certificates };
 };

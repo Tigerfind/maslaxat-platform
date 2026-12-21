@@ -75,7 +75,7 @@ const RegisterPage = () => {
         name: form.name.trim(), email: form.email.trim().toLowerCase(), password: form.password, role,
         acceptedTerms: true, legalVersion: LEGAL_VERSION,
         ...(lawyer ? { specializations: form.specializations } : {}),
-      });
+      }, { timeout: 45000 }); // сервер ждёт отправку письма с кодом: медленная почта не должна обрывать уже созданный аккаунт
       registeredHere.current = true;
       navigate('/verify-email', { replace: true, state: { verificationDelivery: data.verificationDelivery } });
       dispatch(loginSuccess({ user: data.user, token: data.token, role: data.user.role }));
@@ -114,7 +114,7 @@ const RegisterPage = () => {
 
         {asked && !lawyer && <p className="login-asked">{t('register.yourQuestion')} <q>{asked}</q></p>}
 
-        {error && <p role="alert" className="login-error">{error}</p>}
+        {error && step !== 'spec' && <p role="alert" className="login-error">{error}</p>}
 
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={step} className="login-step" initial={still ? false : { opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={still ? undefined : { opacity: 0, x: -18 }} transition={{ duration: 0.2 }}>
@@ -154,6 +154,7 @@ const RegisterPage = () => {
                   {SPECIALIZATION_NAMES.map((sp) => <button key={sp} type="button" aria-pressed={form.specializations.includes(sp)} disabled={submitting} onClick={() => toggleSpec(sp)}>{specLabel(t, sp)}</button>)}
                 </div>
                 <p className="login-hint">{t('register.lawyerNote')}</p>
+                {error && <p role="alert" className="login-error">{error}</p>}
                 <button type="submit" className="login-submit" disabled={submitting}>{submitting ? <CircularProgress size={20} sx={{ color: 'inherit' }} /> : t('register.submitLawyer')}</button>
                 <button type="button" className="login-link" onClick={() => { setError(''); setStep('account'); }}>{t('register.back')}</button>
               </form>
