@@ -306,6 +306,21 @@
 .chain-legend [data-kind="miss"] i { --kc: var(--k-miss); border-top-style: dotted; } .chain-legend [data-kind="base"] i { --kc: var(--k-base); }
 .chain-legend [aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
 .chain-legend .chain-legend-off { opacity: .45; }
+/* «Проверить связи»: нить цветом того, на чём стоят её концы */
+.chain-board-wrap, .chain-legend, .chain-check { --s-good: #4F7A4A; --s-warn: #B07A1E; --s-bad: #B23A2E; }
+:root[data-theme="dark"] :is(.chain-board-wrap, .chain-legend, .chain-check) { --s-good: #8DBB82; --s-warn: #E0B15C; --s-bad: #E06A5C; }
+.chain-board[data-check] .chain-threads path { opacity: .9; stroke-width: 2.6; }
+.chain-board[data-check] .chain-threads path[data-sure="good"] { stroke: var(--s-good); stroke-dasharray: none; }
+.chain-board[data-check] .chain-threads path[data-sure="warn"] { stroke: var(--s-warn); stroke-dasharray: 9 6; }
+.chain-board[data-check] .chain-threads path[data-sure="bad"] { stroke: var(--s-bad); stroke-dasharray: 2 6; }
+.chain-sure { display: inline-flex; align-items: center; gap: 7px; color: var(--text2); }
+.chain-sure b { color: var(--text); font-variant-numeric: tabular-nums; }
+:is(.chain-sure, .chain-check p) i { display: inline-block; width: 22px; border-top: 2.6px solid var(--sc); }
+[data-sure="good"] { --sc: var(--s-good); } [data-sure="warn"] { --sc: var(--s-warn); } :is(.chain-legend, .chain-check) [data-sure="warn"] i { border-top-style: dashed; }
+[data-sure="bad"] { --sc: var(--s-bad); } :is(.chain-legend, .chain-check) [data-sure="bad"] i { border-top-style: dotted; }
+.chain-check { max-width: 760px; margin-top: 14px; }
+.chain-check p.chain-why { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0; }
+.chain-check p.chain-why i { width: 16px; margin-right: 2px; }
 .chain-zoom { display: inline-flex; margin-left: auto; border: 1px solid var(--border-strong); border-radius: 7px; overflow: hidden; }
 .chain-zoom button { min-width: 30px; padding: 3px 8px; border: 0; background: var(--surface); color: var(--text2); font: inherit; font-size: 13px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .chain-zoom button + button { border-left: 1px solid var(--border); }

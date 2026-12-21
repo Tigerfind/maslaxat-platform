@@ -165,3 +165,25 @@ test('большое дело: сначала суть, «+N» раскрыва�
   fireEvent.click(screen.getByRole('button', { name: /Показать всё дело/ }));
   expect(seen().length).toBe(12);
 });
+
+test('«Проверить связи»: счёт нитей по тому, на чём стоят концы, и список «проверьте» — сначала то, чего нет', () => {
+  localStorage.clear();
+  const items = [
+    { id: 'e1', title: 'Договор', proof: 'document', from: [] },
+    { id: 'e2', title: 'Ответ на претензию', proof: 'check', from: [{ id: 'e1', why: '' }] },
+    { id: 'e3', title: 'Сертификат качества', proof: 'missing', from: [{ id: 'e2', why: '' }] },
+  ];
+  const ps = [{ id: 'p1', kind: 'company', name: 'ООО «Шахар Маркет»', side: 'theirs', seen: true, ties: [{ to: 'e1', label: 'покупатель' }] }];
+  const onAttach = vi.fn();
+  const { container } = render(<LanguageProvider><CaseChain chain={items} parties={ps} defaultShape="board" onAttach={onAttach} /></LanguageProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Проверить связи' }));
+  const counts = Object.fromEntries([...container.querySelectorAll('.chain-sure')].map((x) => [x.dataset.sure, x.querySelector('b').textContent]));
+  expect(counts).toEqual({ good: '1', warn: '1', bad: '1' });
+  const rows = [...container.querySelectorAll('.chain-check p[data-sure]')].map((x) => x.textContent);
+  expect(rows[0]).toMatch(/Сертификат качества — бумаги нет в деле/);
+  expect(rows[1]).toMatch(/Ответ на претензию — вывод ИИ, цитата в документах не найдена/);
+  fireEvent.click(container.querySelector('.chain-check').querySelector('button:last-child'));
+  expect(onAttach).toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
+  expect(container.querySelector('.chain-check')).toBeNull();
+});
