@@ -196,7 +196,8 @@ const AdminSubscriptionsPage = () => {
         <Box sx={{ mt: 2, fontSize: 13, color: axelionColors.textMuted }}>{t('adminSubs.note')}</Box>
       </Container>
 
-      <Dialog open={Boolean(form)} onClose={() => setForm(null)} maxWidth="xs" fullWidth fullScreen={phone}>
+      <Dialog open={Boolean(form)} onClose={() => setForm(null)} maxWidth="xs" fullWidth fullScreen={phone}
+        PaperProps={{ component: 'form', onSubmit: (e) => { e.preventDefault(); if (form?.user && (form.forever || form.until) && !saving) save(); } }}>
         <DialogTitle>{form?.locked ? t('adminSubs.change') : t('adminSubs.give')}</DialogTitle>
         {form && (
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
@@ -227,7 +228,7 @@ const AdminSubscriptionsPage = () => {
         )}
         <DialogActions sx={{ px: 3, pb: 'max(16px, env(safe-area-inset-bottom))' }}>
           <Button onClick={() => setForm(null)} sx={{ color: axelionColors.textMuted, textTransform: 'none' }}>{t('common.cancel')}</Button>
-          <Button onClick={save} disabled={saving || !form?.user || (!form?.forever && !form?.until)} variant="contained"
+          <Button type="submit" disabled={saving || !form?.user || (!form?.forever && !form?.until)} variant="contained"
             sx={{ bgcolor: axelionColors.gold, boxShadow: 'none', textTransform: 'none', '&:hover': { bgcolor: axelionColors.goldDark } }}>
             {saving ? t('adminPromo.saving') : t('adminSubs.give')}
           </Button>
