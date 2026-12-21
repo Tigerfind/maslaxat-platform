@@ -27,7 +27,6 @@ import MarkdownMessage, { lawNumber } from '../../components/MarkdownMessage';
 import { useTranslation } from '../../i18n';
 import api from '../../services/api';
 import Logo, { meetLogo } from '../../components/Brand/Logo';
-import ElexMark from '../../components/Brand/ElexMark';
 import SwipeRow from '../../components/UI/SwipeRow';
 import { useNews } from '../../utils/news';
 import { notGone, removeChat } from '../../utils/goneChats';
@@ -86,7 +85,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const historyRequestRef = useRef(0);
   const isDesktop = useMediaQuery('(min-width:1024px)');
   const isPhone = useMediaQuery('(max-width:600px)');
-  const firstName = useSelector((s) => s.auth.user?.name || '').trim().split(/\s+/)[0];
+  // «Клиент», «User» и т. п. — заглушка вместо имени, обращаться так к человеку нельзя
+  const firstName = [useSelector((s) => s.auth.user?.name || '').trim().split(/\s+/)[0]].find((n) => n && !/^(клиент|пользователь|юрист|client|user|lawyer|mijoz|мижоз|foydalanuvchi|фойдаланувчи)$/i.test(n)) || '';
   const cameraRef = useRef(null);
   const photoRef = useRef(null);
   const pageRef = useRef(null);
@@ -801,13 +801,12 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {!online && <div role="status" style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(176,112,112,0.10)', color: 'var(--error)', fontSize: 13 }}>{t('ai.offline')}</div>}
         {isEmpty && isPhone && (
           <div className="aip-hello">
-            <div><ElexMark height={30} style={{ margin: '0 auto 10px' }} /><h1>{firstName ? t('ai.helloName', { name: firstName }) : t('ai.hello')}</h1><p>{t(lawyerMode ? 'ai.welcomeSubLawyer' : 'ai.welcomeSub')}</p><p className="ai-elex-note">{t('ai.elexNote')}</p></div>
+            <div><h1>{firstName ? t('ai.helloName', { name: firstName }) : t('ai.hello')}</h1><p>{t(lawyerMode ? 'ai.welcomeSubLawyer' : 'ai.welcomeSub')}</p><p className="ai-elex-note">{t('ai.elexNote')}</p></div>
             <ul>{t(lawyerMode ? 'ai.examplesLawyer' : 'ai.examples').map((q) => <li key={q}><button type="button" onClick={() => draft(q)}>{q}</button></li>)}</ul>
           </div>
         )}
         {isEmpty && !isPhone && (
           <div style={{ textAlign: 'center', marginBottom: 6, marginTop: 'auto' }}>
-            <ElexMark height={28} style={{ margin: '0 auto 14px' }} />
             <h1 className="ai-hello">{firstName ? t('ai.helloName', { name: firstName }) : t('ai.hello')}</h1>
             <div style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.5 }}>
               {t(lawyerMode ? 'ai.welcomeSubLawyer' : 'ai.welcomeSub')}
@@ -1292,7 +1291,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   );
 
   return (
-    <GlassShell active={lawyerMode ? '/lawyer/ai' : '/ai-chat'} focus={wide || Boolean(isDesktop && !roomy && tab)} side={isPhone ? undefined : conversationsPanel} bare={isPhone} title={t('ai.title')} subtitle={t(lawyerMode ? 'ai.subtitleLawyer' : 'ai.subtitle')} role={role}>
+    <GlassShell active={lawyerMode ? '/lawyer/ai' : '/ai-chat'} focus={wide || Boolean(isDesktop && !roomy && tab)} side={isPhone ? undefined : conversationsPanel} bare={isPhone} title={t(lawyerMode ? 'nav.aiChat' : 'ai.title')} subtitle={t(lawyerMode ? 'ai.subtitleLawyer' : 'ai.subtitle')} role={role}>
       <div ref={pageRef} className={`ai-page${isPhone ? ' aip' : ''}${isDesktop ? ' ai-desk' : ''}${isDesktop && tab ? (tab === 'doc' ? ' with-doc' : ' with-notes') : ''}`} style={containerStyle}>
         {chatPanel}
         {isDesktop ? sidePanel : <Drawer anchor="right" open={Boolean(tab)} onClose={() => setPanel(null)} PaperProps={{ className: 'ai-drawer' }}>{sidePanel}</Drawer>}
