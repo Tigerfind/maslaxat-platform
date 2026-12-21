@@ -209,6 +209,20 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       toast.success(t('path.made'));
     } catch (err) { toast.error(err.response?.data?.error || t('common.error')); } finally { setMakingCase(false); }
   };
+  // «Сохранить в Досье»: беседа становится делом (или открывается уже заведённое) — там Case chain
+  const saveToCase = async () => {
+    const had = conversations.find((c) => c.id === currentConversationId)?.clientCase;
+    if (had) { navigate(`/cases/${had.id}#board`); return; }
+    if (!currentConversationId || makingCase) { navigate('/portfolio'); return; }
+    const asked = messages.filter((x) => x.isUser).map((x) => x.text);
+    setMakingCase(true);
+    try {
+      const made = await clientService.cabinet.createCase({ title: caseTitleFrom(asked[asked.length - 1] || '') || t('ai.title'), conversationId: currentConversationId, status: 'collecting_documents' });
+      setConversations((list) => list.map((c) => (c.id === currentConversationId ? { ...c, clientCase: { id: made.id, title: made.title } } : c)));
+      toast.success(t('path.made'));
+      navigate(`/cases/${made.id}#board`);
+    } catch (err) { toast.error(err.response?.data?.error || t('common.error')); } finally { setMakingCase(false); }
+  };
   const [copiedMessageIndex, setCopiedMessageIndex] = useState(null);
   const [voiceOn, setVoiceOn] = useState(false);
   const [voiceText, setVoiceText] = useState('');
@@ -1024,7 +1038,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     >
                       {copiedMessageIndex === index ? t('ai.copied') : t('ai.copy')}
                     </button>
-                    {!lawyerMode && <button onClick={() => navigate('/portfolio')} className="ai-act">{t('ai.saveToPortfolio')}</button>}
+                    {!lawyerMode && <button type="button" disabled={makingCase} onClick={saveToCase} className="ai-act">{t('ai.saveToPortfolio')}</button>}
                     <details className="ai-more">
                       <summary className="ai-act">{t('ai.more')}</summary>
                       <div>
@@ -1284,7 +1298,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       <PhoneSheet open={Boolean(about)} onClose={() => setSheet(null)} label={t('ai.more')}
         rows={about ? [
           currentConversationId && { icon: 'pin', label: t(about.pinned ? 'ai.pinned' : 'ai.pin'), on: Boolean(about.pinned), onClick: () => rate(about, !about.pinned, 'pinned') },
-          !lawyerMode && { icon: 'save', label: t('ai.saveToPortfolio'), onClick: () => navigate('/portfolio') },
+          !lawyerMode && { icon: 'save', label: t('ai.saveToPortfolio'), onClick: saveToCase },
           { icon: 'print', label: t('ai.printOne'), onClick: () => setTimeout(() => printOne(sheet), 300) },
         ] : []} />
     </>

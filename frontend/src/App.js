@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useRef } from 'react';
+import api from './services/api';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { returnPath } from './utils/returnPath';
 import { Provider, useDispatch, useSelector } from 'react-redux';
@@ -101,6 +102,12 @@ const queryClient = new QueryClient({
       cacheTime: 10 * 60 * 1000,
     },
   },
+});
+
+// Дело завели, переименовали или убрали в архив — меню слева показывает это сразу, а не через минуту
+api.interceptors.response.use((res) => {
+  if (res.config?.method !== 'get' && /\/client\/cases/.test(res.config?.url || '')) queryClient.invalidateQueries('menu');
+  return res;
 });
 
 // Стрелка «назад» в шапке Telegram
