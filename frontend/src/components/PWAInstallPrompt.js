@@ -11,7 +11,8 @@ import {
 } from '../utils/pwaInstall';
 
 // Здесь низ экрана занят главной кнопкой или полем: предложение установки их закрывало.
-const BUSY = /^\/(welcome|login|register|forgot-password|reset-password|ai-chat|lawyer\/ai|consultations\/(chat|video|zoom))/;
+// /desktop — своя страница загрузки, второй призыв «установить» поверх неё только путает
+const BUSY = /^\/(desktop|welcome|login|register|forgot-password|reset-password|ai-chat|lawyer\/ai|consultations\/(chat|video|zoom))/;
 
 const PWAInstallPrompt = ({ hasBottomNav = false }) => {
   const { t } = useTranslation();
