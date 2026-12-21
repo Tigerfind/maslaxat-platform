@@ -44,6 +44,19 @@ describe('auth-закалка из аудита', () => {
     expect(user.resetToken).toBeNull();
   });
 
+  test('проверка ссылки сброса не расходует её', async () => {
+    const user = await makeClient('ah-reset-check@test.uz');
+    await user.update({ resetToken: 'check-token', resetTokenExpiry: new Date(Date.now() + 60000) });
+    const live = await request(app).post('/api/auth/reset-password/check').send({ token: 'check-token' });
+    expect(live.body).toEqual({ valid: true });
+    const dead = await request(app).post('/api/auth/reset-password/check').send({ token: 'nope' });
+    expect(dead.body).toEqual({ valid: false });
+    const empty = await request(app).post('/api/auth/reset-password/check').send({});
+    expect(empty.body).toEqual({ valid: false });
+    await user.reload();
+    expect(user.resetToken).toBe('check-token');
+  });
+
   test('после сброса пароля человек сразу входит; с 2FA — только через код', async () => {
     const user = await makeClient('ah-reset-in@test.uz');
     await user.update({ resetToken: 'in-token', resetTokenExpiry: new Date(Date.now() + 60000) });

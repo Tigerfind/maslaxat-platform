@@ -30,7 +30,7 @@ const fill = () => {
 };
 
 test('после смены пароля сразу открывается кабинет', async () => {
-  api.post.mockResolvedValue({ data: { token: 't', role: 'client', user: { id: 'u', role: 'client', name: 'Ann' } } });
+  onSave(() => Promise.resolve({ data: { token: 't', role: 'client', user: { id: 'u', role: 'client', name: 'Ann' } } }));
   const store = renderAt('/reset-password?token=ok', ResetPasswordPage);
   fill();
   expect(await screen.findByText('кабинет клиента')).toBeTruthy();
@@ -38,17 +38,38 @@ test('после смены пароля сразу открывается ка�
 });
 
 test('с 2FA после смены пароля ведёт на шаг кода, не в кабинет', async () => {
-  api.post.mockResolvedValue({ data: { twoFactorRequired: true, tempToken: 'tmp' } });
+  onSave(() => Promise.resolve({ data: { twoFactorRequired: true, tempToken: 'tmp' } }));
   const store = renderAt('/reset-password?token=ok', ResetPasswordPage);
   fill();
   expect(await screen.findByText('шаг кода 2FA')).toBeTruthy();
   expect(store.getState().auth.isAuthenticated).toBe(false);
 });
 
-beforeEach(() => { vi.clearAllMocks(); api.get.mockResolvedValue({ data: {} }); });
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.get.mockResolvedValue({ data: {} });
+  api.post.mockImplementation((url) => (url === '/auth/reset-password/check' ? Promise.resolve({ data: { valid: true } }) : Promise.reject(new Error('unmocked'))));
+});
+const onSave = (impl) => {
+  api.post.mockImplementation((url, body) => (url === '/auth/reset-password/check' ? Promise.resolve({ data: { valid: true } }) : impl(url, body)));
+};
+
+test('мёртвая ссылка видна сразу при открытии, без ввода пароля', async () => {
+  api.post.mockImplementation((url) => (url === '/auth/reset-password/check' ? Promise.resolve({ data: { valid: false } }) : Promise.reject(new Error('should not save'))));
+  renderAt('/reset-password?token=old', ResetPasswordPage);
+  expect(await screen.findByRole('button', { name: /Запросить новую ссылку/ })).toBeTruthy();
+  expect(screen.queryByLabelText('Новый пароль')).toBeNull();
+});
+
+test('проверка не удалась по сети — форма остаётся', async () => {
+  api.post.mockImplementation(() => Promise.reject(new Error('network')));
+  renderAt('/reset-password?token=ok', ResetPasswordPage);
+  await new Promise((r) => setTimeout(r, 0));
+  expect(screen.getByLabelText('Новый пароль')).toBeTruthy();
+});
 
 test('мёртвая ссылка: после ответа сервера предлагает новую, а не форму', async () => {
-  api.post.mockRejectedValue({ response: { status: 400, data: { code: 'RESET_TOKEN_INVALID', error: 'Недействительная или просроченная ссылка для сброса' } } });
+  onSave(() => Promise.reject({ response: { status: 400, data: { code: 'RESET_TOKEN_INVALID', error: 'Недействительная или просроченная ссылка для сброса' } } }));
   renderAt('/reset-password?token=old', ResetPasswordPage);
   fireEvent.change(screen.getByLabelText('Новый пароль'), { target: { value: 'Passw0rd!x' } });
   fireEvent.change(screen.getByLabelText(/Подтвердите пароль/), { target: { value: 'Passw0rd!x' } });
@@ -58,7 +79,7 @@ test('мёртвая ссылка: после ответа сервера пре
 });
 
 test('слабый пароль (400 без кода) оставляет форму', async () => {
-  api.post.mockRejectedValue({ response: { status: 400, data: { error: 'Пароль слишком простой' } } });
+  onSave(() => Promise.reject({ response: { status: 400, data: { error: 'Пароль слишком простой' } } }));
   renderAt('/reset-password?token=ok', ResetPasswordPage);
   fireEvent.change(screen.getByLabelText('Новый пароль'), { target: { value: 'aaaaaaaa' } });
   fireEvent.change(screen.getByLabelText(/Подтвердите пароль/), { target: { value: 'aaaaaaaa' } });

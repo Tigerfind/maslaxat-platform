@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { loginSuccess } from '../../store/slices/authSlice';
@@ -29,6 +29,16 @@ const ResetPasswordPage = () => {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
   const [dead, setDead] = useState(!token); // ссылка без токена, просроченная или уже использованная
+
+  // Мёртвую ссылку видно сразу, а не после ввода пароля. Сеть упала — оставляем форму, сервер проверит при отправке.
+  useEffect(() => {
+    if (!token) return undefined;
+    let live = true;
+    Promise.resolve(api.post('/auth/reset-password/check', { token }))
+      .then((res) => { if (live && res?.data?.valid === false) setDead(true); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [token]);
 
   const go = (path) => (e) => { e?.preventDefault(); navigate(path); };
 
