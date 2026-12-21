@@ -20,7 +20,7 @@ const material = (analysis = {}, board = {}) => {
   const links = (board.links || []).map((l) => `${l.from} → ${l.to} (нить начерчена вручную)`);
   return [
     analysis.summary && `ВЫВОД РАЗБОРА: ${analysis.summary}`,
-    `ЦЕПОЧКА ДЕЛА:\n${(analysis.chain || []).map(line).join('\n')}`,
+    analysis.chain?.length && `ЦЕПОЧКА ДЕЛА:\n${analysis.chain.map(line).join('\n')}`,
     analysis.parties?.length && `УЧАСТНИКИ:\n${analysis.parties.map(party).join('\n')}`,
     own.length && `НАЧЕРЧЕНО НА ДОСКЕ:\n${[...own, ...links].join('\n')}`,
     analysis.risks?.length && `РИСКИ:\n${analysis.risks.map((r) => `- ${r.title}: ${r.why}`).join('\n')}`,
@@ -32,7 +32,7 @@ const ask = async (item, body) => {
   const question = typeof body?.question === 'string' ? body.question.trim().slice(0, 1000) : '';
   if (!question) throw fail(400, 'Напишите вопрос');
   const analysis = item.analysis || {};
-  if (!analysis.chain?.length) throw fail(409, 'Сначала разберите дело: спрашивать пока не по чему');
+  if (!analysis.chain?.length && !item.board?.sheets?.length) throw fail(409, 'Сначала разберите дело или положите листы на доску: спрашивать пока не по чему');
   if (!studio.aiReady()) throw fail(503, 'ИИ сейчас недоступен. Попробуйте позже.');
   const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
     .filter((m) => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string')

@@ -3,12 +3,12 @@ const PDFDocument = require('pdfkit');
 
 const font = (name) => path.join(__dirname, '../assets/fonts', `LiberationSans-${name}.ttf`);
 const INK = '#1C1B19', MUTED = '#6B665E', BRONZE = '#8A623C', RED = '#A23B2A', LINE = '#CFC7BA';
-const PROOF = { document: 'Документ', scan: 'Прочитано с фото, сверьте', check: 'Вывод ИИ, проверьте', words: 'Только слова', missing: 'Документа нет' };
+const PROOF = { drawn: 'Начертил юрист', document: 'Документ', scan: 'Прочитано с фото, сверьте', check: 'Вывод ИИ, проверьте', words: 'Только слова', missing: 'Документа нет' };
 const STATE = { open: 'ждёт исполнения', done: 'исполнено', broken: 'нарушено' };
 const placeOf = (e) => e.source && [e.source.name, e.source.page && `стр. ${e.source.page}`].filter(Boolean).join(', ');
 
 /** Цепочка дела на бумаге: звенья на нити, у каждого источник и из чего оно следует; в конце — кто кому что должен. Текст русский, как у документов. */
-const chainPdf = ({ title, analysis }) => new Promise((resolve, reject) => {
+const chainPdf = ({ title, analysis, drawn = false }) => new Promise((resolve, reject) => {
   const chain = analysis?.chain || [];
   const name = Object.fromEntries(chain.map((e, i) => [e.id, `${i + 1}. ${e.title}`]));
   const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: `Цепочка дела — ${title}` } });
@@ -24,7 +24,8 @@ const chainPdf = ({ title, analysis }) => new Promise((resolve, reject) => {
   };
 
   doc.font('bold').fontSize(18).fillColor(INK).text(title, left, doc.y, { width: W + 26 });
-  doc.font('regular').fontSize(10).fillColor(MUTED).text(`Цепочка дела · ${new Date().toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' })} · подтверждено документом ${chain.filter((e) => e.proof === 'document').length} из ${chain.length}`, left, doc.y + 4);
+  const today = new Date().toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' });
+  doc.font('regular').fontSize(10).fillColor(MUTED).text(drawn ? `Доска юриста · ${today} · листов ${chain.length}` : `Цепочка дела · ${today} · подтверждено документом ${chain.filter((e) => e.proof === 'document').length} из ${chain.length}`, left, doc.y + 4);
   doc.y += 18;
 
   chain.forEach((e, i) => {
@@ -61,14 +62,14 @@ const chainPdf = ({ title, analysis }) => new Promise((resolve, reject) => {
     });
   }
   if (doc.y > floor - 30) doc.addPage();
-  doc.font('regular').fontSize(8.5).fillColor(MUTED).text('Составлено ИИ eMaslaXat по материалам дела. Цитаты с пометкой «Документ» найдены в файлах программой. Перед подачей проверьте с юристом.', left, doc.y + 18, { width: W + 26 });
+  doc.font('regular').fontSize(8.5).fillColor(MUTED).text(drawn ? 'Начерчено юристом на доске дела в eMaslaXat. Листы не сверены с документами автоматически.' : 'Составлено ИИ eMaslaXat по материалам дела. Цитаты с пометкой «Документ» найдены в файлах программой. Перед подачей проверьте с юристом.', left, doc.y + 18, { width: W + 26 });
   doc.end();
 });
 
 /** Отдать файл: имя по-русски, для старых программ — латиницей. */
 const sendChain = async (res, item) => {
   const buffer = await chainPdf(item);
-  res.set({ 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store', 'Content-Disposition': `attachment; filename="case-chain.pdf"; filename*=UTF-8''${encodeURIComponent(`Цепочка дела — ${item.title}.pdf`)}` });
+  res.set({ 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store', 'Content-Disposition': `attachment; filename="case-chain.pdf"; filename*=UTF-8''${encodeURIComponent(`${item.drawn ? 'Доска дела' : 'Цепочка дела'} — ${item.title}.pdf`)}` });
   res.send(buffer);
 };
 

@@ -86,6 +86,11 @@ router.post('/:id/case/board/ask', authorize('lawyer'), checkAIRateLimit, run((r
 router.put('/:id/case/board', authorize('lawyer'), run((req) => matters.saveBoard(req.user, req.params.id, req.body)));
 router.get('/:id/board', authorize('lawyer'), run((req) => matters.ownBoard(req.user, req.params.id)));
 router.put('/:id/board', authorize('lawyer'), run((req) => matters.saveOwnBoard(req.user, req.params.id, req.body)));
+router.post('/:id/board/ask', authorize('lawyer'), checkAIRateLimit, run((req) => matters.askOwnBoard(req.user, req.params.id, req.body)));
+router.post('/:id/board/import', authorize('lawyer'), run((req) => matters.importClientBoard(req.user, req.params.id)));
+router.get('/:id/board.pdf', authorize('lawyer'), async (req, res, next) => {
+  try { return await sendChain(res, await matters.ownBoardPdf(req.user, req.params.id)); } catch (err) { return next(err); }
+});
 router.get('/:id/case/chain.pdf', authorize('lawyer'), async (req, res, next) => {
   try {
     const item = await matters.sharedCase(req.user, req.params.id);

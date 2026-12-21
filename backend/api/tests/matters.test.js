@@ -720,3 +720,28 @@ test('своя доска юриста у любого дела: без мате
   expect((await put((await makeLawyer('own-board@test.uz')).user, { rev: 1, sheets: [] })).status).toBe(404);
   expect((await request(app).get(`/api/matters/${id}/board`).set('Authorization', `Bearer ${tokenFor(client)}`)).status).toBe(403);
 });
+
+test('доска юриста: перенос из доски клиента без дублей, PDF, вопрос без листов отклоняется', async () => {
+  const id = await active();
+  const post = (url) => request(app).post(`/api/matters/${id}${url}`).set('Authorization', `Bearer ${tokenFor(lawyer)}`).send({ question: 'Кто должен?' });
+  expect((await post('/board/import')).status).toBe(409); // материалы закрыты
+  expect((await request(app).get(`/api/matters/${id}/board.pdf`).set('Authorization', `Bearer ${tokenFor(lawyer)}`)).status).toBe(404); // пустая доска
+  expect((await post('/board/ask')).status).toBe(409); // спрашивать не по чему
+  await as(client).post(`/${id}/share`, { share: true });
+  const { clientCaseId } = await Matter.findByPk(id);
+  await ClientCase.update({
+    analysis: { chain: [{ id: 'e1', title: 'Договор аренды', date: '01.03.2026' }, { id: 'e2', title: 'Просрочка', from: [{ id: 'e1' }] }], parties: [{ id: 'p1', kind: 'company', name: 'ООО «Сириус»', side: 'theirs', ties: [{ to: 'e1' }] }] },
+    board: { rev: 1, sheets: [{ id: 'u1', title: 'Звонок директору', by: 'client' }], links: [{ from: 'u1', to: 'e2', by: 'client' }] },
+  }, { where: { id: clientCaseId } });
+  const first = await post('/board/import');
+  expect(first.status).toBe(200);
+  expect(first.body.added).toBe(4);
+  expect(first.body.board.sheets.map((s) => s.title)).toEqual(['ООО «Сириус»', 'Договор аренды', 'Просрочка', 'Звонок директору']);
+  expect(first.body.board.links).toHaveLength(3);
+  const again = await post('/board/import');
+  expect([again.body.added, again.body.board.sheets.length, again.body.board.links.length]).toEqual([0, 4, 3]);
+  const pdf = await request(app).get(`/api/matters/${id}/board.pdf`).set('Authorization', `Bearer ${tokenFor(lawyer)}`).buffer(true).parse((res, cb) => { const c = []; res.on('data', (d) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); });
+  expect(pdf.status).toBe(200);
+  expect(pdf.body.slice(0, 4).toString()).toBe('%PDF');
+  expect((await request(app).post(`/api/matters/${id}/board/import`).set('Authorization', `Bearer ${tokenFor(client)}`)).status).toBe(403);
+});

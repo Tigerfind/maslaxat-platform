@@ -227,6 +227,40 @@ const ownBoard = async (user, id) => {
   return { id: m.id, title: m.title, client: client?.name || '', status: m.status, caseShared: Boolean(m.caseSharedAt && m.clientCaseId), board: m.board || {} };
 };
 const saveOwnBoard = async (user, id, body) => require('./caseBoard').save(await ownMatter(user, id), body, 'lawyer');
+const askOwnBoard = async (user, id, body) => require('./caseBoardAsk').ask(await ownMatter(user, id), body);
+/** Доска юриста как цепочка для PDF: листы по порядку, у каждого — из чего следует. */
+const ownBoardPdf = async (user, id) => {
+  const m = await ownMatter(user, id);
+  const { sheets = [], links = [] } = m.board || {};
+  if (!sheets.length) throw fail(404, 'Доска пустая');
+  const chain = sheets.map((s) => ({ id: s.id, title: s.kind === 'event' ? s.title : `${s.title}${s.role ? `, ${s.role}` : ''}`, text: s.text, proof: 'drawn', from: links.filter((l) => l.to === s.id).map((l) => ({ id: l.from })) }));
+  return { title: m.title, analysis: { chain }, drawn: true };
+};
+/** «Взять из доски клиента»: разбор elex, участники и начерченное клиентом ложатся на доску юриста своими листами. Повтор не дублирует. */
+const importClientBoard = async (user, id) => {
+  const m = await ownMatter(user, id);
+  if (!m.caseSharedAt || !m.clientCaseId) throw fail(409, 'Клиент не открыл материалы дела');
+  const item = await ClientCase.findByPk(m.clientCaseId);
+  const a = item?.analysis || {};
+  const theirs = item?.board || {};
+  const key = (x) => `uk${String(x).toLowerCase().replace(/[^a-z0-9]/g, '')}`.slice(0, 25); // свой id, не пересекается с листами юриста
+  const now = m.board || {};
+  const sheets = [...(now.sheets || [])];
+  const have = new Set(sheets.map((s) => s.id));
+  const put = (s) => { if (s.title && !have.has(s.id) && sheets.length < require('./caseBoard').LIMIT.sheets) { have.add(s.id); sheets.push(s); } };
+  (a.parties || []).forEach((p) => put({ id: key(p.id), kind: p.kind === 'person' ? 'person' : 'company', title: p.name, role: p.role || '', side: p.side || 'neutral', text: '' }));
+  (a.chain || []).forEach((e) => put({ id: key(e.id), kind: 'event', title: e.title, text: [e.date, e.text].filter(Boolean).join(' · ') }));
+  (theirs.sheets || []).forEach((s) => put({ ...s, id: key(s.id) }));
+  const wanted = [
+    ...(a.chain || []).flatMap((e) => (e.from || []).map((f) => [f.id, e.id])),
+    ...(a.parties || []).flatMap((p) => (p.ties || []).map((t) => [p.id, t.to])),
+    ...(theirs.links || []).map((l) => [l.from, l.to]),
+  ].map(([from, to]) => ({ from: key(from), to: key(to) })).filter((l) => have.has(l.from) && have.has(l.to) && l.from !== l.to);
+  const links = [...(now.links || []), ...wanted].slice(0, require('./caseBoard').LIMIT.links);
+  const added = sheets.length - (now.sheets || []).length;
+  const board = await require('./caseBoard').save(m, { rev: now.rev || 0, sheets, links, marks: now.marks || [] }, 'lawyer');
+  return { board, added };
+};
 const sharedDocument = async (user, id, documentId) => {
   const matter = await sharedMatter(user, id);
   const document = await Document.findOne({ where: { id: documentId, clientCaseId: matter.clientCaseId, archivedAt: null } });
@@ -925,5 +959,5 @@ const callEnded = async (consultationId, at = new Date()) => {
 module.exports = {
   callStarted, callEnded, LIVE_HOURS,
   OPEN_INVOICE, OUTCOMES, STAGES, addDeadline, answerOutcome, conflicts, publicOutcomes, setOutcome, addEntry, answer, answerLimit, askLimit, bill, cancelInvoice, autoPreview, clientReport, clients, clientsOverview, planCant, planSeen, remindPayment, reportEntry, reportFile, sendReport, close, dispute, getInvoice, list, offer, openPayment, removeEntry,
-  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, aiBrief, saveBoard, askBoard, ownBoard, saveOwnBoard, sharedDocument, start, pause, stop,
+  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, aiBrief, saveBoard, askBoard, ownBoard, saveOwnBoard, askOwnBoard, ownBoardPdf, importClientBoard, sharedDocument, start, pause, stop,
 };

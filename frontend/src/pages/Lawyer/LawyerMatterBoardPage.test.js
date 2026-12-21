@@ -33,3 +33,15 @@ test('пустая доска дела без материалов клиент�
   expect(saved.mock.calls[0][1]).toMatchObject({ rev: 0, sheets: [expect.objectContaining({ title: 'Договор аренды' })] });
   expect(screen.queryByText(/Клиент открыл материалы/)).toBeNull();
 });
+
+test('клиент открыл материалы: «Взять её листы» кладёт их на доску юриста, elex и PDF появляются с листами', async () => {
+  localStorage.setItem('language', 'ru');
+  vi.spyOn(matterService, 'ownBoard').mockResolvedValue({ id: 'm1', title: 'Аренда склада', client: 'Дилноза', caseShared: true, board: {} });
+  const taken = vi.spyOn(matterService, 'importClientBoard').mockResolvedValue({ added: 1, board: { rev: 1, sheets: [{ id: 'uke1', kind: 'event', title: 'Договор аренды', by: 'lawyer' }], links: [], marks: [] } });
+  view();
+  expect(screen.queryByText(/Спросить по делу/)).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'Взять её листы на мою доску' }));
+  await waitFor(() => expect(taken).toHaveBeenCalledWith('m1'));
+  expect((await screen.findAllByText(/аренды/)).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Спросить по делу/).length).toBeGreaterThan(0);
+});
