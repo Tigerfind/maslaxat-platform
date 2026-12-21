@@ -86,3 +86,17 @@ export const StageLine = ({ steps, step, missing, filled = [], onStep }) => {
     </ol>
   );
 };
+
+/** Под полем цены: сколько обычно берут коллеги той же специализации, и одно нажатие, чтобы поставить середину. */
+export const PriceHint = ({ hint, spec, price, onPick }) => {
+  const { t } = useTranslation();
+  if (!hint) return <span className="wiz-price">{t('onboarding.priceFrom')}</span>;
+  const sum = (n) => Number(n).toLocaleString('ru-RU');
+  const who = hint.spec ? t('onboarding.priceWhoSpec', { spec: specLabel(t, spec) }) : t('onboarding.priceWhoAll');
+  return (
+    <span className="wiz-price" role="status">
+      {t(hint.low === hint.high ? 'onboarding.priceSame' : 'onboarding.priceUsual', { who, low: sum(hint.low), high: sum(hint.high), mid: sum(hint.mid) })}
+      {Number(price) !== hint.mid && <button type="button" onClick={() => onPick(hint.mid)}>{t('onboarding.pricePick', { mid: sum(hint.mid) })}</button>}
+    </span>
+  );
+};

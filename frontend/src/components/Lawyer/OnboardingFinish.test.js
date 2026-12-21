@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
-import { MissingList, ProfilePreview, StageLine } from './OnboardingFinish';
+import { MissingList, PriceHint, ProfilePreview, StageLine } from './OnboardingFinish';
 
 vi.mock('../../i18n', async (real) => ({ ...(await real()), useTranslation: () => ({ t: (k, v) => (k === 'lawyerProfile.langNames' ? { uz: 'Узбекский' } : v ? `${k}:${JSON.stringify(v)}` : k) }) }));
 
@@ -35,4 +35,15 @@ test('нить шагов: текущий, пройденный и шаг с ч�
   expect(tabs[1].textContent).toBe('Специализация2');
   fireEvent.click(tabs[5]);
   expect(onStep).toHaveBeenCalledWith(5);
+});
+
+test('подсказка цены: без данных — прежняя строка; с данными — разброс и «поставить середину»', () => {
+  const onPick = vi.fn();
+  const { rerender } = render(<PriceHint hint={null} spec="family" price={100000} onPick={onPick} />);
+  expect(screen.getByText('onboarding.priceFrom')).toBeTruthy();
+  rerender(<PriceHint hint={{ spec: 'family', count: 3, low: 150000, mid: 200000, high: 300000 }} spec="family" price={100000} onPick={onPick} />);
+  fireEvent.click(screen.getByRole('button'));
+  expect(onPick).toHaveBeenCalledWith(200000);
+  rerender(<PriceHint hint={{ spec: null, count: 3, low: 1, mid: 200000, high: 3 }} spec="family" price={200000} onPick={onPick} />);
+  expect(screen.queryByRole('button')).toBeNull();
 });

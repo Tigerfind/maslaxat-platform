@@ -37,3 +37,6 @@
   .wiz-stages > li:not(.now) > button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .wiz-stages > li:not(.now) > button b { margin-left: 0; }
 }
+.wiz-price { font-size: 12.5px; line-height: 1.5; color: var(--text2); }
+.wiz-price > button { display: block; min-height: 32px; padding: 0; border: 0; background: none; color: var(--accent-dark); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+:root[data-theme="dark"] .wiz-price > button { color: var(--accent); }

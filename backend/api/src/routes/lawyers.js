@@ -412,6 +412,30 @@ router.get('/featured', async (req, res, next) => {
   }
 });
 
+// GET /api/lawyers/price-hint?spec= — подсказка цены в анкете: обычный разброс (25–75 %) и середина у одобренных юристов.
+// Меньше трёх по специализации — берём всех; меньше трёх всего — null: по одной-двум ценам подсказка врёт.
+// края округляем наружу: при трёх-четырёх ценах «обычно» честно показывает весь разброс, а не совпадает с серединой
+const quart = (sorted, q, round = Math.round) => sorted[round((sorted.length - 1) * q)];
+router.get('/price-hint', async (req, res, next) => {
+  try {
+    const spec = String(req.query.spec || '').slice(0, 100);
+    const rows = await LawyerProfile.findAll({
+      where: { verificationStatus: 'approved', verificationSubmittedAt: { [Op.ne]: null }, price: { [Op.gte]: FEATURED_MIN_PRICE } },
+      attributes: ['price', 'specialization', 'specializations'],
+      include: [{ model: User, as: 'user', attributes: [], where: { isActive: true, email: { [Op.notILike]: '%@maslaxat.uz' } }, required: true }],
+      raw: true,
+    });
+    const has = (r) => r.specialization === spec || (Array.isArray(r.specializations) && r.specializations.includes(spec));
+    const bySpec = spec ? rows.filter(has) : [];
+    const pick = bySpec.length >= 3 ? bySpec : rows;
+    if (pick.length < 3) return res.json(null);
+    const prices = pick.map((r) => Number(r.price)).sort((a, b) => a - b);
+    res.json({ spec: pick === bySpec ? spec : null, count: prices.length, low: quart(prices, 0.25, Math.floor), mid: quart(prices, 0.5), high: quart(prices, 0.75, Math.ceil) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/filter-options', async (req, res, next) => {
   try {
     const profiles = await LawyerProfile.findAll({
