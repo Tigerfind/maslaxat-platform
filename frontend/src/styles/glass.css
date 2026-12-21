@@ -1207,3 +1207,9 @@ details .ask-text { margin: 0 0 10px; }
 .invite-gains { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 6px; font-size: 14px; color: var(--text); }
 .invite-gains > li { position: relative; padding-left: 18px; }
 .invite-gains > li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 7px; height: 7px; background: var(--accent); transform: rotate(45deg); }
+
+/* Редактор профиля юриста: строка разделов прилипает сверху, «Сохранить» — снизу */
+.profile-jump { position: sticky; top: 0; z-index: 3; display: flex; gap: 4px; overflow-x: auto; padding: 8px 0; background: var(--canvas); border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.profile-jump::-webkit-scrollbar { display: none; }
+.profile-anchor { scroll-margin-top: 96px; }
+.profile-save { position: sticky; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 3; box-shadow: 0 8px 24px color-mix(in srgb, var(--canvas) 70%, transparent); }
