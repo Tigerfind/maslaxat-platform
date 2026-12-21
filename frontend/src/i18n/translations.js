@@ -3444,38 +3444,6 @@ const translations = {
       rights: 'All rights reserved', terms: 'Terms', privacy: 'Privacy', refunds: 'Refunds',
     },
   },
-  desktop: {
-    ru: {
-      title: 'Программа eMaslaXat для юриста',
-      subtitle: 'Таймер работы по делу, звонки клиентов и напоминания о сроках — на компьютере, даже когда сайт закрыт.',
-      macArm: 'Скачать для Mac на Apple-чипе', macIntel: 'Для Mac на Intel', win: 'Скачать для Windows',
-      version: 'Версия {{v}}. Вход — та же почта и пароль, что на сайте.',
-      whichChip: 'Какой у вас Mac: меню с яблоком → «Об этом Mac». Написано «Чип Apple M…» — первая кнопка, «Процессор Intel» — вторая.',
-      smartscreen: 'Windows может показать синее окно «Windows защитила компьютер»: нажмите «Подробнее» → «Выполнить в любом случае».',
-      onComputer: 'Программа работает на компьютере Mac или Windows. Откройте эту страницу с компьютера.',
-      others: 'Другие сборки:', none: 'Скачивание пока недоступно. Загляните чуть позже.',
-    },
-    uz: {
-      title: 'Юрист учун eMaslaXat дастури',
-      subtitle: 'Иш бўйича вақт ҳисоби, мижоз қўнғироқлари ва муддат эслатмалари — сайт ёпиқ бўлса ҳам компьютерда.',
-      macArm: 'Apple чипли Mac учун юклаб олиш', macIntel: 'Intel Mac учун', win: 'Windows учун юклаб олиш',
-      version: 'Версия {{v}}. Кириш — сайтдаги почта ва парол.',
-      whichChip: 'Mac турини билиш: меню с яблоком → «Об этом Mac». «Чип Apple M…» бўлса — биринчи тугма, «Intel» бўлса — иккинчиси.',
-      smartscreen: 'Windows кўк ойна кўрсатиши мумкин: «Подробнее» → «Выполнить в любом случае» ни босинг.',
-      onComputer: 'Дастур Mac ёки Windows компьютерда ишлайди. Бу саҳифани компьютердан очинг.',
-      others: 'Бошқа версиялар:', none: 'Юклаб олиш ҳозирча мавжуд эмас. Бироздан сўнг қайтинг.',
-    },
-    en: {
-      title: 'eMaslaXat app for lawyers',
-      subtitle: 'Matter timer, client calls and deadline reminders — on your computer, even with the site closed.',
-      macArm: 'Download for Mac with Apple chip', macIntel: 'For Intel Mac', win: 'Download for Windows',
-      version: 'Version {{v}}. Sign in with the same email and password as on the site.',
-      whichChip: 'Which Mac: Apple menu → About This Mac. "Chip Apple M…" — first button, "Processor Intel" — second.',
-      smartscreen: 'Windows may show a blue "Windows protected your PC" screen: click More info → Run anyway.',
-      onComputer: 'The app runs on a Mac or Windows computer. Open this page on your computer.',
-      others: 'Other builds:', none: 'Download is not available yet. Check back a bit later.',
-    },
-  },
 };
 
 export default translations;
