@@ -894,7 +894,8 @@ const callEnded = async (consultationId, at = new Date()) => {
   if (!done) return null;
   const { c, minutes, paid, matter, resume, hit } = done;
   const client = await User.findByPk(c.clientId, { attributes: ['name'] });
-  const title = matter && !paid ? `Звонок ${minutes} мин записан на ${client?.name || 'клиента'}` : `Звонок ${minutes} мин`;
+  // имя после двоеточия: так оно не склоняется
+  const title = matter && !paid ? `Звонок ${minutes} мин записан в дело клиента: ${client?.name || 'без имени'}` : `Звонок ${minutes} мин`;
   const why = paid ? 'Консультация оплачена отдельно, в счёт по делу не входит.'
     : matter ? `Дело «${matter.title}». Видеоконсультация учтена один раз.`
       : 'В часы не записан: у клиента нет активного дела или их несколько. Добавьте время вручную в нужное дело.';

@@ -620,7 +620,7 @@ test('видеозвонок: таймер встаёт, звонок пишет
   await callEnded(c1.id, ago(22));
   expect(await callEnded(c1.id, ago(21))).toBeNull(); // второй конец: уже записано
   const note = await Notification.findOne({ where: { userId: lawyer.id, type: 'call_time' } });
-  expect(note.title).toMatch(/Звонок 18 мин записан/);
+  expect(note.title).toBe(`Звонок 18 мин записан в дело клиента: ${stranger.name}`);
   expect(note.metadata.resume.matterId).toBe(a);
   // Таймер стоит с первой минуты звонка и до конца звонка не может пойти: отрезки не пересекаются
   const paused = await TimeEntry.findOne({ where: { matterId: a, minutes: null } });
