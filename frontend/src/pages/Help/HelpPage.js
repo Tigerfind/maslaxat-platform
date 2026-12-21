@@ -221,7 +221,7 @@ const HelpPage = () => {
             <button
               onClick={handleSubmit}
               disabled={disabled || sending}
-              style={{ width: '100%', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: 'var(--on-accent)', border: 'none', fontSize: 14, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: 15, borderRadius: 'var(--radius)', cursor: (disabled || sending) ? 'default' : 'pointer', fontFamily: 'inherit', opacity: (disabled || sending) ? 0.5 : 1 }}
+              style={{ width: '100%', background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 14, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: 15, borderRadius: 'var(--radius)', cursor: (disabled || sending) ? 'default' : 'pointer', fontFamily: 'inherit', opacity: (disabled || sending) ? 0.5 : 1 }}
             >
               {sending ? t('help.sending') : t('help.submit')}
             </button>

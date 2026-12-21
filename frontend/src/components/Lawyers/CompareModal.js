@@ -62,7 +62,7 @@ const CompareModal = ({ open, onClose, lawyers = [], onBook, onViewProfile, t })
             <tr>
               <td style={{ ...labelCell, borderBottom: '1px solid var(--border)' }} />
               {lawyers.map((l, i) => {
-                const grad = ['linear-gradient(135deg,#B8956E,#8B7355)', 'linear-gradient(135deg,#8B7355,#6B5745)', 'linear-gradient(135deg,#C9A36E,#A07E52)'][i % 3];
+                const grad = ['var(--accent)', 'var(--accent-dark)', 'var(--accent)'][i % 3];
                 return (
                   <td key={l.id} style={{ ...cellBase, verticalAlign: 'top', padding: '18px 14px' }}>
                     <div
@@ -116,7 +116,7 @@ const CompareModal = ({ open, onClose, lawyers = [], onBook, onViewProfile, t })
                   <button
                     onClick={() => { onBook(l); onClose(); }}
                     style={{
-                      width: '100%', background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: 'var(--on-accent)',
+                      width: '100%', background: 'var(--accent)', color: 'var(--on-accent)',
                       border: 'none', fontSize: 11, fontWeight: 600, letterSpacing: 0, textTransform: 'none',
                       padding: '11px 12px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit',
                     }}

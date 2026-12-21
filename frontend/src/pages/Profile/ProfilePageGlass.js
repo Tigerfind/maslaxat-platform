@@ -67,7 +67,7 @@ const inputStyle = {
 };
 
 const primaryBtn = {
-  background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
+  background: 'var(--accent)',
   color: 'var(--on-accent)',
   border: 'none',
   fontSize: 13,
@@ -351,7 +351,7 @@ const ProfilePageGlass = () => {
                 width: 84,
                 height: 84,
                 borderRadius: '50%',
-                background: formData.avatar ? undefined : 'linear-gradient(135deg, #B8956E, #8B7355)',
+                background: formData.avatar ? undefined : 'var(--accent)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

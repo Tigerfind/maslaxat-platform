@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Avatar, Box, Button, IconButton, Typography } from '@mui/material';
-import { Favorite, Gavel, History } from '../../components/UI/iconSet';
+import { Favorite, Gavel } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import BookingModal from '../../components/BookingModal';
@@ -45,8 +45,8 @@ const MyLawyersPage = () => {
   const book = async (id, initialConsultation = null) => { setBookingBusy(true); try { const current = await clientService.lawyers.getBookableLawyerDetails(id); if (!current) throw new Error('not-bookable'); setBooking({ lawyer: current, initialConsultation }); } catch { toast.error(t('cabinet.bookingUnavailable')); } finally { setBookingBusy(false); } };
   const renderGrid = (items, favorite) => <Box className="on-thread">{items.map((x) => <LawyerCard key={lawyerOf(x).id} entry={x} favorite={favorite} onRemove={remove} onProfile={(id) => navigate(`/lawyers/${id}`)} onBook={book} t={t} language={language} />)}</Box>;
   return <GlassShell active="/my-lawyers" title={t('cabinet.myLawyers')} subtitle={t('cabinet.myLawyersSubtitle')}><Box sx={{ maxWidth: 1180, mx: 'auto' }}><OfflineAlert online={online} text={t('cabinet.offline')} /><PageState loading={loading} error={error} onRetry={load} empty={!data.favorites.length && !data.lawyers.length} emptyIcon={<Gavel />} emptyTitle={t('cabinet.noLawyers')} emptySubtitle={t('cabinet.noLawyersHint')}>
-    {!!data.favorites.length && <Box component="section" sx={{ mb: 4 }}><Typography variant="h5" sx={{ mb: 2 }}><Favorite sx={{ verticalAlign: 'middle', mr: 1 }} />{t('cabinet.favorites')}</Typography>{renderGrid(data.favorites, true)}</Box>}
-    {!!data.lawyers.length && <Box component="section"><Typography variant="h5" sx={{ mb: 2 }}><History sx={{ verticalAlign: 'middle', mr: 1 }} />{t('cabinet.consultedLawyers')}</Typography>{renderGrid(data.lawyers, false)}<PagePagination page={page} totalPages={data.totalPages} onChange={setPage} label={t('cabinet.pagination')} /></Box>}
+    {!!data.favorites.length && <Box component="section" sx={{ mb: 4 }}><Typography variant="h5" sx={{ mb: 2 }}>{t('cabinet.favorites')}</Typography>{renderGrid(data.favorites, true)}</Box>}
+    {!!data.lawyers.length && <Box component="section"><Typography variant="h5" sx={{ mb: 2 }}>{t('cabinet.consultedLawyers')}</Typography>{renderGrid(data.lawyers, false)}<PagePagination page={page} totalPages={data.totalPages} onChange={setPage} label={t('cabinet.pagination')} /></Box>}
   </PageState></Box><BookingModal open={!!booking} lawyer={booking?.lawyer || {}} initialConsultation={booking?.initialConsultation || null} onClose={() => setBooking(null)} />{bookingBusy && <Box role="status" sx={{ position: 'fixed', inset: 0, zIndex: 1500, bgcolor: 'rgba(0,0,0,.15)' }} />}</GlassShell>;
 };
 export default MyLawyersPage;

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, Button, Chip, Tab, Tabs, Typography } from '@mui/material';
-import { Download, Gavel, Refresh, ReceiptLong } from '../../components/UI/iconSet';
+import { Download, Refresh, ReceiptLong } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import { cabinetCardSx, formatDateTime, OfflineAlert, PagePagination, PageState } from '../../components/Client/CabinetUI';
@@ -65,7 +65,6 @@ const PaymentsPageGlass = () => {
           const consultation = payment.consultation || payment.Consultation;
           const currentStatus = displayStatus(payment);
           return <Box key={payment.id} sx={{ ...cabinetCardSx, display: 'flex', alignItems: { xs: 'flex-start', sm: 'center' }, flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>
-            <Gavel sx={{ color: 'var(--accent)' }} />
             <Box sx={{ flex: 1, minWidth: 0 }}><Typography fontWeight={600} noWrap>{consultation?.lawyer?.name || payment.matter?.lawyer?.name || payment.description || t('payments.consultation')}</Typography><Typography variant="body2" color="var(--text2)">{formatDateTime(payment.createdAt, language)}</Typography><Chip size="small" color={STATUS_COLOR[currentStatus] || 'default'} label={t(`payments.status_${currentStatus}`)} sx={{ mt: .7 }} /></Box>
             <Typography fontWeight={700}>{Number(payment.amount || 0).toLocaleString(language)} {t('payments.sum')}</Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: .5 }}>{['pending', 'failed'].includes(payment.status) && (!payment.refundStatus || payment.refundStatus === 'none') && consultation?.status === 'payment_pending' && <Button disabled={busy === payment.id} onClick={() => pay(payment)}>{payment.status === 'failed' ? t('payments.retryPayment') : t('payments.continuePayment')}</Button>}<Button startIcon={<Refresh />} disabled={busy === payment.id} onClick={() => refreshStatus(payment.id)}>{t('payments.checkStatus')}</Button>{payment.status === 'paid' && <Button startIcon={<Download />} disabled={busy === payment.id} onClick={() => receipt(payment)}>{t('payments.receipt')}</Button>}{payment.invoiceId && <Button onClick={() => navigate(`/invoices/${payment.invoiceId}`)}>{t('matters.invoiceNo', { n: payment.invoiceId })}</Button>}{consultation?.id && <Button onClick={() => navigate(`/consultations/${consultation.id}`)}>{t('cabinet.details')}</Button>}</Box>

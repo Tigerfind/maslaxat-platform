@@ -238,12 +238,12 @@ const AppContent = () => {
         {/* Settings & Help — доступны всем авторизованным ролям (свой GlassShell-каркас) */}
         <Route path="/settings" element={
           <ProtectedRoute allowedRoles={['client', 'lawyer', 'admin']}>
-            <SettingsPageGlass />
+            <div className="page-in"><SettingsPageGlass /></div>
           </ProtectedRoute>
         } />
         <Route path="/help" element={
           <ProtectedRoute allowedRoles={['client', 'lawyer', 'admin']}>
-            <HelpPage />
+            <div className="page-in"><HelpPage /></div>
           </ProtectedRoute>
         } />
 
