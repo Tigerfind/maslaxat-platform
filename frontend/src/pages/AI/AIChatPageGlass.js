@@ -253,7 +253,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const holdRef = useRef(false); // держим вопрос сверху, пока человек сам не тронул ленту
   const [unseen, setUnseen] = useState(false); // ответ готов, но до его конца ещё не дочитали
   const lastMessage = messages[messages.length - 1];
-  const turn = isLoading || lastMessage?.fresh ? messages.findLastIndex((m) => m.isUser) : -1;
+  const turn = isLoading || lastMessage?.fresh ? messages.map((m) => m.isUser).lastIndexOf(true) : -1;
   const holdQuestion = (behavior) => document.querySelector(`[data-msg="${turn}"]`)?.scrollIntoView({ block: 'start', behavior });
   const fitTail = () => {
     const tail = tailRef.current;

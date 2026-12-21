@@ -66,7 +66,7 @@ const LawyerClientPage = () => {
   // Первая строка — то, что требует действия сейчас; пусто — так и говорим
   const urgent = [
     deadlines[0] && { to: '/lawyer/deadlines', text: t('clientReport.nowDeadline', { title: deadlines[0].title, when: when(daysTo(deadlines[0].dueAt)) }), hot: daysTo(deadlines[0].dueAt) <= 3 },
-    invoices[0] && { to: `/invoices/${invoices.at(-1).id}`, text: t(invoices.at(-1).status === 'disputed' ? 'clientReport.nowDisputed' : 'clientReport.nowInvoice', { sum: f.money(invoices.at(-1).amount), n: Math.max(0, -daysTo(invoices.at(-1).createdAt)) }), hot: invoices.at(-1).status === 'disputed' },
+    invoices[0] && { to: `/invoices/${invoices[invoices.length - 1].id}`, text: t(invoices[invoices.length - 1].status === 'disputed' ? 'clientReport.nowDisputed' : 'clientReport.nowInvoice', { sum: f.money(invoices[invoices.length - 1].amount), n: Math.max(0, -daysTo(invoices[invoices.length - 1].createdAt)) }), hot: invoices[invoices.length - 1].status === 'disputed' },
     sheets[0] && { to: '/lawyer/templates', text: t(daysTo(sheets[0].createdAt) < 0 ? 'clientReport.nowSheet' : 'clientReport.nowSheetToday', { title: sheets[0].title, n: -daysTo(sheets[0].createdAt) }) },
     meetings.next && { to: '/lawyer/schedule', text: t('clientReport.nowMeeting', { date: f.day(meetings.next) }) },
   ].filter(Boolean);
