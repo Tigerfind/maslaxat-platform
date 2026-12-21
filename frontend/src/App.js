@@ -91,6 +91,8 @@ const InvitePage = lazy(() => import('./pages/Invite/InvitePage'));
 const DraftPage = lazy(() => import('./pages/Client/DraftPage'));
 const CaseDetailsPage = lazy(() => import('./pages/Client/CaseDetailsPage'));
 const CaseBoardPage = lazy(() => import('./pages/Client/CaseBoardPage'));
+const GiftPage = lazy(() => import('./pages/Gift/GiftPage'));
+const GiftRedeemPage = lazy(() => import('./pages/Gift/GiftPage').then((m) => ({ default: m.GiftRedeemPage })));
 
 const theme = axelionTheme;
 
@@ -210,6 +212,8 @@ const AppContent = () => {
           <Route path="portfolio" element={<PortfolioPage />} />
           <Route path="payments" element={<PaymentsPageGlass />} />
           <Route path="profile" element={<ProfilePageGlass />} />
+          <Route path="gift" element={<GiftPage />} />
+          <Route path="gift/:code" element={<GiftRedeemPage />} />
         </Route>
 
         {/* Video call — accessible to both client and lawyer, fullscreen (no Layout) */}

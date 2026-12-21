@@ -7,7 +7,7 @@ import Icon from './UI/Icon';
 import './Account/account.css';
 
 // Юристу консультации по подписке не положены, поэтому у него один платный вариант
-const PLANS = [
+export const PLANS = [
   { key: 'basic', price: 99000, perks: ['perkUnlimited', 'perkBasicConsult', 'perkDocs'] },
   { key: 'pro', price: 299000, perks: ['perkUnlimited', 'perkProConsult', 'perkPriority', 'perkDocs'] },
 ];

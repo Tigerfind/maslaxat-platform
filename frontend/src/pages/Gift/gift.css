@@ -1,0 +1,38 @@
+/* Подарок подписки: слева форма, справа живая открытка; на телефоне открытка сверху */
+.gift-page { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 36px; align-items: start; }
+.gift-form { display: flex; flex-direction: column; gap: 18px; }
+.gift-form fieldset { border: 0; margin: 0; padding: 0; }
+.gift-form legend, .gift-form label { display: block; margin-bottom: 8px; font-size: 14px; color: var(--text2); }
+.gift-form label { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.gift-form input, .gift-form textarea { box-sizing: border-box; width: 100%; padding: 11px 13px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); font: inherit; font-size: 15px; color: var(--text); resize: vertical; }
+.gift-form input:focus, .gift-form textarea:focus { outline: 0; border-color: var(--accent); }
+.gift-form small { font-size: 12.5px; color: var(--text3); }
+.gift-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gift-pick-row { grid-template-columns: repeat(3, 1fr); }
+.gift-pick button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 48px; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); font: inherit; font-size: 15px; color: var(--text); cursor: pointer; transition: border-color .15s, background-color .15s; }
+.gift-pick-row button { align-items: center; justify-content: center; }
+.gift-pick button span { font-size: 13px; color: var(--text3); }
+.gift-pick button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 0 0 0 1px var(--accent); }
+.gift-pay { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.gift-pay p { margin: 0; display: flex; flex-direction: column; font-size: 13px; color: var(--text3); }
+.gift-pay b { font-size: 22px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.gift-how { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; color: var(--text2); }
+.gift-preview { position: sticky; top: 8px; }
+.gift-preview-l { margin: 0 0 8px; font-size: 13px; color: var(--text3); }
+
+/* открытка — один слой: бумага с тонкой рамкой, без стекла поверх стекла */
+.gift-card { position: relative; padding: 34px 28px 26px; border: 1px solid var(--border-strong); border-radius: 18px; background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--accent) 6%, var(--surface))); text-align: center; overflow: hidden; }
+.gift-card::before { content: ""; position: absolute; inset: 8px; border: 1px dashed color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 12px; pointer-events: none; }
+.gift-seal { width: 64px; height: 64px; margin: 0 auto 14px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--accent); animation: giftSeal 4s ease-in-out infinite; }
+.gift-to { margin: 0; font-size: 13.5px; color: var(--text3); }
+.gift-card h3 { margin: 6px 0 12px; font-family: var(--font-serif, ui-serif, Georgia, serif); font-size: 22px; font-weight: 600; line-height: 1.3; color: var(--text); }
+.gift-card blockquote { margin: 0 0 16px; font-family: var(--font-serif, ui-serif, Georgia, serif); font-style: italic; font-size: 15.5px; line-height: 1.5; color: var(--text2); overflow-wrap: anywhere; }
+.gift-fake-btn { display: inline-flex; align-items: center; min-height: 42px; padding: 0 20px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 14.5px; font-weight: 600; opacity: .9; }
+.gift-link { display: flex; gap: 8px; }
+.gift-link input { flex: 1; min-width: 0; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); font: inherit; font-size: 13px; color: var(--text); }
+.gift-err { margin: 12px 0 0; font-size: 14px; color: var(--error); animation: giftShake .35s; }
+.gift-open { grid-template-columns: minmax(0, 440px); justify-content: center; padding-top: 6vh; }
+@keyframes giftSeal { 50% { transform: rotate(8deg) scale(1.04); } }
+@keyframes giftShake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@media (max-width: 900px) { .gift-page { grid-template-columns: 1fr; } .gift-preview { position: static; order: -1; } }
+@media (prefers-reduced-motion: reduce) { .gift-seal, .gift-err { animation: none; } }
