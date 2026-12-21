@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import BookingModal from '../../components/BookingModal';
 import CaseAnalysis from '../../components/Client/CaseAnalysis';
+import DocNotes from '../../components/Client/DocNotes';
 import CaseThread from '../../components/Thread/CaseThread';
 import PathLine from '../../components/Thread/PathLine';
 import ClientMatters from '../../components/Matters/ClientMatters';
@@ -99,6 +100,7 @@ const CaseDetailsPage = () => {
         <span><b>{entry.title || entry.name || entry.question || t(`cabinet.${key}`)}</b><small>{formatDateTime(entry.dueAt || entry.scheduledStartAt || entry.createdAt, language)}</small></span>
         <button type="button" className="thread-action" onClick={() => open(entry)}>{t('cabinet.open')}</button>
         {canUnlink && <button type="button" className="thread-action danger" onClick={() => unlink(key.slice(0, -1), entry.id)}>{t('cabinetDetail.unlink')}</button>}
+        {key === 'documents' && <DocNotes notes={entry.aiAnalysis?.notes} />}
       </div>),
       actions: [...(extra ? [extra] : []), ...(canUnlink ? [{ label: t('cabinet.linkExisting'), onClick: () => openLink(key.slice(0, -1)) }] : [])],
     })),

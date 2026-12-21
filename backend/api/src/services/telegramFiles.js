@@ -5,7 +5,7 @@ const axios = require('axios');
 const { Op } = require('sequelize');
 const logger = require('../config/logger');
 const { getRedis } = require('../config/redis');
-const { User, ClientCase, CaseAuditEvent, Consultation, Document, CaseDocument } = require('../models');
+const { sequelize, User, ClientCase, CaseAuditEvent, Consultation, Document, CaseDocument, Matter } = require('../models');
 const { DOCUMENT_EXTENSIONS, assertFileMatches, createWithinUploadQuota, safeOriginalName } = require('./uploadSecurity');
 const consultationPolicy = require('./consultationPolicy');
 
@@ -52,7 +52,7 @@ async function offer(message, { t, answer, opens }) {
 
   const token = crypto.randomBytes(9).toString('base64url');
   await redis.set(pendingKey(token), JSON.stringify({ userId: user.id, telegramId: String(message.from.id), file }), { EX: KEEP });
-  const places = [...await placesFor(user), { key: 'n', title: user.role === 'lawyer' ? t.myDocs : t.noCase }];
+  const places = [...await placesFor(user), ...(user.role === 'lawyer' ? [] : [{ key: 'new', title: t.newCase }]), { key: 'n', title: user.role === 'lawyer' ? t.myDocs : t.noCase }];
   return {
     method: 'sendMessage', chat_id: message.chat.id, text: t.where(file.name),
     reply_markup: { inline_keyboard: places.map((p) => [{ text: short(p.title), callback_data: `f:${token}:${p.key}` }]) },
@@ -104,7 +104,14 @@ async function put(user, key, file, saved, { t, opens }) {
   }
 
   let clientCase = null;
-  if (key.startsWith('c')) {
+  if (key === 'new') {
+    // Новое дело называется по файлу: переименовать можно на сайте
+    clientCase = await sequelize.transaction(async (transaction) => {
+      const made = await ClientCase.create({ clientId: user.id, title: short(path.parse(file.name).name || file.name, 200), status: 'collecting_documents' }, { transaction });
+      await CaseAuditEvent.create({ clientCaseId: made.id, actorUserId: user.id, eventType: 'case_created', metadata: { status: made.status, source: 'telegram' } }, { transaction });
+      return made;
+    });
+  } else if (key.startsWith('c')) {
     clientCase = await ClientCase.findOne({ where: { id: key.slice(1), clientId: user.id, archivedAt: null, status: { [Op.notIn]: ['archived', 'closed'] } } });
     if (!clientCase) return refuse(t.placeGone);
   }
@@ -112,11 +119,14 @@ async function put(user, key, file, saved, { t, opens }) {
     Model: Document, where: { userId: user.id }, maxFiles: 100, maxBytes: 250 * 1024 * 1024,
     values: { userId: user.id, name: file.name, type, size: saved.size, path: saved.path, status: 'pending', clientCaseId: clientCase?.id || null },
   });
-  if (!doc) return refuse(t.full);
+  if (!doc) {
+    if (key === 'new') await clientCase.destroy().catch(() => {}); // пустое дело без файла не оставляем
+    return refuse(t.full);
+  }
   if (clientCase) await CaseAuditEvent.create({ clientCaseId: clientCase.id, actorUserId: user.id, eventType: 'document_linked', metadata: { documentId: doc.id, source: 'telegram' } }).catch((err) => logger.error(`[Telegram] audit: ${err.message}`));
   return {
-    text: t.saved(file.name, clientCase?.title || (user.role === 'lawyer' ? t.myDocs : t.docsPlace)),
-    buttons: [{ text: t.analyze, callback_data: `a:${doc.id}` }, opens(t.open, clientCase ? `/tg?to=/cases/${clientCase.id}` : '/tg?to=/documents')],
+    text: `${t.saved(file.name, clientCase?.title || (user.role === 'lawyer' ? t.myDocs : t.docsPlace))}\n\n${t.next}`,
+    buttons: [{ text: t.analyze, callback_data: `a:${doc.id}` }, { text: t.note, callback_data: `n:${doc.id}` }, opens(t.open, clientCase ? `/tg?to=/cases/${clientCase.id}` : '/tg?to=/documents')],
   };
 }
 
@@ -156,7 +166,7 @@ async function analyze(query, data, ctx) {
   const opensDoc = ctx.opens(t.open, doc.clientCaseId ? `/tg?to=/cases/${doc.clientCaseId}` : '/tg?to=/documents');
   const send = (text) => ctx.call('sendMessage', { chat_id: chat, text, reply_markup: { inline_keyboard: [[opensDoc]] } });
   const report = (r) => t.result(doc.name, r) + (r.risks?.length ? `\n\n${bullet(r.risks)}${r.risks.length > 3 ? `\n${t.more(r.risks.length - 3)}` : ''}` : '');
-  if (doc.aiAnalysis) { send(report(doc.aiAnalysis)).catch(() => {}); return done(); }
+  if (doc.aiAnalysis?.score !== undefined) { send(report(doc.aiAnalysis)).catch(() => {}); return done(); }
 
   // Два нажатия подряд — один разбор и один списанный вопрос
   const redis = getRedis();
@@ -168,7 +178,8 @@ async function analyze(query, data, ctx) {
     let result;
     try {
       result = await require('./legalAi').analyzeDocument({ path: doc.path, name: doc.name });
-      await doc.update({ aiAnalysis: result, status: result.score >= 80 ? 'verified' : result.score >= 50 ? 'issues' : 'rejected' });
+      await doc.reload();
+      await doc.update({ aiAnalysis: { ...result, notes: doc.aiAnalysis?.notes }, status: result.score >= 80 ? 'verified' : result.score >= 50 ? 'issues' : 'rejected' });
     } catch (err) {
       slot.refund(); // как на сайте: неудачный разбор вопрос не тратит
       logger.error(`[Telegram] analyze: ${err.message}`);
@@ -179,12 +190,84 @@ async function analyze(query, data, ctx) {
   return done(t.analyzing);
 }
 
+const PURPOSES = ['self', 'lawyer', 'reply', 'sign', 'court'];
+const cut = (text, n = 4000) => (text.length > n ? `${text.slice(0, n - 1)}…` : text); // в сообщение Telegram входит 4096 знаков
+
+/** Справка текстом для Telegram: заголовок, суть, затем разделы, где есть что сказать. */
+const noteText = (name, note, t) => cut([
+  `${t.noteTitle(name)}\n${t.purposes[note.purpose]}${note.documentType ? ` · ${note.documentType}` : ''}`,
+  note.summary,
+  ...[['points', '•'], ['dates', '•'], ['todo', 'n'], ['questions', '•']]
+    .filter(([k]) => note[k]?.length)
+    .map(([k, mark]) => `${t.noteParts[k]}\n${note[k].slice(0, 5).map((x, i) => `${mark === 'n' ? `${i + 1}.` : mark} ${short(String(x), 300)}`).join('\n')}`),
+  t.noteSaved,
+].filter(Boolean).join('\n\n'));
+
+/** «Сделать справку»: сначала спросить, для чего она. */
+async function askPurpose(query, data, ctx) {
+  const user = await User.findOne({ where: { telegramId: String(query.from.id) } });
+  const doc = user && await Document.findOne({ where: { id: data.slice(2), userId: user.id }, attributes: ['id', 'name'] });
+  if (!doc) return { method: 'answerCallbackQuery', callback_query_id: query.id, text: ctx.t.placeGone, show_alert: true };
+  ctx.call('sendMessage', {
+    chat_id: query.message.chat.id, text: ctx.t.notePurpose(doc.name),
+    reply_markup: { inline_keyboard: PURPOSES.map((p) => [{ text: ctx.t.purposes[p], callback_data: `p:${doc.id}:${p}` }]) },
+  }).catch((err) => logger.error(`[Telegram] note: ${err.message}`));
+  return { method: 'answerCallbackQuery', callback_query_id: query.id };
+}
+
+/** Выбрана цель справки: elex читает документ, справка ложится рядом с ним (её видит и юрист, которому открыто дело). */
+async function makeNote(query, data, ctx) {
+  const { t } = ctx;
+  const [, id, purpose] = data.split(':');
+  const done = (text, alert = false) => ({ method: 'answerCallbackQuery', callback_query_id: query.id, text, show_alert: alert });
+  const user = await User.findOne({ where: { telegramId: String(query.from.id) } });
+  const doc = user && PURPOSES.includes(purpose) && await Document.findOne({ where: { id, userId: user.id, archivedAt: null } });
+  if (!doc) return done(t.placeGone, true);
+  const chat = query.message.chat.id;
+  const send = (text) => ctx.call('sendMessage', { chat_id: chat, text, reply_markup: { inline_keyboard: [[ctx.opens(t.open, doc.clientCaseId ? `/tg?to=/cases/${doc.clientCaseId}` : '/tg?to=/documents')]] } });
+  const ready = doc.aiAnalysis?.notes?.find((n) => n.purpose === purpose);
+  if (ready) { send(noteText(doc.name, ready, t)).catch(() => {}); return done(); }
+
+  const redis = getRedis();
+  if (!redis) return done(t.noFiles, true);
+  const lock = `tg:note:${doc.id}:${purpose}`;
+  if (!await redis.set(lock, '1', { NX: true, EX: 900 })) return done(t.noting);
+  const slot = await require('../middleware/aiLimit').reserveAi(user.id);
+  if (!slot.ok) { redis.del(lock).catch(() => {}); return done(t.limit, true); }
+  (async () => {
+    let note = null;
+    try {
+      note = { purpose, ...await require('./legalAi').documentNote({ path: doc.path, name: doc.name }, purpose), at: new Date().toISOString() };
+      await doc.reload(); // пока elex читал, документ могли разобрать: разбор не затираем
+      const notes = [...(doc.aiAnalysis?.notes || []).filter((n) => n.purpose !== purpose), note];
+      await doc.update({ aiAnalysis: { ...doc.aiAnalysis, notes } });
+      if (doc.clientCaseId) await tellCase(doc, user, purpose);
+    } catch (err) {
+      slot.refund(); // неудачная справка вопрос не тратит
+      logger.error(`[Telegram] note: ${err.message}`);
+      note = null;
+    } finally { redis.del(lock).catch(() => {}); }
+    await send(note ? noteText(doc.name, note, t) : t.failed);
+  })().catch(() => {});
+  return done(t.noting);
+}
+
+/** Справка — событие дела; юрист, которому клиент открыл материалы, узнаёт о ней. */
+async function tellCase(doc, user, purpose) {
+  await CaseAuditEvent.create({ clientCaseId: doc.clientCaseId, actorUserId: user.id, eventType: 'document_note', metadata: { documentId: doc.id, purpose, source: 'telegram' } });
+  const matters = await Matter.findAll({ where: { clientCaseId: doc.clientCaseId, status: 'active', caseSharedAt: { [Op.ne]: null } }, attributes: ['id', 'lawyerId'] });
+  const { createNotification } = require('./notificationService');
+  await Promise.all(matters.map((m) => createNotification(m.lawyerId, 'case_document', 'Клиент сделал справку по документу', `${user.name}: ${doc.name}`, { matterId: m.id })));
+}
+
 /** Нажатая кнопка под сообщением бота. */
 function onButton(query, ctx) {
   const data = String(query.data || '');
+  if (data.startsWith('n:')) return askPurpose(query, data, ctx);
+  if (data.startsWith('p:')) return makeNote(query, data, ctx);
   if (data.startsWith('f:')) return choose(query, data, ctx);
   if (data.startsWith('a:')) return analyze(query, data, ctx);
   return { method: 'answerCallbackQuery', callback_query_id: query.id };
 }
 
-module.exports = { offer, onButton, fileOf };
+module.exports = { offer, onButton, fileOf, noteText };

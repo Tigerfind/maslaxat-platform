@@ -289,7 +289,7 @@ router.post('/:id/ai-check', authenticate, aiCheckLimiter, async (req, res, next
     const result = await legalAi.analyzeDocument({ path: filePath, name: document.name }, side);
     if (side) result.side = side;
 
-    document.aiAnalysis = result;
+    document.aiAnalysis = { ...result, notes: document.aiAnalysis?.notes }; // справки из бота не затираем
     document.status = result.score >= 80 ? 'verified' : result.score >= 50 ? 'issues' : 'rejected';
     await document.save();
 

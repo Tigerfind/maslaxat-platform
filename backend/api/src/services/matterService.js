@@ -192,7 +192,7 @@ const sharedCase = async (user, id) => {
   const matter = await sharedMatter(user, id);
   const item = await ClientCase.findByPk(matter.clientCaseId);
   const [documents, deadlines, done] = await Promise.all([
-    Document.findAll({ where: { clientCaseId: item.id, archivedAt: null }, attributes: ['id', 'name', 'type', 'size', 'createdAt'], order: [['createdAt', 'ASC']] }),
+    Document.findAll({ where: { clientCaseId: item.id, archivedAt: null }, attributes: ['id', 'name', 'type', 'size', 'createdAt', 'aiAnalysis'], order: [['createdAt', 'ASC']] }),
     CaseDeadline.findAll({ where: { clientCaseId: item.id }, attributes: ['id', 'title', 'dueAt', 'status', 'priority'], order: [['dueAt', 'ASC']] }),
     CaseAuditEvent.findAll({ where: { clientCaseId: item.id, eventType: 'ai_step_done' }, attributes: ['id', 'metadata', 'createdAt'], order: [['createdAt', 'ASC']], limit: 50 }),
   ]);
@@ -200,7 +200,7 @@ const sharedCase = async (user, id) => {
   await CaseAuditEvent.create({ clientCaseId: item.id, actorUserId: user.id, eventType: 'case_viewed_by_lawyer', metadata: { matterId: matter.id } });
   if (first) await tell(matter.clientId, 'matter_case_seen', 'Юрист открыл материалы вашего дела', matter); // один раз на каждое открытие доступа
   const { status, analysis, doneSteps, board } = analysisView(item);
-  return { matterId: matter.id, title: item.title, description: item.description, analysisStatus: status, analysis, doneSteps, board, documents, deadlines, clientDone: done.map((e) => ({ id: e.id, title: e.metadata?.title, at: e.createdAt })) };
+  return { matterId: matter.id, title: item.title, description: item.description, analysisStatus: status, analysis, doneSteps, board, documents: documents.map((doc) => { const { aiAnalysis, ...d } = doc.get({ plain: true }); return { ...d, notes: aiAnalysis?.notes || [] }; }), deadlines, clientDone: done.map((e) => ({ id: e.id, title: e.metadata?.title, at: e.createdAt })) };
 };
 const saveBoard = async (user, id, body) => {
   const matter = await sharedMatter(user, id);

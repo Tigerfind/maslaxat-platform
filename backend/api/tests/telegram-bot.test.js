@@ -246,7 +246,7 @@ describe('файл в бот → в досье', () => {
     const lease = await models.ClientCase.create({ clientId: anna.id, title: 'Спор с арендодателем' });
     const asked = (await hook(sent())).body;
     expect(asked.text).toBe('Куда положить «Договор аренды.pdf»?');
-    expect(buttons(asked).map((b) => b.text)).toEqual(['Спор с арендодателем', 'Просто в документы']);
+    expect(buttons(asked).map((b) => b.text)).toEqual(['Спор с арендодателем', 'Новое дело', 'Просто в документы']);
     expect((await press(buttons(asked)[0].callback_data)).body).toMatchObject({ method: 'answerCallbackQuery' });
     await until(() => calls('editMessageText').some((b) => b.text.includes('в деле')));
     const doc = await models.Document.findOne({ where: { userId: anna.id } });
@@ -254,8 +254,9 @@ describe('файл в бот → в досье', () => {
     expect(fs.readFileSync(doc.path)).toEqual(PDF);
     expect(await models.CaseAuditEvent.count({ where: { clientCaseId: lease.id, eventType: 'document_linked' } })).toBe(1);
     const last = calls('editMessageText').at(-1);
-    expect(last.text).toBe('«Договор аренды.pdf» в деле: Спор с арендодателем.');
-    expect(last.reply_markup.inline_keyboard[1][0].web_app.url).toBe(`https://site.test/tg?to=/cases/${lease.id}`);
+    expect(last.text).toMatch(/^«Договор аренды\.pdf» в деле: Спор с арендодателем\.\n\nРазобрать — /);
+    expect(buttons(last).map((b) => b.text)).toEqual(['Разобрать', 'Сделать справку', 'Открыть eMaslaXat']);
+    expect(last.reply_markup.inline_keyboard[2][0].web_app.url).toBe(`https://site.test/tg?to=/cases/${lease.id}`);
     expect(String(axios.get.mock.calls[0][0])).toBe('https://api.telegram.org/file/bot123456:secret-part/documents/file_1.pdf');
     // та же кнопка второй раз — уже ничего не кладёт
     expect((await press(buttons(asked)[0].callback_data)).body.text).toContain('устарела');
@@ -270,6 +271,68 @@ describe('файл в бот → в досье', () => {
     expect(analyze).toHaveBeenCalledTimes(1);
     expect(calls('sendMessage')[0].text).toBe('«Договор аренды.pdf»: Договор аренды. Риск: Высокий, оценка 40 из 100.\n\n• п. 3: a\n• п. 4: b\n• п. 5: c\nи ещё 1 — в приложении');
     expect((await doc.reload()).status).toBe('rejected');
+  });
+
+  test('новое дело → справка для юриста: elex читает файл, справка в деле у клиента и у юриста с доступом', async () => {
+    const { makeLawyer } = require('./helpers');
+    const anna = await person('anna@test.uz');
+    const asked = (await hook(sent())).body;
+    await press(buttons(asked).find((b) => b.text === 'Новое дело').callback_data);
+    await until(() => calls('editMessageText').some((b) => b.text.includes('в деле')));
+    const made = await models.ClientCase.findOne({ where: { clientId: anna.id } });
+    expect(made).toMatchObject({ title: 'Договор аренды', status: 'collecting_documents' });
+    expect(await models.CaseAuditEvent.count({ where: { clientCaseId: made.id, eventType: 'case_created' } })).toBe(1);
+    const doc = await models.Document.findOne({ where: { clientCaseId: made.id } });
+    await doc.update({ aiAnalysis: { score: 70, risks: ['п. 1'] } }); // уже разобран: справка разбор не затирает
+
+    // юрист ведёт это дело, клиент открыл ему материалы
+    const law = await makeLawyer('law@test.uz');
+    const lawyer = law.user || law;
+    const matter = await models.Matter.create({ clientId: anna.id, lawyerId: lawyer.id, clientCaseId: made.id, title: 'Дело', rate: 1, hoursFrom: 1, hoursTo: 2, status: 'active', caseSharedAt: new Date() });
+
+    const saved = calls('editMessageText').at(-1);
+    expect((await press(saved.reply_markup.inline_keyboard[1][0].callback_data)).body).toMatchObject({ method: 'answerCallbackQuery' });
+    await until(() => calls('sendMessage').length === 1);
+    const purpose = calls('sendMessage')[0];
+    expect(purpose.text).toBe('Для чего справка по «Договор аренды.pdf»?');
+    expect(buttons(purpose).map((b) => b.text)).toEqual(['Понять самому', 'Для юриста', 'Ответить на него', 'Перед подписью', 'Для суда или госоргана']);
+
+    const note = jest.spyOn(legalAi, 'documentNote').mockResolvedValue({
+      documentType: 'Договор аренды', summary: 'Аренда квартиры на год.', points: ['п. 2: плата 3 000 000 сум'], dates: ['до 01.02.2027 внести залог'], todo: ['Проверить акт приёма'], questions: [], relevantLaws: [],
+    });
+    expect((await press(buttons(purpose)[1].callback_data)).body.text).toContain('Готовлю справку');
+    await until(() => calls('sendMessage').length === 2);
+    expect(note).toHaveBeenCalledWith({ path: doc.path, name: doc.name }, 'lawyer');
+    expect(calls('sendMessage')[1].text).toBe('Справка по «Договор аренды.pdf»\nДля юриста · Договор аренды\n\nАренда квартиры на год.\n\n'
+      + 'Главное\n• п. 2: плата 3 000 000 сум\n\nСроки и суммы\n• до 01.02.2027 внести залог\n\nЧто сделать\n1. Проверить акт приёма\n\n'
+      + 'Справка лежит в деле рядом с документом. Если вы открыли юристу материалы дела, он видит её там же.');
+    await doc.reload();
+    expect(doc.aiAnalysis).toMatchObject({ score: 70, notes: [{ purpose: 'lawyer', summary: 'Аренда квартиры на год.' }] });
+    expect(await models.CaseAuditEvent.count({ where: { clientCaseId: made.id, eventType: 'document_note' } })).toBe(1);
+    expect(await models.Notification.count({ where: { userId: lawyer.id, type: 'case_document' } })).toBe(1);
+
+    // на сайте: клиент видит справку в деле, юрист — в материалах дела
+    const mine = await request(app).get(`/api/client/cases/${made.id}`).set('Authorization', `Bearer ${tokenFor(anna)}`);
+    expect(mine.body.documents[0].aiAnalysis.notes[0].purpose).toBe('lawyer');
+    const shared = await request(app).get(`/api/matters/${matter.id}/case`).set('Authorization', `Bearer ${tokenFor(lawyer)}`);
+    expect(shared.body.documents[0]).toMatchObject({ name: 'Договор аренды.pdf', notes: [{ purpose: 'lawyer', todo: ['Проверить акт приёма'] }] });
+    expect(shared.body.documents[0].aiAnalysis).toBeUndefined();
+
+    // та же цель ещё раз — готовая справка, elex второй раз не зовём
+    await press(buttons(purpose)[1].callback_data);
+    await until(() => calls('sendMessage').length === 3);
+    expect(note).toHaveBeenCalledTimes(1);
+  });
+
+  test('справка не вышла — вопрос возвращается', async () => {
+    const anna = await person('anna@test.uz');
+    const doc = await models.Document.create({ userId: anna.id, name: 'a.pdf', type: 'PDF', size: 1, path: '/nope', status: 'pending' });
+    jest.spyOn(legalAi, 'documentNote').mockRejectedValue(new Error('elex down'));
+    await press(`p:${doc.id}:self`);
+    await until(() => calls('sendMessage').some((b) => b.text.startsWith('Не получилось')));
+    for (let i = 0; i < 3; i += 1) expect((await reserveAi(anna.id)).ok).toBe(true); // все три бесплатных на месте
+    expect((await doc.reload()).aiAnalysis).toBeNull();
+    expect((await press(`p:${doc.id}:hack`)).body).toMatchObject({ show_alert: true });
   });
 
   test('бесплатные разборы кончились — вопрос не списывается, ИИ не зовём', async () => {
