@@ -1,5 +1,5 @@
 /* Сводка владельца: строки и линии, без плиток. Цвета — из переменных темы, тёмная тема сама. */
-.pulse { margin: 0 0 32px; padding-top: 16px; border-top: 1px solid var(--border); }
+.pulse { margin: 0 0 32px; }
 .pulse-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
 .pulse h2 { margin: 0; font: 400 26px/1.2 var(--serif, Georgia, serif); color: var(--text); }
 .pulse h3 { margin: 20px 0 8px; font-size: 13px; font-weight: 600; color: var(--text2); }
