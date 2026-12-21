@@ -27,7 +27,7 @@ const PUBLIC_PROFILE_ATTRIBUTES = [
   'consultationFormats', 'consultationDurations', 'durationPrices', 'timezone', 'isAvailable', 'showOutcomes',
 ];
 const CATALOG_PROFILE_ATTRIBUTES = [
-  'professionalTitle', 'specialization', 'specializations', 'skills', 'experience', 'price',
+  'professionalTitle', 'specialization', 'specializations', 'skills', 'description', 'experience', 'price',
   'rating', 'reviewsCount', 'completedCases', 'location', 'region', 'languages',
   'education', 'consultationFormats', 'consultationDurations', 'durationPrices', 'isAvailable',
 ];
@@ -181,6 +181,20 @@ function isWithinWorkingHours(profile, now = DateTime.now()) {
   return minutes >= (fh * 60 + fm) && minutes < (th * 60 + tm);
 }
 
+// Для карточки каталога: текущее место работы и первый вуз — одной строкой, двумя запросами на страницу.
+async function resumeLinesByUserIds(ids) {
+  const out = new Map();
+  if (!ids.length) return out;
+  const [jobs, schools] = await Promise.all([
+    LawyerExperience.findAll({ where: { userId: { [Op.in]: ids } }, attributes: ['userId', 'organization', 'position', 'startDate', 'isCurrent'], order: [['isCurrent', 'DESC'], ['displayOrder', 'ASC']], raw: true }),
+    LawyerEducation.findAll({ where: { userId: { [Op.in]: ids } }, attributes: ['userId', 'university'], order: [['displayOrder', 'ASC']], raw: true }),
+  ]);
+  const at = (id) => out.get(id) || out.set(id, {}).get(id);
+  for (const j of jobs) if (j.isCurrent && !at(j.userId).currentJob) at(j.userId).currentJob = { position: j.position, organization: j.organization, startDate: j.startDate };
+  for (const e of schools) if (!at(e.userId).school) at(e.userId).school = e.university;
+  return out;
+}
+
 // GET /api/lawyers — поиск юристов (публичный)
 router.get('/', async (req, res, next) => {
   try {
@@ -279,6 +293,7 @@ router.get('/', async (req, res, next) => {
         { specialization: { [Op.iLike]: pattern } },
         { professionalTitle: { [Op.iLike]: pattern } },
         sqlWhere(fn('array_to_string', col('profile.specializations'), ' '), { [Op.iLike]: pattern }),
+        sqlWhere(fn('array_to_string', col('profile.skills'), ' '), { [Op.iLike]: pattern }),
         sqlWhere(col('User.name'), { [Op.iLike]: pattern }),
       ];
     }
@@ -329,6 +344,7 @@ router.get('/', async (req, res, next) => {
     // расходиться в том, кто «топ».
     const documentTypes = await verifiedTypesByUserIds(rows.map((user) => user.id));
     const responseTimes = await responseTimesByLawyerIds(rows.map((user) => user.id));
+    const resumes = await resumeLinesByUserIds(rows.map((user) => user.id));
     const lawyers = rows.map((u) => {
       // User.toJSON копирует поля поверхностно, поэтому profile остаётся моделью
       // Sequelize: дописанное в неё поле терялось бы при сериализации ответа.
@@ -345,6 +361,7 @@ router.get('/', async (req, res, next) => {
         consultationFormats: (profile.consultationFormats || []).filter((format) => format !== 'zoom' || hasZoom),
         verifiedDocumentTypes: documentTypes.get(u.id) || [],
         medianResponseMinutes: responseTimes.get(u.id),
+        ...resumes.get(u.id),
       };
       plain.presence = presenceService.getPresenceFromSnapshot(u.id, presenceSnapshot);
       return plain;
