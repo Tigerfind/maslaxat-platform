@@ -92,13 +92,13 @@ const LawyerConsultationsPage = () => {
   }).length;
 
   const STATUS_META = {
-    pending: { label: t('lawyerConsult.stPending'), c: '#C4A35A', bg: 'rgba(196,163,90,0.14)' },
-    accepted: { label: t('lawyerConsult.stAccepted'), c: '#6A8A9A', bg: 'rgba(106,138,154,0.14)' },
-    in_progress: { label: t('lawyerConsult.stInProgress'), c: '#7A9A6B', bg: 'rgba(122,154,107,0.14)' },
-    completed: { label: t('lawyerConsult.stCompleted'), c: '#7A9A6B', bg: 'rgba(122,154,107,0.14)' },
-    rejected: { label: t('lawyerConsult.stRejected'), c: '#C0492F', bg: 'rgba(192,73,47,0.12)' },
-    cancelled: { label: t('lawyerConsult.stCancelled'), c: '#C0492F', bg: 'rgba(192,73,47,0.12)' },
-    payment_pending: { label: t('lawyerConsult.stPaymentPending'), c: '#A79E93', bg: 'rgba(140,130,120,0.12)' },
+    pending: { label: t('lawyerConsult.stPending'), c: 'var(--warning)', bg: 'color-mix(in srgb, var(--warning) 14%, transparent)' },
+    accepted: { label: t('lawyerConsult.stAccepted'), c: 'var(--info)', bg: 'color-mix(in srgb, var(--info) 14%, transparent)' },
+    in_progress: { label: t('lawyerConsult.stInProgress'), c: 'var(--success)', bg: 'color-mix(in srgb, var(--success) 14%, transparent)' },
+    completed: { label: t('lawyerConsult.stCompleted'), c: 'var(--success)', bg: 'color-mix(in srgb, var(--success) 14%, transparent)' },
+    rejected: { label: t('lawyerConsult.stRejected'), c: 'var(--error)', bg: 'color-mix(in srgb, var(--error) 12%, transparent)' },
+    cancelled: { label: t('lawyerConsult.stCancelled'), c: 'var(--error)', bg: 'color-mix(in srgb, var(--error) 12%, transparent)' },
+    payment_pending: { label: t('lawyerConsult.stPaymentPending'), c: 'var(--text3)', bg: 'color-mix(in srgb, var(--text3) 12%, transparent)' },
   };
 
   // Принятие → диалог с приветствием (пред-заполнено автоприветствием юриста).
@@ -281,7 +281,7 @@ const LawyerConsultationsPage = () => {
             {t('lawyerConsult.acceptHint')}{acceptFor?.client?.name ? ` — ${acceptFor.client.name}` : ''}
           </div>
           {acceptFor?.repeatCount > 0 && (
-            <div style={{ fontSize: 12.5, color: '#5c7a50', background: 'rgba(122,154,107,0.12)', border: '1px solid rgba(122,154,107,0.3)', borderRadius: 8, padding: '8px 11px', marginBottom: 12 }}>
+            <div style={{ fontSize: 12.5, color: 'var(--success)', background: 'color-mix(in srgb, var(--success) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--success) 30%, transparent)', borderRadius: 8, padding: '8px 11px', marginBottom: 12 }}>
               ★ {t('lawyerConsult.repeatClientNote', { n: acceptFor.repeatCount })}
             </div>
           )}
@@ -298,7 +298,7 @@ const LawyerConsultationsPage = () => {
           </Button>
           <Button onClick={confirmAccept} disabled={acting === acceptFor?.id} variant="contained"
             sx={{ textTransform: 'none', background: 'var(--accent)', '&:hover': { background: 'var(--accent-dark)' } }}>
-            {acting === acceptFor?.id ? <CircularProgress size={16} sx={{ color: '#fff' }} /> : t('lawyerConsult.acceptConfirm')}
+            {acting === acceptFor?.id ? <CircularProgress size={16} sx={{ color: 'currentColor' }} /> : t('lawyerConsult.acceptConfirm')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -306,7 +306,7 @@ const LawyerConsultationsPage = () => {
       {/* Отклонение заявки: готовые причины + необязательный комментарий */}
       <Dialog open={Boolean(rejectFor)} onClose={() => setRejectFor(null)} maxWidth="sm" fullWidth PaperProps={{ sx: { m: { xs: 1, sm: 4 }, maxHeight: { xs: 'calc(100dvh - 16px)', sm: 'calc(100% - 64px)' } } }}>
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <CloseOutlined sx={{ color: 'var(--error, #C0492F)' }} /> {t('lawyerConsult.rejectTitle')}
+          <CloseOutlined sx={{ color: 'var(--error)' }} /> {t('lawyerConsult.rejectTitle')}
         </DialogTitle>
         <DialogContent dividers>
           <div style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 12 }}>{t('lawyerConsult.rejectHint')}</div>
@@ -317,7 +317,7 @@ const LawyerConsultationsPage = () => {
                 <button key={r} onClick={() => setRejectMsg(r)} style={{
                   cursor: 'pointer', padding: '8px 13px', borderRadius: 999, fontSize: 12.5, fontFamily: 'inherit',
                   border: `1px solid ${on ? 'var(--accent)' : 'var(--card-brd)'}`,
-                  background: on ? 'rgba(184,149,110,0.14)' : 'transparent',
+                  background: on ? 'color-mix(in srgb, var(--accent) 14%, transparent)' : 'transparent',
                   color: on ? 'var(--accent-dark)' : 'var(--text2)', fontWeight: on ? 600 : 400,
                 }}>{r}</button>
               );
@@ -335,8 +335,8 @@ const LawyerConsultationsPage = () => {
             {t('lawyerConsult.cancel')}
           </Button>
           <Button onClick={confirmReject} disabled={acting === rejectFor?.id} variant="contained"
-            sx={{ textTransform: 'none', background: 'var(--error, #C0492F)', '&:hover': { background: '#a53d28' } }}>
-            {acting === rejectFor?.id ? <CircularProgress size={16} sx={{ color: '#fff' }} /> : t('lawyerConsult.rejectConfirm')}
+            sx={{ textTransform: 'none', background: 'var(--error)', '&:hover': { background: 'color-mix(in srgb, var(--error) 85%, black)' } }}>
+            {acting === rejectFor?.id ? <CircularProgress size={16} sx={{ color: 'currentColor' }} /> : t('lawyerConsult.rejectConfirm')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -359,7 +359,7 @@ const LawyerConsultationsPage = () => {
         <DialogActions sx={{ p: 2, flexWrap: 'wrap', pb: 'max(16px, env(safe-area-inset-bottom))' }}>
           <Button onClick={() => setFinishFor(null)} disabled={Boolean(acting)} sx={{ textTransform: 'none' }}>{t('lawyerConsult.cancel')}</Button>
           <Button onClick={finish} disabled={Boolean(acting) || !finishSummary.trim()} variant="contained" sx={{ textTransform: 'none', background: 'var(--accent)' }}>
-            {acting ? <CircularProgress size={16} sx={{ color: '#fff' }} /> : t('trip.summarySend')}
+            {acting ? <CircularProgress size={16} sx={{ color: 'currentColor' }} /> : t('trip.summarySend')}
           </Button>
         </DialogActions>
       </Dialog>
