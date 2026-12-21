@@ -76,3 +76,4 @@
 .li-result .li-left { color: var(--text3); font-size: 13px; }
 .li-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .li-import { transition: none; } }
+.li-private { margin: 0; font-size: 12.5px; color: var(--text3); }

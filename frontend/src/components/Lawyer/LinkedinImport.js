@@ -43,6 +43,7 @@ export default function LinkedinImport({ busy, result, onFile, onUndo }) {
           <button type="button" disabled={busy} onClick={() => input.current?.click()}>{t(busy ? 'liImport.reading' : 'liImport.pick')}</button>
           <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => { const f = event.target.files?.[0]; event.target.value = ''; if (f) onFile(f); }} /></li>
       </ol>}
+      {!result && <p className="li-private">{t('liImport.private')}</p>}
       {busy && <span className="oauth-back-line" aria-hidden="true" />}
       {result && <div role="status" className="li-result">
         {result.rows.length ? <>

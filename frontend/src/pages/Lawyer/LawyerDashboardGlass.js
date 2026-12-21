@@ -205,7 +205,7 @@ const LawyerDashboardGlass = () => {
           <section className="first-console">
             <h2>{t('lawyerPanel.firstTitle')}</h2>
             <p>{t('lawyerPanel.firstNote')}</p>
-            <ol>{(Array.isArray(t('lawyerPanel.firstSteps')) ? t('lawyerPanel.firstSteps') : []).map(([title, note, path]) => (
+            <ol>{(Array.isArray(t('lawyerPanel.firstSteps')) ? t('lawyerPanel.firstSteps') : []).filter(([, , path]) => stats.verificationStatus === 'approved' || !path.includes('invite')).map(([title, note, path]) => (
               <li key={path}><button type="button" onClick={() => navigate(path)}><b>{title}</b><span>{note}</span></button></li>
             ))}</ol>
           </section>
