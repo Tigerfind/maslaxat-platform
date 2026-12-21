@@ -319,6 +319,7 @@
 [data-sure="good"] { --sc: var(--s-good); } [data-sure="warn"] { --sc: var(--s-warn); } :is(.chain-legend, .chain-check) [data-sure="warn"] i { border-top-style: dashed; }
 [data-sure="bad"] { --sc: var(--s-bad); } :is(.chain-legend, .chain-check) [data-sure="bad"] i { border-top-style: dotted; }
 .chain-check { max-width: 760px; margin-top: 14px; }
+.chain-ok { color: var(--success, #4F7A4A); font-size: 13px; }
 .chain-check p.chain-why { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0; }
 .chain-check p.chain-why i { width: 16px; margin-right: 2px; }
 /* «А если её не примут?»: убранная бумага перечёркнута, всё, что падает следом, — красным пунктиром, устоявшее — янтарём */

@@ -209,3 +209,27 @@ test('«А если её не примут?»: что падает следом,
   expect(container.querySelector('.chain-what')).toBeNull();
   expect(container.querySelector('[data-link="e5"]').dataset.fall).toBeUndefined();
 });
+
+test('«Связь верна»: отметка уходит на сервер, нить зеленеет в проверке; «неверна» убирает нить, «Вернуть» возвращает', async () => {
+  localStorage.clear();
+  const items = [
+    { id: 'e1', title: 'Договор', proof: 'document', from: [] },
+    { id: 'e2', title: 'Ответ на претензию', proof: 'check', from: [{ id: 'e1', why: 'ссылается' }] },
+    { id: 'e3', title: 'Претензия', proof: 'document', from: [{ id: 'e1', why: '' }] },
+  ];
+  const onBoardSave = vi.fn(async (b) => ({ ...b, rev: b.rev + 1, marks: b.marks.map((m) => ({ ...m, by: 'lawyer' })) }));
+  const { container } = render(<LanguageProvider><CaseChain chain={items} defaultShape="board" board={{}} onBoardSave={onBoardSave} /></LanguageProvider>);
+  fireEvent.click(container.querySelector('[data-link="e2"]'));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Связь верна' })); });
+  expect(onBoardSave.mock.calls[0][0].marks).toEqual([{ from: 'e1', to: 'e2', ok: true }]);
+  expect(container.querySelector('.chain-board-more').textContent).toMatch(/подтвердил юрист/);
+  fireEvent.click(screen.getByRole('button', { name: 'Проверить связи' }));
+  expect(Object.fromEntries([...container.querySelectorAll('.chain-sure')].map((x) => [x.dataset.sure, x.querySelector('b').textContent]))).toEqual({ good: '2', warn: '0', bad: '0' });
+  fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
+  fireEvent.click(container.querySelector('[data-link="e3"]'));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'неверна' })); });
+  expect(onBoardSave.mock.calls[1][0].marks).toEqual([{ from: 'e1', to: 'e2', ok: true, by: 'lawyer' }, { from: 'e1', to: 'e3', ok: false }]);
+  expect(container.querySelector('.chain-board-more').textContent).not.toMatch(/Следует из/);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Вернуть' })); });
+  expect(onBoardSave.mock.calls[2][0].marks).toEqual([{ from: 'e1', to: 'e2', ok: true, by: 'lawyer' }]);
+});

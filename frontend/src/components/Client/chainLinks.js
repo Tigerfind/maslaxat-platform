@@ -29,16 +29,21 @@ export const stepsOf = (chain) => {
   return step;
 };
 
-/** Цепочка ИИ вместе с начерченным людьми: свои листы встают как звенья, свои нити дописываются к причинам. */
+/**
+ * Цепочка ИИ вместе с начерченным людьми: свои листы встают как звенья, свои нити дописываются к причинам.
+ * Отметки юриста на нитях ИИ: «связь неверна» убирает нить, «связь верна» ставит на неё ok — кто подтвердил.
+ */
 export const withBoard = (chain, board) => {
   const sheets = (board?.sheets || []).filter((s) => !s.kind || s.kind === 'event').map((s) => ({ ...s, proof: 'drawn', from: [] }));
   const all = [...chain, ...sheets];
   const ids = new Set(all.map((e) => e.id));
   const links = (board?.links || []).filter((l) => ids.has(l.from) && ids.has(l.to));
-  if (!links.length && !sheets.length) return chain;
+  const marks = new Map((board?.marks || []).map((m) => [`${m.from}>${m.to}`, m]));
+  if (!links.length && !sheets.length && !marks.size) return chain;
   return all.map((e) => {
     const add = links.filter((l) => l.to === e.id && !e.from.some((f) => f.id === l.from));
-    return add.length ? { ...e, from: [...e.from, ...add.map((l) => ({ id: l.from, why: '', drawn: true }))] } : e;
+    const from = e.from.filter((f) => marks.get(`${f.id}>${e.id}`)?.ok !== false).map((f) => (marks.get(`${f.id}>${e.id}`)?.ok ? { ...f, ok: marks.get(`${f.id}>${e.id}`).by || 'lawyer' } : f));
+    return { ...e, from: [...from, ...add.map((l) => ({ id: l.from, why: '', drawn: true }))] };
   });
 };
 

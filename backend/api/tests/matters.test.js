@@ -585,4 +585,15 @@ test('доску дела чертят юрист и клиент; чужой н
   expect(mine.body.sheets[1]).toMatchObject({ kind: 'person', role: 'учредитель, 60%' });
   expect(mine.body.sheets[0].role).toBeUndefined();
   expect(mine.body.links.map((l) => l.by)).toEqual(['lawyer', 'client']);
+
+  // Отметки на нитях ИИ: «связь верна» / «неверна»; на нить, которой ИИ не проводил, — 400; подпись старой отметки не меняется
+  await ClientCase.update({ analysis: { chain: [{ id: 'e1', title: 'Договор', from: [] }, { id: 'e2', title: 'Накладная', from: [{ id: 'e1', why: 'поставка' }] }, { id: 'e3', title: 'Претензия', from: [{ id: 'e2', why: '' }] }] } }, { where: { id: clientCaseId } });
+  const keep = { sheets: mine.body.sheets, links: mine.body.links };
+  const ok = await put(lawyer, `/api/matters/${id}/case/board`, { rev: 2, ...keep, marks: [{ from: 'e1', to: 'e2', ok: true }] });
+  expect(ok.status).toBe(200);
+  expect(ok.body.marks).toEqual([{ from: 'e1', to: 'e2', ok: true, by: 'lawyer' }]);
+  const both = await put(client, `/api/client/cases/${clientCaseId}/board`, { rev: 3, ...keep, marks: [{ from: 'e1', to: 'e2', ok: true }, { from: 'e2', to: 'e3', ok: false }] });
+  expect(both.body.marks).toEqual([{ from: 'e1', to: 'e2', ok: true, by: 'lawyer' }, { from: 'e2', to: 'e3', ok: false, by: 'client' }]);
+  expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 4, ...keep, marks: [{ from: 'e1', to: 'e3', ok: true }] })).status).toBe(400);
+  expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 4, ...keep, marks: [{ from: 'e1', to: 'e2', ok: 'да' }] })).status).toBe(400);
 });

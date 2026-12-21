@@ -20,7 +20,7 @@ const wide = () => !window.matchMedia || window.matchMedia('(min-width: 760px)')
  * Нить сплошная там, где есть документ, пунктирная — где только слова, и рвётся там, где бумаги нет.
  * Нажатие на звено проводит дуги к его причинам и следствиям, остальное уходит в тень.
  */
-const EMPTY = { rev: 0, sheets: [], links: [] };
+const EMPTY = { rev: 0, sheets: [], links: [], marks: [] };
 const newId = () => `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 const SIDES = ['ours', 'theirs', 'neutral'];
@@ -68,10 +68,11 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
   }, [open, pick, draft, what]);
   const commit = async (next, { undoable = false } = {}) => {
     const before = drawn;
+    next = { marks: before.marks || [], ...next };
     setDrawn({ ...next, rev: before.rev });
     setUndo(undoable ? before : null);
     try {
-      setDrawn(await onBoardSave({ rev: before.rev, sheets: next.sheets, links: next.links }));
+      setDrawn({ ...EMPTY, ...(await onBoardSave({ rev: before.rev, sheets: next.sheets, links: next.links, marks: next.marks })) });
     } catch (err) {
       setDrawn(before);
       setUndo(null);
@@ -98,6 +99,8 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
     setOpen(to);
   };
   const dropSheet = (id) => { commit({ sheets: drawn.sheets.filter((x) => x.id !== id), links: drawn.links.filter((l) => l.from !== id && l.to !== id) }, { undoable: true }); setOpen(null); };
+  // Отметка юриста на нити ИИ: true — связь верна, false — неверна (нить уходит, «Вернуть» отменяет), null — снять отметку
+  const mark = (from, to, ok) => commit({ sheets: drawn.sheets, links: drawn.links, marks: [...(drawn.marks || []).filter((m) => !(m.from === from && m.to === to)), ...(ok === null ? [] : [{ from, to, ok }])] }, { undoable: ok === false });
   const dropLink = (from, to) => commit({ sheets: drawn.sheets, links: drawn.links.filter((l) => !(l.from === from && l.to === to)) }, { undoable: true });
   const nameOf = (id) => byId[id]?.title || who.byId.get(id)?.name || '';
   // Открыт участник — светятся его звенья и люди; открыто звено — его участники
@@ -167,7 +170,12 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
     const proof = byId[id]?.proof;
     return [SURE[proof] || 'warn', proof];
   };
-  const sureOf = (a, b) => worst(endOf(a)[0], endOf(b)[0]);
+  const sureOf = (a, b) => {
+    const f = byId[b]?.from.find((x) => x.id === a);
+    const ends = worst(endOf(a)[0], endOf(b)[0]);
+    // Подтверждённая юристом или начерченная рукой нить зелёная, если на концах есть бумага
+    return f && (f.ok || f.drawn) && ends !== 'bad' ? 'good' : ends;
+  };
   // Все нити дела по данным (не по тому, что сейчас раскрыто): для счёта и списка «проверьте»
   const allLinks = useMemo(() => [
     ...chain.flatMap((e) => e.from.map((f) => [f.id, e.id])),
@@ -193,6 +201,11 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
           return { key: `${from}-${to}`, kind: kindOf(from, to), sure: sureOf(from, to), d: `M${x} ${u.bb + 4} L${x} ${w.t}`, x: x + 10, y: (u.bb + w.t) / 2, start: true, room: 999, ends: [from, to], ...more };
         }
         const m = (a.r + b.l) / 2;
+        // Нить через лист в том же ряду идёт дугой сверху, чтобы не лечь на соседние
+        if (Math.abs(a.y - b.y) < 8 && b.l - a.r > 260) {
+          const top = Math.min(a.y, b.y) - 64;
+          return { key: `${from}-${to}`, kind: kindOf(from, to), sure: sureOf(from, to), d: `M${a.r - 8} ${a.y - 22} C${a.r + 40} ${top}, ${b.l - 40} ${top}, ${b.l + 8} ${b.y - 22}`, x: m, y: top + 10, room: b.l - a.r, ends: [from, to], ...more };
+        }
         return { key: `${from}-${to}`, kind: kindOf(from, to), sure: sureOf(from, to), d: `M${a.r} ${a.y} C${m} ${a.y}, ${m} ${b.y}, ${b.l} ${b.y}`, x: m, y: (a.y + b.y) / 2 - 7, room: b.l - a.r, ends: [from, to], ...more };
       };
       setThreads(chain.flatMap((e) => e.from.map((f) => thread(f.id, e.id, { lit: lit.has(`${f.id}-${e.id}`), loose: e.proof === 'words', drawn: f.drawn, label: f.why })))
@@ -238,7 +251,9 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
     return (
       <div className="chain-more">
         {e.text && <p>{e.text}</p>}
-        {e.from.map((f) => <p key={f.id} className="chain-why">{t('cases.follows')} <button type="button" className="chain-link" onClick={() => go(f.id)}>{byId[f.id].title}</button>{f.why && `: ${f.why}`}{f.drawn && canDraw && <> · <button type="button" className="chain-link chain-quiet" onClick={() => dropLink(f.id, e.id)}>{t('cases.boardDropLink')}</button></>}</p>)}
+        {e.from.map((f) => <p key={f.id} className="chain-why">{t('cases.follows')} <button type="button" className="chain-link" onClick={() => go(f.id)}>{byId[f.id].title}</button>{f.why && `: ${f.why}`}{f.drawn && canDraw && <> · <button type="button" className="chain-link chain-quiet" onClick={() => dropLink(f.id, e.id)}>{t('cases.boardDropLink')}</button></>}
+          {!f.drawn && f.ok && <> · <span className="chain-ok">{t(`cases.markedBy_${f.ok}`)}</span>{canDraw && <> · <button type="button" className="chain-link chain-quiet" onClick={() => mark(f.id, e.id, null)}>{t('cases.markUndo')}</button></>}</>}
+          {!f.drawn && !f.ok && canDraw && <> · <button type="button" className="chain-link" onClick={() => mark(f.id, e.id, true)}>{t('cases.markOk')}</button> · <button type="button" className="chain-link chain-quiet" onClick={() => mark(f.id, e.id, false)}>{t('cases.markNo')}</button></>}</p>)}
         {next.map((x) => <p key={x.id} className="chain-why">{t('cases.leadsTo')} <button type="button" className="chain-link" onClick={() => go(x.id)}>{x.title}</button></p>)}
         {whoOf(e).length > 0 && <p className="chain-why">{t('cases.whoHere')} {whoOf(e).map((p, i) => <React.Fragment key={p.id}>{i > 0 && ', '}<button type="button" className="chain-link" onClick={() => go(p.id)}>{p.name}</button>{p.ties.find((x) => x.to === e.id)?.label && ` (${p.ties.find((x) => x.to === e.id).label})`}</React.Fragment>)}</p>}
         {e.quote && <blockquote>«{e.quote}»</blockquote>}
