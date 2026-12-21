@@ -81,6 +81,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     if (live) line({ stage: 'read' }); // первый байт сразу: шлюз не рвёт долгий ответ
     const aiResponse = await aiEngine.ask({
       signal: stop.signal,
+      role: req.userRole,
       onStage: (stage, data) => {
         // note — что именно делает ИИ своими словами; первая такая строка заменяет безымянное «Читаю вопрос»
         const last = run.log[run.log.length - 1];
@@ -210,7 +211,7 @@ router.post('/guest', async (req, res, next) => {
     if (live) line({ stage: 'read' });
     let aiResponse;
     try {
-      aiResponse = await aiEngine.ask({ signal: stop.signal, question: message, history: [], files: [], caseBlocks: [], onStage: (stage, data) => { if (live) line({ stage, ...data }); } });
+      aiResponse = await aiEngine.ask({ signal: stop.signal, role: 'guest', question: message, history: [], files: [], caseBlocks: [], onStage: (stage, data) => { if (live) line({ stage, ...data }); } });
     } catch (err) {
       if (gone) return undefined;
       await refund();

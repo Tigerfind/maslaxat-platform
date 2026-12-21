@@ -89,6 +89,11 @@ describe('elex', () => {
     expect(docs).toEqual([{ kind: 'claim', label: 'Претензия' }]);
     expect(seen).toEqual({ url: '/v1/chat/completions', auth: 'Bearer test-key', body: { model: 'elex', stream: true, messages: [...history, { role: 'user', content: 'Вопрос' }] } });
     expect(stages).toEqual([['search', undefined], ['write', 'Черно'], ['write', 'вик']]);
+    // читатель по роли: юрист → lawyer, клиент и гость → citizen, админ — без поля
+    for (const [role, reader] of [['lawyer', 'lawyer'], ['client', 'citizen'], ['guest', 'citizen'], ['admin', undefined]]) {
+      await elex.ask({ question: 'Вопрос', role });
+      expect(seen.body.elex?.reader).toBe(reader);
+    }
     expect(out).toEqual({ reply: 'Ответ.', category: null, blocks: { clarify }, sources: [{ ref: 'ст. 1 ТК РУз', title: 'Т', text: 'Текст', url: 'https://lex.uz/', active: false }] });
   });
 

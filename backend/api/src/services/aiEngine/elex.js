@@ -6,6 +6,8 @@ const logger = require('../../config/logger');
  * оба только на сервере. Черновик идёт на экран по мере готовности, сверенный ответ приходит одним кадром и его заменяет.
  */
 const QUESTION_CHARS = 30000; // больше Elex не принимает
+// Кто читает ответ: elex строит ответ под читателя (юристу — норма дословно, клиенту — шаги). Админ и прочие — без поля, как раньше
+const READER = { lawyer: 'lawyer', client: 'citizen', guest: 'citizen' };
 const WAIT_MS = 150000;
 
 // Статус шлюза пишем в лог: 401/403 — ключ, 404 — адрес или модель, 429 — лимит ключа. Вопросы и ключ не пишем.
@@ -46,7 +48,7 @@ const read = async (response, onStage) => {
 };
 
 const ask = async (input) => {
-  const { question, history = [], files = [], caseBlocks = [], onStage = () => {}, signal } = input;
+  const { question, history = [], files = [], caseBlocks = [], onStage = () => {}, signal, role } = input;
   // shortcut: Elex читает только текст до 30 000 знаков; файлы, дела и длинные вопросы ведёт нынешний движок, пока Elex не примет документы
   if (files.length || caseBlocks.length || question.length > QUESTION_CHARS) return { engine: 'current', ...await require('./current').ask(input) };
   const { ELEX_URL, ELEX_KEY } = process.env;
@@ -57,7 +59,7 @@ const ask = async (input) => {
     const response = await fetch(`${ELEX_URL.trim().replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ELEX_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'elex', stream: true, messages: [...history, { role: 'user', content: question }] }),
+      body: JSON.stringify({ model: 'elex', stream: true, messages: [...history, { role: 'user', content: question }], ...(READER[role] && { elex: { reader: READER[role] } }) }),
       signal: AbortSignal.any([AbortSignal.timeout(WAIT_MS), ...(signal ? [signal] : [])]),
     });
     if (!response.ok) throw failed('http', response.status);

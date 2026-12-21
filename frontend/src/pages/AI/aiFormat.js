@@ -82,7 +82,7 @@ export const quoteFor = (claim, source) => {
 export const shapeAnswer = (raw, sources = []) => {
   const text = String(raw || '').trim();
   // у ответа уже есть своя разметка (списки, абзацы, выделения) — не трогаем
-  if (!text || /\n\s*\n|^\s*(?:[-*•]|\d+[.)])\s|\*\*|^#+\s/m.test(text)) return text;
+  if (!text || /\n\s*\n|^\s*(?:[-*•]|\d+[.)])\s|\*\*|^#+\s|^\s*\|/m.test(text)) return text; // и таблица («сравни два текста»)
   const list = sentencesOf(text);
   if (list.length < 3) return text;
   const blocks = [];
