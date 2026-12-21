@@ -161,7 +161,7 @@
 /* ---------- Цепочка доской: листы по шагам слева направо, нити — что из чего вытекает ---------- */
 .chain-shapes { display: inline-flex; gap: 20px; padding-left: 20px; border-left: 1px solid var(--border-strong); }
 .chain-board-wrap { overflow-x: auto; padding-bottom: 6px; }
-.chain-board { position: relative; display: flex; gap: 48px; width: max-content; min-width: 100%; }
+.chain-board { position: relative; display: flex; gap: 64px; width: max-content; min-width: 100%; }
 .chain-threads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .chain-threads path { fill: none; stroke: var(--accent); stroke-width: 1.4; opacity: .5; transition: opacity .25s; }
 .chain-threads path.loose { stroke-dasharray: 4 4; }
@@ -195,6 +195,12 @@
 .chain-sheet.chain-drawn .chain-title { font-family: var(--font-serif, ui-serif, Georgia, serif); font-size: 15.5px; }
 .chain-board[data-pick] .chain-sheet { cursor: crosshair; }
 .chain-board[data-pick] .chain-sheet:hover { border-color: var(--accent); }
+.chain-icon { flex: none; display: inline-block; width: 14px; height: 14px; margin: 0 6px -2px 0; fill: none; stroke: var(--text3); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.chain-sheet[data-role="here"] .chain-icon, .chain-icon[data-icon="drawn"] { stroke: var(--accent); }
+.chain-icon[data-icon="missing"] { stroke: var(--error); }
+.chain-labels { z-index: 2; }
+.chain-labels text { font-size: 11px; font-weight: 500; fill: var(--text2); paint-order: stroke; stroke: var(--canvas); stroke-width: 5px; stroke-linejoin: round; animation: chain-label .3s .2s both; }
+@keyframes chain-label { from { opacity: 0; } }
 .chain-threads path.party { stroke: var(--text3); stroke-width: 1; opacity: .35; }
 .chain-board[data-open] .chain-threads path.party.lit { stroke: var(--text2); opacity: .9; stroke-dasharray: 3 3; animation: none; }
 /* «Кто участвует» — первый столбец: люди и компании по сторонам, люди компании — строками внутри её листа */
@@ -223,7 +229,7 @@
 .chain-draft input:focus-visible, .chain-draft textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .chain-put { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent, #fff); font: inherit; cursor: pointer; }
 .case-chain > .chain-drawn::before { border-color: var(--accent); }
-@media (prefers-reduced-motion: reduce) { .chain-threads path, .chain-sheet { animation: none !important; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .chain-threads path, .chain-labels text, .chain-sheet { animation: none !important; transition: none; } }
 .chain-link { min-height: 0; padding: 4px 0; border: none; background: none; font: inherit; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
 
 /* ---------- Линейка часов по делу: деления — часы ---------- */

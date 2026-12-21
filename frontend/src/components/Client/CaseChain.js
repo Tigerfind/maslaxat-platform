@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import { useTranslation } from '../../i18n';
 import { canLink, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
 import { PROOF_COLOR } from './caseUi';
+import ChainIcon from './chainIcons';
 
 const KNOT_X = 30;
 const KNOT_Y = 12;
@@ -136,12 +137,12 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
         if (!a || !b || b.l <= a.r) return null;
         const m = (a.r + b.l) / 2;
         const loose = [e.proof, byId[f.id]?.proof].some((p) => p === 'words' || p === 'missing');
-        return { key: `${f.id}-${e.id}`, d: `M${a.r} ${a.y} C${m} ${a.y}, ${m} ${b.y}, ${b.l} ${b.y}`, lit: lit.has(`${f.id}-${e.id}`), loose, drawn: f.drawn };
+        return { key: `${f.id}-${e.id}`, d: `M${a.r} ${a.y} C${m} ${a.y}, ${m} ${b.y}, ${b.l} ${b.y}`, lit: lit.has(`${f.id}-${e.id}`), loose, drawn: f.drawn, label: f.why, x: m, y: (a.y + b.y) / 2, room: b.l - a.r, ends: [f.id, e.id] };
       })).concat(who.all.flatMap((p) => p.ties.filter((x) => byId[x.to]).map((x) => {
         const a = box(p.id); const b = box(x.to);
         if (!a || !b || b.l <= a.r) return null;
         const m = (a.r + b.l) / 2;
-        return { key: `${p.id}-${x.to}`, d: `M${a.r} ${a.y} C${m} ${a.y}, ${m} ${b.y}, ${b.l} ${b.y}`, lit: open === p.id || open === x.to || who.inside.get(p.id)?.to === open, party: true, drawn: x.drawn };
+        return { key: `${p.id}-${x.to}`, d: `M${a.r} ${a.y} C${m} ${a.y}, ${m} ${b.y}, ${b.l} ${b.y}`, lit: open === p.id || open === x.to || who.inside.get(p.id)?.to === open, party: true, drawn: x.drawn, label: x.label, x: m, y: (a.y + b.y) / 2, room: b.l - a.r, ends: [p.id, x.to] };
       }))).filter(Boolean));
     };
     draw();
@@ -178,7 +179,7 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
   const head = (e) => (
     <>
       {(e.date || e.duty?.due) && <span className="chain-date">{e.duty?.due ? t('cases.dutyDue', { due: e.duty.due }) : e.date}</span>}
-      <span className="chain-title">{e.title}</span>
+      <span className="chain-title"><ChainIcon item={e} />{e.title}</span>
       {e.duty && <span className="chain-duty">{[e.duty.who, e.duty.to].filter(Boolean).join(' → ')} <b data-state={e.duty.state}>{t(`cases.duty_${e.duty.state}`)}</b></span>}
     </>
   );
@@ -252,10 +253,10 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
                         <div className="chain-side-h">{t(`cases.side_${side}`)}</div>
                         {list.map((p) => (
                           <button key={p.id} type="button" data-link={p.id} data-role={roleOf(p.id)} className={`chain-sheet chain-party chain-${p.kind}${p.by ? ' chain-drawn' : ''}`} aria-expanded={p.id === open} onClick={() => (pick ? tie(p.id) : setOpen(p.id === open ? null : p.id))}>
-                            <span className="chain-title">{p.name}</span>
+                            <span className="chain-title"><ChainIcon item={p} />{p.name}</span>
                             {p.role && <span className="chain-date">{p.role}</span>}
                             {who.all.filter((m) => who.inside.get(m.id)?.to === p.id).map((m) => (
-                              <span key={m.id} className="chain-member" data-link={m.id} data-role={roleOf(m.id)}><span>{m.name}{!m.seen && <small className="chain-unsure" title={t('cases.whoCheckLong')}> · {t('cases.whoCheck')}</small>}</span><i>{who.inside.get(m.id).label || m.role}</i></span>
+                              <span key={m.id} className="chain-member" data-link={m.id} data-role={roleOf(m.id)}><span><ChainIcon item={m} />{m.name}{!m.seen && <small className="chain-unsure" title={t('cases.whoCheckLong')}> · {t('cases.whoCheck')}</small>}</span><i>{who.inside.get(m.id).label || m.role}</i></span>
                             ))}
                             {!p.seen && <span className="chain-proof chain-unsure"><span>{t('cases.whoCheck')}</span></span>}
                           </button>
@@ -276,6 +277,10 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
                   ))}
                 </div>
               ))}
+              {/* Подписи нитей открытого листа — поверх листов, чтобы не прятались в узком промежутке */}
+              <svg className="chain-threads chain-labels" aria-hidden="true">
+                {threads.filter((l) => l.lit && l.label && (l.ends.includes(open) || who.inside.get(l.ends[0])?.to === open) && l.label.length * 6.2 < l.room - 8).map((l) => <text key={`t-${open}-${l.key}`} x={l.x} y={l.y} textAnchor="middle" dominantBaseline="middle">{l.label}</text>)}
+              </svg>
             </div>
           </div>
           {draft && (

@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LanguageProvider } from '../../i18n';
 import CaseChain from './CaseChain';
+import { iconOf } from './chainIcons';
 import { canLink, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
 
 const link = (id, from = [], more = {}) => ({ id, title: `Звено ${id}`, text: `текст ${id}`, proof: 'words', from: from.map((f) => ({ id: f, why: 'потому что' })), ...more });
@@ -113,4 +114,8 @@ test('на доске столбец «Кто участвует»: сторон
   expect(screen.getByText(/учредитель · 60%/, { selector: 'p' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Нитью' }));
   expect(container.querySelector('.chain-who-list').textContent).toMatch(/Юсупов А\. А\. — учредитель · 60%, ООО «Шахар Маркет»/);
+});
+
+test('значки листов по смыслу', () => {
+  expect([iconOf({ title: 'Исковое заявление' }), iconOf({ title: 'Решение суда' }), iconOf({ title: 'Договор поставки' }), iconOf({ kind: 'person' }), iconOf({ proof: 'missing', title: 'Договор' })]).toEqual(['claim', 'ruling', 'contract', 'person', 'missing']);
 });
