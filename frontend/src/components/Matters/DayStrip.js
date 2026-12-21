@@ -37,8 +37,7 @@ export default function DayStrip({ entries, format }) {
               <span key={s.id} title={tip(s)} style={{
                 position: 'absolute', top: 0, bottom: 0, borderRadius: 4,
                 left: `${((s.from - start) / (end - start)) * 100}%`, width: `max(3px, ${((s.to - s.from) / (end - start)) * 100}%)`,
-                // оплаченная отдельно — только контур: время было, но в счёт по делу не входит
-                background: s.paid ? 'transparent' : s.call ? 'var(--success)' : 'var(--accent)', boxShadow: s.paid ? 'inset 0 0 0 1.5px var(--success)' : undefined,
+                background: s.call ? 'var(--success)' : 'var(--accent)', // платная консультация — тот же звонок в часах, отличается подсказкой
               }} />
             ))}
           </div>
@@ -47,8 +46,7 @@ export default function DayStrip({ entries, format }) {
       {entries.some((e) => e.call) && (
         <p style={{ margin: '6px 0 0 74px', fontSize: 12.5, color: 'var(--text2)' }}>
           <span style={{ display: 'inline-block', width: 10, height: 8, borderRadius: 4, background: 'var(--accent)', marginRight: 6 }} />{t('matters.stripWorkLegend')}
-          {entries.some((e) => e.call && !e.paidApart) && <><span style={{ display: 'inline-block', width: 10, height: 8, borderRadius: 4, background: 'var(--success)', margin: '0 6px 0 14px' }} />{t('matters.stripCallLegend')}</>}
-          {entries.some((e) => e.paidApart) && <><span style={{ display: 'inline-block', width: 10, height: 8, borderRadius: 4, boxShadow: 'inset 0 0 0 1.5px var(--success)', margin: '0 6px 0 14px' }} />{t('matters.stripPaidLegend')}</>}
+          <span style={{ display: 'inline-block', width: 10, height: 8, borderRadius: 4, background: 'var(--success)', margin: '0 6px 0 14px' }} />{t('matters.stripCallLegend')}
         </p>
       )}
     </div>

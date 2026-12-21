@@ -648,7 +648,7 @@ test('видеозвонок: таймер встаёт, звонок пишет
   await callEnded(c3.id, ago(2));
   const paidRow = await TimeEntry.findOne({ where: { consultationId: c3.id } });
   expect([paidRow.minutes, paidRow.paidApart]).toEqual([2, true]); // видна в деле, отмечена
-  expect((await Notification.findOne({ where: { userId: lawyer.id, type: 'call_time', metadata: { consultationId: c3.id } } })).message).toMatch(/в счёт по делу не входит/);
+  expect((await Notification.findOne({ where: { userId: lawyer.id, type: 'call_time', metadata: { consultationId: c3.id } } })).message).toMatch(/в счёт не входит: консультация оплачена отдельно/);
 
   // Работа и звонки идут друг за другом: за 60 минут на часах — 20 работы, 18 звонка, 5 работы, 10 звонка
   // (таймер округляет начатую минуту вверх, отсюда «до 21» и «до 6»)
@@ -660,7 +660,7 @@ test('видеозвонок: таймер встаёт, звонок пишет
   expect(w1 + call1 + w2 + call2).toBeLessThanOrEqual(55);
   const mine = (await as(lawyer).get('/')).body.find((m) => m.id === a);
   expect(mine.entries.filter((e) => e.call && !e.paidApart)).toHaveLength(1); // у дела А — звонок того же клиента
-  expect(mine.minutes).toBe(rows.filter((e) => e.matterId === a).reduce((s, e) => s + e.minutes, 0)); // платный звонок в часы дела не вошёл
+  expect([mine.minutes, mine.paidMinutes]).toEqual([rows.filter((e) => e.matterId === a).reduce((s, e) => s + e.minutes, 0) + paidRow.minutes, paidRow.minutes]); // платный звонок в часах дела есть
   expect((await as(lawyer).post(`/${a}/invoices`)).status).toBe(200);
   expect(await TimeEntry.count({ where: { consultationId: c3.id, invoiceId: { [require('sequelize').Op.ne]: null } } })).toBe(0); // и в счёт тоже
 
@@ -670,4 +670,35 @@ test('видеозвонок: таймер встаёт, звонок пишет
   await callStarted(c4.id, ago(1));
   await callEnded(c4.id, new Date(now));
   expect((await TimeEntry.findOne({ where: { consultationId: c4.id } })).minutes).toBe(1);
+});
+
+test('платная консультация в часах дела и отчёте, но не в счёте; потолок в часах она занимает', async () => {
+  const { callStarted, callEnded, clientReport } = require('../src/services/matterService');
+  const now = Date.now();
+  const ago = (min) => new Date(now - min * 60000);
+  const a = await active(); // 200 000 сум в час, потолок 4 ч
+  await work(a, 30);
+  const call = (over) => Consultation.create({ clientId: client.id, lawyerId: lawyer.id, question: 'Звонок', specialization: 'labor', type: 'video', status: 'in_progress', ...over });
+  const free = await call({ price: 0, isFree: true });
+  await callStarted(free.id, ago(50));
+  await callEnded(free.id, ago(40));
+  const paid = await call({ price: 150000, isFree: false });
+  await callStarted(paid.id, ago(30));
+  await callEnded(paid.id, ago(10));
+
+  // Часы — все три записи; к счёту — работа и бесплатный звонок
+  const m = (await as(lawyer).get('/')).body.find((x) => x.id === a);
+  expect([m.minutes, m.paidMinutes, m.unbilledMinutes]).toEqual([60, 20, 40]);
+  const month = new Date(now + 5 * 3600000).toISOString().slice(0, 7);
+  const { period } = await clientReport(lawyer, client.id, month);
+  expect([period.minutes, period.amount]).toEqual([60, Math.round((40 * 200000) / 60)]);
+  expect(period.entries.find((e) => e.paidApart)).toMatchObject({ minutes: 20, amount: 0, call: true });
+
+  // Потолок в часах: платная консультация его тратит, хоть в счёт и не идёт
+  await TimeEntry.update({ minutes: 210 }, { where: { consultationId: paid.id } });
+  expect((await as(lawyer).post(`/${a}/invoices`)).body.code).toBe('OVER_LIMIT'); // 40 + 210 > 240
+  await TimeEntry.update({ minutes: 20 }, { where: { consultationId: paid.id } });
+  const invoice = await models.Invoice.findByPk((await as(lawyer).post(`/${a}/invoices`)).body.id);
+  expect([invoice.minutes, invoice.amount]).toEqual([40, Math.round((40 * 200000) / 60)]);
+  expect((await TimeEntry.findOne({ where: { consultationId: paid.id } })).invoiceId).toBeNull();
 });

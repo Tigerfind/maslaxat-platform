@@ -42,7 +42,8 @@ const invoiceView = ({ id, matterId, minutes, rate, amount, lines, status, dispu
 const view = (matter) => {
   const m = matter.toJSON();
   const all = m.entries.filter((e) => e.minutes !== null);
-  const entries = all.filter((e) => !e.paidApart); // оплаченная отдельно консультация видна в деле, но в часы и счёт не идёт
+  // Оплаченная отдельно консультация — в часах дела и под потолком (он в часах), но не в счёте и не в сумме денег
+  const billable = all.filter((e) => !e.paidApart);
   const running = m.entries.find((e) => e.minutes === null);
   const sum = (list) => list.reduce((total, e) => total + e.minutes, 0);
   return {
@@ -50,8 +51,9 @@ const view = (matter) => {
     requestedHoursTo: m.requestedHoursTo, limitReason: m.limitReason, caseId: m.clientCaseId, caseShared: Boolean(m.caseSharedAt), stage: m.stage, stageAt: m.stageAt, outcome: m.outcome, outcomeNote: m.outcomeNote, outcomeAnswer: m.outcomeAnswer, lawyer: m.lawyer, client: m.client,
     createdAt: m.createdAt, acceptedAt: m.acceptedAt, closedAt: m.closedAt,
     running: running ? { id: running.id, startedAt: running.startedAt, pausedAt: running.pausedAt, pausedSeconds: running.pausedSeconds } : null,
-    minutes: sum(entries),
-    unbilledMinutes: sum(entries.filter((e) => !e.invoiceId)),
+    minutes: sum(all),
+    paidMinutes: sum(all.filter((e) => e.paidApart)),
+    unbilledMinutes: sum(billable.filter((e) => !e.invoiceId)),
     entries: all.map(({ id, startedAt, minutes, note, manual, invoiceId, offReport, offReason, consultationId, paidApart }) => ({ id, startedAt, minutes, note, manual, invoiceId, offReport, offReason, call: Boolean(consultationId), paidApart })),
     invoices: m.invoices.map(invoiceView),
   };
@@ -389,7 +391,7 @@ const periodOf = (month, rows, meetings, deadlines, forClient) => {
   return {
     month,
     entries,
-    minutes: total(entries, (e) => (e.paidApart ? 0 : e.minutes)), // оплаченная отдельно консультация в часы месяца не входит
+    minutes: total(entries, (e) => e.minutes), // оплаченная отдельно консультация в часах есть, в сумме (amount) — нет
     amount: total(entries, (e) => e.amount),
     issued: total(invoices.filter((i) => i.status !== 'cancelled' && inside(i.createdAt)), (i) => i.amount),
     paid: total(invoices.filter((i) => i.status === 'paid' && inside(i.paidAt)), (i) => i.amount),
@@ -517,7 +519,7 @@ const autoPreview = async (user) => {
   const from = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - TASHKENT;
   const byClient = new Map();
   for (const m of await list(user)) {
-    const minutes = m.entries.filter((e) => !e.paidApart && new Date(e.startedAt).getTime() >= from).reduce((acc, e) => acc + e.minutes, 0);
+    const minutes = m.entries.filter((e) => new Date(e.startedAt).getTime() >= from).reduce((acc, e) => acc + e.minutes, 0);
     if (minutes) byClient.set(m.client.id, { id: m.client.id, name: m.client.name, minutes: (byClient.get(m.client.id)?.minutes || 0) + minutes });
   }
   return { on: true, month, sendAt, clients: [...byClient.values()] };
@@ -589,7 +591,7 @@ const practiceOf = (rows, days, now = Date.now()) => {
   for (const m of rows) {
     if (!byClient.has(m.client.id)) byClient.set(m.client.id, { id: m.client.id, name: m.client.name, minutes: 0, billed: 0, paid: 0 });
     const c = byClient.get(m.client.id);
-    for (const e of m.entries.filter((x) => !x.paidApart)) { // оплаченная отдельно консультация — не часы по делу
+    for (const e of m.entries) {
       c.minutes += e.minutes;
       const d = byDay.get(dayKey(e.startedAt));
       if (d) d[e.offReport ? 'off' : 'billed'] += e.minutes;
@@ -654,7 +656,7 @@ const removeDeadline = async (user, id, deadlineId) => {
 
 // О 80 % потолка обе стороны узнают один раз: когда запись времени пересекла черту
 const nearLimit = async (matter, minutes, transaction) => {
-  const total = await TimeEntry.sum('minutes', { where: { matterId: matter.id, paidApart: false }, transaction }) || 0; // уже с новой записью
+  const total = await TimeEntry.sum('minutes', { where: { matterId: matter.id }, transaction }) || 0; // потолок в часах: платная консультация тоже их тратит // уже с новой записью
   const line = matter.hoursTo * 48; // 80 % от часов, в минутах
   return total >= line && total - minutes < line ? { matter, total } : null;
 };
@@ -746,7 +748,8 @@ const bill = async (user, id) => {
     if (!entries.length) throw fail(409, 'Нет новых часов для счёта');
     const minutes = entries.reduce((sum, e) => sum + e.minutes, 0);
     const before = await Invoice.sum('minutes', { where: { matterId: m.id, status: { [Op.ne]: 'cancelled' } }, transaction }) || 0;
-    if (before + minutes > m.hoursTo * 60) {
+    const apart = await TimeEntry.sum('minutes', { where: { matterId: m.id, paidApart: true }, transaction }) || 0; // в счёт не идут, но часы потолка заняли
+    if (before + minutes + apart > m.hoursTo * 60) {
       throw fail(409, `Часов больше, чем согласовал клиент (${m.hoursTo} ч). Попросите поднять потолок или уберите лишнее.`, 'OVER_LIMIT');
     }
     const lines = entries.map((e) => ({ date: e.startedAt, note: e.note, minutes: e.minutes, manual: e.manual, amount: Math.round((e.minutes * m.rate) / 60) }));
@@ -884,19 +887,20 @@ const callEnded = async (consultationId, at = new Date()) => {
     await c.update({ callLiveAt: null }, { transaction });
     const minutes = Math.max(1, Math.ceil((at - startedAt) / 60000));
     const stale = at - startedAt > LIVE_HOURS * 3600000; // конца не видели: сколько длился разговор, не знаем — не пишем
-    // Платная консультация оплачена отдельно: в часы дела она не идёт, иначе клиент заплатит дважды
+    // Платная консультация оплачена отдельно: в часах дела она есть, в счёт не идёт — иначе клиент заплатит дважды
     const paid = !c.isFree && c.price > 0;
     const matter = stale ? null : await matterOfCall(c, transaction);
     if (matter) await TimeEntry.create({ matterId: matter.id, lawyerId: c.lawyerId, consultationId, startedAt, minutes, note: 'Видеоконсультация', paidApart: paid }, { transaction });
     const resume = await TimeEntry.findOne({ where: { lawyerId: c.lawyerId, minutes: null, pausedAt: { [Op.gte]: startedAt } }, include: [{ model: Matter, as: 'matter', attributes: ['id', 'title'] }], transaction });
-    return { c, minutes, paid, matter, resume: resume && { matterId: resume.matter.id, title: resume.matter.title }, hit: matter && !paid && await nearLimit(matter, minutes, transaction) };
+    return { c, minutes, paid, matter, resume: resume && { matterId: resume.matter.id, title: resume.matter.title }, hit: matter && await nearLimit(matter, minutes, transaction) };
   });
   if (!done) return null;
   const { c, minutes, paid, matter, resume, hit } = done;
   const client = await User.findByPk(c.clientId, { attributes: ['name'] });
   // имя после двоеточия: так оно не склоняется
-  const title = matter && !paid ? `Звонок ${minutes} мин записан в дело клиента: ${client?.name || 'без имени'}` : `Звонок ${minutes} мин`;
-  const why = paid ? 'Консультация оплачена отдельно, в счёт по делу не входит.'
+  const title = matter ? `Звонок ${minutes} мин записан в дело клиента: ${client?.name || 'без имени'}` : `Звонок ${minutes} мин`;
+  const why = matter && paid ? `Дело «${matter.title}». В часах, в счёт не входит: консультация оплачена отдельно.`
+    : paid ? 'Консультация оплачена отдельно.'
     : matter ? `Дело «${matter.title}». Видеоконсультация учтена один раз.`
       : 'В часы не записан: у клиента нет активного дела или их несколько. Добавьте время вручную в нужное дело.';
   const ask = resume ? ` Продолжить таймер по «${resume.title}»?` : '';
