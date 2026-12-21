@@ -24,6 +24,7 @@ const TranscriptPage = () => {
   const back = useBack(role === 'lawyer' ? '/lawyer/consultations' : `/consultations/${id}`);
   const [removing, setRemoving] = useState(false);
   const [find, setFind] = useState('');
+  const [cur, setCur] = useState(-1);
   const navigate = useNavigate();
   const key = ['transcript', id];
   const { data, isError, error, refetch } = useQuery(key, () => transcriptApi.get(id), { retry: false, refetchInterval: (d) => (['recording', 'processing'].includes(d?.status) ? 4000 : false) });
@@ -50,6 +51,15 @@ const TranscriptPage = () => {
   };
   const q = find.trim().toLowerCase();
   const hits = q && data?.segments ? data.segments.filter((s) => s.text.toLowerCase().includes(q)).length : 0;
+  // Enter — к следующему совпадению, Shift+Enter — к предыдущему; текущее подсвечено ярче
+  const go = (step) => {
+    const all = [...document.querySelectorAll('.talk p mark')];
+    if (!all.length) return;
+    const i = (cur + step + all.length) % all.length;
+    all.forEach((m, j) => m.toggleAttribute('data-cur', j === i));
+    all[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setCur(i);
+  };
   const mark = (text) => {
     if (!q) return text;
     const parts = text.split(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'i'));
@@ -76,8 +86,9 @@ const TranscriptPage = () => {
               </>
             )}
             <label className="talk-find">
-              <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('record.find')} aria-label={t('record.find')} />
+              <input type="search" value={find} onChange={(e) => { setFind(e.target.value); setCur(-1); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1); } }} placeholder={t('record.find')} aria-label={t('record.find')} />
               {q && <span aria-live="polite">{t('record.hits', { n: hits })}</span>}
+              {q && hits > 0 && <><button type="button" className="talk-step" aria-label={t('record.prev')} onClick={() => go(-1)}>↑</button><button type="button" className="talk-step" aria-label={t('record.next')} onClick={() => go(1)}>↓</button></>}
             </label>
           </div>
           <ol className="talk">

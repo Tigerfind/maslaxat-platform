@@ -1219,3 +1219,8 @@ details .ask-text { margin: 0 0 10px; }
 .talk-find span { font-size: 13px; color: var(--text3); white-space: nowrap; }
 .talk mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 @media (max-width: 600px) { .talk-find { margin-left: 0; width: 100%; } .talk-find input { flex: 1; width: auto; } }
+
+/* транскрипт: шаг по совпадениям, текущее ярче */
+.talk-step { width: 30px; height: 30px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text2); cursor: pointer; font-size: 14px; }
+.talk-step:hover { color: var(--text); border-color: var(--accent); }
+.talk mark[data-cur] { background: color-mix(in srgb, var(--accent) 55%, transparent); }
