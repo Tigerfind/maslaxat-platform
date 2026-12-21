@@ -87,16 +87,31 @@ export const StageLine = ({ steps, step, missing, filled = [], onStep }) => {
   );
 };
 
-/** Под полем цены: сколько обычно берут коллеги той же специализации, и одно нажатие, чтобы поставить середину. */
+/** Под полем цены — шкала: обычный разброс коллег сплошной линией, середина ромбом, ваша цена кольцом. Сравнивать не с кем — прежняя строка. */
 export const PriceHint = ({ hint, spec, price, onPick }) => {
   const { t } = useTranslation();
-  if (!hint) return <span className="wiz-price">{t('onboarding.priceFrom')}</span>;
+  if (!hint) return <span className="wiz-price-note">{t('onboarding.priceFrom')}</span>;
   const sum = (n) => Number(n).toLocaleString('ru-RU');
-  const who = hint.spec ? t('onboarding.priceWhoSpec', { spec: specLabel(t, spec) }) : t('onboarding.priceWhoAll');
+  const mine = Number(price) > 0 ? Number(price) : null;
+  const lo = Math.min(hint.low, mine ?? hint.low) * 0.85;
+  const hi = Math.max(hint.high, mine ?? hint.high) * 1.1;
+  const at = (n) => `${((n - lo) / (hi - lo)) * 100}%`;
+  const where = mine == null ? 'priceStart' : mine < hint.low ? 'priceBelow' : mine > hint.high ? 'priceAbove' : 'priceInside';
   return (
-    <span className="wiz-price" role="status">
-      {t(hint.low === hint.high ? 'onboarding.priceSame' : 'onboarding.priceUsual', { who, low: sum(hint.low), high: sum(hint.high), mid: sum(hint.mid) })}
-      {Number(price) !== hint.mid && <button type="button" onClick={() => onPick(hint.mid)}>{t('onboarding.pricePick', { mid: sum(hint.mid) })}</button>}
-    </span>
+    <div className="wiz-scale" role="group" aria-label={t('onboarding.priceTitle')}>
+      <p className="wiz-scale-who">{hint.spec ? t('onboarding.priceWhoSpec', { spec: specLabel(t, spec) }) : t('onboarding.priceWhoAll')}</p>
+      <div className="wiz-scale-track" aria-hidden="true">
+        <span className="wiz-scale-usual" style={{ left: at(hint.low), width: `calc(${at(hint.high)} - ${at(hint.low)})` }} />
+        <i className="wiz-scale-mid" style={{ left: at(hint.mid) }} />
+        <b style={{ left: at(hint.mid) }}>{sum(hint.mid)}</b>
+        {mine != null && <i className="wiz-scale-mine" style={{ left: at(mine) }} />}
+        <small style={{ left: at(hint.low) }}>{sum(hint.low)}</small>
+        <small style={{ left: at(hint.high) }}>{sum(hint.high)}</small>
+      </div>
+      <p className="wiz-scale-say" role="status">
+        <span>{t(`onboarding.${where}`, { mine: mine && sum(mine), low: sum(hint.low), high: sum(hint.high), mid: sum(hint.mid) })}</span>
+        {mine !== hint.mid && <button type="button" onClick={() => onPick(hint.mid)}>{t('onboarding.pricePick', { mid: sum(hint.mid) })}</button>}
+      </p>
+    </div>
   );
 };

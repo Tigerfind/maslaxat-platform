@@ -37,13 +37,18 @@ test('нить шагов: текущий, пройденный и шаг с ч�
   expect(onStep).toHaveBeenCalledWith(5);
 });
 
-test('подсказка цены: без данных — прежняя строка; с данными — разброс и «поставить середину»', () => {
+test('шкала цены: без данных — прежняя строка; ниже обычного — так и пишем и даём поставить середину', () => {
   const onPick = vi.fn();
+  const hint = { spec: 'family', count: 3, low: 150000, mid: 200000, high: 300000 };
   const { rerender } = render(<PriceHint hint={null} spec="family" price={100000} onPick={onPick} />);
   expect(screen.getByText('onboarding.priceFrom')).toBeTruthy();
-  rerender(<PriceHint hint={{ spec: 'family', count: 3, low: 150000, mid: 200000, high: 300000 }} spec="family" price={100000} onPick={onPick} />);
+  rerender(<PriceHint hint={hint} spec="family" price={100000} onPick={onPick} />);
+  expect(screen.getByRole('status').textContent).toContain('onboarding.priceBelow');
   fireEvent.click(screen.getByRole('button'));
   expect(onPick).toHaveBeenCalledWith(200000);
-  rerender(<PriceHint hint={{ spec: null, count: 3, low: 1, mid: 200000, high: 3 }} spec="family" price={200000} onPick={onPick} />);
+  rerender(<PriceHint hint={hint} spec="family" price={0} onPick={onPick} />);
+  expect(screen.getByRole('status').textContent).toContain('onboarding.priceStart');
+  rerender(<PriceHint hint={hint} spec="family" price={200000} onPick={onPick} />);
+  expect(screen.getByRole('status').textContent).toContain('onboarding.priceInside');
   expect(screen.queryByRole('button')).toBeNull();
 });

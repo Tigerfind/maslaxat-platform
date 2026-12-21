@@ -302,10 +302,6 @@ const OnboardingWizard = ({ onComplete }) => {
             <Labeled label={t('onboarding.lblExperienceYears')} required>
               <input style={field} type="number" min="0" max="80" value={data.experience} onChange={(e) => update('experience', Number(e.target.value))} />
             </Labeled>
-            <Labeled label={t('onboarding.lblPrice')} required>
-              <input style={field} type="number" min="0" value={data.price || ''} placeholder="100000" onChange={(e) => update('price', Number(e.target.value))} />
-              <PriceHint hint={priceHint} spec={data.specializations[0]} price={data.price} onPick={(n) => update('price', n)} />
-            </Labeled>
             <Labeled label={t('onboarding.lblLanguages')} required>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {Object.entries(t('lawyerProfile.langNames')).map(([code, name]) => {
@@ -317,6 +313,11 @@ const OnboardingWizard = ({ onComplete }) => {
             <Labeled label={t('onboarding.lblTimezone')}>
               <input style={field} value={data.timezone || ''} onChange={(e) => update('timezone', e.target.value)} placeholder="Asia/Tashkent" />
             </Labeled>
+          </div>
+          <div className="wiz-price-row" style={{ marginTop: 16 }}>
+            <span style={{ fontSize: 12.5, color: 'var(--text2)', fontWeight: 500 }}>{t('onboarding.lblPrice')}<span style={{ color: 'var(--accent-dark)' }}> *</span></span>
+            <input style={field} type="number" min="0" step="10000" aria-label={t('onboarding.lblPrice')} value={data.price || ''} placeholder="100000" onChange={(e) => update('price', Number(e.target.value))} />
+            <PriceHint hint={priceHint} spec={data.specializations[0]} price={data.price} onPick={(n) => update('price', n)} />
           </div>
           <div style={{ display: 'grid', gap: 8 }}>
             <span style={{ fontSize: 12.5, color: 'var(--text2)', fontWeight: 500 }}>{t('onboarding.lblFormats')}</span>
