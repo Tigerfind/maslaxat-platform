@@ -248,7 +248,69 @@
 .chain-draft input:focus-visible, .chain-draft textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .chain-put { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent, #fff); font: inherit; cursor: pointer; }
 .case-chain > .chain-drawn::before { border-color: var(--accent); }
-@media (prefers-reduced-motion: reduce) { .chain-threads path, .chain-labels text, .chain-sheet { animation: none !important; transition: none; } }
+/* Доска рисунками: лист — рисунок того, что это (человек, компания, договор, платёж, суд), под ним вид и имя.
+   Цвет — сторона и смысл: наша сторона бронза, другая терракота, деньги зелёные, бумаги нет — красный пунктир. */
+.chain-board-wrap { --k-corp: #5F7088; --k-party: var(--accent); --k-money: #5E7D4F; --k-demand: #B5553C; --k-object: #7A5C8E; --k-miss: #B23A2E; --k-base: #8F877B;
+  position: relative; padding: 18px 22px 22px; border: 1px solid var(--border); border-radius: 14px; cursor: grab;
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--accent) 9%, transparent) 0 1px, transparent 1px 22px), var(--canvas); }
+:root[data-theme="dark"] .chain-board-wrap { --k-corp: #93A6C2; --k-money: #93B583; --k-demand: #E08A70; --k-object: #B79AD0; --k-miss: #E06A5C; --k-base: #9C9488; }
+.chain-board-wrap[data-grab] { cursor: grabbing; user-select: none; }
+.chain-board-wrap .chain-board { gap: 40px; }
+.chain-board-wrap .chain-col { width: 176px; gap: 26px; }
+.chain-board-wrap .chain-col + .chain-col::before { display: none; }
+.chain-board-wrap .chain-col.chain-part-start::before { content: ''; display: block; position: absolute; left: -20px; top: 0; bottom: 0; border-left: 1px dashed var(--border-strong); }
+.chain-board-wrap .chain-col.chain-who { width: 176px; padding: 0; border: 0; }
+.chain-board-wrap .chain-col.chain-who-two { width: 392px; }
+.chain-who-row { display: grid; grid-template-columns: 176px; gap: 40px; align-items: center; }
+.chain-who-two .chain-who-row { grid-template-columns: 176px 176px; }
+.chain-who-men { display: flex; flex-direction: column; gap: 18px; }
+.chain-board-wrap .chain-col-h { min-height: 26px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text3); }
+.chain-node { position: relative; --c: var(--accent); --l: color-mix(in srgb, var(--c) 16%, var(--surface)); --paper: var(--surface); }
+.chain-tone-ours, .chain-tone-doc, .chain-tone-drawn { --c: var(--accent); }
+.chain-tone-theirs { --c: var(--k-demand); } .chain-tone-neutral { --c: var(--k-corp); } .chain-tone-money { --c: var(--k-money); }
+.chain-tone-object { --c: var(--k-object); } .chain-tone-miss { --c: var(--k-miss); }
+.chain-board-wrap .chain-sheet { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; padding: 4px 2px; border: 0; border-radius: 10px; background: none; box-shadow: none; text-align: center; cursor: pointer; transform: none; animation: none; }
+.chain-board-wrap .chain-sheet::after { display: none; }
+.chain-pic { display: grid; place-items: center; width: 80px; height: 80px; margin-bottom: 4px; border-radius: 50%; transition: background .2s, box-shadow .2s; }
+.chain-art { fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chain-sheet:hover .chain-pic, .chain-sheet:focus-visible .chain-pic { background: color-mix(in srgb, var(--c) 8%, transparent); }
+.chain-sheet[data-role="here"] .chain-pic { background: var(--surface); box-shadow: 0 0 0 1.5px var(--c); }
+.chain-sheet[data-role="up"] .chain-pic, .chain-sheet[data-role="down"] .chain-pic { box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
+.chain-tag { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--c); }
+.chain-name { font-family: var(--font-serif, ui-serif, Georgia, serif); font-size: 15px; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+.chain-sub { font-size: 12px; color: var(--text3); font-variant-numeric: tabular-nums; }
+.chain-sub b[data-state="broken"] { color: var(--k-miss); font-weight: 600; }
+.chain-proof-word { font-style: italic; }
+.chain-board-wrap .chain-drawn .chain-name::after { content: ' ✎'; color: var(--accent); }
+.chain-plus { position: absolute; top: 0; left: calc(50% + 26px); z-index: 2; min-width: 26px; height: 26px; padding: 0 6px; border: 1.3px solid var(--accent); border-radius: 13px; background: var(--surface); color: var(--accent); font: 600 11.5px/1 inherit; cursor: pointer; }
+.chain-plus:hover, .chain-plus:focus-visible { background: var(--accent); color: var(--on-accent, #fff); }
+.chain-board-wrap .chain-board[data-pick] .chain-sheet:hover .chain-pic { box-shadow: 0 0 0 2px var(--accent); }
+.chain-board-wrap .chain-threads path { stroke-width: 2.2; opacity: .75; stroke-linecap: round; }
+.chain-board-wrap .chain-threads path.loose { stroke-dasharray: none; opacity: .45; }
+.chain-threads path[data-kind="corp"] { stroke: var(--k-corp); } .chain-threads path[data-kind="party"] { stroke: var(--k-party); }
+.chain-threads path[data-kind="money"] { stroke: var(--k-money); } .chain-threads path[data-kind="demand"] { stroke: var(--k-demand); }
+.chain-threads path[data-kind="object"] { stroke: var(--k-object); stroke-dasharray: 7 6; } .chain-threads path[data-kind="miss"] { stroke: var(--k-miss); stroke-dasharray: 2 6; }
+.chain-threads path[data-kind="base"] { stroke: var(--k-base); }
+.chain-board-wrap .chain-board[data-open] .chain-threads path { opacity: .1; }
+.chain-board-wrap .chain-board[data-open] .chain-threads path.lit { opacity: 1; stroke-width: 2.6; }
+.chain-board-wrap .chain-board[data-open] .chain-threads path.lit[data-kind="object"] { stroke-dasharray: 7 6; animation: none; }
+.chain-board-wrap .chain-board[data-open] .chain-threads path.lit[data-kind="miss"] { stroke-dasharray: 2 6; animation: none; }
+.chain-board-wrap .chain-labels text { font-size: 12px; fill: var(--text2); paint-order: stroke; stroke: var(--canvas); stroke-width: 5px; stroke-linejoin: round; }
+.chain-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 12px; font-size: 13px; }
+.chain-legend [data-kind] { display: inline-flex; align-items: center; gap: 7px; color: var(--text2); border: 0; text-decoration: none; }
+.chain-legend [data-kind] i { display: inline-block; width: 22px; border-top: 2.4px solid var(--kc); }
+.chain-legend { --k-corp: #5F7088; --k-party: var(--accent); --k-money: #5E7D4F; --k-demand: #B5553C; --k-object: #7A5C8E; --k-miss: #B23A2E; --k-base: #8F877B; }
+:root[data-theme="dark"] .chain-legend { --k-corp: #93A6C2; --k-money: #93B583; --k-demand: #E08A70; --k-object: #B79AD0; --k-miss: #E06A5C; --k-base: #9C9488; }
+.chain-legend [data-kind="corp"] i { --kc: var(--k-corp); } .chain-legend [data-kind="party"] i { --kc: var(--k-party); } .chain-legend [data-kind="money"] i { --kc: var(--k-money); }
+.chain-legend [data-kind="demand"] i { --kc: var(--k-demand); } .chain-legend [data-kind="object"] i { --kc: var(--k-object); border-top-style: dashed; }
+.chain-legend [data-kind="miss"] i { --kc: var(--k-miss); border-top-style: dotted; } .chain-legend [data-kind="base"] i { --kc: var(--k-base); }
+.chain-legend [aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+.chain-legend .chain-legend-off { opacity: .45; }
+.chain-zoom { display: inline-flex; margin-left: auto; border: 1px solid var(--border-strong); border-radius: 7px; overflow: hidden; }
+.chain-zoom button { min-width: 30px; padding: 3px 8px; border: 0; background: var(--surface); color: var(--text2); font: inherit; font-size: 13px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.chain-zoom button + button { border-left: 1px solid var(--border); }
+.chain-zoom button:hover { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .chain-threads path, .chain-labels text, .chain-sheet, .chain-pic { animation: none !important; transition: none; } }
 .chain-link { min-height: 0; padding: 4px 0; border: none; background: none; font: inherit; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
 
 /* ---------- Линейка часов по делу: деления — часы ---------- */

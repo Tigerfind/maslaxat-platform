@@ -4,6 +4,7 @@ import { useTranslation } from '../../i18n';
 import { canLink, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
 import { PROOF_COLOR } from './caseUi';
 import ChainIcon from './chainIcons';
+import ChainArt, { artOf, partOf } from './chainArt';
 import CaseAsk from './CaseAsk';
 
 const KNOT_X = 30;
@@ -23,6 +24,10 @@ const EMPTY = { rev: 0, sheets: [], links: [] };
 const newId = () => `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 const SIDES = ['ours', 'theirs', 'neutral'];
+const KINDS = ['corp', 'party', 'money', 'demand', 'object', 'miss', 'base'];
+const FORM = /^(ООО|АО|ЧП|ИП|СП|ГУП|MChJ|AJ|XK|YaTT|LLC|JSC)\s+/i;
+const ESSENCE = 10; // больше листов — сначала только суть дела, остальное раскрывает «+N»
+const zoomIn = (z, f) => Math.min(1.4, Math.max(0.5, Math.round(z * f * 100) / 100));
 
 const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, loadPdf, defaultShape = 'thread', board: drawnIn, onBoardSave, onAsk }) => {
   const { t } = useTranslation();
@@ -106,12 +111,30 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
   const pickShape = (v) => { setPicked(v); setOpen(null); try { localStorage.setItem(SHAPE_KEY, v); } catch { /* приватный режим */ } };
   const steps = useMemo(() => stepsOf(chain), [chain]);
   const [threads, setThreads] = useState([]);
+  const [zoom, setZoom] = useState(1);
+  const [off, setOff] = useState(() => new Set()); // виды нитей, выключенные в подписи цветов
+  const [reveal, setReveal] = useState(() => new Set()); // раскрытое «+N»
+  const [full, setFull] = useState(false);
+  const wrap = useRef(null);
 
   const byId = useMemo(() => Object.fromEntries(chain.map((e) => [e.id, e])), [chain]);
   const kin = useMemo(() => open && kinOf(chain, open), [chain, open]);
   const counts = { all: chain.length, duty: chain.filter((e) => e.duty).length, missing: chain.filter((e) => e.proof === 'missing').length };
   // Открытое звено тянет за собой родню, даже если выбран только один вид звеньев
   const shown = chain.filter((e) => view === 'all' || (view === 'duty' ? e.duty : e.proof === 'missing') || e.id === open || kin?.up.has(e.id) || kin?.down.has(e.id));
+  // Суть дела: в каждом шаге два самых связанных листа, плюс то, чего нет, и начерченное людьми
+  const essence = useMemo(() => {
+    if (chain.length <= ESSENCE) return null;
+    const deg = {};
+    chain.forEach((e) => e.from.forEach((f) => { deg[e.id] = (deg[e.id] || 0) + 1; deg[f.id] = (deg[f.id] || 0) + 1; }));
+    const byStep = {};
+    chain.forEach((e) => { (byStep[steps.get(e.id) || 0] = byStep[steps.get(e.id) || 0] || []).push(e); });
+    return new Set(Object.values(byStep).flatMap((col) => [...col].sort((a, b) => (deg[b.id] || 0) - (deg[a.id] || 0)).filter((e, i) => i < 2 || e.proof === 'missing' || e.proof === 'drawn')).map((e) => e.id));
+  }, [chain, steps]);
+  const visible = (id) => !essence || full || view !== 'all' || essence.has(id) || reveal.has(id) || id === open;
+  const near1 = (id) => [...(byId[id]?.from || []).map((f) => f.id), ...chain.filter((x) => x.from.some((f) => f.id === id)).map((x) => x.id)];
+  const hidden = (id) => near1(id).filter((x) => !visible(x));
+  const hiddenCount = essence && !full && view === 'all' ? chain.filter((e) => !visible(e.id)).length : 0;
 
   useLayoutEffect(() => {
     const draw = () => {
@@ -125,36 +148,68 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
     return () => watch.disconnect();
   }, [kin, open, view]);
 
+  // Вид нити по смыслу: кто за кем стоит, сторона, деньги, требование, возражение, бумаги нет
+  const kindOf = (from, to) => {
+    if (who.byId.has(from) || who.byId.has(to)) return who.byId.has(from) && who.byId.has(to) ? 'corp' : 'party';
+    const b = byId[to];
+    if (b?.proof === 'missing' || byId[from]?.proof === 'missing') return 'miss';
+    if (artOf(b) === 'reply') return 'object';
+    return ['base', 'base', 'money', 'demand', 'demand'][partOf(b)];
+  };
   useLayoutEffect(() => {
     if (shape !== 'board') return undefined;
     const draw = () => {
       const root = board.current;
       if (!root) return;
       const o = root.getBoundingClientRect();
-      const box = (id) => { const el = root.querySelector(`[data-link="${id}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return { l: r.left - o.left, r: r.right - o.left, y: r.top - o.top + Math.min(26, r.height / 2) }; };
+      // Нить цепляется за рисунок, не за подпись; масштаб доски убираем из координат
+      const box = (id) => { const el = root.querySelector(`[data-link="${id}"]`); if (!el) return null; const r = (el.querySelector('.chain-pic') || el).getBoundingClientRect(); const all = el.getBoundingClientRect(); return { bb: (all.bottom - o.top) / zoom, l: (r.left - o.left) / zoom, r: (r.right - o.left) / zoom, y: (r.top - o.top + r.height / 2) / zoom, t: (r.top - o.top) / zoom, b: (r.bottom - o.top) / zoom }; };
       const lit = new Set((kin?.links || []).map(([a, b]) => `${a}-${b}`));
-      setThreads(chain.flatMap((e) => e.from.map((f) => {
-        const a = box(f.id); const b = box(e.id);
-        if (!a || !b || b.l <= a.r) return null;
+      const thread = (from, to, more) => {
+        let a = box(from); let b = box(to);
+        if (!a || !b) return null;
+        if (b.r < a.l) [a, b] = [b, a];
+        if (b.l <= a.r) {
+          // Один столбец (холдинг над своей компанией): нить сверху вниз
+          const [u, w] = a.y < b.y ? [a, b] : [b, a];
+          const x = (u.l + u.r) / 2;
+          return { key: `${from}-${to}`, kind: kindOf(from, to), d: `M${x} ${u.bb + 4} L${x} ${w.t}`, x: x + 10, y: (u.bb + w.t) / 2, start: true, room: 999, ends: [from, to], ...more };
+        }
         const m = (a.r + b.l) / 2;
-        const loose = [e.proof, byId[f.id]?.proof].some((p) => p === 'words' || p === 'missing');
-        return { key: `${f.id}-${e.id}`, d: `M${a.r} ${a.y} C${m} ${a.y}, ${m} ${b.y}, ${b.l} ${b.y}`, lit: lit.has(`${f.id}-${e.id}`), loose, drawn: f.drawn, label: f.why, x: m, y: (a.y + b.y) / 2, room: b.l - a.r, ends: [f.id, e.id] };
-      })).concat(who.all.flatMap((p) => p.ties.filter((x) => byId[x.to]).map((x) => {
-        const a = box(p.id); const b = box(x.to);
-        if (!a || !b || b.l <= a.r) return null;
-        const m = (a.r + b.l) / 2;
-        return { key: `${p.id}-${x.to}`, d: `M${a.r} ${a.y} C${m} ${a.y}, ${m} ${b.y}, ${b.l} ${b.y}`, lit: open === p.id || open === x.to || who.inside.get(p.id)?.to === open, party: true, drawn: x.drawn, label: x.label, x: m, y: (a.y + b.y) / 2, room: b.l - a.r, ends: [p.id, x.to] };
-      }))).filter(Boolean));
+        return { key: `${from}-${to}`, kind: kindOf(from, to), d: `M${a.r} ${a.y} C${m} ${a.y}, ${m} ${b.y}, ${b.l} ${b.y}`, x: m, y: (a.y + b.y) / 2 - 7, room: b.l - a.r, ends: [from, to], ...more };
+      };
+      setThreads(chain.flatMap((e) => e.from.map((f) => thread(f.id, e.id, { lit: lit.has(`${f.id}-${e.id}`), loose: e.proof === 'words', drawn: f.drawn, label: f.why })))
+        // Человек → бумага (подписала, выдал) — нить второго ряда: видна, только когда открыт человек или бумага
+        .concat(who.all.flatMap((p) => p.ties.filter((x) => (byId[x.to] && (p.kind !== 'person' || open === p.id || open === x.to)) || who.byId.has(x.to)).map((x) => thread(p.id, x.to, { lit: open === p.id || open === x.to || who.inside.get(p.id)?.to === open, drawn: x.drawn, label: x.label }))))
+        .filter(Boolean));
     };
     draw();
     if (!window.ResizeObserver) return undefined;
     const watch = new ResizeObserver(draw);
     watch.observe(board.current);
     return () => watch.disconnect();
-  }, [shape, kin, view, chain, byId, who, open]);
+  }, [shape, kin, view, chain, byId, who, open, zoom, reveal, full]);
+  // Ctrl + колесо — масштаб; доску можно тянуть мышью за пустое место
+  useEffect(() => {
+    const el = wrap.current;
+    if (shape !== 'board' || !el) return undefined;
+    const wheel = (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); setZoom((z) => zoomIn(z, Math.exp(-e.deltaY * 0.003))); };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, [shape]);
+  const grab = (e) => {
+    if (e.button !== 0 || e.target.closest('button, a, input, textarea, select')) return;
+    const el = wrap.current; const x0 = e.clientX; const s0 = el.scrollLeft;
+    const move = (m) => { el.scrollLeft = s0 - (m.clientX - x0); };
+    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); el.removeAttribute('data-grab'); };
+    el.setAttribute('data-grab', '');
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+  };
 
   const go = (id) => {
     setOpen(id);
+    setReveal((r) => (r.has(id) ? r : new Set(r).add(id)));
     const where = shape === 'board' ? board : list;
     requestAnimationFrame(() => where.current?.querySelector(`[data-link="${id}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   };
@@ -185,7 +240,43 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
     </>
   );
   const cols = [];
-  shown.forEach((e) => { const n = Math.max(0, steps.get(e.id) || 0); (cols[n] = cols[n] || []).push(e); });
+  shown.filter((e) => shape !== 'board' || visible(e.id)).forEach((e) => { const n = Math.max(0, steps.get(e.id) || 0); (cols[n] = cols[n] || []).push(e); });
+  // Раздел столбца: договор → исполнение → претензия → суд; назад по разделам доска не идёт
+  let part = 0;
+  const parts = cols.map((col) => (col ? (part = Math.max(part, ...col.map(partOf))) : null));
+  const toneOf = (x) => (who.byId.has(x.id) ? x.side || 'neutral' : x.proof === 'missing' ? 'miss' : x.proof === 'drawn' ? 'drawn' : artOf(x) === 'reply' ? 'object' : partOf(x) === 2 ? 'money' : 'doc');
+  const tagOf = (x) => {
+    const art = artOf(x);
+    if (x.kind === 'person') return x.role || t('cases.art_person');
+    if (art === 'holding' || art === 'court') return t(`cases.art_${art}`);
+    if (who.byId.has(x.id)) return [FORM.exec(x.name)?.[1] || t(`cases.art_${art}`), x.side && x.side !== 'neutral' && t(`cases.tagSide_${x.side}`)].filter(Boolean).join(' · ');
+    return t(x.proof === 'missing' ? 'cases.art_missing' : `cases.art_${art}`);
+  };
+  const nameOf2 = (x, tag) => {
+    if (who.byId.has(x.id)) return x.name.replace(FORM, '').replace(/^(холдинг|группа компаний|holding)\s+/i, '').replace(/^«([^«»]+)»$/, '$1');
+    const [first, ...rest] = (x.title || '').split(' ');
+    return rest.length && first.toLowerCase().slice(0, 5) === tag.toLowerCase().slice(0, 5) ? rest.join(' ') : x.title;
+  };
+  const node = (x) => {
+    const tag = tagOf(x);
+    const more = hidden(x.id);
+    const party = who.byId.has(x.id);
+    const sub = party ? !x.seen && t('cases.whoCheck') : x.duty ? t('cases.dutyDue', { due: x.duty.due || '—' }) : x.date;
+    return (
+      <div key={x.id} className={`chain-node chain-tone-${toneOf(x)}`}>
+        <button type="button" data-link={x.id} data-role={roleOf(x.id)} className={`chain-sheet${x.by || x.proof === 'drawn' ? ' chain-drawn' : ''}`} aria-expanded={x.id === open} title={party ? undefined : proofText(x)}
+          onClick={() => (pick ? tie(x.id) : setOpen(x.id === open ? null : x.id))}>
+          <span className="chain-pic"><ChainArt item={x} /></span>
+          <span className="chain-tag">{tag}</span>
+          <span className="chain-name">{nameOf2(x, tag)}</span>
+          {sub && <span className={`chain-sub${party ? ' chain-unsure' : ''}`}>{sub}</span>}
+          {x.duty && <span className="chain-sub"><b data-state={x.duty.state}>{t(`cases.duty_${x.duty.state}`)}</b></span>}
+          {!party && !['document', 'missing'].includes(x.proof) && <span className="chain-sub chain-proof-word">{proofText(x)}</span>}
+        </button>
+        {more.length > 0 && <button type="button" className="chain-plus" aria-label={t('cases.boardMore', { n: more.length })} title={t('cases.boardMore', { n: more.length })} onClick={() => setReveal((r) => new Set([...r, ...more]))}>+{more.length}</button>}
+      </div>
+    );
+  };
   const opened = open && byId[open];
   const party = open && who.byId.get(open);
   const partyMore = (p) => (
@@ -241,50 +332,51 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
       <div className="chain-desk-main">
       {shape === 'board' ? (
         <>
-          <div className="chain-board-wrap">
-            <div className="chain-board" ref={board} data-open={open && !pick ? '' : undefined} data-pick={pick ? '' : undefined}>
+          <div className="chain-board-wrap" ref={wrap} onPointerDown={grab}>
+            <div className="chain-board" ref={board} style={zoom === 1 ? undefined : { zoom }} data-open={open && !pick ? '' : undefined} data-pick={pick ? '' : undefined}>
               <svg className="chain-threads" aria-hidden="true">
-                {threads.map((l) => <path key={`${open}-${l.key}`} pathLength="1" d={l.d} className={[l.lit && 'lit', l.loose && 'loose', l.drawn && 'drawn', l.party && 'party'].filter(Boolean).join(' ') || undefined} />)}
+                {threads.filter((l) => !off.has(l.kind)).map((l) => <path key={`${open}-${l.key}`} pathLength={['object', 'miss'].includes(l.kind) ? undefined : 1} d={l.d} data-kind={l.kind} className={[l.lit && 'lit', l.loose && 'loose', l.drawn && 'drawn', l.party && 'party'].filter(Boolean).join(' ') || undefined} />)}
               </svg>
-              {who.all.length > 0 && (
-                <div className="chain-col chain-who">
-                  <div className="chain-col-h">{t('cases.whoTitle')}</div>
-                  {SIDES.map((side) => {
-                    const list = who.all.filter((p) => (p.side || 'neutral') === side && !who.inside.has(p.id));
-                    return list.length > 0 && (
-                      <div key={side} className="chain-side">
-                        <div className="chain-side-h">{t(`cases.side_${side}`)}</div>
-                        {list.map((p) => (
-                          <button key={p.id} type="button" data-link={p.id} data-role={roleOf(p.id)} className={`chain-sheet chain-party chain-${p.kind}${p.by ? ' chain-drawn' : ''}`} aria-expanded={p.id === open} onClick={() => (pick ? tie(p.id) : setOpen(p.id === open ? null : p.id))}>
-                            <span className="chain-title"><ChainIcon item={p} />{p.name}</span>
-                            {p.role && <span className="chain-date">{p.role}</span>}
-                            {who.all.filter((m) => who.inside.get(m.id)?.to === p.id).map((m) => (
-                              <span key={m.id} className="chain-member" data-link={m.id} data-role={roleOf(m.id)}><span><ChainIcon item={m} />{m.name}{!m.seen && <small className="chain-unsure" title={t('cases.whoCheckLong')}> · {t('cases.whoCheck')}</small>}</span><i>{who.inside.get(m.id).label || m.role}</i></span>
-                            ))}
-                            {!p.seen && <span className="chain-proof chain-unsure"><span>{t('cases.whoCheck')}</span></span>}
-                          </button>
-                        ))}
+              {(() => {
+                const orgs = SIDES.flatMap((side) => who.all.filter((p) => p.kind !== 'person' && (p.side || 'neutral') === side));
+                const rank = (p) => { const c = who.inside.get(p.id)?.to; const i = orgs.findIndex((o) => o.id === c); return i < 0 ? orgs.length : i; };
+                const people = who.all.filter((p) => p.kind === 'person');
+                if (!who.all.length) return null;
+                // Строка на компанию: слева её люди, справа она сама — нити короткие и не путаются
+                const rows = [...orgs.map((o) => [people.filter((p) => rank(p) === orgs.indexOf(o)), o]), ...(people.some((p) => rank(p) === orgs.length) ? [[people.filter((p) => rank(p) === orgs.length), null]] : [])];
+                return (
+                  <div className={`chain-col chain-who${people.length ? ' chain-who-two' : ''}`}>
+                    <div className="chain-col-h">{t('cases.part_parties')}</div>
+                    {rows.map(([men, org], i) => (
+                      <div key={org?.id || `r${i}`} className="chain-who-row">
+                        {people.length > 0 && <div className="chain-who-men">{men.map(node)}</div>}
+                        {org ? node(org) : <div />}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                    ))}
+                  </div>
+                );
+              })()}
               {cols.map((col, i) => col && (
-                <div key={i} className="chain-col">
-                  <div className="chain-col-h">{t('cases.chainStep', { n: i + 1 })}{(() => { const ds = col.map((e) => e.date).filter(Boolean); return ds.length ? <span>{ds[0] === ds[ds.length - 1] ? ds[0] : `${ds[0]} — ${ds[ds.length - 1]}`}</span> : null; })()}</div>
-                  {col.map((e) => (
-                    <button key={e.id} type="button" data-link={e.id} data-role={roleOf(e.id)} className={`chain-sheet chain-${e.proof}`} style={{ '--proof': PROOF_COLOR[e.proof] }} aria-expanded={e.id === open} onClick={() => (pick ? tie(e.id) : setOpen(e.id === open ? null : e.id))}>
-                      {head(e)}
-                      <span className="chain-proof"><span>{proofText(e)}</span></span>
-                    </button>
-                  ))}
+                <div key={i} className={`chain-col${parts.slice(0, i).filter((x) => x !== null).pop() !== parts[i] ? ' chain-part-start' : ''}`}>
+                  <div className="chain-col-h">{parts.slice(0, i).filter((x) => x !== null).pop() !== parts[i] && t(`cases.part_${parts[i]}`)}</div>
+                  {col.map(node)}
                 </div>
               ))}
-              {/* Подписи нитей открытого листа — поверх листов, чтобы не прятались в узком промежутке */}
               <svg className="chain-threads chain-labels" aria-hidden="true">
-                {threads.filter((l) => l.lit && l.label && (l.ends.includes(open) || who.inside.get(l.ends[0])?.to === open) && l.label.length * 6.2 < l.room - 8).map((l) => <text key={`t-${open}-${l.key}`} x={l.x} y={l.y} textAnchor="middle" dominantBaseline="middle">{l.label}</text>)}
+                {threads.filter((l) => l.label && !off.has(l.kind) && (open ? l.lit && (l.ends.includes(open) || who.inside.get(l.ends[0])?.to === open) : threads.length <= 18) && l.label.length * 6.2 < l.room - 8).map((l) => <text key={`t-${open}-${l.key}`} x={l.x} y={l.y} textAnchor={l.start ? 'start' : 'middle'} dominantBaseline="middle">{l.label}</text>)}
               </svg>
             </div>
+          </div>
+          <div className="chain-legend">
+            {KINDS.filter((k) => threads.some((l) => l.kind === k)).map((k) => (
+              <button key={k} type="button" className="chain-link chain-quiet" data-kind={k} aria-pressed={!off.has(k)} onClick={() => setOff((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; })}><i />{t(`cases.thread_${k}`)}</button>
+            ))}
+            {hiddenCount > 0 && <button type="button" className="chain-link" onClick={() => setFull(true)}>{t('cases.boardShowAll', { n: hiddenCount })}</button>}
+            <span className="chain-zoom" role="group" aria-label={t('cases.boardZoom')}>
+              <button type="button" onClick={() => setZoom((z) => zoomIn(z, 1 / 1.15))} aria-label={t('cases.boardZoomOut')}>−</button>
+              <button type="button" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+              <button type="button" onClick={() => setZoom((z) => zoomIn(z, 1.15))} aria-label={t('cases.boardZoomIn')}>+</button>
+            </span>
           </div>
           {draft && (
             <form className="chain-draft" onSubmit={addSheet}>

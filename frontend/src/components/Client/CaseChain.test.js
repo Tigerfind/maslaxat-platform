@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { LanguageProvider } from '../../i18n';
 import CaseChain from './CaseChain';
 import { iconOf } from './chainIcons';
+import { artOf, partOf } from './chainArt';
 import { canLink, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
 
 const link = (id, from = [], more = {}) => ({ id, title: `Звено ${id}`, text: `текст ${id}`, proof: 'words', from: from.map((f) => ({ id: f, why: 'потому что' })), ...more });
@@ -102,12 +103,13 @@ test('участники: человек компании встаёт внут�
   expect(withBoard(chain, board).map((e) => e.id)).toEqual(['e1', 'e2', 'e3', 'e4']); // люди не попадают в звенья
 });
 
-test('на доске столбец «Кто участвует»: стороны, люди внутри компании, «проверьте имя»; открыть компанию — светятся её звенья', () => {
+test('на доске «Стороны»: человек слева в строке своей компании, вид и сторона над именем, «проверьте имя»; открыть компанию — светятся её звенья', () => {
   localStorage.clear();
   const { container } = render(<LanguageProvider><CaseChain chain={chain} parties={parties} defaultShape="board" /></LanguageProvider>);
   const col = container.querySelector('.chain-who');
-  expect(col.textContent).toMatch(/Кто участвует[\s\S]*Противная сторона[\s\S]*ООО «Шахар Маркет»[\s\S]*Юсупов А\. А\.[\s\S]*Проверьте имя/);
-  expect(col.querySelectorAll('button[data-link]').length).toBe(1);
+  expect(col.textContent).toMatch(/Стороны[\s\S]*учредитель[\s\S]*Юсупов А\. А\.[\s\S]*Проверьте имя[\s\S]*ООО · другая сторона[\s\S]*Шахар Маркет/);
+  expect([...col.querySelector('.chain-who-row').querySelectorAll('button[data-link]')].map((x) => x.dataset.link)).toEqual(['p2', 'p1']);
+  expect(container.querySelector('[data-link="p1"] .chain-art').dataset.art).toBe('company');
   fireEvent.click(container.querySelector('[data-link="p1"]'));
   expect(container.querySelector('[data-link="e3"]').dataset.role).toBe('down');
   expect(container.querySelector('[data-link="e4"]').dataset.role).toBe('far');
@@ -138,4 +140,28 @@ test('«Спросить по делу»: кто за кем стоит — до
   onAsk.mockRejectedValueOnce({ response: { data: { error: 'Достигнут дневной лимит' } } });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Кто кому что должен?' })); });
   expect(screen.getByText('Достигнут дневной лимит')).toBeTruthy();
+});
+
+test('рисунок и раздел листа по смыслу: договор, накладная, обязанность, претензия, ответ, иск, холдинг', () => {
+  const art = (title, more = {}) => artOf({ title, proof: 'document', ...more });
+  expect(['Договор поставки № 14/24', 'Накладная № 187', 'Претензия № 31', 'Ответ на претензию', 'Исковое заявление', 'Решение суда', 'Акт сверки'].map((x) => art(x)))
+    .toEqual(['contract', 'waybill', 'claim', 'reply', 'lawsuit', 'ruling', 'act']);
+  expect(art('Оплатить в течение 30 дней', { duty: { state: 'broken' } })).toBe('duty');
+  expect(art('Сертификат качества', { proof: 'missing' })).toBe('missing');
+  expect(artOf({ kind: 'company', name: 'Холдинг «Савдо Групп»' })).toBe('holding');
+  expect(['Договор', 'Накладная', 'Претензия', 'Иск'].map((x) => partOf({ title: x }))).toEqual([1, 2, 3, 4]);
+});
+
+test('большое дело: сначала суть, «+N» раскрывает соседей, «Показать всё», выключенный вид нити пропадает', () => {
+  localStorage.clear();
+  const big = Array.from({ length: 12 }, (_, i) => ({ id: `e${i + 1}`, title: `Письмо ${i + 1}`, proof: 'document', from: i === 0 ? [] : [{ id: i < 4 ? 'e1' : 'e2', why: '' }] }));
+  const { container } = render(<LanguageProvider><CaseChain chain={big} defaultShape="board" /></LanguageProvider>);
+  const seen = () => [...container.querySelectorAll('.chain-board [data-link]')].map((x) => x.dataset.link);
+  expect(seen()).not.toContain('e9');
+  const plus = container.querySelector('[data-link="e2"]').parentElement.querySelector('.chain-plus');
+  expect(plus.textContent).toMatch(/^\+\d+$/);
+  fireEvent.click(plus);
+  expect(seen()).toContain('e9');
+  fireEvent.click(screen.getByRole('button', { name: /Показать всё дело/ }));
+  expect(seen().length).toBe(12);
 });
