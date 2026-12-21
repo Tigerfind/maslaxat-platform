@@ -22,8 +22,8 @@ test('подсказка о сроке жалобы: только когда р�
   expect(decisionHint('Суд вынес решение не в мою пользу, что делать')).toEqual({ date: null, court: null });
   const hint = decisionHint('Экономический суд 5.12.2026 принял решение о взыскании');
   expect(hint).toEqual({ date: '2026-12-05', court: 'economic' });
-  expect(calcLink(hint)).toBe('/calc?date=2026-12-05&court=economic');
-  expect(calcLink({ date: null, court: null })).toBe('/calc');
+  expect(calcLink(hint)).toBe('/calc?tool=appeal&date=2026-12-05&court=economic');
+  expect(calcLink({ date: null, court: null })).toBe('/calc?tool=appeal');
 });
 
 test('сетка месяца начинается с понедельника', async () => {

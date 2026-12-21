@@ -975,7 +975,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     <button type="button" className="ai-next" onClick={() => {
                       const { kind, label } = lastBlocks.offer;
                       if (kind === 'lawyer') return m.category ? handleBookByTopic(m.category) : navigate('/lawyers');
-                      if (kind === 'deadline') return navigate(`${lawyerMode ? '/lawyer/calc' : '/calc'}${lastBlocks.offer.date ? `?date=${lastBlocks.offer.date}` : ''}`); // срок ставится в напоминания дела из калькулятора
+                      if (kind === 'deadline') return navigate(calcLink({ date: lastBlocks.offer.date }, lawyerMode ? '/lawyer/calc' : '/calc')); // срок ставится в напоминания дела из калькулятора
                       return handleSendMessage(label);
                     }}><span>{lastBlocks.offer.label}</span><ArrowForwardRounded sx={{ fontSize: 18 }} /></button>
                     <button type="button" className="ai-next" onClick={() => setOfferOff(currentConversationId || 'new')}><span>{lastBlocks.offer.decline || t('ai.offerDecline')}</span></button>
