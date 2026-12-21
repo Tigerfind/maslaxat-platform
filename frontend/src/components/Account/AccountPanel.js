@@ -4,7 +4,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { logout } from '../../store/slices/authSlice';
 import { useTranslation } from '../../i18n';
+import { toast } from 'react-toastify';
 import Icon from '../UI/Icon';
+import { publicOrigin } from '../../utils/native';
 import AILimitUpsell, { plansAbove } from '../AILimitUpsell';
 import './account.css';
 
@@ -17,6 +19,20 @@ export const LogoutRow = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   return <button type="button" className="acc-row out" onClick={() => { dispatch(logout()); navigate('/login'); }}><span>{t('account.out')}</span></button>;
+};
+
+/** «Пригласить друга»: системное окно «Поделиться», где его нет — ссылка в буфер.
+ * shortcut: без реферального кода и наград — условия решит владелец; тогда добавить ?ref= и учёт на сервере */
+export const InviteFriendRow = () => {
+  const { t } = useTranslation();
+  const share = async () => {
+    const data = { title: 'eMaslaXat', text: t('account.inviteText'), url: `${publicOrigin()}/` };
+    try {
+      if (navigator.share) await navigator.share(data);
+      else { await navigator.clipboard.writeText(`${data.text} ${data.url}`); toast.success(t('account.inviteCopied')); }
+    } catch (e) { if (e?.name !== 'AbortError') toast.error(t('account.inviteFail')); }
+  };
+  return <button type="button" className="acc-row" onClick={share}><span>{t('account.invite')}</span><Icon name="chevron" size={18} /></button>;
 };
 
 /** Подписка, остаток и деньги — первым на странице профиля, у клиента и у юриста. */
@@ -49,6 +65,7 @@ const AccountPanel = ({ role, id }) => {
         )}
       </>}
       {rows.map(([to, name]) => <Link key={to} className="acc-row" to={to}><span>{t(`account.${name}`)}</span><Icon name="chevron" size={18} /></Link>)}
+      {role === 'client' && <InviteFriendRow />}
       <AILimitUpsell open={plans} onClose={() => setPlans(false)} onUpgraded={load} current={sub?.plan} role={role} title={t('account.plan')} />
     </section>
   );
