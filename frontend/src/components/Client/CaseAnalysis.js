@@ -106,12 +106,13 @@ const CaseAnalysis = ({ caseId, description = '', documents = [], onChanged }) =
   if (!item.status && !analyzing) {
     const enough = documents.length > 0 || description.trim().length >= 20;
     return (
-      <Section title={t('cases.analyzeTitle')}>
-        <p style={{ ...text2, marginBottom: 16 }}>{t('cases.analyzeHint')}</p>
+      // id board: строка «Case chain» в меню ведёт сюда — цепочку чертит разбор
+      <div id="board"><Section title={t('cases.analyzeTitle')}>
+        <p style={{ ...text2, marginBottom: 16 }}>{t('cases.analyzeHint')} {t('cases.chainAfter')}</p>
         <CaseInput text={extra} onText={setExtra} onSubmit={analyze.mutate} rows={3} minLength={enough ? -1 : 19}
           label={t('cases.extraLabel')} placeholder={t('cases.textPlaceholder')} submitLabel={t('cases.submit')} />
         {modals}
-      </Section>
+      </Section></div>
     );
   }
 
