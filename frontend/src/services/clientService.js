@@ -112,6 +112,9 @@ export const clientLawyerService = {
         description: l.profile?.description || '',
         professionalTitle: l.profile?.professionalTitle || '',
         primaryEducation: Array.isArray(l.profile?.education) ? l.profile.education[0] || null : null,
+        skills: Array.isArray(l.profile?.skills) ? l.profile.skills : [],
+        currentJob: l.profile?.currentJob || null,
+        school: l.profile?.school || (Array.isArray(l.profile?.education) ? l.profile.education[0]?.university || '' : ''),
         languages: l.profile?.languages || [],
         consultationFormats: l.profile?.consultationFormats || [],
         zoomAvailable: l.profile?.zoomAvailable === true,
@@ -383,7 +386,7 @@ export const clientDocumentService = {
 export const clientAIChatService = {
   // Send message to AI (supports file attachments)
   // onStage получает этапы работы ИИ ({ stage, found }), если сервер отдаёт ответ потоком (utils/aiStream)
-  sendMessage: async (message, conversationId = null, files = [], onStage, signal) => {
+  sendMessage: async (message, conversationId = null, files = [], onStage, signal, matterId) => {
     try {
       const formData = new FormData();
       formData.append('message', message);
@@ -393,6 +396,7 @@ export const clientAIChatService = {
       for (const file of files) {
         formData.append('files', file);
       }
+      if (matterId) formData.append('matterId', matterId); // юрист спрашивает по своему делу
       const response = await api.post('/client/ai-chat/message', formData, {
         timeout: 300000, // ИИ ищет статьи и сверяет ответ
         signal,

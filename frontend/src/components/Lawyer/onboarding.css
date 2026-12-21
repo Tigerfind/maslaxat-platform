@@ -1,0 +1,57 @@
+/* Анкета юриста: ступени нитью (общий .thread-stages), последний шаг — «что осталось» и карточка, как в каталоге */
+.wiz-stages { margin: 4px 0 28px; }
+.wiz-stages > li > button { min-width: 44px; display: block; min-height: 44px; margin: -14px 0 0 -4px; padding: 12px 4px 4px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.wiz-stages > li > button:hover span { color: var(--text); }
+.wiz-stages > li > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.wiz-stages > li > button b { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--error); color: #fff; font-size: 11px; line-height: 18px; text-align: center; font-weight: 600; }
+.thread-stages > .want::before { border-color: var(--error); }
+.thread-stages > .want { color: var(--text2); }
+
+
+.wiz-finish { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px; align-items: start; padding-top: 8px; }
+@media (max-width: 760px) { .wiz-finish { grid-template-columns: 1fr; gap: 24px; } }
+.wiz-todo h2, .wiz-h { margin: 0 0 6px; font: 400 24px/1.2 var(--serif); letter-spacing: -.01em; }
+.wiz-h { font-size: 17px; font-family: inherit; font-weight: 600; margin-bottom: 12px; color: var(--text2); }
+.wiz-todo > p { margin: 0 0 14px; color: var(--text2); font-size: 14px; line-height: 1.5; }
+.wiz-left { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.wiz-left > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.wiz-left > li > span { display: grid; gap: 2px; min-width: 0; font-size: 15px; color: var(--text); }
+.wiz-left small { font-size: 12.5px; color: var(--text3); }
+.wiz-left button { flex: none; min-height: 40px; padding: 0 14px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.wiz-left button:hover { background: var(--accent); color: var(--on-accent); }
+
+.wiz-card { padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.wiz-card > header { display: flex; align-items: center; gap: 14px; }
+.wiz-card > header img, .wiz-card > header > span { flex: none; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
+.wiz-card > header > span { display: grid; place-items: center; background: var(--canvas); color: var(--text3); font-size: 26px; }
+.wiz-card h3 { margin: 0; font: 400 22px/1.2 var(--serif); }
+.wiz-card header p { margin: 4px 0 0; color: var(--text2); font-size: 14px; }
+.wiz-facts { margin: 14px 0 0; font-size: 14px; color: var(--text); }
+.wiz-chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 12px 0 0; padding: 0; }
+.wiz-chips > li { padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 13px; color: var(--text2); }
+.wiz-about { margin: 14px 0 0; font-size: 14px; line-height: 1.55; color: var(--text2); white-space: pre-line; }
+.wiz-card section { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.wiz-card h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text3); }
+.wiz-card section ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+@media (max-width: 560px) {
+  .wiz-stages > li:not(.now) > button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .wiz-stages > li:not(.now) > button b { margin-left: 0; }
+}
+/* Шкала цены: та же нить, что у шагов. Сплошной отрезок — где берут обычно, ромб — середина, кольцо — ваша цена */
+.wiz-price-note { font-size: 12.5px; color: var(--text3); }
+.wiz-price-row { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); gap: 8px 28px; align-items: start; }
+.wiz-price-row > span:first-child { grid-column: 1 / -1; }
+@media (max-width: 640px) { .wiz-price-row { grid-template-columns: 1fr; } }
+.wiz-scale { display: grid; gap: 6px; padding-top: 2px; }
+.wiz-scale-who { margin: 0; font-size: 13px; color: var(--text2); }
+.wiz-scale-track { position: relative; height: 50px; margin: 0 28px; }
+.wiz-scale-track::before { content: ""; position: absolute; left: 0; right: 0; top: 24px; border-top: 1.5px dashed var(--border-strong); }
+.wiz-scale-usual { position: absolute; top: 23px; height: 3px; border-radius: 2px; background: var(--accent); }
+.wiz-scale-mid { position: absolute; top: 19px; width: 11px; height: 11px; margin-left: -5.5px; background: var(--accent); transform: rotate(45deg); }
+.wiz-scale-track > b { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.wiz-scale-mine { position: absolute; top: 15px; width: 19px; height: 19px; margin-left: -9.5px; border: 2px solid var(--text); border-radius: 50%; background: transparent; transition: left .35s cubic-bezier(.3, 1.3, .6, 1); }
+.wiz-scale-track > small { position: absolute; top: 34px; transform: translateX(-50%); font-size: 11.5px; color: var(--text3); white-space: nowrap; }
+.wiz-scale-say { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; font-size: 14px; color: var(--text); }
+.wiz-scale-say > button { min-height: 36px; padding: 0 14px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.wiz-scale-say > button:hover { background: var(--accent); color: var(--on-accent); }
+@media (prefers-reduced-motion: reduce) { .wiz-scale-mine { transition: none; } }

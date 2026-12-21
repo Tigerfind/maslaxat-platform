@@ -35,6 +35,10 @@ import ClarifyForm from './ClarifyForm';
 import LiveText from './LiveText';
 import { PhoneTop, PhoneMenu, PhoneSheet, PhoneActions, useVisibleArea } from '../../components/GlassKit/PhoneChrome';
 import './desk.css';
+import MatterPick from '../../components/AI/MatterPick';
+import MatterActions from '../../components/AI/MatterActions';
+import { useMenu } from '../../components/GlassKit/MenuTree';
+import matterService from '../../services/matterService';
 
 /*
   Чат ИИ (/ai-chat, у юриста /lawyer/ai). На компьютере: беседы слева, разговор, справа панель — лист документа, законы, юристы.
@@ -81,7 +85,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const historyRequestRef = useRef(0);
   const isDesktop = useMediaQuery('(min-width:1024px)');
   const isPhone = useMediaQuery('(max-width:600px)');
-  const firstName = useSelector((s) => s.auth.user?.name || '').trim().split(/\s+/)[0];
+  // «Клиент», «User» и т. п. — заглушка вместо имени, обращаться так к человеку нельзя
+  const firstName = [useSelector((s) => s.auth.user?.name || '').trim().split(/\s+/)[0]].find((n) => n && !/^(клиент|пользователь|юрист|client|user|lawyer|mijoz|мижоз|foydalanuvchi|фойдаланувчи)$/i.test(n)) || '';
   const cameraRef = useRef(null);
   const photoRef = useRef(null);
   const pageRef = useRef(null);
@@ -107,6 +112,29 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const [conversations, setConversations] = useState([]);
   const [convSearch, setConvSearch] = useState('');
   const [currentConversationId, setCurrentConversationId] = useState(null);
+  // Юрист: дело, о котором беседа. Своё поле у беседы не заводили — помним в браузере по id беседы
+  const [matters, setMatters] = useState([]);
+  const [pinned, setPinned] = useState(null);
+  const pinKey = (id) => `ai-matter:${id}`;
+  const pinOf = (id) => { try { return JSON.parse(localStorage.getItem(pinKey(id))); } catch { return null; } };
+  const pin = (value) => {
+    setPinned(value);
+    if (!currentConversationId) return;
+    if (value) localStorage.setItem(pinKey(currentConversationId), JSON.stringify(value)); else localStorage.removeItem(pinKey(currentConversationId));
+  };
+  useEffect(() => {
+    if (!lawyerMode) return;
+    matterService.list().then((list) => {
+      const active = (Array.isArray(list) ? list : []).filter((m) => m.status === 'active');
+      setMatters(active);
+      const asked = new URLSearchParams(location.search).get('matter'); // «Спросить elex» из карточки дела
+      const found = asked && active.find((m) => m.id === asked);
+      if (found) setPinned({ id: found.id, title: found.title, client: found.client?.name });
+    }).catch(() => setMatters([]));
+  }, [lawyerMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Переписка с клиентом дела — из того же меню, что слева (данные уже в памяти)
+  const menu = useMenu(lawyerMode ? 'lawyer' : null);
+  const chatOf = (matterId) => menu?.clients?.find((c) => c.matters.some((x) => x.id === matterId))?.chat?.id;
   const [isLoading, setIsLoading] = useState(false);
   const [cited, setCited] = useState(null); // какая статья последнего ответа открыта справа по ярлыку
   const [panel, setPanel] = useState(null); // правая панель: 'doc' | 'laws' | 'lawyers', null — закрыта
@@ -181,6 +209,20 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       toast.success(t('path.made'));
     } catch (err) { toast.error(err.response?.data?.error || t('common.error')); } finally { setMakingCase(false); }
   };
+  // «Сохранить в Досье»: беседа становится делом (или открывается уже заведённое) — там Case chain
+  const saveToCase = async () => {
+    const had = conversations.find((c) => c.id === currentConversationId)?.clientCase;
+    if (had) { navigate(`/cases/${had.id}#board`); return; }
+    if (!currentConversationId || makingCase) { navigate('/portfolio'); return; }
+    const asked = messages.filter((x) => x.isUser).map((x) => x.text);
+    setMakingCase(true);
+    try {
+      const made = await clientService.cabinet.createCase({ title: caseTitleFrom(asked[asked.length - 1] || '') || t('ai.title'), conversationId: currentConversationId, status: 'collecting_documents' });
+      setConversations((list) => list.map((c) => (c.id === currentConversationId ? { ...c, clientCase: { id: made.id, title: made.title } } : c)));
+      toast.success(t('path.made'));
+      navigate(`/cases/${made.id}#board`);
+    } catch (err) { toast.error(err.response?.data?.error || t('common.error')); } finally { setMakingCase(false); }
+  };
   const [copiedMessageIndex, setCopiedMessageIndex] = useState(null);
   const [voiceOn, setVoiceOn] = useState(false);
   const [voiceText, setVoiceText] = useState('');
@@ -225,7 +267,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const holdRef = useRef(false); // держим вопрос сверху, пока человек сам не тронул ленту
   const [unseen, setUnseen] = useState(false); // ответ готов, но до его конца ещё не дочитали
   const lastMessage = messages[messages.length - 1];
-  const turn = isLoading || lastMessage?.fresh ? messages.findLastIndex((m) => m.isUser) : -1;
+  const turn = isLoading || lastMessage?.fresh ? messages.map((m) => m.isUser).lastIndexOf(true) : -1;
   const holdQuestion = (behavior) => document.querySelector(`[data-msg="${turn}"]`)?.scrollIntoView({ block: 'start', behavior });
   const fitTail = () => {
     const tail = tailRef.current;
@@ -275,10 +317,12 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         setConversations(list);
         // Из дела приходим в его диалог; вопрос с другой страницы всегда начинает новый
         const { conversationId, autoSend, fresh } = location.state || {};
-        const openId = conversationId || (!autoSend && !fresh && list[0]?.id);
+        const byMatter = lawyerMode && new URLSearchParams(location.search).get('matter'); // «Спросить elex» из дела — новая беседа по нему
+        const openId = conversationId || (!autoSend && !fresh && !byMatter && list[0]?.id);
         if (openId) {
           setIsLoadingHistory(true);
           setCurrentConversationId(openId);
+          if (lawyerMode) setPinned(pinOf(openId));
           const history = await clientService.aiChat.getChatHistory(openId);
           if (!alive) return;
           const messagesList = Array.isArray(history) ? history : [];
@@ -352,6 +396,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     setHistoryError(null);
     setPanel(null);
     setCurrentConversationId(conversationId);
+    if (lawyerMode) setPinned(pinOf(conversationId));
     try {
       const history = await clientService.aiChat.getChatHistory(conversationId);
       if (requestId !== historyRequestRef.current) return;
@@ -411,6 +456,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     historyRequestRef.current += 1;
     setIsLoadingHistory(false);
     setCurrentConversationId(null);
+    setPinned(null);
     setPanel(null);
     setMessages([]);
     setInputMessage('');
@@ -485,7 +531,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       setStage((was) => ({ ...was, ...at, log: [...run.log] }));
     };
     try {
-      const response = await clientService.aiChat.sendMessage(sentMessage, currentConversationId, filesToSend, onStage, stopRef.current.signal);
+      const response = await clientService.aiChat.sendMessage(sentMessage, currentConversationId, filesToSend, onStage, stopRef.current.signal, lawyerMode ? pinned?.id : undefined);
 
       if (left()) {
         // ответ уже записан в своей беседе: в чужую ленту не кладём, а если человек вернулся — перечитываем
@@ -517,6 +563,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       }
 
       if (response.conversationId && !currentConversationId) {
+        if (response.matter) localStorage.setItem(pinKey(response.conversationId), JSON.stringify(pinned));
         setCurrentConversationId(response.conversationId);
         loadConversations({ openFirst: false });
       }
@@ -762,23 +809,23 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         <p className="print-only" style={{ margin: 0, fontSize: 12 }}>eMaslaXat · {t('ai.title')} · {new Date().toLocaleDateString(document.documentElement.lang || 'ru')} · {t('ai.cautionText')}</p>
         {capabilities?.ai === false && (
           <div role="status" style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(196,163,90,0.14)', color: 'var(--text2)', fontSize: 13 }}>
-            {t('ai.serviceUnavailable')}
+            {t(lawyerMode ? 'ai.serviceUnavailableLawyer' : 'ai.serviceUnavailable')}
           </div>
         )}
         {!online && <div role="status" style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(176,112,112,0.10)', color: 'var(--error)', fontSize: 13 }}>{t('ai.offline')}</div>}
         {isEmpty && isPhone && (
           <div className="aip-hello">
-            <div><Logo markOnly height={44} style={{ margin: '0 auto' }} /><h1>{firstName ? t('ai.helloName', { name: firstName }) : t('ai.hello')}</h1><p>{t('ai.welcomeSub')}</p></div>
+            <div><h1>{firstName ? t('ai.helloName', { name: firstName }) : t('ai.hello')}</h1><p>{t(lawyerMode ? 'ai.welcomeSubLawyer' : 'ai.welcomeSub')}</p><p className="ai-elex-note">{t('ai.elexNote')}</p></div>
             <ul>{t(lawyerMode ? 'ai.examplesLawyer' : 'ai.examples').map((q) => <li key={q}><button type="button" onClick={() => draft(q)}>{q}</button></li>)}</ul>
           </div>
         )}
         {isEmpty && !isPhone && (
           <div style={{ textAlign: 'center', marginBottom: 6, marginTop: 'auto' }}>
-            <Logo markOnly height={40} style={{ margin: '0 auto 14px' }} />
             <h1 className="ai-hello">{firstName ? t('ai.helloName', { name: firstName }) : t('ai.hello')}</h1>
             <div style={{ fontSize: 14, color: 'var(--text2)', lineHeight: 1.5 }}>
-              {t('ai.welcomeSub')}
+              {t(lawyerMode ? 'ai.welcomeSubLawyer' : 'ai.welcomeSub')}
             </div>
+            <div className="ai-elex-note">{t('ai.elexNote')}</div>
             {/* примеры простыми словами: нажатие кладёт вопрос в поле, его можно поправить под себя — попытка не тратится */}
             <ul className="ai-examples">
               {t(lawyerMode ? 'ai.examplesLawyer' : 'ai.examples').map((q) => (
@@ -942,12 +989,16 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     <button type="button" className="ai-next" onClick={() => {
                       const { kind, label } = lastBlocks.offer;
                       if (kind === 'lawyer') return m.category ? handleBookByTopic(m.category) : navigate('/lawyers');
-                      if (kind === 'deadline') return navigate(`${lawyerMode ? '/lawyer/calc' : '/calc'}${lastBlocks.offer.date ? `?date=${lastBlocks.offer.date}` : ''}`); // срок ставится в напоминания дела из калькулятора
+                      if (kind === 'deadline') return navigate(calcLink({ date: lastBlocks.offer.date }, lawyerMode ? '/lawyer/calc' : '/calc')); // срок ставится в напоминания дела из калькулятора
                       return handleSendMessage(label);
                     }}><span>{lastBlocks.offer.label}</span><ArrowForwardRounded sx={{ fontSize: 18 }} /></button>
                     <button type="button" className="ai-next" onClick={() => setOfferOff(currentConversationId || 'new')}><span>{lastBlocks.offer.decline || t('ai.offerDecline')}</span></button>
                     {lastBlocks.offer.kind === 'deadline' && <small>{t('ai.offerDeadlineNote')}</small>}
                   </div>
+                )}
+                {/* юрист, беседа о деле: ответ — листом на доску дела или черновиком клиенту */}
+                {lawyerMode && pinned && !m.isError && !m.live && !(index === messages.length - 1 && isLoading) && (
+                  <MatterActions matter={pinned} question={messages[index - 1]?.isUser ? messages[index - 1].text : ''} answer={m.text} chatId={chatOf(pinned.id)} />
                 )}
                 {!m.isError && !m.live && (
                   <div className="ai-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 20px', marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
@@ -987,7 +1038,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     >
                       {copiedMessageIndex === index ? t('ai.copied') : t('ai.copy')}
                     </button>
-                    {!lawyerMode && <button onClick={() => navigate('/portfolio')} className="ai-act">{t('ai.saveToPortfolio')}</button>}
+                    {!lawyerMode && <button type="button" disabled={makingCase} onClick={saveToCase} className="ai-act">{t('ai.saveToPortfolio')}</button>}
                     <details className="ai-more">
                       <summary className="ai-act">{t('ai.more')}</summary>
                       <div>
@@ -1150,6 +1201,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           </div>
         )}
 
+        {lawyerMode && <MatterPick matters={matters} pinned={pinned} onPin={pin} open={isEmpty} disabled={isLoading} />}
         {/* Input row */}
         <div className={isPhone && !isEmpty && !armed && !voiceOn ? 'ai-field slim' : 'ai-field'} style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: 'var(--canvas)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: '5px 6px 5px 8px' }}>
           <button
@@ -1246,14 +1298,14 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       <PhoneSheet open={Boolean(about)} onClose={() => setSheet(null)} label={t('ai.more')}
         rows={about ? [
           currentConversationId && { icon: 'pin', label: t(about.pinned ? 'ai.pinned' : 'ai.pin'), on: Boolean(about.pinned), onClick: () => rate(about, !about.pinned, 'pinned') },
-          !lawyerMode && { icon: 'save', label: t('ai.saveToPortfolio'), onClick: () => navigate('/portfolio') },
+          !lawyerMode && { icon: 'save', label: t('ai.saveToPortfolio'), onClick: saveToCase },
           { icon: 'print', label: t('ai.printOne'), onClick: () => setTimeout(() => printOne(sheet), 300) },
         ] : []} />
     </>
   );
 
   return (
-    <GlassShell active={lawyerMode ? '/lawyer/ai' : '/ai-chat'} focus={wide || Boolean(isDesktop && !roomy && tab)} side={isPhone ? undefined : conversationsPanel} bare={isPhone} title={t('ai.title')} subtitle={t(lawyerMode ? 'ai.subtitleLawyer' : 'ai.subtitle')} role={role}>
+    <GlassShell active={lawyerMode ? '/lawyer/ai' : '/ai-chat'} focus={wide || Boolean(isDesktop && !roomy && tab)} side={isPhone ? undefined : conversationsPanel} bare={isPhone} title={t(lawyerMode ? 'nav.aiChat' : 'ai.title')} subtitle={t(lawyerMode ? 'ai.subtitleLawyer' : 'ai.subtitle')} role={role}>
       <div ref={pageRef} className={`ai-page${isPhone ? ' aip' : ''}${isDesktop ? ' ai-desk' : ''}${isDesktop && tab ? (tab === 'doc' ? ' with-doc' : ' with-notes') : ''}`} style={containerStyle}>
         {chatPanel}
         {isDesktop ? sidePanel : <Drawer anchor="right" open={Boolean(tab)} onClose={() => setPanel(null)} PaperProps={{ className: 'ai-drawer' }}>{sidePanel}</Drawer>}

@@ -24,6 +24,6 @@ export const decisionHint = (text = '') => {
 };
 
 export const calcLink = (hint, base = '/calc') => {
-  const query = new URLSearchParams(Object.entries({ date: hint.date, court: hint.court }).filter(([, v]) => v)).toString();
-  return query ? `${base}?${query}` : base;
+  const query = new URLSearchParams(Object.entries({ tool: 'appeal', date: hint.date, court: hint.court }).filter(([, v]) => v)).toString();
+  return `${base}?${query}`;
 };

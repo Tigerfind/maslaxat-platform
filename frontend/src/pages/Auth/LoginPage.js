@@ -15,6 +15,7 @@ import PhoneAuth from '../../components/Auth/PhoneAuth';
 import Logo, { meetLogo } from '../../components/Brand/Logo';
 import useCabinetLook from '../../hooks/useCabinetLook';
 import AuthSide from '../../components/Auth/AuthSide';
+import { isNative } from '../../utils/native';
 
 /**
  * MaslaXat Unified Login Page
@@ -170,6 +171,8 @@ const LoginPage = () => {
         </div>
 
         {error && <p role="alert" className="login-error">{error}</p>}
+        {/* Только после ошибки: набирать кириллицей не запрещено, но чаще это забытая раскладка */}
+        {error && /[\u0400-\u04FF]/.test(formData.password) && <p className="login-hint">{t('login.passwordLayout')}</p>}
 
         {twoFA.required && (
           <form onSubmit={submit2FA}>
@@ -219,7 +222,7 @@ const LoginPage = () => {
               <label><input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />{t('login.rememberMe')}</label>
               <button type="button" className="login-link" onClick={() => navigate('/forgot-password', { state: { email: formData.email } })}>{t('login.forgotPassword')}</button>
             </div>
-            <button type="submit" className="login-submit" disabled={loading || !formValid}>
+            <button type="submit" className="login-submit" disabled={loading}>
               {loading ? <CircularProgress size={20} sx={{ color: 'inherit' }} /> : t('login.login')}
             </button>
           </motion.form>
@@ -247,9 +250,9 @@ const LoginPage = () => {
         <p className="login-foot">
           {t('login.noAccount')} <a href="/register" onClick={(e) => { e.preventDefault(); navigate(lawyer ? '/register?role=lawyer' : '/register'); }}>{t('login.register')}</a>
         </p>
-        <p className="login-foot">
+        {!isNative() && <p className="login-foot">
           <button type="button" className="login-link" aria-pressed={activeTab === 2} onClick={() => pickRole(activeTab === 2 ? 0 : 2)}>{t('login.admin')}</button>
-        </p>
+        </p>}
       </main>
     </div>
   );

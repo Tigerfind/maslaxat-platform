@@ -533,7 +533,7 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null, probl
               </section>
             ))}
             {lawyerCatIds.length > 0 && formData.problems.some((p) => p.categories.some((cid) => !covers(cid))) && <p className="bk-note">{t('booking.categoryMismatch')}</p>}
-            {formData.problems.length < 10 && formData.problems.at(-1).text.trim() && <button type="button" className="bk-word" onClick={addProblem}>{t('booking.addProblem')}</button>}
+            {formData.problems.length < 10 && formData.problems[formData.problems.length - 1].text.trim() && <button type="button" className="bk-word" onClick={addProblem}>{t('booking.addProblem')}</button>}
             {cases.length > 0 && (
               <label className="bk-line">
                 <span>{t('booking.folder')}</span>

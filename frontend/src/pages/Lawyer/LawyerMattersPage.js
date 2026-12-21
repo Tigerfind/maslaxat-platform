@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from 'react-query';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import MatterCard, { OUTCOMES } from '../../components/Matters/MatterCard';
+import DesktopHint from '../../components/Matters/DesktopHint';
 import TermsFields, { Field, TermsTotal } from '../../components/Matters/TermsFields';
 import { errorText, field, matterFormat, text2 } from '../../components/Matters/matterUi';
 import { card, ghostBtn, goldBtn } from '../../components/Client/caseUi';
@@ -117,6 +118,7 @@ const LawyerMattersPage = () => {
           </p>
         )}
         {sorted.map((m) => <MatterCard key={m.id} matter={m} role="lawyer" fold />)}
+        <DesktopHint show={sorted.some((m) => m.status === 'active')} />
       </div>
     </GlassShell>
   );

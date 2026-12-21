@@ -119,10 +119,13 @@ const ChatPage = () => {
     });
 
     // watching: вкладку видно — сервер не шлёт уведомление о сообщении, которое человек и так видит
-    const join = () => socket.emit('join-chat', { consultationId, watching: !document.hidden });
+    // iPhone при блокировке экрана не шлёт visibilitychange (проверил em-phone) — appStateChange приходит первым всегда
+    let appActive = true;
+    const join = () => socket.emit('join-chat', { consultationId, watching: !document.hidden && appActive });
     socket.on('connect', join);
     const seen = () => { if (socket.connected) join(); };
     document.addEventListener('visibilitychange', seen);
+    const appState = window.Capacitor?.Plugins?.App?.addListener?.('appStateChange', ({ isActive }) => { appActive = isActive; seen(); });
     socket.on('disconnect', (reason) => {
       if (reason === 'io server disconnect') setTimeout(() => socket.connect(), 250);
     });
@@ -150,6 +153,7 @@ const ChatPage = () => {
 
     return () => {
       document.removeEventListener('visibilitychange', seen);
+      Promise.resolve(appState).then((h) => h?.remove?.()).catch(() => {});
       socket.disconnect();
     };
   }, [consultationId, authToken, consultation, loadError, loading]);

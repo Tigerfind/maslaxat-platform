@@ -205,7 +205,13 @@ router.post('/link/complete', limiter, authenticate, authorize('lawyer'), async 
       providerEmail: ticket.identity.email || null,
       lastLoginAt: new Date(),
     });
-    return res.json({ success: true });
+    // Своё фото юриста не заменяем: из LinkedIn берём, только если фото ещё нет
+    const user = await User.findByPk(req.userId);
+    if (user && !user.avatar && ticket.identity.picture) {
+      const avatar = await keepPicture(ticket.identity.picture);
+      if (avatar) await user.update({ avatar });
+    }
+    return res.json({ success: true, avatar: user?.avatar || null });
   } catch (error) {
     if (error.name === 'SequelizeUniqueConstraintError') return res.status(409).json({ error: 'LinkedIn уже привязан' });
     return next(error);

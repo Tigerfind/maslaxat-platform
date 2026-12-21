@@ -159,6 +159,8 @@ const LawyerProfile = sequelize.define('LawyerProfile', {
     type: DataTypes.ARRAY(DataTypes.STRING),
     defaultValue: [],
   },
+  // Навыки своими словами (из LinkedIn Top Skills или вручную), до 15: «Due diligence», «Переговоры»
+  skills: { type: DataTypes.ARRAY(DataTypes.TEXT), allowNull: false, defaultValue: [] },
   description: {
     type: DataTypes.TEXT,
   },
@@ -355,6 +357,7 @@ const Consultation = sequelize.define('Consultation', {
   callStartedAt: {
     type: DataTypes.DATE,
   },
+  callLiveAt: { type: DataTypes.DATE }, // сейчас идёт разговор, с этого момента; null — не идёт. Каждый отрезок разговора — своя запись времени в деле
   // Юрист отметил работу завершённой; эскроу остаётся замороженным до
   // подтверждения клиента или решения администратора.
   lawyerEndedAt: {
@@ -1070,6 +1073,7 @@ const Matter = sequelize.define('Matter', {
   acceptedAt: { type: DataTypes.DATE },
   closedAt: { type: DataTypes.DATE },
   caseSharedAt: { type: DataTypes.DATE }, // клиент открыл юристу материалы дела; null — закрыто
+  board: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} }, // своя доска юриста (services/caseBoard), клиент её не видит
   stage: { type: DataTypes.STRING(20) }, // где дело сейчас: ставит юрист, видит клиент (matterService.STAGES)
   stageAt: { type: DataTypes.DATE },
   outcome: { type: DataTypes.STRING(20) }, // чем закончилось: matterService.OUTCOMES
@@ -1139,11 +1143,14 @@ const TimeEntry = sequelize.define('TimeEntry', {
   invoiceId: { type: DataTypes.INTEGER }, // вошло в счёт — больше не меняется
   offReport: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, // не включать в отчёт клиенту
   offReason: { type: DataTypes.STRING(20) }, // зачем сняли с отчёта: видит только юрист
+  consultationId: { type: DataTypes.UUID }, // запись — время видеозвонка этой консультации
+  paidApart: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, // консультация оплачена отдельно: видна в деле, в часы, потолок и счёт не идёт
 }, {
   tableName: 'time_entries',
   indexes: [
     { name: 'time_entries_matter_idx', fields: ['matter_id'] },
     { name: 'time_entries_one_running', unique: true, fields: ['lawyer_id'], where: { minutes: null } },
+    { name: 'time_entries_call_unique', unique: true, fields: ['consultation_id', 'started_at'] }, // один отрезок звонка — одна запись, даже если оба конца сообщили о нём
   ],
 });
 

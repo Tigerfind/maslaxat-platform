@@ -134,7 +134,8 @@ const VerifyEmailPage = () => {
               onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
               autoComplete="one-time-code"
               inputProps={{ inputMode: 'numeric', pattern: '[0-9]*', maxLength: 6, style: { textAlign: 'center', fontSize: '1.5rem', letterSpacing: 0 } }}
-              sx={{ mb: 2 }} />
+              // тема MUI красит поля светлым: у юриста тёмная страница, белое поле с белыми цифрами не читается
+              sx={{ mb: 2, '& .MuiOutlinedInput-root': { backgroundColor: 'var(--canvas)', color: 'var(--text)' }, '& .MuiInputLabel-root': { color: 'var(--text2)' } }} />
             <Button type="submit" fullWidth variant="contained" disabled={submitting || code.length !== 6} sx={{ mb: 1.5 }}>
               {submitting ? <CircularProgress size={22} color="inherit" /> : t('authFlow.verifySubmit')}
             </Button>

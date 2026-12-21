@@ -32,50 +32,82 @@ export const FreeTime = ({ day, waiting, name, onPick }) => {
   );
 };
 
+const FORMAT_KEY = { chat: 'chat', audio: 'audio', webrtc: 'video', video: 'video' };
+/** «Чат, звонок, видео» — форматы одной строкой, без дублей webrtc/video. */
+export const formatsText = (lawyer, t) => {
+  const keys = [...new Set((lawyer.consultationFormats || []).map((f) => FORMAT_KEY[f]).filter(Boolean))];
+  if (lawyer.zoomAvailable) keys.push('zoom');
+  const text = keys.map((k) => t(`lawyerCatalog.fmt_${k}`)).join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+const plural = (t, key, n) => t(`lawyerCatalog.${key}_${new Intl.PluralRules(locale()).select(n)}`, { n });
+const initialsOf = (name = '') => name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '—';
+
 /**
- * Юрист в списке на телефоне. Отвечает по порядку: кто это, можно ли доверять, когда свободен, сколько стоит.
- * Нажал на время — запись открылась уже с ним; нажал на строку — профиль; смахнул влево — избранное.
+ * Юрист в каталоге, как в LinkedIn: кто, можно ли доверять, чем занимается — слева; цена, свободное время и запись — справа (на телефоне снизу).
+ * Пустые поля не показываем. Вся карточка открывает профиль; смахнул влево — избранное.
  */
-const LawyerRow = ({ lawyer, avatar, formats, minutes, fav, canFav, onFav, onOpen, onBook }) => {
+const LawyerRow = ({ lawyer, favReady, fav, favPending, onFav, onOpen, onBook }) => {
   const { t } = useTranslation();
   const box = useRef(null);
-  const [seen, setSeen] = useState(false); // время спрашиваем, только когда строка дошла до экрана
+  const [seen, setSeen] = useState(false); // время спрашиваем, только когда карточка дошла до экрана
+  const [broken, setBroken] = useState(false);
   useEffect(() => {
     if (!window.IntersectionObserver) { setSeen(true); return undefined; }
     const eye = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); eye.disconnect(); } }, { rootMargin: '120px' });
     eye.observe(box.current);
     return () => eye.disconnect();
   }, []);
+  // цена в профиле за час, показываем за самую короткую встречу — так же считает запись
+  const durations = (lawyer.consultationDurations || []).map(Number).filter((n) => n > 0);
+  const minutes = durations.length ? Math.min(...durations) : null;
   const duration = minutes || 60;
   const { data, isLoading } = useQuery(['free-time', lawyer.id, duration], () => api.get(`/lawyers/${lawyer.id}/available-slots`, { params: { duration, clientTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }).then((r) => r.data), { enabled: seen && lawyer.isAvailable, staleTime: 60000, retry: false });
   const day = data?.dates?.find((d) => d.slots.length > 0);
   const waiting = lawyer.isAvailable && (!seen || isLoading);
   const rating = Number(lawyer.rating) || 0;
   const years = Number(lawyer.experience) || 0;
-  const facts = [
-    years > 0 && `${t('lawyers.practice')} ${new Intl.NumberFormat(locale(), { style: 'unit', unit: 'year', unitDisplay: 'long' }).format(years)}`,
-    lawyer.reviewsCount > 0 && `${t('lawyers.reviewsLabel')}: ${lawyer.reviewsCount}`,
-    lawyer.completedConsultations > 0 && `${t('lawyers.solved')}: ${lawyer.completedConsultations}`,
+  const langs = (lawyer.languages || []).map((code) => t('lawyerProfile.langNames')[code] || code);
+  const meta = [
+    rating > 0 && <b key="r" aria-label={t('lawyers.ratingAria').replace('{rating}', rating.toFixed(1))}>★ {rating.toLocaleString(locale(), { minimumFractionDigits: 1 })}</b>,
+    lawyer.reviewsCount > 0 && plural(t, 'reviews', lawyer.reviewsCount),
+    years > 0 && plural(t, 'years', years),
+    lawyer.region,
+    langs.join(', '),
   ].filter(Boolean);
-  const favLabel = t(fav ? 'lawyers.removeFavoriteAria' : 'lawyers.addFavoriteAria').replace('{name}', lawyer.name);
+  const job = lawyer.currentJob;
+  const jobRest = [job?.startDate && `${job.startDate.slice(0, 4)} — ${t('lawyerCatalog.now')}`, lawyer.school].filter(Boolean);
+  const skills = lawyer.skills?.length ? lawyer.skills : (lawyer.specializations || []).map((s) => specLabel(t, s));
+  const price = Math.round(((lawyer.priceFrom || 0) * duration) / 60);
+  const formats = formatsText(lawyer, t);
+  const licensed = (lawyer.verifiedDocumentTypes || []).includes('license');
+  const favLabel = !favReady ? t('lawyers.favoritesUnavailable') : t(fav ? 'lawyers.removeFavoriteAria' : 'lawyers.addFavoriteAria').replace('{name}', lawyer.name);
   return (
-    <SwipeRow className="law-row" stays label={t(fav ? 'lawyers.unfav' : 'lawyers.fav')} off={!canFav} onSwipe={() => onFav({ stopPropagation() {} }, lawyer.id)}>
-      <article ref={box} onClick={(e) => { if (!e.target.closest('button')) onOpen(lawyer.id); }}>
-        <header>
-          {avatar}
-          <div>
-            <button type="button" className="law-name" onClick={() => onOpen(lawyer.id)} aria-label={t('lawyers.openProfileAria').replace('{name}', lawyer.name)}>{lawyer.name}</button>
-            <p>{(lawyer.specializations || []).slice(0, 2).map((s) => specLabel(t, s)).join(', ')}</p>
+    <SwipeRow className="law-row" stays label={t(fav ? 'lawyers.unfav' : 'lawyers.fav')} off={!favReady || favPending} onSwipe={() => onFav({ stopPropagation() {} }, lawyer.id)}>
+      <article ref={box} className="law-card" onClick={(e) => { if (!e.target.closest('button')) onOpen(lawyer.id); }}>
+        <button type="button" tabIndex={-1} className="law-av" aria-label={t('lawyers.openProfileAria').replace('{name}', lawyer.name)} onClick={() => onOpen(lawyer.id)}>
+          {initialsOf(lawyer.name)}
+          {lawyer.avatar && !broken && <img src={lawyer.avatar} alt="" loading="lazy" decoding="async" data-testid={`lawyer-avatar-${lawyer.id}`} onError={() => setBroken(true)} />}
+        </button>
+        <div className="law-main">
+          <div className="law-head">
+            <button type="button" className="law-name" onClick={() => onOpen(lawyer.id)}>{lawyer.name}</button>
+            {licensed && <span className="law-ok">✓ {t('lawyerCatalog.licensed')}</span>}
+            {lawyer.online === true && <span className="law-online">{t('lawyers.onlineNow')}</span>}
+            <button type="button" className="law-fav" disabled={!favReady || favPending} aria-pressed={fav} aria-label={favLabel} onClick={(e) => onFav(e, lawyer.id)}><Icon name="heart" size={20} /></button>
           </div>
-          <button type="button" className="law-fav" disabled={!canFav} aria-pressed={fav} aria-label={favLabel} onClick={(e) => onFav(e, lawyer.id)}><Icon name="heart" size={22} /></button>
-        </header>
-        <p className="law-facts">{rating > 0 ? <b aria-label={t('lawyers.ratingAria').replace('{rating}', rating.toFixed(1))}>★ {rating.toLocaleString(locale(), { minimumFractionDigits: 1 })}</b> : <b>{t('lawyers.newOnPlatform')}</b>}{facts.map((f) => <span key={f}>{f}</span>)}</p>
-        <FreeTime day={day} waiting={waiting} name={lawyer.name} onPick={(slot) => onBook(lawyer, { ...slot, duration })} />
-        {!waiting && !day && <p className="law-none">{t(lawyer.isAvailable ? 'lawyers.hoursNotSet' : 'lawyers.unavailable')}</p>}
-        <footer>
-          <p><b>{Math.round(((lawyer.priceFrom || 0) * duration) / 60).toLocaleString('ru-RU')} {t('lawyers.sum')}</b>{minutes && <> {t('lawyers.perMin').replace('{n}', minutes)}</>}<small>{formats.map((f) => f.label).join(', ')}</small></p>
-          {lawyer.isAvailable && <button type="button" className="law-book" onClick={() => onBook(lawyer)}>{t(day ? 'lawyers.otherTime' : 'lawyers.bookConsultation')}</button>}
-        </footer>
+          {meta.length > 0 && <p className="law-meta">{meta.map((m, i) => <span key={i}>{m}</span>)}</p>}
+          {lawyer.professionalTitle && <h3 className="law-title">{lawyer.professionalTitle}</h3>}
+          {lawyer.description && <p className="law-about">{lawyer.description}</p>}
+          {(job || jobRest.length > 0) && <p className="law-job">{job && <b>{[job.position, job.organization].filter(Boolean).join(', ')}</b>}{jobRest.map((x) => <span key={x}>{x}</span>)}</p>}
+          {skills.length > 0 && <ul className="law-skills">{skills.slice(0, 4).map((s) => <li key={s}>{s}</li>)}{skills.length > 4 && <li className="more">+{skills.length - 4}</li>}</ul>}
+        </div>
+        <aside className="law-side">
+          {price > 0 && <p className="law-price"><b>{price.toLocaleString('ru-RU')}</b> {t('lawyerCatalog.per', { n: duration })}</p>}
+          {formats && <p>{formats}</p>}
+          <FreeTime day={day} waiting={waiting} name={lawyer.name} onPick={(slot) => onBook(lawyer, { ...slot, duration })} />
+          <button type="button" className="law-book" disabled={!lawyer.isAvailable} onClick={() => onBook(lawyer)}>{t(lawyer.isAvailable ? 'lawyerCatalog.pickTime' : 'lawyers.unavailable')}</button>
+        </aside>
       </article>
     </SwipeRow>
   );

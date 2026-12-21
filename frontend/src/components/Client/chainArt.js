@@ -28,11 +28,12 @@ const ART = {
 const WORDS = [
   [/ответ на претенз|возраж|отзыв|e'tiroz|objection/i, 'reply'],
   [/претенз|talabnoma|требовани/i, 'claim'],
-  [/иск|жалоб|da'vo|shikoyat|lawsuit|appeal/i, 'lawsuit'],
+  // не «риск» и не «срок исковой давности»: иск только с начала слова
+  [/(?<![а-яё])иск(?!ов\S* давн)|жалоб|da'vo|shikoyat|lawsuit|appeal/i, 'lawsuit'],
   [/решени|постановлен|определени|приговор|исполнительн|qaror|ruling|judgment|writ/i, 'ruling'],
   [/договор|соглашени|контракт|спецификац|shartnoma|contract|agreement/i, 'contract'],
   [/накладн|поставк|отгруз|yuk xati|waybill|delivery/i, 'waybill'],
-  [/акт/i, 'act'],
+  [/(?<![а-яё])акт(?!ив)/i, 'act'], // не «фактура», «контакт», «активы»
   [/оплат|платёж|платеж|перевод|деньг|to'lov|payment/i, 'money'],
 ];
 

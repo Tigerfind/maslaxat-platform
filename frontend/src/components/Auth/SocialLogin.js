@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CircularProgress } from '@mui/material';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
-import { isNative } from '../../utils/native';
+import { closeBrowser, isNative, openBrowser, publicOrigin } from '../../utils/native';
 import { initData, isTelegram } from '../../utils/telegram';
 import LegalNote from './LegalNote';
 import { LEGAL_VERSION } from '../../constants/legal';
@@ -35,6 +35,28 @@ const newNonce = async () => {
 };
 
 const LEGAL = { acceptedTerms: true, legalVersion: LEGAL_VERSION };
+
+// Telegram пускает окно входа только со своего домена бота — поэтому origin и страница возврата берутся с сайта, а не из приложения
+export const telegramAuthUrl = (botId, role) => {
+  const site = publicOrigin();
+  const back = `${site}/telegram-return.html${role === 'lawyer' ? '?role=lawyer' : ''}`;
+  return `https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(botId)}&origin=${encodeURIComponent(site)}&request_access=write&return_to=${encodeURIComponent(back)}`;
+};
+
+/** Ответ Telegram в адресе (#tgAuthResult=base64url JSON) → поля для /auth/telegram; null — ответа нет или человек отказался. Адрес очищает. */
+export const takeTelegramReturn = () => {
+  const match = window.location.hash.match(/tgAuthResult=([A-Za-z0-9\-_=]*)/);
+  if (!match) return null;
+  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  try {
+    const raw = match[1].replace(/-/g, '+').replace(/_/g, '/');
+    const user = JSON.parse(window.atob(raw + '='.repeat((4 - (raw.length % 4)) % 4)));
+    return user?.id && user.hash ? user : null;
+  } catch {
+    return null;
+  }
+};
+
 const CANCELLED = null; // человек сам закрыл окно: это не ошибка
 
 // ready — скрипт уже на месте; open — открыть окно и вернуть [адрес, тело] для нашего сервера
@@ -57,10 +79,15 @@ const PROVIDERS = {
   },
   telegram: {
     src: 'https://telegram.org/js/telegram-widget.js?22',
-    ready: () => isTelegram() || Boolean(window.Telegram?.Login?.auth), // внутри Telegram окно не нужно: кто это, уже известно
-    open: ({ botId }) => (isTelegram() ? Promise.resolve(['/auth/telegram', { initData: initData() }]) : new Promise((resolve) => {
-      window.Telegram.Login.auth({ bot_id: botId, request_access: 'write' }, (user) => resolve(user ? ['/auth/telegram', user] : CANCELLED));
-    })),
+    ready: () => isTelegram() || isNative() || Boolean(window.Telegram?.Login?.auth), // внутри Telegram окно не нужно: кто это, уже известно
+    open: ({ botId }, role) => {
+      if (isTelegram()) return Promise.resolve(['/auth/telegram', { initData: initData() }]);
+      // Приложение: окно Telegram открывается в браузере телефона, ответ вернётся ссылкой emaslaxat://login#tgAuthResult=… (см. finishTelegramReturn)
+      if (isNative()) return new Promise((resolve, reject) => { openBrowser(telegramAuthUrl(botId, role), () => resolve(CANCELLED)).catch(reject); });
+      return new Promise((resolve) => {
+        window.Telegram.Login.auth({ bot_id: botId, request_access: 'write' }, (user) => resolve(user ? ['/auth/telegram', user] : CANCELLED));
+      });
+    },
   },
   apple: {
     src: 'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js',
@@ -108,8 +135,8 @@ export const useSocialConfig = () => {
   return config;
 };
 
-/** Кнопки для роли. Внутри приложения и внутри Telegram окна Google и Apple не открываются, поэтому там их нет. */
-export const socialButtons = (config, role) => (isTelegram() ? ['telegram'] : [...(isNative() ? [] : ['google', 'telegram', 'apple']), 'linkedin'])
+/** Кнопки для роли. Внутри приложения и внутри Telegram окна Google и Apple не открываются, поэтому там их нет; Telegram в приложении идёт через браузер телефона. */
+export const socialButtons = (config, role) => (isTelegram() ? ['telegram'] : [...(isNative() ? ['telegram'] : ['google', 'telegram', 'apple']), 'linkedin'])
   .filter((name) => config?.[name]?.enabled && (name !== 'telegram' || config.telegram.botId));
 
 /** onError получает готовый текст, '' — убрать прошлую ошибку. bare: без строки о согласии, её показывает сама страница. */
@@ -119,6 +146,19 @@ const SocialLogin = ({ config, onSuccess, onError, role = 'client', bare = false
   const sending = useRef(false);
   const names = socialButtons(config, role);
   const list = names.join();
+
+  // Вернулись из окна Telegram (приложение открылось ссылкой emaslaxat://login#tgAuthResult=…): закрываем браузер и входим
+  useEffect(() => {
+    const user = takeTelegramReturn();
+    if (!user) return;
+    closeBrowser();
+    sending.current = true;
+    setBusy('telegram');
+    api.post('/auth/telegram', { ...user, ...LEGAL, role })
+      .then(({ data }) => onSuccess(data))
+      .catch((e) => onError(e.response?.data?.error || t('login.loginError')))
+      .finally(() => { sending.current = false; setBusy(''); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- один раз при открытии страницы
 
   useEffect(() => {
     list.split(',').forEach((name) => { if (PROVIDERS[name]) prepare(PROVIDERS[name]).catch(() => {}); });
@@ -133,12 +173,14 @@ const SocialLogin = ({ config, onSuccess, onError, role = 'client', bare = false
         sending.current = true;
         const { data } = await api.post('/auth/linkedin/start', { ...LEGAL, role });
         localStorage.setItem('linkedin-binding', data.binding); // предъявим, когда вернёмся; localStorage — возврат может прийти в новой вкладке (приложение LinkedIn на iPhone)
-        window.location.assign(data.authorizationUrl);
+        // Приложение: LinkedIn — в браузере телефона, через страницу сайта, которая помнит, что вернуть надо в приложение (см. linkedin-app.html)
+        if (isNative()) await openBrowser(`${publicOrigin()}/linkedin-app.html#go=${encodeURIComponent(data.authorizationUrl)}`, () => { sending.current = false; setBusy(''); });
+        else window.location.assign(data.authorizationUrl);
         return;
       }
       const provider = PROVIDERS[name];
       if (!provider.ready()) await prepare(provider);
-      const answer = await provider.open(config[name]);
+      const answer = await provider.open(config[name], role);
       if (!answer || sending.current) return;
       sending.current = true;
       setBusy(name);

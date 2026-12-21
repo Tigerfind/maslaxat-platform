@@ -29,7 +29,7 @@ const ForgotPasswordPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email.trim()) return;
+    if (!email.trim()) { setError(t('login.errEmailRequired')); return; }
     setLoading(true);
     setError('');
     try {
@@ -62,7 +62,7 @@ const ForgotPasswordPage = () => {
             <label className="login-field"><span>Email</span>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus
                 maxLength={254} disabled={loading} placeholder="email@example.com" /></label>
-            <button type="submit" className="login-submit" disabled={loading || !email.trim()}>
+            <button type="submit" className="login-submit" disabled={loading}>
               {loading ? <CircularProgress size={20} sx={{ color: 'inherit' }} /> : t('authFlow.sendLink')}
             </button>
           </form>

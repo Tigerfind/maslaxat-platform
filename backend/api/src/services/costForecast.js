@@ -32,7 +32,7 @@ const effortHours = (effort) => {
 };
 
 const minutesOf = async (matterIds) => (matterIds.length ? TimeEntry.findAll({
-  where: { matterId: matterIds, minutes: { [Op.ne]: null } },
+  where: { matterId: matterIds, paidApart: false, minutes: { [Op.ne]: null } },
   attributes: ['matterId', [sequelize.fn('SUM', sequelize.col('minutes')), 'total']], group: ['matter_id'], raw: true,
 }) : []);
 

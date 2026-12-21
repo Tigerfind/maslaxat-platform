@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useRef } from 'react';
+import api from './services/api';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { returnPath } from './utils/returnPath';
 import { Provider, useDispatch, useSelector } from 'react-redux';
@@ -72,6 +73,7 @@ const CalcPage = lazy(() => import('./pages/Tools/CalcPage'));
 const ComparePage = lazy(() => import('./pages/Tools/ComparePage'));
 const LawyerDeadlinesPage = lazy(() => import('./pages/Lawyer/LawyerDeadlinesPage'));
 const LawyerCasePage = lazy(() => import('./pages/Lawyer/LawyerCasePage'));
+const LawyerMatterBoardPage = lazy(() => import('./pages/Lawyer/LawyerMatterBoardPage'));
 const LawyerClientPage = lazy(() => import('./pages/Lawyer/LawyerClientPage'));
 const LawyerClientsPage = lazy(() => import('./pages/Lawyer/LawyerClientsPage'));
 const InvoicePage = lazy(() => import('./pages/Payments/InvoicePage'));
@@ -81,6 +83,7 @@ const VerifyEmailPage = lazy(() => import('./pages/Auth/VerifyEmailPage'));
 const TelegramPage = lazy(() => import('./pages/Auth/TelegramPage'));
 const HomePage = lazy(() => import('./pages/Home/HomePage'));
 const LegalPage = lazy(() => import('./pages/Legal/LegalPage'));
+const DesktopPage = lazy(() => import('./pages/Desktop/DesktopPage'));
 const MyLawyersPage = lazy(() => import('./pages/Client/MyLawyersPage'));
 const MessagesPage = lazy(() => import('./pages/Client/MessagesPage'));
 const DeadlinesPage = lazy(() => import('./pages/Client/DeadlinesPage'));
@@ -88,6 +91,7 @@ const CasesPage = lazy(() => import('./pages/Client/CasesPage'));
 const InvitePage = lazy(() => import('./pages/Invite/InvitePage'));
 const DraftPage = lazy(() => import('./pages/Client/DraftPage'));
 const CaseDetailsPage = lazy(() => import('./pages/Client/CaseDetailsPage'));
+const CaseBoardPage = lazy(() => import('./pages/Client/CaseBoardPage'));
 
 const theme = axelionTheme;
 
@@ -100,6 +104,12 @@ const queryClient = new QueryClient({
       cacheTime: 10 * 60 * 1000,
     },
   },
+});
+
+// Дело завели, переименовали или убрали в архив — меню слева показывает это сразу, а не через минуту
+api.interceptors.response.use((res) => {
+  if (res.config?.method !== 'get' && /\/client\/cases/.test(res.config?.url || '')) queryClient.invalidateQueries('menu');
+  return res;
 });
 
 // Стрелка «назад» в шапке Telegram
@@ -170,6 +180,7 @@ const AppContent = () => {
         <Route path="/terms" element={<LegalPage documentType="terms" />} />
         <Route path="/privacy" element={<LegalPage documentType="privacy" />} />
         <Route path="/refund-policy" element={<LegalPage documentType="refund" />} />
+        <Route path="/desktop" element={<DesktopPage />} />
 
         <Route element={
           <ProtectedRoute allowedRoles={['client']}>
@@ -193,6 +204,8 @@ const AppContent = () => {
           <Route path="compare" element={<ComparePage />} />
           <Route path="cases" element={<CasesPage />} />
           <Route path="cases/:caseId" element={<CaseDetailsPage />} />
+          <Route path="cases/:caseId/board" element={<CaseBoardPage />} />
+          <Route path="case-chain" element={<CaseBoardPage />} />
           <Route path="portfolio" element={<PortfolioPage />} />
           <Route path="payments" element={<PaymentsPageGlass />} />
           <Route path="profile" element={<ProfilePageGlass />} />
@@ -277,6 +290,11 @@ const AppContent = () => {
         <Route path="/lawyer/clients/:id" element={
           <ProtectedRoute allowedRoles={['lawyer']}>
             <LawyerClientPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/lawyer/matters/:id/board" element={
+          <ProtectedRoute allowedRoles={['lawyer']}>
+            <LawyerMatterBoardPage />
           </ProtectedRoute>
         } />
         <Route path="/lawyer/matters/:id/case" element={
