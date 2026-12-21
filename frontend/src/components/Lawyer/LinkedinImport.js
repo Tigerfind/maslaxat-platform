@@ -10,8 +10,10 @@ export const takenRows = (before, after, t) => {
   if (!before.description && after.description) rows.push(t('liImport.about'));
   if (!before.location && after.location) rows.push(t('liImport.city', { v: after.location }));
   if (!Number(before.experience) && Number(after.experience)) rows.push(t('liImport.years', { n: after.experience }));
-  if (grew('experiences')) rows.push(t('liImport.jobs', { n: grew('experiences') }));
-  if (grew('educations')) rows.push(t('liImport.edu', { n: grew('educations') }));
+  // по критике: не только число, а что именно взяли — юрист сверяет глазами
+  const names = (key, field) => after[key].slice(before[key]?.length || 0).map((row) => row[field] || row.title).filter(Boolean).slice(0, 3).join(', ');
+  if (grew('experiences')) rows.push(`${t('liImport.jobs', { n: grew('experiences') })} — ${names('experiences', 'organization')}`);
+  if (grew('educations')) rows.push(`${t('liImport.edu', { n: grew('educations') })} — ${names('educations', 'university')}`);
   if (grew('certificates')) rows.push(t('liImport.certs', { n: grew('certificates') }));
   if (grew('skills')) rows.push(t('liImport.skills', { n: grew('skills') }));
   if (grew('specializations')) rows.push(t('liImport.specs', { n: grew('specializations') }));

@@ -8,8 +8,8 @@ const t = (k, v) => (v ? `${k}:${JSON.stringify(v)}` : k);
 
 test('что взяли: только новое, по строке на поле или список', () => {
   const before = { professionalTitle: 'Юрист', experiences: [{}], educations: [], certificates: [], skills: [], specializations: ['A'], languages: ['ru'] };
-  const after = { ...before, description: 'о себе', experience: 7, experiences: [{}, {}, {}], educations: [{}], skills: ['x', 'y'] };
-  expect(takenRows(before, after, t)).toEqual(['liImport.about', 'liImport.years:{"n":7}', 'liImport.jobs:{"n":2}', 'liImport.edu:{"n":1}', 'liImport.skills:{"n":2}']);
+  const after = { ...before, description: 'о себе', experience: 7, experiences: [{}, { organization: 'Адвокатура' }, { organization: 'Банк' }], educations: [{ university: 'ТГЮУ' }], skills: ['x', 'y'] };
+  expect(takenRows(before, after, t)).toEqual(['liImport.about', 'liImport.years:{"n":7}', 'liImport.jobs:{"n":2} — Адвокатура, Банк', 'liImport.edu:{"n":1} — ТГЮУ', 'liImport.skills:{"n":2}']);
 });
 
 test('шаги с ссылкой на свой профиль; после разбора — список и отмена; PDF можно бросить на блок', () => {
