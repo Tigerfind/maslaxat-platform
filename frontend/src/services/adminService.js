@@ -218,6 +218,8 @@ export const adminPromoService = {
     const response = await api.get(`/admin/promos/${id}/redemptions`);
     return response.data;
   },
+  newCode: async () => (await api.get('/admin/promos/new-code')).data,
+  events: async () => (await api.get('/admin/promos/events')).data,
 };
 
 // Финансы: заявки на вывод и журнал платежей

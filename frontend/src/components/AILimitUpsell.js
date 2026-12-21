@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import clientService from '../services/clientService';
 import { useTranslation } from '../i18n';
 import Icon from './UI/Icon';
+import { promoDoneText, promoFailText } from '../utils/pendingPromo';
 import './Account/account.css';
 
 // Юристу консультации по подписке не положены, поэтому у него один платный вариант
@@ -31,12 +32,12 @@ const AILimitUpsell = ({ open, onClose, onUpgraded, title, current, role = 'clie
     setBusy(true);
     try {
       const res = await clientService.subscription.redeem(code);
-      toast.success(t('aiLimit.promoDone', { plan: t(`aiLimit.plan_${res.plan}`) }));
-      onUpgraded?.(res.plan);
+      toast.success(promoDoneText(t, res));
+      onUpgraded?.(res.plan || current);
       setCode(null);
       onClose?.();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('aiLimit.error'));
+      toast.error(err?.response?.data?.reason === 'atBooking' ? t('promoLink.atBooking') : promoFailText(t, err));
     } finally {
       setBusy(false);
     }

@@ -38,9 +38,9 @@ describe('admin: промокоды CRUD', () => {
   test('дубликат кода → 409', async () => {
     const admin = await makeAdmin('promoadmin2@test.uz');
     const token = tokenFor(admin);
-    await models.Promo.create({ code: 'DUP', discountPercent: 10 });
+    await models.Promo.create({ code: 'DUPE', discountPercent: 10 });
     const res = await request(app).post('/api/admin/promos')
-      .set('Authorization', `Bearer ${token}`).send({ code: 'dup', discountPercent: 10 });
+      .set('Authorization', `Bearer ${token}`).send({ code: 'dupe', discountPercent: 10 });
     expect(res.status).toBe(409);
   });
 

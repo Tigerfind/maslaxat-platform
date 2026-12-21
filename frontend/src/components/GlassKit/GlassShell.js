@@ -15,6 +15,7 @@ import CommandBar from '../UI/CommandBar';
 import clientService from '../../services/clientService';
 import { readStage, markStage, stageOf } from '../../utils/clientStage';
 import SupportFAB from '../UI/SupportFAB';
+import PendingPromo from '../PendingPromo';
 import Logo from '../Brand/Logo';
 import RunningTimer from '../Matters/RunningTimer';
 import Splitter from '../UI/Splitter';
@@ -327,6 +328,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
               {sections.map(([key, tKey]) => <button key={key} type="button" role="tab" className="console-tab" aria-selected={key === pageKey} onClick={() => go(key)}>{t(tKey)}{key === '/deadlines' && due > 0 && <i>{due}</i>}</button>)}
             </div>
           )}
+          {role !== 'admin' && <PendingPromo />}
           {children}
         </main>
       </div>

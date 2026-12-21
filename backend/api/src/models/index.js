@@ -1000,6 +1000,12 @@ const Subscription = sequelize.define('Subscription', {
   source: {
     type: DataTypes.STRING(64),
   },
+  // Запас вопросов elex сверх дневного лимита (промокод «+N вопросов»); не сгорает в полночь
+  aiBonus: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 0,
+  },
 });
 
 // ─── PAYMENT MODEL ──────────────────────────────────────────
@@ -1263,8 +1269,39 @@ const Promo = sequelize.define('Promo', {
     type: DataTypes.INTEGER, // минимальная сумма для применения
     defaultValue: 0,
   },
+  // Что даёт код: 'discount' — скидка на запись, 'plan' — план на дни, 'ai' — +N вопросов elex
+  kind: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'discount' },
+  // Как код создавали в админке: days | gift | friends | discount | ai (только для подписи в списке)
+  preset: { type: DataTypes.STRING(16) },
+  aiCredits: { type: DataTypes.INTEGER },
+  audience: { type: DataTypes.STRING(8), allowNull: false, defaultValue: 'all' }, // all | client | lawyer
+  onePerUser: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  note: { type: DataTypes.STRING(200) }, // для кого или зачем; видит только админ
+  createdBy: { type: DataTypes.UUID },
 }, {
   indexes: [{ name: 'promos_code_key', unique: true, fields: ['code'] }],
+});
+
+// Журнал действий администратора: только добавление, правка и удаление запрещены
+const AdminEvent = sequelize.define('AdminEvent', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  adminId: { type: DataTypes.UUID },
+  action: { type: DataTypes.STRING(40), allowNull: false },
+  targetType: { type: DataTypes.STRING(40) },
+  targetId: { type: DataTypes.UUID },
+  meta: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
+}, {
+  tableName: 'admin_events', updatedAt: false,
+  indexes: [
+    { name: 'admin_events_target_idx', fields: ['target_type', 'target_id', 'created_at'] },
+    { name: 'admin_events_created_idx', fields: ['created_at'] },
+  ],
+  hooks: {
+    beforeUpdate() { throw new Error('Admin events are append-only'); },
+    beforeBulkUpdate() { throw new Error('Admin events are append-only'); },
+    beforeDestroy() { throw new Error('Admin events are append-only'); },
+    beforeBulkDestroy() { throw new Error('Admin events are append-only'); },
+  },
 });
 
 // Кто воспользовался кодом на план: один раз на человека
@@ -1575,6 +1612,7 @@ module.exports = {
   SupportTicket,
   Promo,
   PromoRedemption,
+  AdminEvent,
   Withdrawal,
   FinancialEvent,
   PushSubscription,

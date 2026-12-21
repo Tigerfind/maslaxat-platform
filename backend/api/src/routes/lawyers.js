@@ -746,7 +746,7 @@ router.post('/:id/book', authenticate, authorize('client'), async (req, res, nex
         if (scheduledWindow) await availabilityService.assertAvailable({ lawyerId: lawyer.id, clientId: req.userId, window: scheduledWindow, transaction });
         if (req.body.promoCode) {
           const { reservePromo } = require('../services/promoService');
-          const result = await reservePromo(req.body.promoCode, fullPrice, transaction);
+          const result = await reservePromo(req.body.promoCode, fullPrice, transaction, { userId: req.userId, role: req.userRole });
           if (result.valid) {
             price = Math.max(0, fullPrice - result.discountAmount);
             appliedPromo = result.promo;
