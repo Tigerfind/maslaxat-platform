@@ -1210,3 +1210,12 @@ details .ask-text { margin: 0 0 10px; }
 .board-steps li[aria-current] { color: var(--text); font-weight: 600; }
 .board-steps li[aria-current]::before, .board-steps li[data-done]::before { background: var(--accent); }
 .board-steps li[data-done] { text-decoration: line-through; text-decoration-color: var(--border); }
+
+/* транскрипт: что сделать с разговором — итоги, документ, поиск по тексту */
+.talk-next { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.talk-find { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.talk-find input { width: 220px; height: 38px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); font: inherit; font-size: 14px; color: var(--text); }
+.talk-find input:focus { outline: 0; border-color: var(--accent); }
+.talk-find span { font-size: 13px; color: var(--text3); white-space: nowrap; }
+.talk mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+@media (max-width: 600px) { .talk-find { margin-left: 0; width: 100%; } .talk-find input { flex: 1; width: auto; } }
