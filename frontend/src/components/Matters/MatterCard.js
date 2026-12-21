@@ -8,6 +8,7 @@ import { tellNews } from '../../utils/news';
 import { useTranslation } from '../../i18n';
 import { daysAway } from '../../utils/nearDate';
 import { card, ghostBtn, goldBtn } from '../Client/caseUi';
+import DayStrip from './DayStrip';
 import HoursScale from './HoursScale';
 import StageLine from './StageLine';
 import { INVOICE_COLOR, errorText, field, linkBtn, matterFormat, text2 } from './matterUi';
@@ -223,10 +224,11 @@ const MatterCard = ({ matter: m, role, fold, share }) => {
           {m.entries.length > 0 && (
             <details style={{ marginTop: 14 }}>
               <summary style={{ cursor: 'pointer', fontSize: 14, color: 'var(--text2)', padding: '12px 0' }}>{t('matters.worksDone', { n: m.entries.length })}</summary>
+              <DayStrip entries={m.entries} format={f} />
               <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                 {m.entries.map((e) => (
                   <li key={e.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, minHeight: 44, padding: '6px 0', borderTop: '1px solid var(--border)', fontSize: 14, color: 'var(--text)' }}>
-                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{e.note}<span style={{ display: 'block', fontSize: 12.5, color: 'var(--text2)' }}>{f.day(e.startedAt)}{e.manual && ` · ${t('matters.manualMark')}`}</span></span>
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{e.call ? t('matters.callNote') : e.note}<span style={{ display: 'block', fontSize: 12.5, color: 'var(--text2)' }}>{f.day(e.startedAt)}{e.manual && ` · ${t('matters.manualMark')}`}{e.paidApart && ` · ${t('matters.paidApart')}`}</span></span>
                     <span style={{ ...row, flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>{f.time(e.minutes)}
                       {lawyer && !e.invoiceId && <button type="button" disabled={busy} onClick={() => window.confirm(t('matters.removeConfirm')) && act({ entryId: e.id })} style={{ ...linkBtn, fontSize: 13 }}>{t('matters.remove')}</button>}
                     </span>

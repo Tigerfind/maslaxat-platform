@@ -158,3 +158,19 @@ test('программа подключилась посреди звонка б
   await new Promise((r) => { setImmediate(r); });
   expect(desk.heard('incoming-call').at(-1)?.webOpen).toBe(false);
 });
+
+test('разговор: таймер юриста встаёт, конец пишет звонок в дело один раз', async () => {
+  const matter = await models.Matter.create({ lawyerId: lawyer.id, clientId: client.id, title: 'Аренда', rate: 100000, hoursFrom: 1, hoursTo: 5, status: 'active' });
+  const running = await models.TimeEntry.create({ matterId: matter.id, lawyerId: lawyer.id, startedAt: new Date(Date.now() - 600e3) });
+  const l = open(lawyer), c = open(client);
+  await enter(l); await enter(c);
+  const linked = (s, peer) => new Promise((r) => { s.do('peer-connected', { ...about(), peerSocketId: peer.id }, r); });
+  expect(await linked(l, c)).toMatchObject({ ok: true });
+  await linked(c, l);
+  expect((await running.reload()).pausedAt).toBeTruthy();
+  await l.do('end-call');
+  c.gone('client namespace disconnect'); // второй конец тоже ушёл
+  await new Promise((r) => { setTimeout(r, 300); });
+  expect(await models.TimeEntry.count({ where: { consultationId: meeting.id } })).toBe(1);
+  expect(await models.Notification.count({ where: { userId: lawyer.id, type: 'call_time' } })).toBe(1);
+});

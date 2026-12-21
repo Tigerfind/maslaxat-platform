@@ -63,7 +63,7 @@ const reportPdf = (report, lawyerName) => new Promise((resolve, reject) => {
   if (p) {
     section('Что сделано');
     if (!p.entries.length) row('За этот месяц работ не записано');
-    for (const e of p.entries) row(e.note || 'Работа по делу', `${hours(e.minutes)}   ${money(e.amount)}`, `${day(e.date)} · ${e.matterTitle}`);
+    for (const e of p.entries) row(e.note || 'Работа по делу', e.paidApart ? `${hours(e.minutes)}   оплачена отдельно` : `${hours(e.minutes)}   ${money(e.amount)}`, `${day(e.date)} · ${e.matterTitle}`);
     if (p.meetings) row(`Проведено встреч: ${p.meetings}`);
     if (p.plan.deadlines.length || p.plan.meetings.length) {
       section(`Запланировано на ${monthName(p.plan.month)}`);

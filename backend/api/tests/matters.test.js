@@ -597,3 +597,77 @@ test('доску дела чертят юрист и клиент; чужой н
   expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 4, ...keep, marks: [{ from: 'e1', to: 'e3', ok: true }] })).status).toBe(400);
   expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 4, ...keep, marks: [{ from: 'e1', to: 'e2', ok: 'да' }] })).status).toBe(400);
 });
+
+test('видеозвонок: таймер встаёт, звонок пишется отдельно, за день время не двоится', async () => {
+  const { callStarted, callEnded } = require('../src/services/matterService');
+  const { Notification } = models;
+  const now = Date.now();
+  const ago = (min) => new Date(now - min * 60000);
+  const a = await active(); // дело клиента
+  const other = await Consultation.create({ clientId: stranger.id, lawyerId: lawyer.id, question: 'Аренда', specialization: 'labor', status: 'completed', price: 100000 });
+  const { id: b } = (await offer({ consultationId: other.id, title: 'Аренда склада' })).body;
+  await as(stranger).post(`/${b}/accept`);
+  const call = (clientId, over = {}) => Consultation.create({ clientId, lawyerId: lawyer.id, question: 'Звонок', specialization: 'labor', type: 'video', status: 'in_progress', price: 0, isFree: true, ...over });
+
+  // Работа по делу А с 60 минут назад, в 40 минут назад звонит другой клиент
+  await as(lawyer).post(`/${a}/start`);
+  await TimeEntry.update({ startedAt: ago(60) }, { where: { matterId: a } });
+  const c1 = await call(stranger.id);
+  await callStarted(c1.id, ago(40));
+  await callStarted(c1.id, ago(39)); // второй конец о том же разговоре
+  expect((await as(lawyer).post(`/${a}/resume`)).body.code).toBe('CALL_LIVE');
+  expect((await as(lawyer).post(`/${b}/start`)).body.code).toBe('CALL_LIVE'); // и новый таймер во время звонка не начать
+  await callEnded(c1.id, ago(22));
+  expect(await callEnded(c1.id, ago(21))).toBeNull(); // второй конец: уже записано
+  const note = await Notification.findOne({ where: { userId: lawyer.id, type: 'call_time' } });
+  expect(note.title).toMatch(/Звонок 18 мин записан/);
+  expect(note.metadata.resume.matterId).toBe(a);
+  // Таймер стоит с первой минуты звонка и до конца звонка не может пойти: отрезки не пересекаются
+  const paused = await TimeEntry.findOne({ where: { matterId: a, minutes: null } });
+  const callRow = await TimeEntry.findOne({ where: { consultationId: c1.id } });
+  expect(+paused.pausedAt).toBe(+callRow.startedAt);
+  expect(+callRow.startedAt + callRow.minutes * 60000).toBeLessThanOrEqual(Date.now()); // продолжить можно только сейчас, звонок уже кончился
+  expect((await as(lawyer).post(`/${a}/resume`)).status).toBe(200);
+  await as(lawyer).post(`/${a}/stop`, { note: 'Иск' });
+
+  // Тот же клиент: таймер по его же делу тоже встаёт, звонок — своя запись в этом деле
+  await as(lawyer).post(`/${a}/start`);
+  await TimeEntry.update({ startedAt: ago(20) }, { where: { matterId: a, minutes: null } });
+  const c2 = await call(client.id);
+  await callStarted(c2.id, ago(15));
+  await callEnded(c2.id, ago(5));
+  await as(lawyer).post(`/${a}/resume`);
+  await as(lawyer).post(`/${a}/stop`, { note: 'Отзыв' });
+  // Расшифровка этого разговора не предлагает занести его в часы второй раз
+  await models.CallTranscript.create({ consultationId: c2.id, status: 'ready', askedBy: lawyer.id, startedAt: ago(14) });
+  expect((await require('../src/services/callTranscript').get(lawyer, c2.id)).billTo).toBeNull();
+
+  // Платная консультация оплачена отдельно: таймер встаёт, но в часы она не идёт
+  const c3 = await call(client.id, { isFree: false, price: 150000 });
+  await callStarted(c3.id, ago(4));
+  await callEnded(c3.id, ago(2));
+  const paidRow = await TimeEntry.findOne({ where: { consultationId: c3.id } });
+  expect([paidRow.minutes, paidRow.paidApart]).toEqual([2, true]); // видна в деле, отмечена
+  expect((await Notification.findOne({ where: { userId: lawyer.id, type: 'call_time', metadata: { consultationId: c3.id } } })).message).toMatch(/в счёт по делу не входит/);
+
+  // Работа и звонки идут друг за другом: за 60 минут на часах — 20 работы, 18 звонка, 5 работы, 10 звонка
+  // (таймер округляет начатую минуту вверх, отсюда «до 21» и «до 6»)
+  const rows = await TimeEntry.findAll({ where: { lawyerId: lawyer.id, paidApart: false }, order: [['startedAt', 'ASC']] });
+  expect(rows.map((e) => Boolean(e.consultationId))).toEqual([false, true, false, true]);
+  const [w1, call1, w2, call2] = rows.map((e) => e.minutes);
+  expect([call1, call2]).toEqual([18, 10]);
+  expect(w1 >= 20 && w1 <= 21 && w2 >= 5 && w2 <= 6).toBe(true);
+  expect(w1 + call1 + w2 + call2).toBeLessThanOrEqual(55);
+  const mine = (await as(lawyer).get('/')).body.find((m) => m.id === a);
+  expect(mine.entries.filter((e) => e.call && !e.paidApart)).toHaveLength(1); // у дела А — звонок того же клиента
+  expect(mine.minutes).toBe(rows.filter((e) => e.matterId === a).reduce((s, e) => s + e.minutes, 0)); // платный звонок в часы дела не вошёл
+  expect((await as(lawyer).post(`/${a}/invoices`)).status).toBe(200);
+  expect(await TimeEntry.count({ where: { consultationId: c3.id, invoiceId: { [require('sequelize').Op.ne]: null } } })).toBe(0); // и в счёт тоже
+
+  // Конца звонка сервер не увидел (перезапуск): давнее начало не тянется в следующий звонок
+  const c4 = await call(client.id);
+  await c4.update({ callLiveAt: ago(300) });
+  await callStarted(c4.id, ago(1));
+  await callEnded(c4.id, new Date(now));
+  expect((await TimeEntry.findOne({ where: { consultationId: c4.id } })).minutes).toBe(1);
+});

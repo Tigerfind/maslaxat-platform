@@ -11,6 +11,7 @@ const { callProviderPolicy } = require('../services/callProviderPolicy');
 const { createCallRings } = require('./callRings');
 const phoneService = require('../services/phoneService');
 const { recordPeerConnected } = require('../services/webrtcEvidenceService');
+const { callStarted, callEnded } = require('../services/matterService');
 
 const socketUserId = (candidate) => candidate?.data?.userId;
 const socketRole = (candidate) => candidate?.data?.role;
@@ -255,6 +256,7 @@ function initSignaling(io) {
           peerSocketId,
           mode: providerPolicy.mode,
         });
+        if (result.bilateral) await callStarted(consultationId).catch((err) => logger.error('[Socket] call time start failed', { error: err.message }));
         if (result.started) {
           io.in(socket.roomId).emit('billing:call-started', {
             consultationId, at: new Date(result.consultation.callStartedAt).getTime(), captureAfterMs: 5 * 60 * 1000,
@@ -501,6 +503,7 @@ function initSignaling(io) {
         if (same) {
           if (same.data.callJoinedAt > socket.data.callJoinedAt) io.to(same.id).emit('seat-free'); // вторая вкладка ждала своей очереди
         } else {
+          callEnded(socket.data.consultationId).catch((err) => logger.error('[Socket] call time end failed', { error: err.message }));
           io.in(socket.roomId).emit('user-left', {
             socketId: socket.id,
             userId: socket.data.userId,
@@ -518,6 +521,7 @@ function initSignaling(io) {
     // End call (explicit)
     socket.on('end-call', () => {
       if (socket.roomId) {
+        callEnded(socket.data.consultationId).catch((err) => logger.error('[Socket] call time end failed', { error: err.message }));
         socket.to(socket.roomId).emit('call-ended', {
           userId: socket.userId,
           userName: socket.userName,

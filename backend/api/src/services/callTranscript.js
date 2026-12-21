@@ -93,7 +93,8 @@ const get = async (user, consultationId) => {
 const billTo = async (user, c, row) => {
   if (user.id !== c.lawyerId || row?.status !== 'ready' || !(c.isFree || !c.price)) return null;
   const matter = await Matter.findOne({ where: { lawyerId: c.lawyerId, clientId: c.clientId, status: 'active', ...(c.clientCaseId ? { clientCaseId: c.clientCaseId } : {}) }, order: [['createdAt', 'DESC']] });
-  if (!matter || await TimeEntry.findOne({ where: { matterId: matter.id, startedAt: row.startedAt } })) return null;
+  // звонок уже записан сам (время разговора) — второй раз в часы не заносим
+  if (!matter || await TimeEntry.findOne({ where: { [Op.or]: [{ matterId: matter.id, startedAt: row.startedAt }, { consultationId: c.id }] } })) return null;
   return { id: matter.id, title: matter.title };
 };
 

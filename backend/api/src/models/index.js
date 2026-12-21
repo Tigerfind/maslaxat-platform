@@ -355,6 +355,7 @@ const Consultation = sequelize.define('Consultation', {
   callStartedAt: {
     type: DataTypes.DATE,
   },
+  callLiveAt: { type: DataTypes.DATE }, // сейчас идёт разговор, с этого момента; null — не идёт. Каждый отрезок разговора — своя запись времени в деле
   // Юрист отметил работу завершённой; эскроу остаётся замороженным до
   // подтверждения клиента или решения администратора.
   lawyerEndedAt: {
@@ -1135,11 +1136,14 @@ const TimeEntry = sequelize.define('TimeEntry', {
   invoiceId: { type: DataTypes.INTEGER }, // вошло в счёт — больше не меняется
   offReport: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, // не включать в отчёт клиенту
   offReason: { type: DataTypes.STRING(20) }, // зачем сняли с отчёта: видит только юрист
+  consultationId: { type: DataTypes.UUID }, // запись — время видеозвонка этой консультации
+  paidApart: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, // консультация оплачена отдельно: видна в деле, в часы, потолок и счёт не идёт
 }, {
   tableName: 'time_entries',
   indexes: [
     { name: 'time_entries_matter_idx', fields: ['matter_id'] },
     { name: 'time_entries_one_running', unique: true, fields: ['lawyer_id'], where: { minutes: null } },
+    { name: 'time_entries_call_unique', unique: true, fields: ['consultation_id', 'started_at'] }, // один отрезок звонка — одна запись, даже если оба конца сообщили о нём
   ],
 });
 
