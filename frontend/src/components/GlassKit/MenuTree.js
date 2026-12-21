@@ -33,7 +33,7 @@ export const caseRows = (c, t, language) => {
   const led = c.work?.status === 'active';
   return [
     c.work?.status === 'offered' && { key: 'offer', to: page, label: t('menu.offer'), note: t('menu.needAnswer'), hot: true },
-    { key: 'board', to: `${page}#board`, label: t('menu.board'), note: c.sheets ? t('menu.sheets', { n: c.sheets }) : t('menu.boardEmpty'), sheets: c.sheets || 0 },
+    { key: 'board', to: `${page}#board`, label: t('menu.board'), note: c.sheets ? t('menu.sheets', { n: c.sheets }) : '', sheets: c.sheets || 0 },
     chatRow(c.chat, t('menu.lawyerChat'), t),
     meetingRow(c.meeting, `/consultations/${c.meeting?.id}`, t, language),
     { key: 'documents', to: `${page}#documents`, label: t('menu.documents'), note: c.documents || '' },
