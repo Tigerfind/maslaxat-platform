@@ -463,7 +463,7 @@ const ProfilePageGlass = () => {
               )}
 
               {needsVerify && (
-                <div style={{ background: 'rgba(196,163,90,0.10)', border: '1px solid rgba(196,163,90,0.35)', borderRadius: 'var(--radius)', padding: 16, marginBottom: 20 }}>
+                <div style={{ borderLeft: '3px solid var(--accent)', padding: '4px 0 4px 14px', marginBottom: 20 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>{t('profile.verifyPhoneTitle')}</div>
                   <div style={{ fontSize: 12.5, color: 'var(--text3)', marginBottom: 12 }}>{t('profile.verifyPhoneHint')}</div>
                   {!otpSent ? (
