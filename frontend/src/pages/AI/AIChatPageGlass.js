@@ -37,6 +37,8 @@ import LiveText from './LiveText';
 import { PhoneTop, PhoneMenu, PhoneSheet, PhoneActions, useVisibleArea } from '../../components/GlassKit/PhoneChrome';
 import './desk.css';
 import MatterPick from '../../components/AI/MatterPick';
+import MatterActions from '../../components/AI/MatterActions';
+import { useMenu } from '../../components/GlassKit/MenuTree';
 import matterService from '../../services/matterService';
 
 /*
@@ -130,6 +132,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       if (found) setPinned({ id: found.id, title: found.title, client: found.client?.name });
     }).catch(() => setMatters([]));
   }, [lawyerMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Переписка с клиентом дела — из того же меню, что слева (данные уже в памяти)
+  const menu = useMenu(lawyerMode ? 'lawyer' : null);
+  const chatOf = (matterId) => menu?.clients?.find((c) => c.matters.some((x) => x.id === matterId))?.chat?.id;
   const [isLoading, setIsLoading] = useState(false);
   const [cited, setCited] = useState(null); // какая статья последнего ответа открыта справа по ярлыку
   const [panel, setPanel] = useState(null); // правая панель: 'doc' | 'laws' | 'lawyers', null — закрыта
@@ -977,6 +982,10 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     <button type="button" className="ai-next" onClick={() => setOfferOff(currentConversationId || 'new')}><span>{lastBlocks.offer.decline || t('ai.offerDecline')}</span></button>
                     {lastBlocks.offer.kind === 'deadline' && <small>{t('ai.offerDeadlineNote')}</small>}
                   </div>
+                )}
+                {/* юрист, беседа о деле: ответ — листом на доску дела или черновиком клиенту */}
+                {lawyerMode && pinned && !m.isError && !m.live && !(index === messages.length - 1 && isLoading) && (
+                  <MatterActions matter={pinned} question={messages[index - 1]?.isUser ? messages[index - 1].text : ''} answer={m.text} chatId={chatOf(pinned.id)} />
                 )}
                 {!m.isError && !m.live && (
                   <div className="ai-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 20px', marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
