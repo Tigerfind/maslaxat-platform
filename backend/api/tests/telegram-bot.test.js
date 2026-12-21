@@ -349,7 +349,8 @@ describe('файл в бот → в досье', () => {
       + '<b>Главное</b>\n• п. 2: плата 3 000 000 сум\n\n<b>Сроки и суммы</b>\n• до 01.02.2027 внести залог\n\n<b>Что сделать</b>\n1. Проверить акт приёма\n\n'
       + 'Справка лежит в деле рядом с документом. Если вы открыли юристу материалы дела, он видит её там же.');
     // кнопка ведёт прямо к документам дела, где лежит справка
-    expect(result.reply_markup.inline_keyboard[0][0]).toEqual({ text: 'Открыть справку в деле', web_app: { url: `https://site.test/tg?to=%2Fcases%2F${made.id}%23documents` } });
+    expect(result.reply_markup.inline_keyboard[0][0].text).toBe('Поставить срок'); // в справке есть будущая дата
+    expect(result.reply_markup.inline_keyboard[1][0]).toEqual({ text: 'Открыть справку в деле', web_app: { url: `https://site.test/tg?to=%2Fcases%2F${made.id}%23documents` } });
     await doc.reload();
     expect(doc.aiAnalysis).toMatchObject({ score: 70, notes: [{ purpose: 'lawyer', summary: 'Аренда квартиры на год.' }] });
     let told = 0;
@@ -369,6 +370,34 @@ describe('файл в бот → в досье', () => {
     await until(() => edits().length === 3);
     expect(edits()[2].text).toBe(result.text);
     expect(note).toHaveBeenCalledTimes(1);
+
+    // «Поставить срок»: дата из справки отдельным сообщением, нажатие кладёт срок в дело с напоминаниями
+    await press(result.reply_markup.inline_keyboard[0][0].callback_data);
+    await until(() => calls('sendMessage').some((b) => b.text.startsWith('Какую дату')));
+    const ask = calls('sendMessage').find((b) => b.text.startsWith('Какую дату'));
+    expect(ask.text).toMatch(/^Какую дату поставить сроком в дело «Аренда»\?/);
+    expect(buttons(ask).map((b) => b.text)).toEqual(['до 01.02.2027 внести залог']);
+    await press(buttons(ask)[0].callback_data);
+    await press(buttons(ask)[0].callback_data); // второй раз — второй срок не ставит
+    const deadlines = await models.CaseDeadline.findAll({ where: { clientCaseId: made.id }, include: [{ model: models.DeadlineReminder, as: 'reminders' }] });
+    expect(deadlines).toHaveLength(1);
+    expect(deadlines[0]).toMatchObject({ title: 'до 01.02.2027 внести залог', source: 'document', status: 'pending', timezone: 'Asia/Tashkent' });
+    expect(deadlines[0].dueAt.toISOString()).toBe('2027-02-01T13:00:00.000Z');
+    expect(deadlines[0].reminders.map((r) => r.intervalMinutes).sort()).toEqual([1440, 4320]);
+    expect(await models.CaseAuditEvent.count({ where: { clientCaseId: made.id, eventType: 'deadline_created' } })).toBe(1);
+    const answered = calls('editMessageText').filter((b) => /^(Срок в деле|Этот срок)/.test(b.text)).map((b) => b.text);
+    expect(answered).toEqual([
+      'Срок в деле «Аренда»: до 01.02.2027 внести залог. Напомню за три дня и за день до 01.02.2027.',
+      'Этот срок уже стоит в деле «Аренда»: до 01.02.2027 внести залог.',
+    ]);
+  });
+
+  test('даты для срока читает код: явная будущая дата, словами тоже; 31.02 и прошлое — нет', () => {
+    const { datesOf } = require('../src/services/telegramFiles');
+    const now = new Date('2026-12-21T10:00:00+05:00');
+    const got = datesOf({ dates: ['ответ до 05.01.2027', 'суд 1 марта 2027 года', 'оплата 31.02.2027', 'было 01.12.2026', 'сумма 3 000 000 сум'] }, now);
+    expect(got.map((d) => [d.i, d.label])).toEqual([[0, '05.01.2027'], [1, '01.03.2027']]);
+    expect(datesOf({}, now)).toEqual([]);
   });
 
   test('справка без дела честно говорит, где она; сбой возвращает вопрос', async () => {

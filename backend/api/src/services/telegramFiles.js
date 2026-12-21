@@ -5,7 +5,7 @@ const axios = require('axios');
 const { Op } = require('sequelize');
 const logger = require('../config/logger');
 const { getRedis } = require('../config/redis');
-const { sequelize, User, ClientCase, CaseAuditEvent, Consultation, Document, CaseDocument, Matter } = require('../models');
+const { sequelize, User, ClientCase, CaseAuditEvent, CaseDeadline, DeadlineReminder, Consultation, Document, CaseDocument, Matter } = require('../models');
 const { DOCUMENT_EXTENSIONS, assertFileMatches, createWithinUploadQuota, safeOriginalName } = require('./uploadSecurity');
 const consultationPolicy = require('./consultationPolicy');
 
@@ -284,6 +284,74 @@ const noteText = (name, note, t, inCase) => cut([
   inCase ? t.noteSaved : t.noteLoose, // без дела справку на сайте не видно: так и говорим
 ].filter(Boolean).join('\n\n'), 3900); // запас под теги: длину Telegram считает без них, но обрезка не должна резать тег
 
+// ── Срок из справки ──
+
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const pad = (n) => String(n).padStart(2, '0');
+const REMIND_BEFORE = [4320, 1440]; // за три дня и за день, как у срока юриста и калькулятора
+
+/** Даты из «Сроков и сумм», где день, месяц и год названы явно и день ещё впереди. Дату читает код, не модель. */
+function datesOf(note, now = new Date()) {
+  return (note?.dates || []).map((line, i) => {
+    const text = String(line);
+    const m = /\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/.exec(text) || new RegExp(`(\\d{1,2})\\s+(${MONTHS.join('|')})\\s+(\\d{4})`, 'i').exec(text);
+    if (!m) return null;
+    const [day, month, year] = [Number(m[1]), /^\d+$/.test(m[2]) ? Number(m[2]) : MONTHS.indexOf(m[2].toLowerCase()) + 1, Number(m[3])];
+    if (new Date(Date.UTC(year, month - 1, day)).getUTCDate() !== day || month < 1 || month > 12) return null; // 31.02 — не дата
+    const dueAt = new Date(`${year}-${pad(month)}-${pad(day)}T18:00:00+05:00`); // «до такого-то числа» — до вечера по Ташкенту
+    return dueAt > now ? { i, text: short(text, 200), dueAt, label: `${pad(day)}.${pad(month)}.${year}` } : null;
+  }).filter(Boolean);
+}
+
+/** Документ клиента в открытом деле и справка к нему. */
+async function noteOf(query, id, purpose) {
+  const user = await User.findOne({ where: { telegramId: String(query.from.id) } });
+  const doc = user && await Document.findOne({ where: { id, userId: user.id, archivedAt: null } });
+  const clientCase = doc?.clientCaseId && await ClientCase.findOne({ where: { id: doc.clientCaseId, clientId: user.id, archivedAt: null, status: { [Op.notIn]: ['archived', 'closed'] } } });
+  const note = doc?.aiAnalysis?.notes?.find((n) => n.purpose === purpose);
+  return clientCase && note ? { user, doc, clientCase, note } : null;
+}
+
+/** «Поставить срок»: какие даты из справки, отдельным сообщением — справка остаётся на виду. */
+async function askDeadline(query, data, ctx) {
+  const [, id, purpose] = data.split(':');
+  const found = await noteOf(query, id, purpose);
+  const dates = found ? datesOf(found.note) : [];
+  if (!dates.length) return { method: 'answerCallbackQuery', callback_query_id: query.id, text: found ? ctx.t.noDates : ctx.t.placeGone, show_alert: true };
+  ctx.call('sendMessage', {
+    chat_id: query.message.chat.id, text: ctx.t.whichDate(found.clientCase.title),
+    reply_markup: { inline_keyboard: dates.map((d) => [{ text: short(d.text.includes(d.label) ? d.text : `${d.label} · ${d.text}`, 60), callback_data: `ds:${id}:${purpose}:${d.i}` }]) },
+  }).catch((err) => logger.error(`[Telegram] deadline: ${err.message}`));
+  return { method: 'answerCallbackQuery', callback_query_id: query.id };
+}
+
+/** Выбрана дата: срок ложится в дело с напоминаниями; их получает и юрист, которому открыто дело. Повтор второй срок не ставит. */
+async function setDeadline(query, data, ctx) {
+  const { t } = ctx;
+  const [, id, purpose, i] = data.split(':');
+  const found = await noteOf(query, id, purpose);
+  const date = found && datesOf(found.note).find((d) => d.i === Number(i));
+  if (!date) return { method: 'answerCallbackQuery', callback_query_id: query.id, text: found ? t.noDates : t.placeGone, show_alert: true };
+  const { user, doc, clientCase } = found;
+  const made = await sequelize.transaction(async (transaction) => {
+    if (await CaseDeadline.findOne({ where: { clientCaseId: clientCase.id, title: date.text, dueAt: date.dueAt, status: 'pending' }, transaction, lock: transaction.LOCK.UPDATE })) return false;
+    const deadline = await CaseDeadline.create({ clientCaseId: clientCase.id, title: date.text, dueAt: date.dueAt, timezone: 'Asia/Tashkent', source: 'document', priority: 'medium' }, { transaction });
+    for (const intervalMinutes of REMIND_BEFORE) {
+      const remindAt = new Date(date.dueAt.getTime() - intervalMinutes * 60000);
+      if (remindAt > new Date()) {
+        await DeadlineReminder.create({ deadlineId: deadline.id, channel: 'in_app', intervalMinutes, remindAt, nextAttemptAt: remindAt, idempotencyKey: `${deadline.id}:in_app:${remindAt.toISOString()}` }, { transaction });
+      }
+    }
+    await CaseAuditEvent.create({ clientCaseId: clientCase.id, actorUserId: user.id, eventType: 'deadline_created', metadata: { deadlineId: deadline.id, source: 'document', documentId: doc.id } }, { transaction });
+    return true;
+  });
+  await ctx.call('editMessageText', {
+    chat_id: query.message.chat.id, message_id: query.message.message_id, text: (made ? t.deadlineSet : t.deadlineThere)(date.text, date.label, clientCase.title),
+    reply_markup: { inline_keyboard: [[ctx.opens(t.openCase, `/tg?to=/cases/${clientCase.id}`)]] },
+  }).catch((err) => logger.error(`[Telegram] deadline: ${err.message}`));
+  return { method: 'answerCallbackQuery', callback_query_id: query.id };
+}
+
 /** «Сделать справку»: сначала спросить, для чего она. */
 async function askPurpose(query, data, ctx) {
   const user = await User.findOne({ where: { telegramId: String(query.from.id) } });
@@ -309,8 +377,12 @@ async function makeNote(query, data, ctx) {
   const opensNote = doc.clientCaseId
     ? ctx.opens(t.openNote, `/tg?to=${encodeURIComponent(`/cases/${doc.clientCaseId}#documents`)}`) : ctx.opens(t.open, '/tg?to=/documents');
   const show = (text, buttons = [opensNote]) => ctx.call('editMessageText', { ...where, text, parse_mode: 'HTML', reply_markup: { inline_keyboard: buttons.map((b) => [b]) } });
+  // В справке есть будущая дата, а документ в деле — её можно сразу поставить сроком
+  const showNote = (note) => show(noteText(doc.name, note, t, Boolean(doc.clientCaseId)), [
+    ...(doc.clientCaseId && datesOf(note).length ? [{ text: t.setDeadline, callback_data: `d:${doc.id}:${purpose}` }] : []), opensNote,
+  ]);
   const ready = doc.aiAnalysis?.notes?.find((n) => n.purpose === purpose);
-  if (ready) { show(noteText(doc.name, ready, t, Boolean(doc.clientCaseId))).catch(() => {}); return done(); }
+  if (ready) { showNote(ready).catch(() => {}); return done(); }
 
   const redis = getRedis();
   if (!redis) return done(t.noFiles, true);
@@ -332,7 +404,7 @@ async function makeNote(query, data, ctx) {
       logger.error(`[Telegram] note: ${err.message}`);
       note = null;
     } finally { redis.del(lock).catch(() => {}); }
-    await show(note ? noteText(doc.name, note, t, Boolean(doc.clientCaseId)) : h(t.failed));
+    await (note ? showNote(note) : show(h(t.failed)));
   })().catch(() => {});
   return done();
 }
@@ -353,7 +425,9 @@ function onButton(query, ctx) {
   if (data.startsWith('f:')) return choose(query, data, ctx);
   if (data.startsWith('t:')) return chooseName(query, data, ctx);
   if (data.startsWith('a:')) return analyze(query, data, ctx);
+  if (data.startsWith('d:')) return askDeadline(query, data, ctx);
+  if (data.startsWith('ds:')) return setDeadline(query, data, ctx);
   return { method: 'answerCallbackQuery', callback_query_id: query.id };
 }
 
-module.exports = { offer, onButton, named, fileOf, noteText };
+module.exports = { offer, onButton, named, fileOf, noteText, datesOf };
