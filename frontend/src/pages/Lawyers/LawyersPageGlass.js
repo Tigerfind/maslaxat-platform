@@ -37,6 +37,7 @@ const LawyersPageGlass = () => {
   const { specializations } = useSelector((state) => state.specializations);
   const authUserId = useSelector((state) => state.auth.user?.id);
   const isPhone = useMediaQuery('(max-width:600px)');
+  const wide = useMediaQuery('(min-width:1100px)'); // фильтры колонкой слева, всегда открыты
   const [slot, setSlot] = useState(null); // время, выбранное прямо в списке
   const [openRow, setOpenRow] = useState(null); // какая строка панели «Фильтры» раскрыта
   const filtersButtonRef = useRef(null);
@@ -389,13 +390,31 @@ const LawyersPageGlass = () => {
     </div>
   );
 
+  // Широкий экран: те же строки фильтров, но все варианты видны сразу — как боковое меню
+  const filtersAside = (
+    <aside className="lf-aside" aria-label={c('filters')}>
+      {filterRows.map((row) => (
+        <section key={row.key}>
+          <h3>{row.label}</h3>
+          {row.options.map((o) => {
+            const empty = o.count === 0 && !o.on;
+            return <button key={o.label} type="button" aria-pressed={o.on} disabled={empty} title={empty ? c('noneNow') : undefined} onClick={o.pick}>{o.label}{o.count > 0 && <i>{o.count}</i>}</button>;
+          })}
+        </section>
+      ))}
+      {activeChips.length > 0 && <button type="button" className="lf-reset" onClick={handleClearFilters}>{c('reset')}</button>}
+    </aside>
+  );
+
   const chipButton = (x) => (
     <button key={x.key} type="button" className="lf-chip" onClick={x.clear} aria-label={c('remove', { label: x.label })}>{x.label}<Icon name="close" size={13} /></button>
   );
 
   return (
     <GlassShell active="/lawyers" title={c('title')} dock={null}>
-      <div className="lf-page">
+      <div className={`lf-page${wide ? ' lf-wide' : ''}`}>
+        {wide && filtersAside}
+        <div className="lf-body">
         {firstFree && <p className="lf-free">{c('firstFree')}</p>}
 
         <div className="lf-bar">
@@ -404,9 +423,9 @@ const LawyersPageGlass = () => {
             <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={c('search')} aria-label={c('search')} enterKeyHint="search" />
             {searchQuery && <button type="button" aria-label={c('clearSearch')} onClick={() => { setSearchQuery(''); setDebouncedSearch(''); setCurrentPage(1); }}><Icon name="close" size={16} /></button>}
           </label>
-          <button ref={filtersButtonRef} type="button" className="lf-btn" aria-haspopup="dialog" aria-expanded={filterDrawerOpen} aria-label={c('filtersAria', { n: activeChips.length })} onClick={() => setFilterDrawerOpen(true)}>
+          {!wide && <button ref={filtersButtonRef} type="button" className="lf-btn" aria-haspopup="dialog" aria-expanded={filterDrawerOpen} aria-label={c('filtersAria', { n: activeChips.length })} onClick={() => setFilterDrawerOpen(true)}>
             {c('filters')}{activeChips.length > 0 && <em>{activeChips.length}</em>}
-          </button>
+          </button>}
           {!isPhone && (
             <label className="lf-btn lf-sort">
               <span>{c('sortBy')}:</span>
@@ -478,6 +497,7 @@ const LawyersPageGlass = () => {
             <button type="button" className="lf-show" onClick={handleClearFilters}>{t('lawyers.resetFilters')}</button>
           </div>
         )}
+        </div>
       </div>
 
       <BookingModal open={bookingModalOpen} onClose={handleCloseBookingModal} lawyer={selectedLawyer} caseId={location.state?.caseId} initialSlot={slot} />

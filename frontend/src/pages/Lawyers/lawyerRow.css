@@ -111,3 +111,23 @@
   .lf-bar .lf-btn { padding: 0 12px; }
   .lf-search input { font-size: 16px; } /* iOS не приближает поле при вводе */
 }
+
+/* «откуда» — своей строкой под тем, чем занимается */
+.law-where { margin-top: 4px !important; display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text2); }
+.law-where svg { color: var(--accent); flex: none; }
+
+/* широкий экран: фильтры колонкой слева, как боковое меню; варианты видны сразу */
+.lf-page.lf-wide { max-width: 1280px; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 28px; align-items: start; }
+.lf-body { min-width: 0; }
+.lf-aside { position: sticky; top: 8px; max-height: calc(100vh - 120px); overflow: auto; padding-right: 8px; border-right: 1px solid var(--border); }
+.lf-aside section { padding: 4px 0 12px; }
+.lf-aside section + section { border-top: 1px solid var(--border); padding-top: 12px; }
+.lf-aside h3 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--text3); }
+.lf-aside section button { position: relative; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 32px; padding: 0 8px 0 18px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13.5px; color: var(--text2); text-align: left; cursor: pointer; }
+.lf-aside section button::before { content: ""; position: absolute; left: 4px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border: 1.3px solid var(--border-strong); transform: rotate(45deg); }
+.lf-aside section button:hover { background: var(--nav-hover); }
+.lf-aside section button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+.lf-aside section button[aria-pressed="true"]::before { background: var(--accent); border-color: var(--accent); }
+.lf-aside section button:disabled { color: var(--text3); opacity: .55; cursor: default; }
+.lf-aside section button i { font-style: normal; font-size: 12px; color: var(--text3); font-variant-numeric: tabular-nums; }
+@media (min-width: 1100px) and (max-width: 1360px) { .lf-wide .law-card { grid-template-columns: 52px minmax(0, 1fr) 210px; } }

@@ -264,7 +264,8 @@ test('карточка: заголовок, описание, работа и в
 test('пустые поля карточки не печатаются, лицензия без проверенного документа не обещается', async () => {
   renderPage();
   await screen.findByText('Иван Иванов');
-  expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+  // без должности строку «чем занимается» берём из отраслей — пустого заголовка нет
+  expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Гражданское право');
   expect(screen.queryByText(/лицензия проверена/)).not.toBeInTheDocument();
 });
 

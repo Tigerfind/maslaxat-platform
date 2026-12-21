@@ -72,12 +72,14 @@ const LawyerRow = ({ lawyer, favReady, fav, favPending, onFav, onOpen, onBook })
     rating > 0 && <b key="r" aria-label={t('lawyers.ratingAria').replace('{rating}', rating.toFixed(1))}>★ {rating.toLocaleString(locale(), { minimumFractionDigits: 1 })}</b>,
     lawyer.reviewsCount > 0 && plural(t, 'reviews', lawyer.reviewsCount),
     years > 0 && plural(t, 'years', years),
-    lawyer.region,
     langs.join(', '),
   ].filter(Boolean);
+  const specs = (lawyer.specializations || []).map((sp) => specLabel(t, sp));
+  // главное с первого взгляда: чем занимается и откуда — отдельными строками под именем
+  const headline = lawyer.professionalTitle || specs.slice(0, 2).join(' · ');
   const job = lawyer.currentJob;
   const jobRest = [job?.startDate && `${job.startDate.slice(0, 4)} — ${t('lawyerCatalog.now')}`, lawyer.school].filter(Boolean);
-  const skills = lawyer.skills?.length ? lawyer.skills : (lawyer.specializations || []).map((s) => specLabel(t, s));
+  const skills = lawyer.skills?.length ? lawyer.skills : lawyer.professionalTitle ? specs : specs.slice(2);
   const price = Math.round(((lawyer.priceFrom || 0) * duration) / 60);
   const formats = formatsText(lawyer, t);
   const licensed = (lawyer.verifiedDocumentTypes || []).includes('license');
@@ -97,7 +99,8 @@ const LawyerRow = ({ lawyer, favReady, fav, favPending, onFav, onOpen, onBook })
             <button type="button" className="law-fav" disabled={!favReady || favPending} aria-pressed={fav} aria-label={favLabel} onClick={(e) => onFav(e, lawyer.id)}><Icon name="heart" size={20} /></button>
           </div>
           {meta.length > 0 && <p className="law-meta">{meta.map((m, i) => <span key={i}>{m}</span>)}</p>}
-          {lawyer.professionalTitle && <h3 className="law-title">{lawyer.professionalTitle}</h3>}
+          {headline && <h3 className="law-title">{headline}</h3>}
+          {lawyer.region && <p className="law-where"><Icon name="pin" size={13} />{lawyer.region}</p>}
           {lawyer.description && <p className="law-about">{lawyer.description}</p>}
           {(job || jobRest.length > 0) && <p className="law-job">{job && <b>{[job.position, job.organization].filter(Boolean).join(', ')}</b>}{jobRest.map((x) => <span key={x}>{x}</span>)}</p>}
           {skills.length > 0 && <ul className="law-skills">{skills.slice(0, 4).map((s) => <li key={s}>{s}</li>)}{skills.length > 4 && <li className="more">+{skills.length - 4}</li>}</ul>}
