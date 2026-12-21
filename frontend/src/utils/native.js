@@ -7,6 +7,17 @@ export const isNative = () => Boolean(window.Capacitor?.isNativePlatform?.());
 /** Адрес сайта для ссылок, которые человек отправит другому: внутри приложения location — capacitor://localhost. */
 export const publicOrigin = () => import.meta.env.VITE_PUBLIC_URL || window.location.origin;
 
+/** Окно браузера поверх приложения (Safari на iPhone, Chrome на Android) — для входа, который в самом приложении не открывается. onClosed — человек закрыл окно сам. */
+export const openBrowser = async (url, onClosed) => {
+  const { Browser } = plugins();
+  const handle = onClosed && await Browser.addListener('browserFinished', () => { handle.remove(); onClosed(); });
+  await Browser.open({ url, presentationStyle: 'popover' });
+};
+export const closeBrowser = () => { if (isNative()) plugins().Browser?.close()?.catch(() => {}); };
+
+/** iPhone: смахнуть от края — «назад». Выключается, пока на экране меню, которое открывают тем же свайпом. */
+export const backSwipe = (on) => { if (isNative()) plugins().AppLook?.setBackSwipe?.({ on })?.catch(() => {}); };
+
 /** Иконка приложения: светлая у клиента, тёмная у юриста. Без await: iOS показывает своё окно. */
 export const setAppIcon = (role) => { if (isNative()) plugins().AppLook?.setIcon({ look: role === 'lawyer' ? 'dark' : 'light' })?.catch(() => {}); };
 
@@ -47,7 +58,7 @@ export const startNative = () => {
     plugins().StatusBar?.setStyle({ style: dark ? 'DARK' : 'LIGHT' }).catch(() => {});
     if (!/^#[0-9a-f]{6}$/i.test(color)) return;
     plugins().StatusBar?.setBackgroundColor({ color }).catch(() => {});
-    if (window.Capacitor.getPlatform?.() === 'android') plugins().AppLook?.setBars({ color, dark }).catch(() => {}); // окно и нижняя полоса
+    plugins().AppLook?.setBars({ color, dark })?.catch(() => {}); // Android: окно и нижняя полоса; iPhone: клавиатура и системные окна в тон
   };
   new MutationObserver(paint).observe(html, { attributes: true, attributeFilter: ['data-theme', 'data-role'] });
   paint();

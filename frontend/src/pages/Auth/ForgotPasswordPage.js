@@ -82,7 +82,7 @@ const ForgotPasswordPage = () => {
                 type="submit"
                 fullWidth
                 variant="contained"
-                disabled={loading || !email.trim()}
+                disabled={loading}
                 sx={{
                   bgcolor: axelionColors.gold,
                   color: 'var(--on-accent)',

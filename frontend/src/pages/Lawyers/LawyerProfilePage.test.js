@@ -86,7 +86,7 @@ test('без фотографии показывает инициалы, точ�
   expect(await screen.findByText('ИИ')).toBeVisible();
   expect(screen.getByLabelText('Рейтинг 4.5 из 5, отзывов: 2')).toBeVisible();
   expect(screen.getByText(/18/)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Спросить elex' })).toBeVisible();
+  expect(screen.getByRole('button', { name: /Спросить el[eɘ]x/ })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Написать' })).not.toBeInTheDocument();
 });
 

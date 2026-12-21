@@ -151,7 +151,7 @@ describe('CaseDocuments states', () => {
     renderDocuments();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Разобрать документ contract.pdf' }));
-    expect(await screen.findByText('ИИ-анализ временно недоступен.')).toBeInTheDocument();
+    expect(await screen.findByText('Разбор elɘx временно недоступен.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
     expect(await screen.findByText('Договор аренды')).toBeInTheDocument();

@@ -31,7 +31,6 @@ export const NAV = {
     { key: '/ai-chat', place: 'ask', tKey: 'menu.ask' },
     { key: '/lawyers', tKey: 'nav.findLawyer', mark: 'people' },
     { key: '/calc', tKey: 'nav.groupTools', mark: 'layers' },
-    { key: '/dashboard', tKey: 'nav.overview', mark: 'grid' },
     { key: '/cases', place: 'tree', after: 'case', tKey: 'nav.cases' },
   ],
   lawyer: [
@@ -301,7 +300,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
             )}
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 20, lineHeight: '28px', fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
-              {subtitle && <div style={{ fontSize: 13, lineHeight: '18px', color: 'var(--text3)' }}>{subtitle}</div>}
+              {subtitle && <div title={typeof subtitle === 'string' ? subtitle : undefined} style={{ fontSize: 13, lineHeight: '18px', color: 'var(--text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subtitle}</div>}
             </div>
           </div>
           <div className="glass-shell-actions" style={{ display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>

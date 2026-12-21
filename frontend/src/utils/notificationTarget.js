@@ -1,7 +1,7 @@
 const FIXED = {
   verification_request: '/admin/lawyers', withdrawal: '/lawyer/analytics', support_reply: '/help', support_ticket: '/admin/support',
   verification: '/lawyer/profile/edit', sheet_request: '/draft', client_report: '/documents', client_report_sent: '/lawyer/clients',
-  client_report_preview: '/lawyer/clients', client_cant: '/lawyer/consultations', sheet_filled: '/lawyer/templates',
+  client_report_preview: '/lawyer/clients', call_time: '/lawyer/matters', client_cant: '/lawyer/consultations', sheet_filled: '/lawyer/templates',
 };
 
 /** Какой экран открывает уведомление: [путь, настройки перехода]. Пусто — открывать нечего. */

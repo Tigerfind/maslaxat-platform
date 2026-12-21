@@ -8,6 +8,7 @@ import { tellNews } from '../../utils/news';
 import { useTranslation } from '../../i18n';
 import { daysAway } from '../../utils/nearDate';
 import { card, ghostBtn, goldBtn } from '../Client/caseUi';
+import DayStrip from './DayStrip';
 import HoursScale from './HoursScale';
 import StageLine from './StageLine';
 import { INVOICE_COLOR, errorText, field, linkBtn, matterFormat, text2 } from './matterUi';
@@ -173,7 +174,7 @@ const MatterCard = ({ matter: m, role, fold, share }) => {
           {m.status === 'closed' && m.acceptedAt && lawyer && (form === 'outcome' || (!m.outcome && !form)) && (
             <OutcomeForm matter={m} busy={busy} onSave={(body) => act({ action: 'outcome', body })} onCancel={m.outcome ? () => setForm(null) : undefined} />
           )}
-          <p style={{ margin: '14px 0 0', fontSize: 20, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{f.time(spent)} · {sumOf(spent)}</p>
+          <p style={{ margin: '14px 0 0', fontSize: 20, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{f.time(spent)} · {sumOf(spent - (m.paidMinutes || 0))}</p>
           <HoursScale minutes={spent} hoursFrom={m.hoursFrom} hoursTo={m.hoursTo} />
 
           {m.requestedHoursTo && (
@@ -201,6 +202,8 @@ const MatterCard = ({ matter: m, role, fold, share }) => {
               {(m.unbilledMinutes > 0 || m.status === 'active') && <button type="button" disabled={busy || !m.unbilledMinutes} title={m.unbilledMinutes ? undefined : t('matters.billNoneHint')} onClick={() => act({ action: 'invoices' })} style={{ ...ghostBtn, ...(m.unbilledMinutes ? {} : { opacity: 0.55, cursor: 'not-allowed' }) }}>{m.unbilledMinutes ? t('matters.bill', { sum: sumOf(m.unbilledMinutes) }) : t('matters.billNone')}</button>}
               <Link to={`/lawyer/clients/${other.id}?month=${new Date().toISOString().slice(0, 7)}`} style={{ ...ghostBtn, textDecoration: 'none' }}>{t('matters.reportBtn')}</Link>
               {m.status === 'active' && m.caseShared && <Link to={`/lawyer/matters/${m.id}/case`} title={m.caseWaitingSince ? t('matters.caseWaits', { when: daysAway(m.caseWaitingSince, language) }) : undefined} style={{ ...ghostBtn, textDecoration: 'none', ...(m.caseWaitingSince ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : {}) }}>{t('matters.openCase')}{m.caseWaitingSince ? ` · ${t('matters.caseNew')}` : ''}</Link>}
+              {m.status !== 'declined' && m.status !== 'offered' && <Link to={`/lawyer/matters/${m.id}/board`} style={{ ...ghostBtn, textDecoration: 'none' }}>{t('matters.board')}</Link>}
+              {m.status === 'active' && <Link to={`/lawyer/ai?matter=${m.id}`} style={{ ...ghostBtn, textDecoration: 'none' }}>{t('dashboard.askAI')}</Link>}
             </div>
           )}
           {form === 'stop' && <WorkForm timer minutes={ticking} busy={busy} onSave={(body) => act({ action: 'stop', body })} onCancel={() => setForm(null)} />}
@@ -223,10 +226,11 @@ const MatterCard = ({ matter: m, role, fold, share }) => {
           {m.entries.length > 0 && (
             <details style={{ marginTop: 14 }}>
               <summary style={{ cursor: 'pointer', fontSize: 14, color: 'var(--text2)', padding: '12px 0' }}>{t('matters.worksDone', { n: m.entries.length })}</summary>
+              <DayStrip entries={m.entries} format={f} />
               <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                 {m.entries.map((e) => (
                   <li key={e.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, minHeight: 44, padding: '6px 0', borderTop: '1px solid var(--border)', fontSize: 14, color: 'var(--text)' }}>
-                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{e.note}<span style={{ display: 'block', fontSize: 12.5, color: 'var(--text2)' }}>{f.day(e.startedAt)}{e.manual && ` · ${t('matters.manualMark')}`}</span></span>
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{e.call ? t('matters.callNote') : e.note}<span style={{ display: 'block', fontSize: 12.5, color: 'var(--text2)' }}>{f.day(e.startedAt)}{e.manual && ` · ${t('matters.manualMark')}`}{e.paidApart && ` · ${t('matters.paidApart')}`}</span></span>
                     <span style={{ ...row, flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>{f.time(e.minutes)}
                       {lawyer && !e.invoiceId && <button type="button" disabled={busy} onClick={() => window.confirm(t('matters.removeConfirm')) && act({ entryId: e.id })} style={{ ...linkBtn, fontSize: 13 }}>{t('matters.remove')}</button>}
                     </span>

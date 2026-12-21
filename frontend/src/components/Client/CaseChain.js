@@ -32,7 +32,7 @@ const SURE = { document: 'good', drawn: 'good', missing: 'bad' };
 const worst = (a, b) => (a === 'bad' || b === 'bad' ? 'bad' : a === 'warn' || b === 'warn' ? 'warn' : 'good');
 const zoomIn = (z, f) => Math.min(1.4, Math.max(0.5, Math.round(z * f * 100) / 100));
 
-const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, loadPdf, defaultShape = 'thread', board: drawnIn, onBoardSave, onAsk }) => {
+const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, loadPdf, defaultShape = 'thread', board: drawnIn, onBoardSave, onAsk, lead }) => {
   const { t } = useTranslation();
   // Начерченное людьми: свои листы и нити поверх цепочки ИИ (сохраняет onBoardSave)
   const [drawn, setDrawn] = useState(() => ({ ...EMPTY, ...drawnIn }));
@@ -214,7 +214,7 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
         .filter(Boolean));
     };
     draw();
-    if (!window.ResizeObserver) return undefined;
+    if (!window.ResizeObserver || !board.current) return undefined; // пустая доска: поля ещё нет
     const watch = new ResizeObserver(draw);
     watch.observe(board.current);
     return () => watch.disconnect();
@@ -226,7 +226,7 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
     const wheel = (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); setZoom((z) => zoomIn(z, Math.exp(-e.deltaY * 0.003))); };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
-  }, [shape]);
+  }, [shape, chain.length > 0]); // первое поле появляется с первым листом
   const grab = (e) => {
     if (e.button !== 0 || e.target.closest('button, a, input, textarea, select')) return;
     const el = wrap.current; const x0 = e.clientX; const s0 = el.scrollLeft;
@@ -359,14 +359,17 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
       <p className="chain-note" aria-live="polite">
         {pick ? <>{t('cases.boardPickHint', { title: byId[pick]?.title })} <button type="button" className="chain-link" onClick={() => setPick(null)}>{t('common.cancel')}</button></>
           : undo ? <>{t('cases.boardRemoved')} <button type="button" className="chain-link" onClick={() => commit(undo)}>{t('cases.boardUndo')}</button></>
-            : t(shape === 'board' ? 'cases.chainBoardHint' : 'cases.chainHint')}
+            : chain.length ? t(shape === 'board' ? 'cases.chainBoardHint' : 'cases.chainHint') : null}
       </p>
 
       <div className={onAsk ? 'chain-desk' : undefined}>
       <div className="chain-desk-main">
+      {lead}
       {shape === 'board' ? (
         <>
-          <div className="chain-board-wrap" ref={wrap} onPointerDown={grab}>
+          {/* пустая доска (своя доска юриста по делу без разбора elex): первый лист кладут прямо сюда */}
+          {!chain.length && canDraw && !draft && <button type="button" className="chain-empty" onClick={() => setDraft({ from: null })}><span>{t('cases.boardAddSheet')}</span>{t('cases.boardEmptyHint')}</button>}
+          {chain.length > 0 && <div className="chain-board-wrap" ref={wrap} onPointerDown={grab}>
             <div className="chain-board" ref={board} style={zoom === 1 ? undefined : { zoom }} data-check={check ? '' : undefined} data-what={fall ? '' : undefined} data-open={open && !pick && !fall ? '' : undefined} data-pick={pick ? '' : undefined}>
               <svg className="chain-threads" aria-hidden="true">
                 {threads.filter((l) => check || !off.has(l.kind)).map((l) => <path key={`${open}-${l.key}`} pathLength={check || fall || ['object', 'miss'].includes(l.kind) ? undefined : 1} d={l.d} data-kind={l.kind} data-sure={check ? l.sure : undefined} className={[l.lit && 'lit', l.loose && 'loose', l.drawn && 'drawn', l.party && 'party', fall && l.ends.every((id) => id === what || fall.gone.has(id)) && 'gone'].filter(Boolean).join(' ') || undefined} />)}
@@ -400,8 +403,8 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
                 {threads.filter((l) => l.label && (check ? !open : !off.has(l.kind)) && (open ? l.lit && (l.ends.includes(open) || who.inside.get(l.ends[0])?.to === open) : threads.length <= 18) && l.label.length * 6.2 < l.room - 8).map((l) => <text key={`t-${open}-${l.key}`} x={l.x} y={l.y} textAnchor={l.start ? 'start' : 'middle'} dominantBaseline="middle">{l.label}</text>)}
               </svg>
             </div>
-          </div>
-          <div className="chain-legend">
+          </div>}
+          {chain.length > 0 && <div className="chain-legend">
             <button type="button" className="chain-link" aria-pressed={check} onClick={() => { setCheck(!check); setOpen(null); if (!check) setFull(true); }}>{t(check ? 'cases.boardCheckDone' : 'cases.boardCheck')}</button>
             {check ? ['good', 'warn', 'bad'].map((k) => <span key={k} className="chain-sure" data-sure={k}><i />{t(`cases.sure_${k}`)} <b>{allLinks.filter(([a, b]) => sureOf(a, b) === k).length}</b></span>) : KINDS.filter((k) => threads.some((l) => l.kind === k)).map((k) => (
               <button key={k} type="button" className="chain-link chain-quiet" data-kind={k} aria-pressed={!off.has(k)} onClick={() => setOff((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; })}><i />{t(`cases.thread_${k}`)}</button>
@@ -412,7 +415,7 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
               <button type="button" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
               <button type="button" onClick={() => setZoom((z) => zoomIn(z, 1.15))} aria-label={t('cases.boardZoomIn')}>+</button>
             </span>
-          </div>
+          </div>}
           {check && (() => {
             // Список «проверьте»: по слабому концу, сначала то, чего нет; одна строка на лист
             const weak = new Map();

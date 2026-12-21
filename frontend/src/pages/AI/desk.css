@@ -128,3 +128,18 @@ body:has(.ai-desk) .support-fab { display: none; } /* закрывала бы л
 
 .ai-panel .ai-found-text p { max-height: none; }
 .ai-panel .ai-found > li { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+
+/* Дело, о котором юрист спрашивает elex: одна строка над полем вопроса, ромб — как на нити дела */
+.ai-matter { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; padding: 0 4px 8px; font-size: 13px; color: var(--text3); }
+.ai-matter small { font-size: 12px; font-weight: 400; color: var(--text3); }
+.ai-matter.on { color: var(--text); gap: 10px; flex-wrap: nowrap; align-items: center; }
+.ai-matter.on span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-matter.on span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; background: var(--accent); transform: rotate(45deg) translateY(-2px); }
+.ai-matter.on button { min-width: 32px; min-height: 32px; border: 0; background: none; color: var(--text3); font-size: 18px; line-height: 1; cursor: pointer; }
+.ai-matter.on button:hover { color: var(--text); }
+@media (max-width: 600px) { .ai-matter { gap: 2px 14px; } .ai-matter > span:first-child:not(:only-child) { flex-basis: 100%; } }
+
+/* Юрист, беседа о деле: под ответом — «На доску дела» и «Клиенту — черновиком» */
+.ai-matter-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; margin-top: 12px; }
+.ai-matter-acts > [role="status"] { font-size: 13px; color: var(--accent); }
+.ai-matter-acts > [role="status"]::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 8px 1px 0; background: currentColor; transform: rotate(45deg); }

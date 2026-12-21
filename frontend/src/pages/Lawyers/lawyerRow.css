@@ -1,36 +1,113 @@
-/* Юрист в списке на телефоне (LawyerRow.js): время приёма — узлы на нити, как в делах и в дне юриста */
-.law-row { border-top: 1px solid var(--border); }
-.law-row article { padding: 20px 0 18px; cursor: pointer; }
-.law-row header { display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-items: center; gap: 14px; }
-.law-row p { margin: 0; }
-.law-row header p { font-size: 14.5px; line-height: 1.35; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.law-name { display: block; max-width: 100%; min-height: 28px; padding: 0; border: 0; background: none; font: inherit; font-size: 18px; font-weight: 600; letter-spacing: -.01em; color: var(--text); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.law-fav { width: 44px; height: 44px; margin-right: -8px; padding: 0; border: 0; background: none; display: grid; place-items: center; color: var(--text3); cursor: pointer; }
+/* Карточка юриста в каталоге (LawyerRow.js): слева кто и чем занимается, справа цена и время; на телефоне правая часть уходит вниз */
+.law-row { margin-bottom: 12px; }
+.law-card { position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr) 232px; gap: 18px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.law-card p, .law-card h3, .law-card ul { margin: 0; }
+.law-av { position: relative; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--accent-light); color: var(--on-accent); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.law-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.law-main { min-width: 0; }
+.law-head { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; }
+.law-name { min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-size: 16.5px; font-weight: 600; color: var(--text); text-align: left; cursor: pointer; }
+.law-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.law-ok { font-size: 12.5px; font-weight: 500; color: var(--success); }
+.law-online { font-size: 12.5px; color: var(--text2); }
+.law-fav { margin: -6px -8px 0 auto; width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; color: var(--text3); cursor: pointer; }
 .law-fav[aria-pressed="true"] { color: var(--accent); }
 .law-fav[aria-pressed="true"] svg { fill: color-mix(in srgb, var(--accent) 35%, transparent); animation: lawFav .35s cubic-bezier(.3, 1.6, .6, 1); }
 @keyframes lawFav { from { transform: scale(.6); } }
-.law-row .law-facts { margin-top: 12px; font-size: 14px; line-height: 1.5; color: var(--text2); }
-.law-facts b { font-weight: 600; color: var(--text); }
-.law-facts span::before { content: '·'; margin: 0 6px; color: var(--text3); }
+.law-meta { font-size: 13px; line-height: 1.5; color: var(--text2); }
+.law-meta b { font-weight: 600; color: var(--text); }
+.law-meta span { display: inline-block; white-space: nowrap; }
+.law-meta span + span::before, .law-job > * + *::before { content: '·'; margin: 0 6px; color: var(--text3); }
+.law-title { margin-top: 8px !important; font-family: var(--font-serif, ui-serif, Georgia, serif); font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); }
+.law-about { margin-top: 4px !important; font-size: 14px; line-height: 1.5; color: var(--text2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.law-job { margin-top: 8px !important; font-size: 13px; color: var(--text2); }
+.law-job b { font-weight: 600; color: var(--text); }
+.law-skills { list-style: none; padding: 0; margin-top: 10px !important; display: flex; flex-wrap: wrap; gap: 6px; }
+.law-skills li { padding: 3px 9px; border: 1px solid var(--border-strong); border-radius: 6px; font-size: 12.5px; color: var(--text2); }
+.law-skills li.more { border-color: transparent; color: var(--text3); }
 
-.law-time { margin-top: 14px; }
-.law-time > span { display: block; min-height: 20px; font-size: 14px; color: var(--text2); }
+.law-side { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; border-left: 1px solid var(--border); font-size: 13px; color: var(--text2); }
+.law-price { color: var(--text3); }
+.law-price b { font-size: 18px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.law-book { margin-top: auto; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--on-accent); background: var(--accent); cursor: pointer; }
+.law-book:disabled { color: var(--text3); background: var(--nav-active); cursor: default; }
+
+.law-time { margin: 4px 0 6px; }
+.law-time > span { display: block; min-height: 20px; font-size: 13px; color: var(--text2); }
 .law-time ol { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
 .law-time ol::before { content: ''; position: absolute; left: 4px; right: 4px; top: 15px; border-top: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
-.law-time li { position: relative; min-height: 52px; }
-.law-time li::before { content: ''; position: absolute; left: 1px; top: 11px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--accent); background: var(--canvas); transform: rotate(45deg); transition: background-color .15s; pointer-events: none; z-index: 1; }
+.law-time li { position: relative; min-height: 48px; }
+.law-time li::before { content: ''; position: absolute; left: 1px; top: 11px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--accent); background: var(--surface); transform: rotate(45deg); pointer-events: none; z-index: 1; }
 .law-time li:has(button:active)::before { background: var(--accent); }
-.law-time li button { width: 100%; min-height: 52px; padding: 24px 0 4px; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: left; color: var(--accent-dark); cursor: pointer; }
+.law-time li button { width: 100%; min-height: 48px; padding: 22px 0 4px; border: 0; background: none; font: inherit; font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: left; color: var(--accent-dark); cursor: pointer; }
 .law-time.wait li::before { border-color: var(--border-strong); }
-.law-time.wait li::after { content: ''; position: absolute; left: 0; top: 28px; width: 40px; height: 12px; border-radius: 6px; background: var(--aip-fill, var(--border)); }
-.law-row .law-none { margin-top: 12px; font-size: 14px; color: var(--text3); }
+.law-time.wait li::after { content: ''; position: absolute; left: 0; top: 28px; width: 36px; height: 11px; border-radius: 6px; background: var(--border); }
 
-.law-row footer { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.law-row footer p { min-width: 0; font-size: 14px; color: var(--text2); }
-.law-row footer b { font-size: 16px; font-weight: 600; color: var(--text); white-space: nowrap; }
-.law-row footer small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--text3); }
-.law-book { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; font: inherit; font-size: 15px; font-weight: 600; color: var(--on-accent); background: var(--accent); cursor: pointer; }
-.law-time ~ footer .law-book { color: var(--text); background: var(--aip-fill, var(--nav-active)); }
-.law-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
-@media (prefers-reduced-motion: reduce) { .law-fav[aria-pressed="true"] svg { animation: none; } }
+.law-card button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .law-row .swipe-under { width: auto; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .law-fav[aria-pressed="true"] svg { animation: none; } }
+
+@media (max-width: 760px) {
+  .law-card { grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 14px; }
+  .law-av { width: 44px; height: 44px; font-size: 15px; }
+  .law-head { padding-right: 34px; }
+  .law-fav { position: absolute; top: 6px; right: 4px; margin: 0; }
+  .law-side { grid-column: 1 / -1; padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--border); }
+  .law-title { font-size: 15px; }
+  .law-about { font-size: 13.5px; }
+}
+
+/* Страница каталога (LawyersPageGlass.js): одна строка «поиск · Фильтры · Сначала», выбранное пилюлями */
+.lf-page { max-width: 1040px; margin: 0 auto; }
+.lf-free { margin: 0 0 14px; font-size: 14px; color: var(--text2); }
+.lf-bar { display: flex; gap: 8px; }
+.lf-search { flex: 1; min-width: 0; min-height: 46px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text3); }
+.lf-search:focus-within { border-color: var(--accent); }
+.lf-search input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; font: inherit; font-size: 15px; color: var(--text); }
+.lf-search input::placeholder { color: var(--text3); }
+.lf-search button { width: 36px; height: 36px; border: 0; background: none; display: grid; place-items: center; color: var(--text3); cursor: pointer; }
+.lf-btn { position: relative; flex: none; min-height: 46px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); font: inherit; font-size: 14.5px; color: var(--text); cursor: pointer; }
+.lf-btn em { min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-style: normal; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
+.lf-sort span { color: var(--text3); }
+.lf-sort select { appearance: none; -webkit-appearance: none; border: 0; outline: 0; background: none; font: inherit; color: var(--text); padding-right: 2px; cursor: pointer; }
+.lf-sort select option { background: var(--surface); color: var(--text); }
+.lf-sort:focus-within { border-color: var(--accent); }
+.lf-sort svg { color: var(--text3); pointer-events: none; }
+.lf-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; }
+.lf-chip { min-height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 12px; border: 1px solid var(--accent-light); border-radius: 17px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)); font: inherit; font-size: 13px; color: var(--accent-dark); cursor: pointer; }
+.lf-reset { min-height: 34px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--text2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lf-found { margin: 14px 0 10px; font-size: 13px; color: var(--text3); }
+.lf-list { margin-top: 14px; }
+.lf-found + .lf-list, .lf-found + [role="alert"] + .lf-list { margin-top: 0; }
+.lf-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 13.5px; color: var(--text2); }
+.lf-note button { min-height: 40px; padding: 0 14px; border: 1px solid var(--accent); border-radius: 10px; background: none; font: inherit; color: var(--accent-dark); cursor: pointer; }
+.lf-empty { padding: 56px 20px; text-align: center; }
+.lf-empty h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--text); }
+.lf-empty p { margin: 0 0 18px; font-size: 14px; color: var(--text3); }
+.lf-empty .lf-chips { justify-content: center; margin-bottom: 18px; }
+
+/* панель «Фильтры»: на компьютере выпадает под кнопкой, на телефоне шторкой снизу */
+.lf-pop { width: 440px; max-height: min(72vh, 640px); margin-top: 6px; border: 1px solid var(--border-strong); border-radius: 12px !important; background: var(--surface) !important; color: var(--text) !important; box-shadow: 0 14px 36px rgba(30, 24, 16, .16) !important; }
+.lf-sheet { max-height: 88dvh; border-radius: 16px 16px 0 0 !important; background: var(--surface) !important; color: var(--text) !important; }
+.lf-panel { padding: 14px 18px 0; }
+.lf-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font-size: 15px; }
+.lf-x { width: 40px; height: 40px; margin-right: -10px; border: 0; background: none; display: grid; place-items: center; color: var(--text2); cursor: pointer; }
+.lf-line { border-top: 1px solid var(--border); }
+.lf-line-head { width: 100%; min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 14.5px; color: var(--text); text-align: left; cursor: pointer; }
+.lf-line-head span { flex: none; }
+.lf-line-head i { flex: 1; min-width: 0; font-style: normal; color: var(--text3); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-line-head svg { flex: none; color: var(--text3); }
+.lf-line-head[aria-expanded="true"] svg { transform: rotate(180deg); }
+.lf-opts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 14px; }
+.lf-opts button { min-height: 38px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 19px; background: none; font: inherit; font-size: 13.5px; color: var(--text2); cursor: pointer; }
+.lf-opts button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); font-weight: 500; }
+.lf-opts button:disabled { opacity: .45; cursor: not-allowed; }
+.lf-panel-foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; margin: 0 -18px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); }
+.lf-show { flex: 1; min-height: 46px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.lf-empty .lf-show { flex: none; }
+.lf-page button:focus-visible, .lf-panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .lf-bar .lf-btn { padding: 0 12px; }
+  .lf-search input { font-size: 16px; } /* iOS не приближает поле при вводе */
+}

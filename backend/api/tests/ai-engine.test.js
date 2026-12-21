@@ -172,3 +172,15 @@ test('cleanBlocks: вопросы перед документом и следу�
   expect(cleanBlocks({ offer: { kind: 'pay', label: 'Купить' } })).toBeNull();
   expect(cleanBlocks({ clarify: { question: 'Один вариант?', options: ['да'] } })).toBeNull();
 });
+
+test('cleanBlocks: варианты вопроса с пояснением и рекомендацией, строки по-прежнему проходят', () => {
+  const b = cleanBlocks({ clarify: { question: 'Уточните', questions: [
+    { question: 'Куда подаём жалобу?', why: 'От адресата зависит срок ответа', options: [
+      { label: 'Руководителю ДПС', hint: 'Быстрее всего, ответ до 15 дней', recommended: true },
+      { label: 'В СБ МВД', hint: 'Служба собственной безопасности: если сотрудник нарушил закон' },
+      'В прокуратуру', { hint: 'без названия' }] },
+    { question: 'Когда?', options: [] }] } });
+  const [q1, q2] = b.clarify.questions;
+  expect(q1).toEqual({ question: 'Куда подаём жалобу?', options: ['Руководителю ДПС', 'В СБ МВД', 'В прокуратуру'], hints: ['Быстрее всего, ответ до 15 дней', 'Служба собственной безопасности: если сотрудник нарушил закон', ''], recommended: 'Руководителю ДПС', why: 'От адресата зависит срок ответа' });
+  expect(q2).toEqual({ question: 'Когда?', options: [] });
+});

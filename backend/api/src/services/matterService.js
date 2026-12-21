@@ -6,6 +6,7 @@ const {
 const { analysisView } = require('./caseAnalysisService');
 const { areaName } = require('./costForecast');
 const { createNotification } = require('./notificationService');
+const { emitToUser } = require('../socket/io');
 
 const MAX_RATE = 10_000_000;
 const MAX_HOURS = 200; // ставка × часы помещаются в INTEGER
@@ -40,7 +41,9 @@ const invoiceView = ({ id, matterId, minutes, rate, amount, lines, status, dispu
 /** Одинаковая картина для обеих сторон: клиент видит те же часы, что и юрист. */
 const view = (matter) => {
   const m = matter.toJSON();
-  const entries = m.entries.filter((e) => e.minutes !== null);
+  const all = m.entries.filter((e) => e.minutes !== null);
+  // Оплаченная отдельно консультация — в часах дела и под потолком (он в часах), но не в счёте и не в сумме денег
+  const billable = all.filter((e) => !e.paidApart);
   const running = m.entries.find((e) => e.minutes === null);
   const sum = (list) => list.reduce((total, e) => total + e.minutes, 0);
   return {
@@ -48,9 +51,10 @@ const view = (matter) => {
     requestedHoursTo: m.requestedHoursTo, limitReason: m.limitReason, caseId: m.clientCaseId, caseShared: Boolean(m.caseSharedAt), stage: m.stage, stageAt: m.stageAt, outcome: m.outcome, outcomeNote: m.outcomeNote, outcomeAnswer: m.outcomeAnswer, lawyer: m.lawyer, client: m.client,
     createdAt: m.createdAt, acceptedAt: m.acceptedAt, closedAt: m.closedAt,
     running: running ? { id: running.id, startedAt: running.startedAt, pausedAt: running.pausedAt, pausedSeconds: running.pausedSeconds } : null,
-    minutes: sum(entries),
-    unbilledMinutes: sum(entries.filter((e) => !e.invoiceId)),
-    entries: entries.map(({ id, startedAt, minutes, note, manual, invoiceId, offReport, offReason }) => ({ id, startedAt, minutes, note, manual, invoiceId, offReport, offReason })),
+    minutes: sum(all),
+    paidMinutes: sum(all.filter((e) => e.paidApart)),
+    unbilledMinutes: sum(billable.filter((e) => !e.invoiceId)),
+    entries: all.map(({ id, startedAt, minutes, note, manual, invoiceId, offReport, offReason, consultationId, paidApart }) => ({ id, startedAt, minutes, note, manual, invoiceId, offReport, offReason, call: Boolean(consultationId), paidApart })),
     invoices: m.invoices.map(invoiceView),
   };
 };
@@ -211,6 +215,52 @@ const askBoard = async (user, id, body) => {
   const matter = await sharedMatter(user, id);
   return require('./caseBoardAsk').ask(await ClientCase.findByPk(matter.clientCaseId), body);
 };
+// Своя доска юриста у любого его дела, кроме отклонённого: клиент её не видит
+const ownMatter = async (user, id) => {
+  const matter = await Matter.findOne({ where: { id, lawyerId: user.id, status: { [Op.ne]: 'declined' } } });
+  if (!matter) throw fail(404, 'Дело не найдено');
+  return matter;
+};
+const ownBoard = async (user, id) => {
+  const m = await ownMatter(user, id);
+  const client = await User.findByPk(m.clientId, { attributes: ['name'] });
+  return { id: m.id, title: m.title, client: client?.name || '', status: m.status, caseShared: Boolean(m.caseSharedAt && m.clientCaseId), board: m.board || {} };
+};
+const saveOwnBoard = async (user, id, body) => require('./caseBoard').save(await ownMatter(user, id), body, 'lawyer');
+const askOwnBoard = async (user, id, body) => require('./caseBoardAsk').ask(await ownMatter(user, id), body);
+/** Доска юриста как цепочка для PDF: листы по порядку, у каждого — из чего следует. */
+const ownBoardPdf = async (user, id) => {
+  const m = await ownMatter(user, id);
+  const { sheets = [], links = [] } = m.board || {};
+  if (!sheets.length) throw fail(404, 'Доска пустая');
+  const chain = sheets.map((s) => ({ id: s.id, title: s.kind === 'event' ? s.title : `${s.title}${s.role ? `, ${s.role}` : ''}`, text: s.text, proof: 'drawn', from: links.filter((l) => l.to === s.id).map((l) => ({ id: l.from })) }));
+  return { title: m.title, analysis: { chain }, drawn: true };
+};
+/** «Взять из доски клиента»: разбор elex, участники и начерченное клиентом ложатся на доску юриста своими листами. Повтор не дублирует. */
+const importClientBoard = async (user, id) => {
+  const m = await ownMatter(user, id);
+  if (!m.caseSharedAt || !m.clientCaseId) throw fail(409, 'Клиент не открыл материалы дела');
+  const item = await ClientCase.findByPk(m.clientCaseId);
+  const a = item?.analysis || {};
+  const theirs = item?.board || {};
+  const key = (x) => `uk${String(x).toLowerCase().replace(/[^a-z0-9]/g, '')}`.slice(0, 25); // свой id, не пересекается с листами юриста
+  const now = m.board || {};
+  const sheets = [...(now.sheets || [])];
+  const have = new Set(sheets.map((s) => s.id));
+  const put = (s) => { if (s.title && !have.has(s.id) && sheets.length < require('./caseBoard').LIMIT.sheets) { have.add(s.id); sheets.push(s); } };
+  (a.parties || []).forEach((p) => put({ id: key(p.id), kind: p.kind === 'person' ? 'person' : 'company', title: p.name, role: p.role || '', side: p.side || 'neutral', text: '' }));
+  (a.chain || []).forEach((e) => put({ id: key(e.id), kind: 'event', title: e.title, text: [e.date, e.text].filter(Boolean).join(' · ') }));
+  (theirs.sheets || []).forEach((s) => put({ ...s, id: key(s.id) }));
+  const wanted = [
+    ...(a.chain || []).flatMap((e) => (e.from || []).map((f) => [f.id, e.id])),
+    ...(a.parties || []).flatMap((p) => (p.ties || []).map((t) => [p.id, t.to])),
+    ...(theirs.links || []).map((l) => [l.from, l.to]),
+  ].map(([from, to]) => ({ from: key(from), to: key(to) })).filter((l) => have.has(l.from) && have.has(l.to) && l.from !== l.to);
+  const links = [...(now.links || []), ...wanted].slice(0, require('./caseBoard').LIMIT.links);
+  const added = sheets.length - (now.sheets || []).length;
+  const board = await require('./caseBoard').save(m, { rev: now.rev || 0, sheets, links, marks: now.marks || [] }, 'lawyer');
+  return { board, added };
+};
 const sharedDocument = async (user, id, documentId) => {
   const matter = await sharedMatter(user, id);
   const document = await Document.findOne({ where: { id: documentId, clientCaseId: matter.clientCaseId, archivedAt: null } });
@@ -220,6 +270,26 @@ const sharedDocument = async (user, id, documentId) => {
 };
 
 // ─── Стадия и общие сроки ───────────────────────────────────
+
+// Дело, которое юрист выбрал в чате ИИ: сводка текстом идёт в начало беседы с elex (файлы elex не читает).
+// Своё дело видно всегда — название, клиент, стадия, предмет; рассказ, разбор и сроки клиента — только пока он открыл материалы.
+const BRIEF_MAX = 8000;
+const aiBrief = async (user, id) => {
+  const matter = await Matter.findOne({ where: { id, lawyerId: user.id }, include: [people[1]] });
+  if (!matter) throw fail(404, 'Дело не найдено');
+  const lines = [`Я юрист. Вопрос по моему делу «${matter.title}». Клиент: ${matter.client?.name || '—'}.`,
+    matter.stage && `Стадия: ${STAGE_NAMES[matter.stage]}.`, matter.scope && `Что я делаю по делу: ${matter.scope}`];
+  if (matter.status === 'active' && matter.caseSharedAt && matter.clientCaseId) {
+    const item = await ClientCase.findByPk(matter.clientCaseId);
+    const deadlines = await CaseDeadline.findAll({ where: { clientCaseId: item.id, status: 'pending' }, attributes: ['title', 'dueAt'], order: [['dueAt', 'ASC']], limit: 10 });
+    const { sources, ...analysis } = item.analysis || {};
+    lines.push(`Рассказ клиента: ${item.description || '—'}`,
+      deadlines.length && `Сроки: ${deadlines.map((d) => `${d.title} — ${new Date(d.dueAt).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' })}`).join('; ')}`,
+      item.analysis && `Прошлый разбор: ${JSON.stringify(analysis)}`);
+    await CaseAuditEvent.create({ clientCaseId: item.id, actorUserId: user.id, eventType: 'case_viewed_by_lawyer', metadata: { matterId: matter.id, via: 'ai' } });
+  }
+  return { id: matter.id, title: matter.title, client: matter.client?.name, text: lines.filter(Boolean).join('\n').slice(0, BRIEF_MAX) };
+};
 
 const setStage = async (user, id, stage) => {
   if (!STAGES.includes(stage)) throw fail(400, 'Неизвестная стадия дела');
@@ -360,14 +430,14 @@ const periodOf = (month, rows, meetings, deadlines, forClient) => {
   const after = Date.UTC(y, m + 1, 1) - TASHKENT;
   const next = (date) => date && new Date(date).getTime() >= to && new Date(date).getTime() < after;
   // В файл клиенту не идут записи, которые юрист снял с отчёта; на экране юриста они видны с пометкой
-  const entries = rows.flatMap((r) => r.entries.filter((e) => inside(e.startedAt) && !(forClient && e.offReport)).map((e) => ({ id: e.id, matterId: r.id, offReport: e.offReport, offReason: e.offReason, date: e.startedAt, minutes: e.minutes, note: e.note, matterTitle: r.title, amount: Math.round((e.minutes * r.rate) / 60) })))
+  const entries = rows.flatMap((r) => r.entries.filter((e) => inside(e.startedAt) && !(forClient && e.offReport)).map((e) => ({ id: e.id, matterId: r.id, offReport: e.offReport, offReason: e.offReason, call: e.call, paidApart: e.paidApart, date: e.startedAt, minutes: e.minutes, note: e.note, matterTitle: r.title, amount: e.paidApart ? 0 : Math.round((e.minutes * r.rate) / 60) })))
     .sort((a, b) => new Date(a.date) - new Date(b.date));
   const invoices = rows.flatMap((r) => r.invoices);
   const total = (list, pick) => list.reduce((acc, item) => acc + pick(item), 0);
   return {
     month,
     entries,
-    minutes: total(entries, (e) => e.minutes),
+    minutes: total(entries, (e) => e.minutes), // оплаченная отдельно консультация в часах есть, в сумме (amount) — нет
     amount: total(entries, (e) => e.amount),
     issued: total(invoices.filter((i) => i.status !== 'cancelled' && inside(i.createdAt)), (i) => i.amount),
     paid: total(invoices.filter((i) => i.status === 'paid' && inside(i.paidAt)), (i) => i.amount),
@@ -632,7 +702,7 @@ const removeDeadline = async (user, id, deadlineId) => {
 
 // О 80 % потолка обе стороны узнают один раз: когда запись времени пересекла черту
 const nearLimit = async (matter, minutes, transaction) => {
-  const total = await TimeEntry.sum('minutes', { where: { matterId: matter.id }, transaction }) || 0; // уже с новой записью
+  const total = await TimeEntry.sum('minutes', { where: { matterId: matter.id }, transaction }) || 0; // потолок в часах: платная консультация тоже их тратит // уже с новой записью
   const line = matter.hoursTo * 48; // 80 % от часов, в минутах
   return total >= line && total - minutes < line ? { matter, total } : null;
 };
@@ -644,7 +714,15 @@ const warnNear = async (hit) => {
   await tell(matter.lawyerId, 'matter_limit', 'Часы по делу подходят к потолку', matter, `${note}. Если не хватит, попросите клиента поднять потолок заранее.`);
 };
 
+// Пока юрист говорит по видео, таймер стоит: иначе одни и те же минуты легли бы и в таймер, и в запись звонка
+const LIVE_HOURS = 4; // звонок, конца которого сервер не увидел (перезапуск), дольше не держит таймер
+const liveCall = (lawyerId, transaction) => Consultation.findOne({ where: { lawyerId, callLiveAt: { [Op.gt]: new Date(Date.now() - LIVE_HOURS * 3600000) } }, attributes: ['id'], transaction });
+const notDuringCall = async (lawyerId, transaction) => {
+  if (await liveCall(lawyerId, transaction)) throw fail(409, 'Идёт видеозвонок: его время записывается само. Таймер можно продолжить после звонка.', 'CALL_LIVE');
+};
+
 const start = (user, id) => change(user, id, 'lawyer', ['active'], async (matter, transaction) => {
+  await notDuringCall(user.id, transaction);
   const running = await TimeEntry.findOne({ where: { lawyerId: user.id, minutes: null }, include: [{ model: Matter, as: 'matter', attributes: ['title'] }], transaction });
   if (running) throw fail(409, `Таймер уже идёт: «${running.matter.title}». Сначала остановите его.`, 'TIMER_RUNNING');
   await TimeEntry.create({ matterId: matter.id, lawyerId: user.id, startedAt: new Date() }, { transaction });
@@ -655,6 +733,7 @@ const pause = (user, id, on, at) => change(user, id, 'lawyer', ['active'], async
   const entry = await TimeEntry.findOne({ where: { matterId: matter.id, minutes: null }, transaction });
   if (!entry) throw fail(409, 'Таймер уже остановлен');
   if (Boolean(entry.pausedAt) === on) return; // повторное нажатие ничего не меняет
+  if (!on) await notDuringCall(user.id, transaction);
   // Не раньше начала уже засчитанной работы и не в будущем: паузой нельзя ни приписать время, ни увести счёт в минус
   const since = Math.min(Date.now(), Math.max(new Date(at || Date.now()).getTime() || Date.now(), +entry.startedAt + entry.pausedSeconds * 1000));
   await entry.update(on ? { pausedAt: new Date(since) } : { pausedAt: null, pausedSeconds: entry.pausedSeconds + Math.round((Date.now() - entry.pausedAt) / 1000) }, { transaction });
@@ -711,11 +790,12 @@ const answerLimit = async (user, id, accept) => {
 
 const bill = async (user, id) => {
   const { matter, invoice } = await change(user, id, 'lawyer', ['active', 'closed'], async (m, transaction) => {
-    const entries = await TimeEntry.findAll({ where: { matterId: m.id, invoiceId: null, minutes: { [Op.ne]: null } }, order: [['startedAt', 'ASC']], transaction });
+    const entries = await TimeEntry.findAll({ where: { matterId: m.id, invoiceId: null, paidApart: false, minutes: { [Op.ne]: null } }, order: [['startedAt', 'ASC']], transaction });
     if (!entries.length) throw fail(409, 'Нет новых часов для счёта');
     const minutes = entries.reduce((sum, e) => sum + e.minutes, 0);
     const before = await Invoice.sum('minutes', { where: { matterId: m.id, status: { [Op.ne]: 'cancelled' } }, transaction }) || 0;
-    if (before + minutes > m.hoursTo * 60) {
+    const apart = await TimeEntry.sum('minutes', { where: { matterId: m.id, paidApart: true }, transaction }) || 0; // в счёт не идут, но часы потолка заняли
+    if (before + minutes + apart > m.hoursTo * 60) {
       throw fail(409, `Часов больше, чем согласовал клиент (${m.hoursTo} ч). Попросите поднять потолок или уберите лишнее.`, 'OVER_LIMIT');
     }
     const lines = entries.map((e) => ({ date: e.startedAt, note: e.note, minutes: e.minutes, manual: e.manual, amount: Math.round((e.minutes * m.rate) / 60) }));
@@ -824,7 +904,60 @@ const settlePayment = async (paymentId, performTime = Date.now()) => {
   return result;
 };
 
+// Дело звонка: по карточке дела консультации, иначе единственное активное дело этой пары; несколько — не угадываем
+const matterOfCall = async ({ lawyerId, clientId, clientCaseId }, transaction) => {
+  const pair = { lawyerId, clientId, status: 'active' };
+  const byCase = clientCaseId ? await Matter.findAll({ where: { ...pair, clientCaseId }, limit: 2, transaction }) : [];
+  const found = byCase.length ? byCase : await Matter.findAll({ where: pair, limit: 2, transaction });
+  return found.length === 1 ? found[0] : null;
+};
+
+/** Оба собеседника на связи: идущий таймер юриста встаёт с этой минуты, по какому бы клиенту он ни шёл. */
+const callStarted = async (consultationId, at = new Date()) => {
+  const lawyerId = await sequelize.transaction(async (transaction) => {
+    const c = await Consultation.findByPk(consultationId, { attributes: ['id', 'lawyerId', 'callLiveAt'], transaction, lock: transaction.LOCK.UPDATE });
+    if (!c || (c.callLiveAt && Date.now() - c.callLiveAt < LIVE_HOURS * 3600000)) return null; // второй конец сообщил о том же разговоре; давний — конца не дождались, начинаем заново
+    await c.update({ callLiveAt: at }, { transaction });
+    await TimeEntry.update({ pausedAt: at }, { where: { lawyerId: c.lawyerId, minutes: null, pausedAt: null }, transaction });
+    return c.lawyerId;
+  });
+  if (lawyerId) emitToUser(lawyerId, 'call-live', { consultationId });
+};
+
+/** Разговор кончился: его минуты — своя запись в деле клиента; юристу — что записано и продолжить ли таймер. */
+const callEnded = async (consultationId, at = new Date()) => {
+  const done = await sequelize.transaction(async (transaction) => {
+    const c = await Consultation.findByPk(consultationId, { attributes: ['id', 'lawyerId', 'clientId', 'clientCaseId', 'callLiveAt', 'price', 'isFree'], transaction, lock: transaction.LOCK.UPDATE });
+    if (!c?.callLiveAt) return null; // уже записан: о конце сообщили оба
+    const startedAt = c.callLiveAt;
+    await c.update({ callLiveAt: null }, { transaction });
+    const minutes = Math.max(1, Math.ceil((at - startedAt) / 60000));
+    const stale = at - startedAt > LIVE_HOURS * 3600000; // конца не видели: сколько длился разговор, не знаем — не пишем
+    // Платная консультация оплачена отдельно: в часах дела она есть, в счёт не идёт — иначе клиент заплатит дважды
+    const paid = !c.isFree && c.price > 0;
+    const matter = stale ? null : await matterOfCall(c, transaction);
+    if (matter) await TimeEntry.create({ matterId: matter.id, lawyerId: c.lawyerId, consultationId, startedAt, minutes, note: 'Видеоконсультация', paidApart: paid }, { transaction });
+    const resume = await TimeEntry.findOne({ where: { lawyerId: c.lawyerId, minutes: null, pausedAt: { [Op.gte]: startedAt } }, include: [{ model: Matter, as: 'matter', attributes: ['id', 'title'] }], transaction });
+    return { c, minutes, paid, matter, resume: resume && { matterId: resume.matter.id, title: resume.matter.title }, hit: matter && await nearLimit(matter, minutes, transaction) };
+  });
+  if (!done) return null;
+  const { c, minutes, paid, matter, resume, hit } = done;
+  const client = await User.findByPk(c.clientId, { attributes: ['name'] });
+  // имя после двоеточия: так оно не склоняется
+  const title = matter ? `Звонок ${minutes} мин записан в дело клиента: ${client?.name || 'без имени'}` : `Звонок ${minutes} мин`;
+  const why = matter && paid ? `Дело «${matter.title}». В часах, в счёт не входит: консультация оплачена отдельно.`
+    : paid ? 'Консультация оплачена отдельно.'
+    : matter ? `Дело «${matter.title}». Видеоконсультация учтена один раз.`
+      : 'В часы не записан: у клиента нет активного дела или их несколько. Добавьте время вручную в нужное дело.';
+  const ask = resume ? ` Продолжить таймер по «${resume.title}»?` : '';
+  // в metadata — всё для своего текста на языке программы и сайта и для кнопки «Продолжить»
+  await createNotification(c.lawyerId, 'call_time', title, why + ask, { consultationId, matterId: matter?.id || null, matterTitle: matter?.title || null, client: client?.name || '', paid, minutes, resume });
+  await warnNear(hit);
+  return done;
+};
+
 module.exports = {
+  callStarted, callEnded, LIVE_HOURS,
   OPEN_INVOICE, OUTCOMES, STAGES, addDeadline, answerOutcome, conflicts, publicOutcomes, setOutcome, addEntry, answer, answerLimit, askLimit, bill, cancelInvoice, autoPreview, clientReport, clients, clientsOverview, planCant, planSeen, remindPayment, reportEntry, reportFile, sendReport, close, dispute, getInvoice, list, offer, openPayment, removeEntry,
-  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, saveBoard, askBoard, sharedDocument, start, pause, stop,
+  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, aiBrief, saveBoard, askBoard, ownBoard, saveOwnBoard, askOwnBoard, ownBoardPdf, importClientBoard, sharedDocument, start, pause, stop,
 };

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>eMaslaXat</title>
+<!-- Сюда Telegram возвращает человека после входа из приложения: отдаём ответ приложению ссылкой emaslaxat:// -->
+<style>
+  :root { color-scheme: light dark; --bg: #F7F5F1; --text: #1F1E1C; --soft: #6B655D; --accent: #8A623C; --on-accent: #FFFFFF; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0E0F11; --text: #EDE9E3; --soft: #A39D94; --accent: #C49A6C; --on-accent: #1F1E1C; } }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text); font: 17px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 22rem; padding: 2rem 1.5rem; text-align: center; }
+  h1 { font-size: 1.35rem; font-weight: 600; margin: 0 0 .5rem; }
+  p { margin: 0 0 1.75rem; color: var(--soft); }
+  a { display: block; padding: .9rem 1rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); text-decoration: none; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title"></h1>
+  <p id="text"></p>
+  <a id="back" href="emaslaxat://login"></a>
+</main>
+<script>
+  (function () {
+    var T = {
+      ru: { ok: 'Возвращаемся в eMaslaXat', okText: 'Если приложение не открылось само, нажмите кнопку.', no: 'Вход через Telegram не завершён', noText: 'Вернитесь в приложение и попробуйте ещё раз.', back: 'Открыть eMaslaXat' },
+      uz: { ok: 'eMaslaXat ga qaytamiz', okText: 'Ilova o‘zi ochilmasa, tugmani bosing.', no: 'Telegram orqali kirish yakunlanmadi', noText: 'Ilovaga qaytib, qayta urinib ko‘ring.', back: 'eMaslaXat ni ochish' },
+      en: { ok: 'Returning to eMaslaXat', okText: 'If the app did not open, tap the button.', no: 'Telegram sign-in was not finished', noText: 'Go back to the app and try again.', back: 'Open eMaslaXat' }
+    };
+    var lang = (navigator.language || 'ru').slice(0, 2);
+    var t = T[lang] || T.ru;
+    document.documentElement.lang = T[lang] ? lang : 'ru';
+    var match = location.hash.match(/tgAuthResult=([A-Za-z0-9\-_=]*)/);
+    var ok = match && match[1] && match[1].replace(/=+$/, '') !== 'ZmFsc2U'; // «false» — человек отказался
+    var role = /[?&]role=lawyer/.test(location.search) ? '?role=lawyer' : '';
+    var target = 'emaslaxat://login' + role + (ok ? '#tgAuthResult=' + match[1] : '');
+    document.getElementById('title').textContent = ok ? t.ok : t.no;
+    document.getElementById('text').textContent = ok ? t.okText : t.noText;
+    var back = document.getElementById('back');
+    back.textContent = t.back;
+    back.href = target;
+    if (ok) location.replace(target);
+  })();
+</script>
+</body>
+</html>

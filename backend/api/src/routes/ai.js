@@ -58,7 +58,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
   const stop = new AbortController(); // и ИИ дальше не работает: ответ уже некому читать
   res.on('close', () => { if (!res.writableEnded) { gone = true; stop.abort(); if (req.refundAI) req.refundAI(); } });
   try {
-    const { message, conversationId } = req.body;
+    const { message, conversationId, matterId } = req.body;
     if (!message || !message.trim()) {
       // файлы почистит finally
       return send(400, { error: 'Сообщение не может быть пустым' });
@@ -74,6 +74,10 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       }
     }
 
+    let brief = null;
+    if (matterId && req.userRole === 'lawyer') {
+      try { brief = await require('../services/matterService').aiBrief({ id: req.userId }, String(matterId)); } catch (e) { if (e.status === 404) return send(404, { error: e.message }); throw e; }
+    }
     const attachments = uploaded.map((f) => ({ path: f.path, name: decodeUploadFilename(f.originalname) }));
     const legalCase = conversation && await ClientCase.findOne({ where: { conversationId: conversation.id, clientId: req.userId } });
     // Ход работы хранится вместе с ответом: когда начался каждый этап (мс от начала) и сколько статей найдено
@@ -91,7 +95,8 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
         if (live) line({ stage, ...data });
       },
       question: message,
-      history: conversation ? await historyOf(conversation.id) : [],
+      // Юрист выбрал дело: сводка дела первой парой беседы; в базу идёт только сам вопрос
+      history: [...(brief ? [{ role: 'user', content: brief.text }, { role: 'assistant', content: 'Понял, отвечаю по этому делу.' }] : []), ...(conversation ? await historyOf(conversation.id) : [])],
       files: attachments,
       caseBlocks: legalCase ? await caseBlocks(legalCase) : [],
     });
@@ -154,6 +159,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       blocks: aiResponse.blocks,
       engine: aiResponse.engine,
       savedFiles,
+      ...(brief && { matter: { id: brief.id, title: brief.title, client: brief.client } }),
     });
   } catch (err) {
     if (gone) return undefined;

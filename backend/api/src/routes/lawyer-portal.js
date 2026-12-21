@@ -67,6 +67,9 @@ const invalidScheduleDays = (schedule) => Object.entries(schedule)
   .map(([day]) => day);
 
 const cleanText = (value, max = 2000) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+// Навыки: до 15 коротких строк без повторов (регистр не важен)
+const cleanSkills = (list, seen = new Set()) => (Array.isArray(list) ? list : [])
+  .map((value) => cleanText(value, 60)).filter((value) => value && !seen.has(value.toLowerCase()) && seen.add(value.toLowerCase())).slice(0, 15);
 const validLinkedInUrl = (value) => {
   if (!value) return null;
   try {
@@ -930,6 +933,7 @@ router.patch('/profile/draft', async (req, res, next) => {
         fields.specializations = specializations;
         fields.specialization = specializations[0] || 'Не указана';
       }
+      if (body.skills !== undefined) fields.skills = cleanSkills(body.skills);
       if (educations !== undefined) lockedProfile.education = educations.map((item) => ({
         university: cleanText(item.university, 255), specialty: cleanText(item.specialty, 255),
         degree: cleanText(item.degree, 120), startYear: item.startYear || null, endYear: item.endYear || null,

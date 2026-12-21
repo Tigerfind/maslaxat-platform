@@ -411,7 +411,7 @@ test('клиент приходит по ссылке юриста: видит �
 
   // Чат открыт обеим сторонам, в меню дело лежит папкой
   const menu = (await as(client).get('/menu')).body;
-  expect(menu.cases[0]).toMatchObject({ id: caseId, lawyer: lawyer.name, work: { status: 'active', hoursTo: 8 }, meeting: null });
+  expect(menu.cases[0]).toMatchObject({ id: caseId, lawyer: lawyer.name, work: { status: 'active', hoursTo: 8 }, meeting: null, sheets: 0 });
   const chat = menu.cases[0].chat.id;
   const sent = await request(app).post(`/api/chat/${chat}/messages`).set('Authorization', `Bearer ${tokenFor(client)}`).send({ text: 'Здравствуйте' });
   expect(sent.status).toBeLessThan(300);
@@ -573,6 +573,8 @@ test('доску дела чертят юрист и клиент; чужой н
   expect(drawn.body).toMatchObject({ rev: 1, sheets: [{ id: 'u1', by: 'lawyer' }], links: [{ from: 'e1', to: 'u1', by: 'lawyer' }] });
   expect((await as(lawyer).get(`/${id}/case`)).body.analysis.board).toBeUndefined();
   expect((await as(lawyer).get(`/${id}/case`)).body.board.rev).toBe(1);
+  // меню клиента: на доске дела лист разбора и начерченный юристом
+  expect((await as(client).get('/menu')).body.cases.find((c) => c.id === clientCaseId).sheets).toBe(2);
 
   expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 0, sheets: [] })).status).toBe(409); // устаревшая версия
   expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 1, links: [{ from: 'e1', to: 'nope' }] })).status).toBe(400);
@@ -596,4 +598,152 @@ test('доску дела чертят юрист и клиент; чужой н
   expect(both.body.marks).toEqual([{ from: 'e1', to: 'e2', ok: true, by: 'lawyer' }, { from: 'e2', to: 'e3', ok: false, by: 'client' }]);
   expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 4, ...keep, marks: [{ from: 'e1', to: 'e3', ok: true }] })).status).toBe(400);
   expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 4, ...keep, marks: [{ from: 'e1', to: 'e2', ok: 'да' }] })).status).toBe(400);
+});
+
+test('видеозвонок: таймер встаёт, звонок пишется отдельно, за день время не двоится', async () => {
+  const { callStarted, callEnded } = require('../src/services/matterService');
+  const { Notification } = models;
+  const now = Date.now();
+  const ago = (min) => new Date(now - min * 60000);
+  const a = await active(); // дело клиента
+  const other = await Consultation.create({ clientId: stranger.id, lawyerId: lawyer.id, question: 'Аренда', specialization: 'labor', status: 'completed', price: 100000 });
+  const { id: b } = (await offer({ consultationId: other.id, title: 'Аренда склада' })).body;
+  await as(stranger).post(`/${b}/accept`);
+  const call = (clientId, over = {}) => Consultation.create({ clientId, lawyerId: lawyer.id, question: 'Звонок', specialization: 'labor', type: 'video', status: 'in_progress', price: 0, isFree: true, ...over });
+
+  // Работа по делу А с 60 минут назад, в 40 минут назад звонит другой клиент
+  await as(lawyer).post(`/${a}/start`);
+  await TimeEntry.update({ startedAt: ago(60) }, { where: { matterId: a } });
+  const c1 = await call(stranger.id);
+  await callStarted(c1.id, ago(40));
+  await callStarted(c1.id, ago(39)); // второй конец о том же разговоре
+  expect((await as(lawyer).post(`/${a}/resume`)).body.code).toBe('CALL_LIVE');
+  expect((await as(lawyer).post(`/${b}/start`)).body.code).toBe('CALL_LIVE'); // и новый таймер во время звонка не начать
+  await callEnded(c1.id, ago(22));
+  expect(await callEnded(c1.id, ago(21))).toBeNull(); // второй конец: уже записано
+  const note = await Notification.findOne({ where: { userId: lawyer.id, type: 'call_time' } });
+  expect(note.title).toBe(`Звонок 18 мин записан в дело клиента: ${stranger.name}`);
+  expect(note.metadata.resume.matterId).toBe(a);
+  // Таймер стоит с первой минуты звонка и до конца звонка не может пойти: отрезки не пересекаются
+  const paused = await TimeEntry.findOne({ where: { matterId: a, minutes: null } });
+  const callRow = await TimeEntry.findOne({ where: { consultationId: c1.id } });
+  expect(+paused.pausedAt).toBe(+callRow.startedAt);
+  expect(+callRow.startedAt + callRow.minutes * 60000).toBeLessThanOrEqual(Date.now()); // продолжить можно только сейчас, звонок уже кончился
+  expect((await as(lawyer).post(`/${a}/resume`)).status).toBe(200);
+  await as(lawyer).post(`/${a}/stop`, { note: 'Иск' });
+
+  // Тот же клиент: таймер по его же делу тоже встаёт, звонок — своя запись в этом деле
+  await as(lawyer).post(`/${a}/start`);
+  await TimeEntry.update({ startedAt: ago(20) }, { where: { matterId: a, minutes: null } });
+  const c2 = await call(client.id);
+  await callStarted(c2.id, ago(15));
+  await callEnded(c2.id, ago(5));
+  await as(lawyer).post(`/${a}/resume`);
+  await as(lawyer).post(`/${a}/stop`, { note: 'Отзыв' });
+  // Расшифровка этого разговора не предлагает занести его в часы второй раз
+  await models.CallTranscript.create({ consultationId: c2.id, status: 'ready', askedBy: lawyer.id, startedAt: ago(14) });
+  expect((await require('../src/services/callTranscript').get(lawyer, c2.id)).billTo).toBeNull();
+
+  // Платная консультация оплачена отдельно: таймер встаёт, но в часы она не идёт
+  const c3 = await call(client.id, { isFree: false, price: 150000 });
+  await callStarted(c3.id, ago(4));
+  await callEnded(c3.id, ago(2));
+  const paidRow = await TimeEntry.findOne({ where: { consultationId: c3.id } });
+  expect([paidRow.minutes, paidRow.paidApart]).toEqual([2, true]); // видна в деле, отмечена
+  expect((await Notification.findOne({ where: { userId: lawyer.id, type: 'call_time', metadata: { consultationId: c3.id } } })).message).toMatch(/в счёт не входит: консультация оплачена отдельно/);
+
+  // Работа и звонки идут друг за другом: за 60 минут на часах — 20 работы, 18 звонка, 5 работы, 10 звонка
+  // (таймер округляет начатую минуту вверх, отсюда «до 21» и «до 6»)
+  const rows = await TimeEntry.findAll({ where: { lawyerId: lawyer.id, paidApart: false }, order: [['startedAt', 'ASC']] });
+  expect(rows.map((e) => Boolean(e.consultationId))).toEqual([false, true, false, true]);
+  const [w1, call1, w2, call2] = rows.map((e) => e.minutes);
+  expect([call1, call2]).toEqual([18, 10]);
+  expect(w1 >= 20 && w1 <= 21 && w2 >= 5 && w2 <= 6).toBe(true);
+  expect(w1 + call1 + w2 + call2).toBeLessThanOrEqual(55);
+  const mine = (await as(lawyer).get('/')).body.find((m) => m.id === a);
+  expect(mine.entries.filter((e) => e.call && !e.paidApart)).toHaveLength(1); // у дела А — звонок того же клиента
+  expect([mine.minutes, mine.paidMinutes]).toEqual([rows.filter((e) => e.matterId === a).reduce((s, e) => s + e.minutes, 0) + paidRow.minutes, paidRow.minutes]); // платный звонок в часах дела есть
+  expect((await as(lawyer).post(`/${a}/invoices`)).status).toBe(200);
+  expect(await TimeEntry.count({ where: { consultationId: c3.id, invoiceId: { [require('sequelize').Op.ne]: null } } })).toBe(0); // и в счёт тоже
+
+  // Конца звонка сервер не увидел (перезапуск): давнее начало не тянется в следующий звонок
+  const c4 = await call(client.id);
+  await c4.update({ callLiveAt: ago(300) });
+  await callStarted(c4.id, ago(1));
+  await callEnded(c4.id, new Date(now));
+  expect((await TimeEntry.findOne({ where: { consultationId: c4.id } })).minutes).toBe(1);
+});
+
+test('платная консультация в часах дела и отчёте, но не в счёте; потолок в часах она занимает', async () => {
+  const { callStarted, callEnded, clientReport } = require('../src/services/matterService');
+  const now = Date.now();
+  const ago = (min) => new Date(now - min * 60000);
+  const a = await active(); // 200 000 сум в час, потолок 4 ч
+  await work(a, 30);
+  const call = (over) => Consultation.create({ clientId: client.id, lawyerId: lawyer.id, question: 'Звонок', specialization: 'labor', type: 'video', status: 'in_progress', ...over });
+  const free = await call({ price: 0, isFree: true });
+  await callStarted(free.id, ago(50));
+  await callEnded(free.id, ago(40));
+  const paid = await call({ price: 150000, isFree: false });
+  await callStarted(paid.id, ago(30));
+  await callEnded(paid.id, ago(10));
+
+  // Часы — все три записи; к счёту — работа и бесплатный звонок
+  const m = (await as(lawyer).get('/')).body.find((x) => x.id === a);
+  expect([m.minutes, m.paidMinutes, m.unbilledMinutes]).toEqual([60, 20, 40]);
+  const month = new Date(now + 5 * 3600000).toISOString().slice(0, 7);
+  const { period } = await clientReport(lawyer, client.id, month);
+  expect([period.minutes, period.amount]).toEqual([60, Math.round((40 * 200000) / 60)]);
+  expect(period.entries.find((e) => e.paidApart)).toMatchObject({ minutes: 20, amount: 0, call: true });
+
+  // Потолок в часах: платная консультация его тратит, хоть в счёт и не идёт
+  await TimeEntry.update({ minutes: 210 }, { where: { consultationId: paid.id } });
+  expect((await as(lawyer).post(`/${a}/invoices`)).body.code).toBe('OVER_LIMIT'); // 40 + 210 > 240
+  await TimeEntry.update({ minutes: 20 }, { where: { consultationId: paid.id } });
+  const invoice = await models.Invoice.findByPk((await as(lawyer).post(`/${a}/invoices`)).body.id);
+  expect([invoice.minutes, invoice.amount]).toEqual([40, Math.round((40 * 200000) / 60)]);
+  expect((await TimeEntry.findOne({ where: { consultationId: paid.id } })).invoiceId).toBeNull();
+});
+
+test('своя доска юриста у любого дела: без материалов клиента, клиент и чужой юрист её не трогают', async () => {
+  const id = await active(); // материалы клиент не открывал
+  const put = (user, body) => request(app).put(`/api/matters/${id}/board`).set('Authorization', `Bearer ${tokenFor(user)}`).send(body);
+  const empty = await as(lawyer).get(`/${id}/board`);
+  expect(empty.status).toBe(200);
+  expect([empty.body.caseShared, empty.body.board]).toEqual([false, {}]);
+  const saved = await put(lawyer, { rev: 0, sheets: [{ id: 'u1', title: 'Договор поставки' }, { id: 'u2', title: 'ООО «Сириус»', kind: 'company', side: 'theirs' }], links: [{ from: 'u2', to: 'u1' }] });
+  expect(saved.status).toBe(200);
+  expect(saved.body.rev).toBe(1);
+  expect(saved.body.sheets.map((s) => s.by)).toEqual(['lawyer', 'lawyer']);
+  expect((await as(lawyer).get(`/${id}/board`)).body.board.links).toEqual([{ from: 'u2', to: 'u1', by: 'lawyer' }]);
+  expect((await put(lawyer, { rev: 0, sheets: [] })).status).toBe(409); // устаревшая версия не затирает
+  expect((await put(lawyer, { rev: 1, marks: [{ from: 'u2', to: 'u1', ok: true }] })).status).toBe(400); // отмечать можно только нити elex
+  expect((await put(client, { rev: 1, sheets: [] })).status).toBe(403);
+  expect((await put((await makeLawyer('own-board@test.uz')).user, { rev: 1, sheets: [] })).status).toBe(404);
+  expect((await request(app).get(`/api/matters/${id}/board`).set('Authorization', `Bearer ${tokenFor(client)}`)).status).toBe(403);
+});
+
+test('доска юриста: перенос из доски клиента без дублей, PDF, вопрос без листов отклоняется', async () => {
+  const id = await active();
+  const post = (url) => request(app).post(`/api/matters/${id}${url}`).set('Authorization', `Bearer ${tokenFor(lawyer)}`).send({ question: 'Кто должен?' });
+  expect((await post('/board/import')).status).toBe(409); // материалы закрыты
+  expect((await request(app).get(`/api/matters/${id}/board.pdf`).set('Authorization', `Bearer ${tokenFor(lawyer)}`)).status).toBe(404); // пустая доска
+  expect((await post('/board/ask')).status).toBe(409); // спрашивать не по чему
+  await as(client).post(`/${id}/share`, { share: true });
+  const { clientCaseId } = await Matter.findByPk(id);
+  await ClientCase.update({
+    analysis: { chain: [{ id: 'e1', title: 'Договор аренды', date: '01.03.2026' }, { id: 'e2', title: 'Просрочка', from: [{ id: 'e1' }] }], parties: [{ id: 'p1', kind: 'company', name: 'ООО «Сириус»', side: 'theirs', ties: [{ to: 'e1' }] }] },
+    board: { rev: 1, sheets: [{ id: 'u1', title: 'Звонок директору', by: 'client' }], links: [{ from: 'u1', to: 'e2', by: 'client' }] },
+  }, { where: { id: clientCaseId } });
+  const first = await post('/board/import');
+  expect(first.status).toBe(200);
+  expect(first.body.added).toBe(4);
+  expect(first.body.board.sheets.map((s) => s.title)).toEqual(['ООО «Сириус»', 'Договор аренды', 'Просрочка', 'Звонок директору']);
+  expect(first.body.board.links).toHaveLength(3);
+  const again = await post('/board/import');
+  expect([again.body.added, again.body.board.sheets.length, again.body.board.links.length]).toEqual([0, 4, 3]);
+  const pdf = await request(app).get(`/api/matters/${id}/board.pdf`).set('Authorization', `Bearer ${tokenFor(lawyer)}`).buffer(true).parse((res, cb) => { const c = []; res.on('data', (d) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); });
+  expect(pdf.status).toBe(200);
+  expect(pdf.body.slice(0, 4).toString()).toBe('%PDF');
+  expect((await request(app).post(`/api/matters/${id}/board/import`).set('Authorization', `Bearer ${tokenFor(client)}`)).status).toBe(403);
 });

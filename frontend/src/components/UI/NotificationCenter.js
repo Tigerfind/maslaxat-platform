@@ -110,6 +110,16 @@ const NotificationCenter = ({ sx = {} }) => {
   const shortDay = (value) => new Date(value).toLocaleDateString(language === 'en' ? 'en-US' : 'ru-RU', { day: 'numeric', month: 'short' });
 
   const [paying, setPaying] = useState(null);
+  // После видеозвонка: таймер, который звонок поставил на паузу, продолжается прямо отсюда
+  const resumeFrom = async (notif) => {
+    setPaying(notif.id);
+    try {
+      await matterService.act(notif.metadata.resume.matterId, 'resume');
+      handleMarkRead(notif.id);
+      setNotifications((list) => list.map((n) => (n.id === notif.id ? { ...n, isRead: true, metadata: { ...n.metadata, resume: null } } : n)));
+      toast.success(t('notif.resumed'));
+    } catch (err) { toast.info(err.response?.data?.error || t('common.error')); } finally { setPaying(null); }
+  };
   // Оплата прямо из уведомления: тот же вызов, что кнопка на странице счёта
   const payFrom = async (notif) => {
     setPaying(notif.id);
@@ -241,6 +251,13 @@ const NotificationCenter = ({ sx = {} }) => {
                               <div className="notif-extra">
                                 <button type="button" className="console-btn primary" disabled={paying === notif.id} onClick={() => payFrom(notif)} style={{ minHeight: 40, fontSize: 13 }}>
                                   {t('notif.pay', { sum: Number(notif.metadata.pay).toLocaleString('ru-RU') })}
+                                </button>
+                              </div>
+                            )}
+                            {notif.type === 'call_time' && notif.metadata?.resume && (
+                              <div className="notif-extra">
+                                <button type="button" className="console-btn primary" disabled={paying === notif.id} onClick={() => resumeFrom(notif)} style={{ minHeight: 40, fontSize: 13 }}>
+                                  {t('notif.resume', { title: notif.metadata.resume.title })}
                                 </button>
                               </div>
                             )}

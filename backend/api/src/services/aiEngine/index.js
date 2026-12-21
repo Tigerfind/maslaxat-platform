@@ -41,7 +41,16 @@ const cleanBlocks = (b) => {
       const c = b.clarify || {};
       const options = rows(c.options, (o) => str(o, 120));
       const question = str(c.question, 300);
-      const questions = rows(c.questions, (q) => { const text = str(q && q.question, 300); return text ? { question: text, options: (rows(q.options, (o) => str(o, 120)) || []).slice(0, 5) } : null; });
+      // вариант — строка или { label, hint, recommended }: hint — что это и чем хорошо, одной строкой; рекомендованный — один на вопрос
+      const option = (o) => (typeof o === 'string' ? { label: str(o, 120) } : o && typeof o === 'object' ? { label: str(o.label, 120), hint: str(o.hint, 200), recommended: o.recommended === true } : {});
+      const questions = rows(c.questions, (q) => {
+        const text = str(q && q.question, 300);
+        if (!text) return null;
+        const opts = (Array.isArray(q.options) ? q.options : []).map(option).filter((o) => o.label).slice(0, 5);
+        const hints = opts.map((o) => o.hint || '');
+        const recommended = opts.find((o) => o.recommended)?.label;
+        return { question: text, options: opts.map((o) => o.label), ...(hints.some(Boolean) && { hints }), ...(recommended && { recommended }), ...(str(q.why, 200) && { why: str(q.why, 200) }) };
+      });
       if (!question || !(questions || (options && options.length >= 2))) return undefined;
       return { question, options: (options || []).slice(0, 5), ...(['url', 'text'].includes(c.input) && { input: c.input }), ...(questions && { questions: questions.slice(0, 3), skip: str(c.skip, 120) }) };
     })(),

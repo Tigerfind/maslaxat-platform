@@ -72,11 +72,24 @@ const ChatStyles = () => (
 .ai-clarify .ai-num{cursor:default}
 .ai-clarify label{display:grid;gap:8px}
 .ai-clarify label>b{font-weight:600}
+.ai-clarify fieldset{margin:0;padding:0;border:0;min-width:0;display:grid;gap:8px}.ai-clarify legend{padding:0;margin-bottom:8px;font-weight:600}
+.ai-why{display:block;margin:-4px 0 4px;font-size:13px;color:var(--text3)}
+.ai-clarify .ai-options b{font-weight:inherit}
+.ai-clarify .ai-options em{font-style:normal;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--accent);color:var(--surface);font-size:11.5px;font-weight:600;vertical-align:1px;white-space:nowrap}
+.ai-clarify .ai-options-rich{display:grid;gap:8px}
+.ai-clarify .ai-options.ai-options-rich button{width:100%;box-sizing:border-box;display:grid;gap:2px;border-radius:14px;padding:10px 14px;text-align:left}
+.ai-clarify .ai-options.ai-options-rich button span{font-size:13px;font-weight:400;color:var(--text2);line-height:1.4}
+.ai-clarify .ai-options button.ai-rec{border-color:var(--accent)}
+.ai-skip{font:inherit;font-size:13.5px;min-height:44px;padding:0 4px;border:0;background:none;color:var(--text2);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.ai-skip:hover{color:var(--accent-dark)}
 .ai-clarify .ai-options button{font-weight:500;color:var(--text)}
 .ai-clarify .ai-options button[aria-pressed="true"]{background:var(--nav-active);border-color:var(--accent);color:var(--accent-dark);font-weight:600;text-decoration:none !important}
 /* поля и варианты — то же стекло, что у полей кабинета (glass.css, вариант B): полупрозрачная заливка, тонкая кромка, блик сверху */
 .ai-clarify input,.ai-own input{width:100%;min-height:44px;padding:0 14px;border-radius:14px;background:color-mix(in srgb,var(--surface) 70%,transparent);border:1px solid var(--sheet-brd);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 1px 2px rgba(0,0,0,.06);color:var(--text);font:inherit;font-size:16px;outline:0;transition:border-color .2s}
 .ai-clarify input:focus,.ai-own input:focus{border-color:var(--accent)}
+.ai-clarify .ai-options{display:flex;flex-wrap:wrap;gap:8px}
+.ai-clarify .ai-options button{min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid color-mix(in srgb,var(--text3) 45%,transparent);background:var(--surface);box-shadow:none}
+/* кромка листа в светлой теме белая и на кремовом не видна: поле обводим как поля кабинета */
+.ai-clarify input{box-sizing:border-box;background:var(--surface);border:1px solid color-mix(in srgb,var(--text3) 45%,transparent);box-shadow:none}
 .ai-clarify>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:16px}
 .ai-clarify>div small{margin:0}
 .ai-own{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px}.ai-own input{flex:1 1 200px;width:auto}
@@ -145,11 +158,6 @@ const ChatStyles = () => (
 .ai-deadline b{display:block;font-size:18px;line-height:1.3;font-weight:600}
 .ai-sheet .ai-ask{font-size:16px;font-weight:600;margin-bottom:12px}
 .ai-asking .ai-actions,.ai-asking .ai-guide{display:none !important}
-.ai-questions{display:grid;gap:18px}.ai-questions fieldset{margin:0;padding:0;border:0;min-width:0;display:grid;gap:10px}.ai-questions legend{padding:0;margin-bottom:10px}
-:root:root .glass-shell-sheet .ai-questions input,.ai-questions input{width:100%;min-height:44px;font:inherit;font-size:16px;color:var(--text);background:none !important;border:0 !important;border-bottom:1px solid var(--border-strong) !important;border-radius:0;box-shadow:none !important;padding:6px 0;outline:0}
-:root:root .glass-shell-sheet .ai-questions input:focus,.ai-questions input:focus{border-bottom-color:var(--accent) !important}
-.ai-questions .ai-options button[aria-pressed="true"]{background:var(--nav-active);border-color:var(--accent)}
-.ai-questions-send{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
 .ai-answered{align-self:flex-end;max-width:70%;font-size:13.5px;color:var(--text2)}.ai-answered summary{cursor:pointer;list-style:none;min-height:36px;display:flex;align-items:center;justify-content:flex-end;text-align:right}.ai-answered summary::-webkit-details-marker{display:none}.ai-answered summary:hover{color:var(--text)}.ai-answered p{margin:6px 0 0;white-space:pre-wrap;text-align:right;color:var(--text)}
 .ai-offer{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;margin-top:14px}.ai-offer p,.ai-offer small{flex-basis:100%;margin:0;font-size:13.5px;color:var(--text2)}.ai-offer small{margin-top:6px;font-size:12.5px;color:var(--text3)}.ai-offer .ai-next{margin:8px 0 2px}
 .ai-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}

@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import ErrorState from '../../components/UI/ErrorState';
 import matterService from '../../services/matterService';
+import DayStrip from '../../components/Matters/DayStrip';
 import { matterFormat } from '../../components/Matters/matterUi';
 import { useTranslation } from '../../i18n';
 import { nearDate } from '../../utils/nearDate';
@@ -65,7 +66,7 @@ const LawyerClientPage = () => {
   // Первая строка — то, что требует действия сейчас; пусто — так и говорим
   const urgent = [
     deadlines[0] && { to: '/lawyer/deadlines', text: t('clientReport.nowDeadline', { title: deadlines[0].title, when: when(daysTo(deadlines[0].dueAt)) }), hot: daysTo(deadlines[0].dueAt) <= 3 },
-    invoices[0] && { to: `/invoices/${invoices.at(-1).id}`, text: t(invoices.at(-1).status === 'disputed' ? 'clientReport.nowDisputed' : 'clientReport.nowInvoice', { sum: f.money(invoices.at(-1).amount), n: Math.max(0, -daysTo(invoices.at(-1).createdAt)) }), hot: invoices.at(-1).status === 'disputed' },
+    invoices[0] && { to: `/invoices/${invoices[invoices.length - 1].id}`, text: t(invoices[invoices.length - 1].status === 'disputed' ? 'clientReport.nowDisputed' : 'clientReport.nowInvoice', { sum: f.money(invoices[invoices.length - 1].amount), n: Math.max(0, -daysTo(invoices[invoices.length - 1].createdAt)) }), hot: invoices[invoices.length - 1].status === 'disputed' },
     sheets[0] && { to: '/lawyer/templates', text: t(daysTo(sheets[0].createdAt) < 0 ? 'clientReport.nowSheet' : 'clientReport.nowSheetToday', { title: sheets[0].title, n: -daysTo(sheets[0].createdAt) }) },
     meetings.next && { to: '/lawyer/schedule', text: t('clientReport.nowMeeting', { date: f.day(meetings.next) }) },
   ].filter(Boolean);
@@ -108,8 +109,9 @@ const LawyerClientPage = () => {
           <div><dt>{t('clientReport.periodIssued')}</dt><dd>{f.number(period.issued)}</dd></div>
           <div><dt>{t('clientReport.paid')}</dt><dd>{f.number(period.paid)}</dd></div>
         </dl>
+        <DayStrip entries={period.entries.filter((e) => !e.offReport)} format={f} />
         {period.entries.length ? period.entries.map((e) => <div key={e.id} className="console-scale" style={{ ...row, display: 'flex', flexWrap: 'wrap', alignItems: 'center', opacity: e.offReport ? 0.6 : 1 }}>
-          <span style={{ flex: '1 1 240px' }}><span style={e.offReport ? { textDecoration: 'line-through' } : undefined}>{e.note || t('clientReport.work')}</span><span style={{ color: 'var(--text2)' }}> · {f.day(e.date)} · {e.matterTitle}{e.offReport && ` · ${t('clientReport.offMark')}`}</span></span>
+          <span style={{ flex: '1 1 240px' }}><span style={e.offReport ? { textDecoration: 'line-through' } : undefined}>{e.call ? t('matters.callNote') : e.note || t('clientReport.work')}</span><span style={{ color: 'var(--text2)' }}> · {f.day(e.date)} · {e.matterTitle}{e.offReport && ` · ${t('clientReport.offMark')}`}{e.paidApart && ` · ${t('matters.paidApart')}`}</span></span>
           {e.offReport && <select className="no-print" aria-label={t('clientReport.offWhy')} value={e.offReason || ''} disabled={busy === e.id} onChange={(ev) => toggleEntry(e, true, ev.target.value)}
             style={{ minHeight: 40, maxWidth: 190, padding: '0 8px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', font: 'inherit', fontSize: 13 }}>
             <option value="">{t('clientReport.offWhy')}</option>{['internal', 'gift', 'other'].map((r) => <option key={r} value={r}>{t(`clientReport.off_${r}`)}</option>)}

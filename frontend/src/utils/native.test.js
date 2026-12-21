@@ -10,3 +10,14 @@ test('приложение пишет файл в память телефона 
   expect(share).toHaveBeenCalledWith({ title: 'Иск/1.docx', url: 'file:///cache/a.docx' });
   global.fetch = was; delete window.Capacitor;
 });
+
+test('на iPhone тема страницы уходит в систему: тёмная клавиатура при тёмной теме', async () => {
+  const setBars = vi.fn(async () => {});
+  window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { AppLook: { setBars } } };
+  const { startNative } = await import('./native');
+  document.documentElement.style.setProperty('--canvas', '#0e0f11');
+  document.documentElement.setAttribute('data-theme', 'dark');
+  startNative();
+  expect(setBars).toHaveBeenLastCalledWith({ color: '#0e0f11', dark: true });
+  document.documentElement.removeAttribute('data-theme'); document.documentElement.classList.remove('in-app'); delete window.Capacitor;
+});

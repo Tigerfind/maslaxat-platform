@@ -106,12 +106,13 @@ const CaseAnalysis = ({ caseId, description = '', documents = [], onChanged }) =
   if (!item.status && !analyzing) {
     const enough = documents.length > 0 || description.trim().length >= 20;
     return (
-      <Section title={t('cases.analyzeTitle')}>
-        <p style={{ ...text2, marginBottom: 16 }}>{t('cases.analyzeHint')}</p>
+      // id board: строка «Case chain» в меню ведёт сюда — цепочку чертит разбор
+      <div id="board"><Section title={t('cases.analyzeTitle')}>
+        <p style={{ ...text2, marginBottom: 16 }}>{t('cases.analyzeHint')} {t('cases.chainAfter')}</p>
         <CaseInput text={extra} onText={setExtra} onSubmit={analyze.mutate} rows={3} minLength={enough ? -1 : 19}
           label={t('cases.extraLabel')} placeholder={t('cases.textPlaceholder')} submitLabel={t('cases.submit')} />
         {modals}
-      </Section>
+      </Section></div>
     );
   }
 
@@ -149,10 +150,11 @@ const CaseAnalysis = ({ caseId, description = '', documents = [], onChanged }) =
         <>
           {/* вывод выше, подробности ниже */}
           <Rule45 style={{ margin: "8px 0 24px" }} />
-          {a.chain?.length > 0 && (
-            <Section title={t('cases.chain')} note={t('cases.chainProven', { n: a.chain.filter((e) => e.proof === 'document').length, all: a.chain.length })}>
-              <CaseChain chain={a.chain} parties={a.parties} title={item.title} onAsk={(q, h) => clientService.cabinet.askCaseBoard(caseId, q, h)} board={item.board} onBoardSave={async (b) => { const board = await clientService.cabinet.saveCaseBoard(caseId, b); save({ ...item, board }); return board; }} loadPdf={() => clientService.cabinet.caseChainPdf(caseId)} onAttach={() => improve.current?.scrollIntoView({ block: 'center' })} />
-            </Section>
+          {/* доска есть у каждого дела: без разбора на ней можно чертить самому; id — для строки «Доска дела» в меню */}
+          {(
+            <div id="board"><Section title={t('cases.chain')} note={a.chain?.length ? t('cases.chainProven', { n: a.chain.filter((e) => e.proof === 'document').length, all: a.chain.length }) : ''}>
+              <CaseChain chain={a.chain || []} parties={a.parties} title={item.title} onAsk={(q, h) => clientService.cabinet.askCaseBoard(caseId, q, h)} board={item.board} onBoardSave={async (b) => { const board = await clientService.cabinet.saveCaseBoard(caseId, b); save({ ...item, board }); return board; }} loadPdf={() => clientService.cabinet.caseChainPdf(caseId)} onAttach={() => improve.current?.scrollIntoView({ block: 'center' })} />
+            </Section></div>
           )}
           {risks.length > 0 && <Section title={t('cases.risks')}>{risks.map((r, i) => <Risk key={r.title + i} risk={r} first={!i} />)}</Section>}
 

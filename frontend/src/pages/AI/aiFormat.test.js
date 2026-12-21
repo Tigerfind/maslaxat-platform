@@ -9,6 +9,11 @@ test('досье предлагается для спора, а не для об
   expect(looksLikeDispute(['Какой срок исковой давности?'])).toBe(false);
   expect(looksLikeDispute(['Меня уволили 12 декабря и не платят зарплату 3 000 000 сум'])).toBe(true);
   expect(looksLikeDispute(['Посмотрите файл\n\n📎 Прикреплено: договор.pdf'])).toBe(true);
+  // о своём деле без цифр — тоже спор; общий вопрос с тем же словом — нет
+  expect(looksLikeDispute(['Меня уволили без предупреждения и не отдали зарплату. Что делать?'])).toBe(true);
+  expect(looksLikeDispute(['My employer fired me and kept my salary'])).toBe(true);
+  expect(looksLikeDispute(['Как оспорить увольнение?'])).toBe(false);
+  expect(looksLikeDispute(['Можно ли уволить беременную?'])).toBe(false);
   // длинная беседа из несвязанных общих вопросов — не спор: судим по последнему
   expect(looksLikeDispute(['Как развестись с женой, если она против и есть двое детей и общая квартира в ипотеке на 300 000 000 сум?', 'what shall I do first when I hit another car?'])).toBe(false);
   expect(caseTitleFrom('Уволили без приказа. Что делать?')).toBe('Уволили без приказа');

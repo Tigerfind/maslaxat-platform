@@ -11,6 +11,7 @@ import { isTelegram } from '../../utils/telegram';
 import { linkTelegram, useSocialConfig } from '../../components/Auth/SocialLogin';
 import TwoFactorSection from '../../components/Settings/TwoFactorSection';
 import ZoomConnectionSection from '../../components/Settings/ZoomConnectionSection';
+import LinkedInConnectionSection from '../../components/Settings/LinkedInConnectionSection';
 import { useTranslation } from '../../i18n';
 import GlassShell, { storedDark, themeKey } from '../../components/GlassKit/GlassShell';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
@@ -403,7 +404,7 @@ const SettingsPageGlass = () => {
           )}
         </Section>
 
-        {!isTelegram() && <Section
+        {!isTelegram() && !isNative() && <Section
           icon={<DownloadOutlined sx={{ fontSize: 20 }} />}
           title={t('pwa.installStatus')}
           subtitle={installEnvironment.installed ? t('pwa.installedStatus') : t('pwa.installMessage')}
@@ -423,6 +424,7 @@ const SettingsPageGlass = () => {
         {/* ── Двухфакторная аутентификация (юристы/админ) ── */}
         <TwoFactorSection />
         <ZoomConnectionSection />
+        <LinkedInConnectionSection />
 
         <Section
           icon={<PhoneOutlined sx={{ fontSize: 20 }} />}

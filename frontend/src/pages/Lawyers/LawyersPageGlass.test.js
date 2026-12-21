@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from 'react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LanguageProvider } from '../../i18n';
 import clientService from '../../services/clientService';
@@ -32,7 +33,9 @@ const lawyer = (id, name, extra = {}) => ({
 
 const result = (lawyers) => ({ lawyers, total: lawyers.length, totalPages: 1, facets: null });
 
-function renderPage() {
+function renderPage({ state, menu } = {}) {
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (menu) queries.setQueryData(['menu', 'client-1'], menu);
   const store = configureStore({
     reducer: {
       specializations: () => ({ specializations: [] }),
@@ -41,7 +44,9 @@ function renderPage() {
   });
   return render(
     <Provider store={store}>
-      <LanguageProvider><MemoryRouter><LawyersPageGlass /></MemoryRouter></LanguageProvider>
+      <QueryClientProvider client={queries}>
+        <LanguageProvider><MemoryRouter initialEntries={[{ pathname: '/lawyers', state }]}><LawyersPageGlass /></MemoryRouter></LanguageProvider>
+      </QueryClientProvider>
     </Provider>,
   );
 }
@@ -62,14 +67,14 @@ afterEach(() => vi.useRealTimers());
 test('показывает бесплатную консультацию только при freeNow=true', async () => {
   api.get.mockResolvedValueOnce({ data: { freeNow: true } });
   const { unmount } = renderPage();
-  expect(await screen.findByText('Первая консультация — бесплатно')).toBeVisible();
+  expect(await screen.findByText('Первая консультация бесплатно')).toBeVisible();
   expect(screen.getByLabelText('Рейтинг 4.5 из 5')).toBeVisible();
   unmount();
 
   api.get.mockResolvedValueOnce({ data: { freeNow: false } });
   renderPage();
   await screen.findByText('Иван Иванов');
-  expect(screen.queryByText('Первая консультация — бесплатно')).not.toBeInTheDocument();
+  expect(screen.queryByText('Первая консультация бесплатно')).not.toBeInTheDocument();
 });
 
 test('различает пустой результат и ошибку с повтором', async () => {
@@ -99,7 +104,7 @@ test('debounce отправляет только финальный поиск �
     .mockReturnValueOnce(newRequest);
   renderPage();
   await screen.findByText('Начальный Юрист');
-  const input = screen.getByPlaceholderText('Поиск по имени или специализации...');
+  const input = screen.getByPlaceholderText('Имя, навык или отрасль');
 
   fireEvent.change(input, { target: { value: 'ста' } });
   await act(async () => { vi.advanceTimersByTime(350); });
@@ -133,18 +138,19 @@ test('Онлайн показывается только при явном isAva
   renderPage();
   await screen.findByText('Нет Статуса');
   expect(screen.getAllByText('Онлайн', { exact: true })).toHaveLength(1);
-  expect(screen.getByText('Новый на платформе')).toBeVisible();
+  expect(screen.queryByText('Новый на платформе')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Недоступен для записи' })).toBeDisabled();
 });
 
-test('по умолчанию запрашивает объяснимую сортировку «Рекомендуем»', async () => {
+test('по умолчанию запрашивает сортировку recommended — «Сначала: доступные сейчас»', async () => {
   renderPage();
   await screen.findByText('Иван Иванов');
   expect(clientService.lawyers.searchLawyers).toHaveBeenCalledWith(
     expect.objectContaining({ sortBy: 'recommended' }),
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
-  expect(screen.getAllByText('Рекомендуем').length).toBeGreaterThan(0);
+  expect(screen.getByRole('combobox', { name: 'Сначала' })).toHaveValue('recommended');
+  expect(screen.getByRole('option', { name: 'доступные сейчас' }).selected).toBe(true);
 });
 
 test('presence event обновляет онлайн независимо от booking availability', async () => {
@@ -193,4 +199,76 @@ test('сломанная фотография карточки возвраща�
   fireEvent.error(image);
   expect(screen.queryByTestId('lawyer-avatar-1')).not.toBeInTheDocument();
   expect(profileButton).toHaveTextContent('ИИ');
+});
+
+test('фильтры одной строкой: поиск, «Фильтры», сортировка; старых вкладок и чипов отраслей нет', async () => {
+  renderPage();
+  await screen.findByText('Иван Иванов');
+  expect(screen.getByPlaceholderText('Имя, навык или отрасль')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Фильтры, выбрано: 0' })).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Сначала' })).toBeVisible();
+  ['Все юристы', 'Недорого', 'Опытные', 'Подберите под себя', 'Ещё 6'].forEach((text) => expect(screen.queryByText(text)).not.toBeInTheDocument());
+  fireEvent.change(screen.getByRole('combobox', { name: 'Сначала' }), { target: { value: 'price_low' } });
+  await waitFor(() => expect(clientService.lawyers.searchLawyers).toHaveBeenLastCalledWith(expect.objectContaining({ sortBy: 'price_low' }), expect.anything()));
+});
+
+test('выбранный в панели фильтр встаёт пилюлей с ×, пустой вариант погашен, «Сбросить» снимает всё', async () => {
+  clientService.lawyers.searchLawyers.mockResolvedValue({ ...result([lawyer('1', 'Иван Иванов')]), facets: {
+    availableNow: 0, online: 3,
+    priceSegments: [{ key: 'economy', from: null, to: 200000, count: 4 }, { key: 'premium', from: 600000, to: null, count: 0 }],
+  } });
+  renderPage();
+  await screen.findByText('Иван Иванов');
+  fireEvent.click(screen.getByRole('button', { name: 'Фильтры, выбрано: 0' }));
+  const panel = await screen.findByRole('dialog', { name: 'Фильтры' });
+  ['Отрасль', 'Цена за 30 мин', 'Когда', 'Опыт', 'Формат'].forEach((row) => expect(panel).toHaveTextContent(row));
+
+  fireEvent.click(screen.getByRole('button', { name: /Когда/ }));
+  expect(screen.getByRole('button', { name: 'принимает сейчас' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: /Цена за 30 мин/ }));
+  expect(screen.getByRole('button', { name: /^от 300\s000 сум$/ })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: /^до 100\s000 сум$/ }));
+  await waitFor(() => expect(clientService.lawyers.searchLawyers).toHaveBeenLastCalledWith(expect.objectContaining({ budget: 'economy' }), expect.anything()));
+  expect(screen.getByRole('button', { name: 'Показать юристов: 1' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Показать юристов: 1' }));
+
+  expect(await screen.findByRole('button', { name: /^Убрать фильтр: до 100\s000 сум$/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Фильтры, выбрано: 1' })).toHaveTextContent('1');
+  fireEvent.click(screen.getByRole('button', { name: 'Сбросить' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^Убрать фильтр: до 100\s000 сум$/ })).not.toBeInTheDocument());
+});
+
+test('карточка: заголовок, описание, работа и вуз, навыки с «+N», лицензия; без «Эксперт» и кнопки «Профиль»', async () => {
+  clientService.lawyers.searchLawyers.mockResolvedValueOnce(result([lawyer('1', 'Алимов Фаррух', {
+    status: 'expert', professionalTitle: 'Адвокат по договорным спорам', description: 'Веду споры арендаторов.',
+    skills: ['Аренда', 'Претензии', 'Экономический суд', 'Due diligence', 'Переговоры', 'Банки'],
+    currentJob: { position: 'Партнёр', organization: 'Legal Partners', startDate: '2020-02-01' }, school: 'ТГЮУ',
+    verifiedDocumentTypes: ['license'], experience: 13, reviewsCount: 36, consultationDurations: [30], priceFrom: 450000,
+  })]));
+  renderPage();
+  expect(await screen.findByRole('heading', { name: 'Адвокат по договорным спорам' })).toBeVisible();
+  expect(screen.getByText('Веду споры арендаторов.')).toBeVisible();
+  expect(screen.getByText('Партнёр, Legal Partners')).toBeVisible();
+  expect(screen.getByText('2020 — сейчас')).toBeVisible();
+  expect(screen.getByText('ТГЮУ')).toBeVisible();
+  expect(screen.getByText('Due diligence')).toBeVisible();
+  expect(screen.getByText('+2')).toBeVisible();
+  expect(screen.getByText('✓ лицензия проверена')).toBeVisible();
+  expect(screen.getByText('36 отзывов')).toBeVisible();
+  expect(screen.getByText('13 лет практики')).toBeVisible();
+  expect(screen.getByText(/^225\s000$/)).toBeVisible();
+  expect(screen.queryByText('Эксперт')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Профиль' })).not.toBeInTheDocument();
+});
+
+test('пустые поля карточки не печатаются, лицензия без проверенного документа не обещается', async () => {
+  renderPage();
+  await screen.findByText('Иван Иванов');
+  expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+  expect(screen.queryByText(/лицензия проверена/)).not.toBeInTheDocument();
+});
+
+test('пришли из дела — под счётом подпись с названием дела из меню', async () => {
+  renderPage({ state: { caseId: 'case-1' }, menu: { cases: [{ id: 'case-1', title: 'Аренда склада' }] } });
+  expect(await screen.findByText('Найдено 1 · под ваше дело «Аренда склада»')).toBeVisible();
 });
