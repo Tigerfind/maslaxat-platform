@@ -11,6 +11,7 @@ import { startTelegram } from './utils/telegram';
 import { startHaptics } from './utils/haptics';
 import { storedDark } from './components/GlassKit/GlassShell';
 import { startSheetPull } from './utils/sheetPull';
+import { startBackCloses } from './utils/backCloses';
 
 if (import.meta.env.VITE_SENTRY_DSN) {
   Sentry.init({
@@ -69,6 +70,7 @@ startTelegram();
 startNative();
 startHaptics();
 startSheetPull();
+startBackCloses();
 root.render(
   <React.StrictMode>
     <App />

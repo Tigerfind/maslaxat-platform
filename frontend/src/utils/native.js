@@ -7,6 +7,9 @@ export const isNative = () => Boolean(window.Capacitor?.isNativePlatform?.());
 /** Адрес сайта для ссылок, которые человек отправит другому: внутри приложения location — capacitor://localhost. */
 export const publicOrigin = () => import.meta.env.VITE_PUBLIC_URL || window.location.origin;
 
+/** iPhone: смахнуть от края — «назад». Выключается, пока на экране меню, которое открывают тем же свайпом. */
+export const backSwipe = (on) => { if (isNative()) plugins().AppLook?.setBackSwipe?.({ on })?.catch(() => {}); };
+
 /** Иконка приложения: светлая у клиента, тёмная у юриста. Без await: iOS показывает своё окно. */
 export const setAppIcon = (role) => { if (isNative()) plugins().AppLook?.setIcon({ look: role === 'lawyer' ? 'dark' : 'light' })?.catch(() => {}); };
 

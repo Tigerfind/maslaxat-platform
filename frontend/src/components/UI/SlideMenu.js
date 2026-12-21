@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from '../../i18n';
 import { buzz } from '../../utils/haptics';
+import { backSwipe } from '../../utils/native';
 import './slideMenu.css';
 
 /**
@@ -89,7 +90,7 @@ const SlideMenu = ({ id, open, onOpen, onClose, className = '', children }) => {
       if (before?.isConnected && !before.matches('input, textarea')) before.focus?.({ preventScroll: true });
     };
   }, [open]);
-  useEffect(() => () => place(0, 0, true), []); // страница сменилась при открытом меню — лист доезжает
+  useEffect(() => { backSwipe(false); return () => { place(0, 0, true); backSwipe(true); }; }, []); // страница сменилась при открытом меню — лист доезжает; без меню свайп от края снова «назад»
 
   useEffect(() => {
     let d = null, under = null;

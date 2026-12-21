@@ -36,3 +36,13 @@ test('страницу тянут вправо — меню открыто, по
   expect(screen.getByText('закрыто')).toBeTruthy();
   expect(root.hasAttribute('inert')).toBe(false);
 });
+
+test('в приложении iPhone на экране с меню свайп от края не уводит «назад», без меню — снова «назад»', () => {
+  const setBackSwipe = vi.fn(async () => {});
+  window.Capacitor = { isNativePlatform: () => true, Plugins: { AppLook: { setBackSwipe } } };
+  const { unmount } = render(<SlideMenu open={false} onOpen={() => {}} onClose={() => {}}>меню</SlideMenu>);
+  expect(setBackSwipe).toHaveBeenLastCalledWith({ on: false });
+  unmount();
+  expect(setBackSwipe).toHaveBeenLastCalledWith({ on: true });
+  delete window.Capacitor;
+});
