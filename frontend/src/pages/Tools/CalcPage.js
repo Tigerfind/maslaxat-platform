@@ -46,7 +46,7 @@ const todayIso = () => new Date(Date.now() + 5 * 3600000).toISOString().slice(0,
 export const brvSum = (count, brv) => Math.round(Number(String(count).replace(',', '.')) * brv) || 0;
 
 // Без входа: та же страница без кабинета, из поиска и с лендинга
-const GuestFrame = ({ title, subtitle, children }) => {
+export const GuestFrame = ({ title, subtitle, children }) => {
   const { t } = useTranslation();
   useCabinetLook();
   return (
