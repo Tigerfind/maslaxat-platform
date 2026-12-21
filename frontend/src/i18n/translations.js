@@ -3051,6 +3051,11 @@ const translations = {
     uz: { title: 'Zoom’ни улаш', checking: 'Уланиш текширилмоқда…', notSet: 'Платформада Zoom ҳали созланмаган. Консультациялар ички видеоқўнғироқ орқали ўтади.', connected: 'Уланган', on: 'Zoom’ни улаш', off: 'Zoom’ни узиш', confirmOff: 'Zoom узилсинми? Агар келгуси Zoom-консультациялар бўлса, аввал уларни бекор қилинг ёки бошқа вақтга кўчиринг.', moved: 'Ички қўнғироққа ўтказилган консультациялар', offDone: 'Zoom узилди', connectErr: 'Zoom’ни улаб бўлмади', offErr: 'Zoom’ни узиб бўлмади' },
     en: { title: 'Zoom connection', checking: 'Checking the connection…', notSet: 'Zoom is not set up on the platform yet. Consultations run on the built-in video call.', connected: 'Connected', on: 'Connect Zoom', off: 'Disconnect Zoom', confirmOff: 'Disconnect Zoom? If you have upcoming Zoom consultations, cancel or reschedule them first.', moved: 'Consultations moved to the built-in call', offDone: 'Zoom disconnected', connectErr: 'Could not connect Zoom', offErr: 'Could not disconnect Zoom' },
   },
+  linkedinLink: {
+    ru: { title: 'LinkedIn', checking: 'Проверяем…', off: 'LinkedIn временно недоступен.', linkedAs: 'Привязан: {{email}}', linked: 'Привязан', notLinked: 'Не привязан. После привязки входите кнопкой LinkedIn; фото возьмём, если своего ещё нет.', link: 'Привязать LinkedIn', done: 'LinkedIn привязан', startErr: 'Не удалось открыть LinkedIn. Попробуйте ещё раз.' },
+    uz: { title: 'LinkedIn', checking: 'Текширилмоқда…', off: 'LinkedIn вақтинча ишламаяпти.', linkedAs: 'Боғланган: {{email}}', linked: 'Боғланган', notLinked: 'Боғланмаган. Боғлагач, LinkedIn тугмаси билан кирасиз; ўз расмингиз бўлмаса, расмни оламиз.', link: 'LinkedIn’ни боғлаш', done: 'LinkedIn боғланди', startErr: 'LinkedIn очилмади. Қайта уриниб кўринг.' },
+    en: { title: 'LinkedIn', checking: 'Checking…', off: 'LinkedIn is temporarily unavailable.', linkedAs: 'Linked: {{email}}', linked: 'Linked', notLinked: 'Not linked. Once linked, sign in with the LinkedIn button; we take your photo if you have none yet.', link: 'Link LinkedIn', done: 'LinkedIn linked', startErr: 'Could not open LinkedIn. Please try again.' },
+  },
   settings: {
     ru: {
       title: 'Настройки',

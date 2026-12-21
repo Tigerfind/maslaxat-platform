@@ -11,6 +11,7 @@ const LinkedInCallbackPage = () => {
   const { t } = useTranslation();
   const [error, setError] = useState('');
   const started = useRef(false);
+  const [linkMode, setLinkMode] = useState(false);
 
   useEffect(() => {
     if (started.current) return;
@@ -18,6 +19,7 @@ const LinkedInCallbackPage = () => {
     const params = new URLSearchParams(window.location.hash.slice(1));
     const ticket = params.get('ticket');
     const mode = params.get('mode') || 'register';
+    setLinkMode(mode === 'link');
     const providerError = params.get('error');
     window.history.replaceState({}, document.title, window.location.pathname);
     if (providerError || !ticket) {
@@ -55,7 +57,7 @@ const LinkedInCallbackPage = () => {
       <div className="glass-card" style={{ maxWidth: 460, padding: 32, textAlign: 'center' }}>
         <h1 role="status" aria-live="polite" style={{ fontSize: 22 }}>{error ? t('login.social.linkedinErrorTitle') : t('login.social.linkedinCompleting')}</h1>
         {error && <p style={{ color: 'var(--error)' }}>{error}</p>}
-        {error && <button type="button" onClick={() => navigate('/login')}>{t('common.retry')}</button>}
+        {error && <button type="button" onClick={() => navigate(linkMode ? '/settings' : '/login')}>{t('common.retry')}</button>}
       </div>
     </main>
   );
