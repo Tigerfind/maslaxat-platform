@@ -44,6 +44,23 @@ describe('auth-закалка из аудита', () => {
     expect(user.resetToken).toBeNull();
   });
 
+  test('после сброса пароля человек сразу входит; с 2FA — только через код', async () => {
+    const user = await makeClient('ah-reset-in@test.uz');
+    await user.update({ resetToken: 'in-token', resetTokenExpiry: new Date(Date.now() + 60000) });
+    const res = await request(app).post('/api/auth/reset-password').send({ token: 'in-token', password: 'new-password-in' });
+    expect(res.status).toBe(200);
+    expect(res.body.role).toBe('client');
+    const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${res.body.token}`);
+    expect(me.status).toBe(200);
+
+    const guarded = await makeClient('ah-reset-2fa@test.uz');
+    await guarded.update({ twoFactorEnabled: true, twoFactorSecret: 'JBSWY3DPEHPK3PXP', resetToken: '2fa-token', resetTokenExpiry: new Date(Date.now() + 60000) });
+    const res2 = await request(app).post('/api/auth/reset-password').send({ token: '2fa-token', password: 'new-password-2f' });
+    expect(res2.status).toBe(200);
+    expect(res2.body.twoFactorRequired).toBe(true);
+    expect(res2.body.token).toBeUndefined();
+  });
+
   test('параллельный перебор OTP ограничен пятью атомарными попытками', async () => {
     const phone = '+998901112233';
     await makeClient('ah-otp@test.uz', { phone });

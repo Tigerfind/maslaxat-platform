@@ -624,12 +624,13 @@ router.post('/reset-password', resetTokenLimiter, async (req, res, next) => {
       user.resetTokenExpiry = null;
       user.passwordChangedAt = new Date();
       await user.save({ transaction });
-      return user.id;
+      return user;
     });
-    if (changed) disconnectUserSockets(changed);
     if (!changed) return res.status(400).json({ error: 'Недействительная или просроченная ссылка для сброса', code: 'RESET_TOKEN_INVALID' });
+    disconnectUserSockets(changed.id);
 
-    res.json({ message: 'Пароль успешно изменён' });
+    // Сразу входим, тем же путём, что обычный вход: блокировка и 2FA действуют.
+    return issueFor(changed, res, 200, { message: 'Пароль успешно изменён' });
   } catch (err) {
     next(err);
   }

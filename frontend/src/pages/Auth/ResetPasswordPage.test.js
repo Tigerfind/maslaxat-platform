@@ -2,7 +2,7 @@ import React from 'react';
 import { vi } from 'vitest';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { LanguageProvider } from '../../i18n';
 import authReducer from '../../store/slices/authSlice';
@@ -15,8 +15,35 @@ vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } 
 const renderAt = (url, Page) => {
   localStorage.setItem('language', 'ru');
   const store = configureStore({ reducer: { auth: authReducer } });
-  render(<Provider store={store}><LanguageProvider><MemoryRouter initialEntries={[url]}><Page /></MemoryRouter></LanguageProvider></Provider>);
+  render(<Provider store={store}><LanguageProvider><MemoryRouter initialEntries={[url]}><Routes>
+    <Route path="*" element={<Page />} />
+    <Route path="/start" element={<p>кабинет клиента</p>} />
+    <Route path="/login" element={<p>шаг кода 2FA</p>} />
+  </Routes></MemoryRouter></LanguageProvider></Provider>);
+  return store;
 };
+
+const fill = () => {
+  fireEvent.change(screen.getByLabelText('Новый пароль'), { target: { value: 'Passw0rd!x' } });
+  fireEvent.change(screen.getByLabelText(/Подтвердите пароль/), { target: { value: 'Passw0rd!x' } });
+  fireEvent.click(screen.getByRole('button', { name: /Сохранить пароль/ }));
+};
+
+test('после смены пароля сразу открывается кабинет', async () => {
+  api.post.mockResolvedValue({ data: { token: 't', role: 'client', user: { id: 'u', role: 'client', name: 'Ann' } } });
+  const store = renderAt('/reset-password?token=ok', ResetPasswordPage);
+  fill();
+  expect(await screen.findByText('кабинет клиента')).toBeTruthy();
+  expect(store.getState().auth.isAuthenticated).toBe(true);
+});
+
+test('с 2FA после смены пароля ведёт на шаг кода, не в кабинет', async () => {
+  api.post.mockResolvedValue({ data: { twoFactorRequired: true, tempToken: 'tmp' } });
+  const store = renderAt('/reset-password?token=ok', ResetPasswordPage);
+  fill();
+  expect(await screen.findByText('шаг кода 2FA')).toBeTruthy();
+  expect(store.getState().auth.isAuthenticated).toBe(false);
+});
 
 beforeEach(() => { vi.clearAllMocks(); api.get.mockResolvedValue({ data: {} }); });
 

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
+import { loginSuccess } from '../../store/slices/authSlice';
 import { CircularProgress } from '@mui/material';
 import { Visibility, VisibilityOff } from '../../components/UI/iconSet';
 import useCabinetLook from '../../hooks/useCabinetLook';
@@ -10,8 +12,11 @@ import AuthSide from '../../components/Auth/AuthSide';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 
 /** Новый пароль по ссылке из письма — тот же лист, что вход. */
+const HOME = { client: '/start', lawyer: '/lawyer/dashboard', admin: '/admin/dashboard' };
+
 const ResetPasswordPage = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const { t } = useTranslation();
   useCabinetLook();
   const [searchParams] = useSearchParams();
@@ -34,8 +39,15 @@ const ResetPasswordPage = () => {
     setLoading(true);
     setError('');
     try {
-      await api.post('/auth/reset-password', { token, password });
-      setSuccess(true);
+      const { data } = await api.post('/auth/reset-password', { token, password });
+      // Сервер сразу впускает; с 2FA — на шаг кода, как при обычном входе
+      if (data?.twoFactorRequired) { navigate('/login', { replace: true, state: { twoFactor: { tempToken: data.tempToken, email: '' } } }); return; }
+      if (data?.token) {
+        dispatch(loginSuccess({ user: data.user, token: data.token, role: data.role }));
+        navigate(HOME[data.role] || '/start', { replace: true });
+        return;
+      }
+      setSuccess(true); // старый сервер без входа
     } catch (err) {
       // Ссылка мёртвая: ввод пароля бесполезен, сразу предлагаем новую
       if (err.response?.data?.code === 'RESET_TOKEN_INVALID') setDead(true);
