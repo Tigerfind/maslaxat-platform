@@ -627,7 +627,7 @@ router.post('/reset-password', resetTokenLimiter, async (req, res, next) => {
       return user.id;
     });
     if (changed) disconnectUserSockets(changed);
-    if (!changed) return res.status(400).json({ error: 'Недействительная или просроченная ссылка для сброса' });
+    if (!changed) return res.status(400).json({ error: 'Недействительная или просроченная ссылка для сброса', code: 'RESET_TOKEN_INVALID' });
 
     res.json({ message: 'Пароль успешно изменён' });
   } catch (err) {
