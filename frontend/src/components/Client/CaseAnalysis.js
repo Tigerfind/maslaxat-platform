@@ -104,13 +104,12 @@ const CaseAnalysis = ({ caseId, description = '', documents = [], onChanged }) =
 
   // Дело завели как папку: разбор предлагаем, но не запускаем сами
   if (!item.status && !analyzing) {
-    const enough = documents.length > 0 || description.trim().length >= 20;
     return (
       // id board: строка «Case chain» в меню ведёт сюда — цепочку чертит разбор
       <div id="board"><Section title={t('cases.analyzeTitle')}>
         <p style={{ ...text2, marginBottom: 16 }}>{t('cases.analyzeHint')} {t('cases.chainAfter')}</p>
-        <CaseInput text={extra} onText={setExtra} onSubmit={analyze.mutate} rows={3} minLength={enough ? -1 : 19}
-          label={t('cases.extraLabel')} placeholder={t('cases.textPlaceholder')} submitLabel={t('cases.submit')} />
+        {/* поле разбора живёт на доске Case chain — здесь одна кнопка туда, без второго такого же поля */}
+        <button type="button" style={goldBtn} onClick={() => navigate(`/cases/${caseId}/board`)}>{t('cases.boardOpen')}</button>
         {modals}
       </Section></div>
     );

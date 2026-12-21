@@ -1264,6 +1264,7 @@ const translations = {
   cases: {
     ru: {
       boardStep1: '1. Положите документ или расскажите', boardStep2: '2. elɘx раскладывает дело по доске', boardStep3: '3. Проверьте нити и спросите по делу',
+      boardOpen: 'Открыть доску и разобрать',
       boardSub: 'Доска дела', boardDrop: 'Положите документ или расскажите, что случилось', boardDropNote: 'Договор, расписка, переписка, решение суда — elɘx разложит дело по доске: стороны, договор, исполнение, претензия, суд. Из этого заведётся дело.', boardBuild: 'Собрать доску', boardAddDoc: '+ Документ', boardAddDocLong: 'Новый документ или факт — доска пересоберётся', boardRebuild: 'Добавить и пересобрать', boardToCase: '← К делу', boardAiTitle: 'Спросить elɘx', boardAiNote: 'Пока доски нет, спросите про свою ситуацию — ответ придёт в чат.', boardAiQ1: 'Мне не возвращают долг. С чего начать?', boardAiQ2: 'Какие документы собрать для суда?', boardAiQ3: 'Сколько стоит подать иск?', boardAiPlaceholder: 'Ваш вопрос…', boardAiSend: 'Спросить', boardBuilding: 'elɘx читает документы и раскладывает дело по доске. Обычно это минута-две — страницу можно закрыть.',
       chainAfter: 'После разбора здесь появится Case chain — события и доказательства дела цепочкой.',
       chain: 'Case chain', chainProven: 'Документом подтверждено {{n}} из {{all}}', page: 'стр. {{n}}', follows: 'Следует из:', showQuote: 'Показать цитату', attachHere: 'Приложить', methods: 'Методики разбора',
@@ -1306,6 +1307,7 @@ const translations = {
     },
     uz: {
       boardStep1: '1. Ҳужжат қўйинг ёки айтиб беринг', boardStep2: '2. elɘx ишни тахтага жойлайди', boardStep3: '3. Ипларни текширинг ва иш бўйича сўранг',
+      boardOpen: 'Тахтани очиб, таҳлил қилиш',
       boardSub: 'Иш тахтаси', boardDrop: 'Ҳужжатни қўйинг ёки нима бўлганини айтиб беринг', boardDropNote: 'Шартнома, тилхат, ёзишма, суд қарори — elɘx ишни тахтага жойлайди: тарафлар, шартнома, ижро, талабнома, суд. Шундан иш очилади.', boardBuild: 'Тахтани йиғиш', boardAddDoc: '+ Ҳужжат', boardAddDocLong: 'Янги ҳужжат ёки факт — тахта қайта йиғилади', boardRebuild: 'Қўшиш ва қайта йиғиш', boardToCase: '← Ишга', boardAiTitle: 'elɘx дан сўраш', boardAiNote: 'Тахта ҳали йўқ — вазиятингиз ҳақида сўранг, жавоб чатга келади.', boardAiQ1: 'Қарзимни қайтармаяпти. Нимадан бошлайман?', boardAiQ2: 'Суд учун қандай ҳужжатлар керак?', boardAiQ3: 'Даъво бериш қанча туради?', boardAiPlaceholder: 'Саволингиз…', boardAiSend: 'Сўраш', boardBuilding: 'elɘx ҳужжатларни ўқиб, ишни тахтага жойламоқда. Одатда бир-икки дақиқа — саҳифани ёпсангиз бўлади.',
       chainAfter: 'Таҳлилдан кейин бу ерда Case chain пайдо бўлади — иш воқеалари ва далиллари занжир бўлиб.',
       chain: 'Case chain', chainProven: 'Ҳужжат билан тасдиқланган: {{all}} тадан {{n}} таси', page: '{{n}}-бет', follows: 'Бундан келиб чиқади:', showQuote: 'Иқтибосни кўрсатиш', attachHere: 'Илова қилиш', methods: 'Таҳлил услубиётлари',
@@ -1348,6 +1350,7 @@ const translations = {
     },
     en: {
       boardStep1: '1. Drop a document or tell the story', boardStep2: '2. elɘx lays the case out on the board', boardStep3: '3. Check the threads and ask about the case',
+      boardOpen: 'Open the board and analyse',
       boardSub: 'Case board', boardDrop: 'Drop a document or tell what happened', boardDropNote: 'A contract, receipt, messages, a court decision — elɘx lays the case out on the board: parties, contract, performance, claim, court. A case is opened from it.', boardBuild: 'Build the board', boardAddDoc: '+ Document', boardAddDocLong: 'A new document or fact — the board will be rebuilt', boardRebuild: 'Add and rebuild', boardToCase: '← To the case', boardAiTitle: 'Ask elɘx', boardAiNote: 'No board yet — ask about your situation, the answer comes in the chat.', boardAiQ1: 'Someone won\'t repay a debt. Where do I start?', boardAiQ2: 'What documents do I need for court?', boardAiQ3: 'How much does filing a claim cost?', boardAiPlaceholder: 'Your question…', boardAiSend: 'Ask', boardBuilding: 'elɘx is reading the documents and laying the case out on the board. Usually a minute or two — you can close the page.',
       chainAfter: 'After the analysis, the Case chain appears here — the events and evidence of the case as a chain.',
       chain: 'Case chain', chainProven: 'Backed by a document: {{n}} of {{all}}', page: 'p. {{n}}', follows: 'Follows from:', showQuote: 'Show the quote', attachHere: 'Attach', methods: 'Methods used',

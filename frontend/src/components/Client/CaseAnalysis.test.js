@@ -39,11 +39,10 @@ test('готовый разбор: вывод, риски от высокого 
   expect(screen.getByRole('checkbox')).toBeChecked();
 });
 
-test('папка без разбора: ИИ запускается только по кнопке', async () => {
+test('папка без разбора: одна кнопка на доску Case chain, второго поля разбора нет', async () => {
   clientService.cabinet.getCaseAnalysis.mockResolvedValue(item({ status: null }));
-  clientService.cabinet.analyzeCase.mockResolvedValue(item({ status: 'analyzing' }));
   show({ documents: [{ id: 'd1', name: 'договор.pdf' }] });
-  fireEvent.click(await screen.findByRole('button', { name: 'Разобрать дело' }));
-  expect(await screen.findByText(/Читаем документы/)).toBeVisible();
-  expect(clientService.cabinet.analyzeCase).toHaveBeenCalledWith('c1', '', []);
+  expect(await screen.findByRole('button', { name: 'Открыть доску и разобрать' })).toBeVisible();
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(clientService.cabinet.analyzeCase).not.toHaveBeenCalled();
 });

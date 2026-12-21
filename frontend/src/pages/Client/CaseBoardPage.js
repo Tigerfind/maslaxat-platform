@@ -110,7 +110,7 @@ const CaseBoard = ({ caseId }) => {
   const analyzing = item?.status === 'analyzing' || analyze.isLoading;
   const input = (
     <div className="board-drop">
-      <CaseInput text={text} onText={setText} onSubmit={analyze.mutate} busy={analyze.isLoading} rows={chain.length ? 2 : 4} minLength={chain.length ? -1 : 19}
+      <CaseInput text={text} onText={setText} onSubmit={analyze.mutate} busy={analyze.isLoading} rows={chain.length ? 2 : 4} minLength={-1}
         label={t(chain.length ? 'cases.boardAddDocLong' : 'cases.boardDrop')} placeholder={t('cases.textPlaceholder')} submitLabel={t(chain.length ? 'cases.boardRebuild' : 'cases.boardBuild')} />
       {!chain.length && <p style={note}>{t('cases.boardDropNote')}</p>}
     </div>
