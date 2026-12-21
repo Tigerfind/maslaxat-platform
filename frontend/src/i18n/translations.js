@@ -597,7 +597,7 @@ const translations = {
   dashExtra: {
     ru: {
       financeTitle: 'Финансы', available: 'Доступно к выводу', inEscrow: 'В эскроу', withdraw: 'Вывести средства', history: 'История выплат',
-      strengthTitle: 'Сила профиля', strengthSub: 'Чем полнее профиль — тем выше в каталоге и больше клиентов', strengthFull: 'профиль заполнен', improve: 'Улучшить профиль',
+      strengthTitle: 'Сила профиля', strengthSub: 'Полный профиль помогает клиенту выбрать: опыт, образование и цены видны сразу', strengthFull: 'профиль заполнен', improve: 'Улучшить профиль',
       sPhoto: 'Добавьте фото профиля', sDescription: 'Заполните описание', sSpecialization: 'Укажите специализацию', sPrice: 'Укажите цену', sSchedule: 'Настройте расписание', sDocuments: 'Загрузите документ',
       shareTitle: 'Поделиться профилем', shareSub: 'Приводите своих клиентов — отправьте ссылку', copy: 'Копировать ссылку', copied: 'Скопировано ✓', shareAfterApprove: 'Ссылка заработает после одобрения профиля админом.',
       withdrawTitle: 'Вывод средств', wdPlaceholder: 'Сумма, сум', wdOwner: 'Имя владельца счёта', wdLastFour: 'Последние 4 цифры счёта/карты', wdDestinationInvalid: 'Укажите владельца и последние 4 цифры', wdNote: 'Заявка обрабатывается 1–3 рабочих дня.', wdConfirm: 'Вывести', cancel: 'Отмена',
@@ -605,7 +605,7 @@ const translations = {
     },
     uz: {
       financeTitle: 'Молия', available: 'Ечиб олиш мумкин', inEscrow: 'Эскроуда', withdraw: 'Маблағ ечиш', history: 'Тўловлар тарихи',
-      strengthTitle: 'Профиль кучи', strengthSub: 'Профиль тўлиқроқ бўлса — каталогда юқорида ва мижоз кўп', strengthFull: 'профиль тўлдирилган', improve: 'Профилни яхшилаш',
+      strengthTitle: 'Профиль кучи', strengthSub: 'Тўлиқ профиль мижозга танлашда ёрдам беради: тажриба, таълим ва нархлар бирданига кўринади', strengthFull: 'профиль тўлдирилган', improve: 'Профилни яхшилаш',
       sPhoto: 'Профиль фотосини қўшинг', sDescription: 'Тавсифни тўлдиринг', sSpecialization: 'Ихтисосликни кўрсатинг', sPrice: 'Нархни кўрсатинг', sSchedule: 'Жадвални созланг', sDocuments: 'Ҳужжат юкланг',
       shareTitle: 'Профилни улашиш', shareSub: 'Ўз мижозларингизни олиб келинг — ҳаволани юборинг', copy: 'Ҳаволани нусхалаш', copied: 'Нусхаланди ✓', shareAfterApprove: 'Ҳавола профиль тасдиқлангач ишлайди.',
       withdrawTitle: 'Маблағ ечиш', wdPlaceholder: 'Сумма, сўм', wdOwner: 'Ҳисоб эгасининг исми', wdLastFour: 'Ҳисоб/картанинг охирги 4 рақами', wdDestinationInvalid: 'Эгаси ва охирги 4 рақамни киритинг', wdNote: 'Сўров 1–3 иш куни ичида кўриб чиқилади.', wdConfirm: 'Ечиш', cancel: 'Бекор қилиш',
@@ -613,7 +613,7 @@ const translations = {
     },
     en: {
       financeTitle: 'Finances', available: 'Available to withdraw', inEscrow: 'In escrow', withdraw: 'Withdraw funds', history: 'Payout history',
-      strengthTitle: 'Profile strength', strengthSub: 'A fuller profile ranks higher and attracts more clients', strengthFull: 'profile complete', improve: 'Improve profile',
+      strengthTitle: 'Profile strength', strengthSub: 'A full profile helps clients choose: experience, education and prices at a glance', strengthFull: 'profile complete', improve: 'Improve profile',
       sPhoto: 'Add a profile photo', sDescription: 'Fill in your description', sSpecialization: 'Set your specialization', sPrice: 'Set your price', sSchedule: 'Set up your schedule', sDocuments: 'Upload a document',
       shareTitle: 'Share your profile', shareSub: 'Bring your own clients — send the link', copy: 'Copy link', copied: 'Copied ✓', shareAfterApprove: 'The link works once an admin approves your profile.',
       withdrawTitle: 'Withdraw funds', wdPlaceholder: 'Amount, UZS', wdOwner: 'Account owner name', wdLastFour: 'Last 4 account/card digits', wdDestinationInvalid: 'Enter the owner and last 4 digits', wdNote: 'Requests are processed within 1–3 business days.', wdConfirm: 'Withdraw', cancel: 'Cancel',
