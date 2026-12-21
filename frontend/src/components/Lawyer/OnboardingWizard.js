@@ -13,7 +13,7 @@ import { specLabel } from '../../utils/specLabel';
 import { MIN_WEEKLY_SLOTS, countWeeklySlots } from '../../utils/schedulePolicy';
 import { resolvePublicAssetUrl } from '../../services/clientService';
 import { autosaveDraft, mergeLinkedin } from './onboardingDraft';
-import { MissingList, ProfilePreview, StageLine } from './OnboardingFinish';
+import { MissingList, PriceHint, ProfilePreview, StageLine } from './OnboardingFinish';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const emptyExperience = { organization: '', position: '', startDate: '', endDate: '', isCurrent: false, description: '' };
@@ -90,6 +90,15 @@ const OnboardingWizard = ({ onComplete }) => {
     consultationDurations: [30, 60], timezone: 'Asia/Tashkent', schedule: {},
     experiences: [], educations: [], certificates: [],
   });
+  const [priceHint, setPriceHint] = useState(null);
+  // подсказка цены по первой выбранной специализации; сервер молчит, пока сравнивать не с кем
+  const firstSpec = data.specializations?.[0] || '';
+  useEffect(() => {
+    if (step !== 1) return undefined;
+    let alive = true;
+    api.get('/lawyers/price-hint', { params: { spec: firstSpec } }).then(({ data: h }) => { if (alive) setPriceHint(h || null); }).catch(() => {});
+    return () => { alive = false; };
+  }, [step, firstSpec]);
 
   useEffect(() => {
     Promise.all([api.get('/lawyer/profile'), lawyerService.verification.getDocuments()])
@@ -293,8 +302,9 @@ const OnboardingWizard = ({ onComplete }) => {
             <Labeled label={t('onboarding.lblExperienceYears')} required>
               <input style={field} type="number" min="0" max="80" value={data.experience} onChange={(e) => update('experience', Number(e.target.value))} />
             </Labeled>
-            <Labeled label={t('onboarding.lblPrice')} hint={t('onboarding.priceFrom')} required>
+            <Labeled label={t('onboarding.lblPrice')} required>
               <input style={field} type="number" min="0" value={data.price || ''} placeholder="100000" onChange={(e) => update('price', Number(e.target.value))} />
+              <PriceHint hint={priceHint} spec={data.specializations[0]} price={data.price} onPick={(n) => update('price', n)} />
             </Labeled>
             <Labeled label={t('onboarding.lblLanguages')} required>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
