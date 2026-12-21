@@ -47,7 +47,7 @@ export const startNative = () => {
     plugins().StatusBar?.setStyle({ style: dark ? 'DARK' : 'LIGHT' }).catch(() => {});
     if (!/^#[0-9a-f]{6}$/i.test(color)) return;
     plugins().StatusBar?.setBackgroundColor({ color }).catch(() => {});
-    if (window.Capacitor.getPlatform?.() === 'android') plugins().AppLook?.setBars({ color, dark }).catch(() => {}); // окно и нижняя полоса
+    plugins().AppLook?.setBars({ color, dark })?.catch(() => {}); // Android: окно и нижняя полоса; iPhone: клавиатура и системные окна в тон
   };
   new MutationObserver(paint).observe(html, { attributes: true, attributeFilter: ['data-theme', 'data-role'] });
   paint();

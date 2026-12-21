@@ -9,6 +9,7 @@ import App from './App';
 import { startNative } from './utils/native';
 import { startTelegram } from './utils/telegram';
 import { startHaptics } from './utils/haptics';
+import { storedDark } from './components/GlassKit/GlassShell';
 import { startSheetPull } from './utils/sheetPull';
 
 if (import.meta.env.VITE_SENTRY_DSN) {
@@ -56,6 +57,12 @@ window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault();
   window.location.reload();
 });
+
+// Экран вне кабинета (чат или звонок по нажатию на уведомление) сразу в теме человека, а не светлый до первого захода в кабинет
+if (['client', 'lawyer'].includes(localStorage.getItem('role')) && localStorage.getItem('token')) {
+  document.documentElement.setAttribute('data-role', localStorage.getItem('role'));
+  document.documentElement.setAttribute('data-theme', storedDark() ? 'dark' : 'light');
+}
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 startTelegram();

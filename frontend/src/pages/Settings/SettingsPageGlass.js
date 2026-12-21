@@ -403,7 +403,7 @@ const SettingsPageGlass = () => {
           )}
         </Section>
 
-        {!isTelegram() && <Section
+        {!isTelegram() && !isNative() && <Section
           icon={<DownloadOutlined sx={{ fontSize: 20 }} />}
           title={t('pwa.installStatus')}
           subtitle={installEnvironment.installed ? t('pwa.installedStatus') : t('pwa.installMessage')}
