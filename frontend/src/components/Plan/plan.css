@@ -27,3 +27,4 @@
   .plan-moment { animation: pmFade .3s ease-out; }
   .plan-mark, .plan-ring, .plan-kick, .plan-moment h2, .plan-moment li, .plan-moment .console-btn { animation: none; }
 }
+.plan-moment .plan-until { margin: -4px 0 14px; font-size: 14px; color: var(--text3); }

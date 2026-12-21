@@ -36,9 +36,10 @@ export const celebratePlan = (plan) => window.dispatchEvent(new CustomEvent('pla
  * Заодно ставит data-plan на <html>: у Про свой акцентный цвет во всём кабинете.
  */
 const PlanMoment = () => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const userId = useSelector((s) => s.auth.user?.id);
-  const plan = usePlan()?.plan;
+  const sub = usePlan();
+  const plan = sub?.plan;
   const [show, setShow] = useState(null);
   const btn = useRef(null);
 
@@ -74,6 +75,7 @@ const PlanMoment = () => {
         <div className="plan-mark" aria-hidden="true"><span className="plan-ring" /><Logo markOnly height={64} /></div>
         <p className="plan-kick">{t('planMoment.kick')}</p>
         <h2>{t('planMoment.title', { plan: name })}</h2>
+        {sub?.expiresAt && <p className="plan-until">{t('account.until', { date: new Date(sub.expiresAt).toLocaleDateString(language, { day: 'numeric', month: 'long', year: 'numeric' }) })}</p>}
         <ul>{PERKS[show].map((k, i) => <li key={k} style={{ '--i': i }}>{t(`aiLimit.${k}`)}</li>)}</ul>
         <button ref={btn} type="button" className="console-btn primary" onClick={() => setShow(null)}>{t('planMoment.go')}</button>
       </div>
