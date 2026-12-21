@@ -702,3 +702,21 @@ test('платная консультация в часах дела и отчё
   expect([invoice.minutes, invoice.amount]).toEqual([40, Math.round((40 * 200000) / 60)]);
   expect((await TimeEntry.findOne({ where: { consultationId: paid.id } })).invoiceId).toBeNull();
 });
+
+test('своя доска юриста у любого дела: без материалов клиента, клиент и чужой юрист её не трогают', async () => {
+  const id = await active(); // материалы клиент не открывал
+  const put = (user, body) => request(app).put(`/api/matters/${id}/board`).set('Authorization', `Bearer ${tokenFor(user)}`).send(body);
+  const empty = await as(lawyer).get(`/${id}/board`);
+  expect(empty.status).toBe(200);
+  expect([empty.body.caseShared, empty.body.board]).toEqual([false, {}]);
+  const saved = await put(lawyer, { rev: 0, sheets: [{ id: 'u1', title: 'Договор поставки' }, { id: 'u2', title: 'ООО «Сириус»', kind: 'company', side: 'theirs' }], links: [{ from: 'u2', to: 'u1' }] });
+  expect(saved.status).toBe(200);
+  expect(saved.body.rev).toBe(1);
+  expect(saved.body.sheets.map((s) => s.by)).toEqual(['lawyer', 'lawyer']);
+  expect((await as(lawyer).get(`/${id}/board`)).body.board.links).toEqual([{ from: 'u2', to: 'u1', by: 'lawyer' }]);
+  expect((await put(lawyer, { rev: 0, sheets: [] })).status).toBe(409); // устаревшая версия не затирает
+  expect((await put(lawyer, { rev: 1, marks: [{ from: 'u2', to: 'u1', ok: true }] })).status).toBe(400); // отмечать можно только нити elex
+  expect((await put(client, { rev: 1, sheets: [] })).status).toBe(403);
+  expect((await put((await makeLawyer('own-board@test.uz')).user, { rev: 1, sheets: [] })).status).toBe(404);
+  expect((await request(app).get(`/api/matters/${id}/board`).set('Authorization', `Bearer ${tokenFor(client)}`)).status).toBe(403);
+});

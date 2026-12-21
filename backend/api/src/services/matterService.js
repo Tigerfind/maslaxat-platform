@@ -215,6 +215,18 @@ const askBoard = async (user, id, body) => {
   const matter = await sharedMatter(user, id);
   return require('./caseBoardAsk').ask(await ClientCase.findByPk(matter.clientCaseId), body);
 };
+// Своя доска юриста у любого его дела, кроме отклонённого: клиент её не видит
+const ownMatter = async (user, id) => {
+  const matter = await Matter.findOne({ where: { id, lawyerId: user.id, status: { [Op.ne]: 'declined' } } });
+  if (!matter) throw fail(404, 'Дело не найдено');
+  return matter;
+};
+const ownBoard = async (user, id) => {
+  const m = await ownMatter(user, id);
+  const client = await User.findByPk(m.clientId, { attributes: ['name'] });
+  return { id: m.id, title: m.title, client: client?.name || '', status: m.status, caseShared: Boolean(m.caseSharedAt && m.clientCaseId), board: m.board || {} };
+};
+const saveOwnBoard = async (user, id, body) => require('./caseBoard').save(await ownMatter(user, id), body, 'lawyer');
 const sharedDocument = async (user, id, documentId) => {
   const matter = await sharedMatter(user, id);
   const document = await Document.findOne({ where: { id: documentId, clientCaseId: matter.clientCaseId, archivedAt: null } });
@@ -913,5 +925,5 @@ const callEnded = async (consultationId, at = new Date()) => {
 module.exports = {
   callStarted, callEnded, LIVE_HOURS,
   OPEN_INVOICE, OUTCOMES, STAGES, addDeadline, answerOutcome, conflicts, publicOutcomes, setOutcome, addEntry, answer, answerLimit, askLimit, bill, cancelInvoice, autoPreview, clientReport, clients, clientsOverview, planCant, planSeen, remindPayment, reportEntry, reportFile, sendReport, close, dispute, getInvoice, list, offer, openPayment, removeEntry,
-  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, aiBrief, saveBoard, askBoard, sharedDocument, start, pause, stop,
+  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, aiBrief, saveBoard, askBoard, ownBoard, saveOwnBoard, sharedDocument, start, pause, stop,
 };

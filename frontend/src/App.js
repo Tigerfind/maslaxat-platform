@@ -71,6 +71,7 @@ const CalcPage = lazy(() => import('./pages/Tools/CalcPage'));
 const ComparePage = lazy(() => import('./pages/Tools/ComparePage'));
 const LawyerDeadlinesPage = lazy(() => import('./pages/Lawyer/LawyerDeadlinesPage'));
 const LawyerCasePage = lazy(() => import('./pages/Lawyer/LawyerCasePage'));
+const LawyerMatterBoardPage = lazy(() => import('./pages/Lawyer/LawyerMatterBoardPage'));
 const LawyerClientPage = lazy(() => import('./pages/Lawyer/LawyerClientPage'));
 const LawyerClientsPage = lazy(() => import('./pages/Lawyer/LawyerClientsPage'));
 const InvoicePage = lazy(() => import('./pages/Payments/InvoicePage'));
@@ -276,6 +277,11 @@ const AppContent = () => {
         <Route path="/lawyer/clients/:id" element={
           <ProtectedRoute allowedRoles={['lawyer']}>
             <LawyerClientPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/lawyer/matters/:id/board" element={
+          <ProtectedRoute allowedRoles={['lawyer']}>
+            <LawyerMatterBoardPage />
           </ProtectedRoute>
         } />
         <Route path="/lawyer/matters/:id/case" element={

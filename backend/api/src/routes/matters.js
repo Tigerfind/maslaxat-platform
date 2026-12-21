@@ -84,6 +84,8 @@ router.post('/:id/nudge-case', authorize('client'), run((req) => matters.nudgeCa
 router.get('/:id/case', authorize('lawyer'), run((req) => matters.sharedCase(req.user, req.params.id)));
 router.post('/:id/case/board/ask', authorize('lawyer'), checkAIRateLimit, run((req) => matters.askBoard(req.user, req.params.id, req.body)));
 router.put('/:id/case/board', authorize('lawyer'), run((req) => matters.saveBoard(req.user, req.params.id, req.body)));
+router.get('/:id/board', authorize('lawyer'), run((req) => matters.ownBoard(req.user, req.params.id)));
+router.put('/:id/board', authorize('lawyer'), run((req) => matters.saveOwnBoard(req.user, req.params.id, req.body)));
 router.get('/:id/case/chain.pdf', authorize('lawyer'), async (req, res, next) => {
   try {
     const item = await matters.sharedCase(req.user, req.params.id);

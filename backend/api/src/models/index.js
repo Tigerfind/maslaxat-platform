@@ -1069,6 +1069,7 @@ const Matter = sequelize.define('Matter', {
   acceptedAt: { type: DataTypes.DATE },
   closedAt: { type: DataTypes.DATE },
   caseSharedAt: { type: DataTypes.DATE }, // клиент открыл юристу материалы дела; null — закрыто
+  board: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} }, // своя доска юриста (services/caseBoard), клиент её не видит
   stage: { type: DataTypes.STRING(20) }, // где дело сейчас: ставит юрист, видит клиент (matterService.STAGES)
   stageAt: { type: DataTypes.DATE },
   outcome: { type: DataTypes.STRING(20) }, // чем закончилось: matterService.OUTCOMES
