@@ -90,6 +90,7 @@ const CasesPage = lazy(() => import('./pages/Client/CasesPage'));
 const InvitePage = lazy(() => import('./pages/Invite/InvitePage'));
 const DraftPage = lazy(() => import('./pages/Client/DraftPage'));
 const CaseDetailsPage = lazy(() => import('./pages/Client/CaseDetailsPage'));
+const CaseBoardPage = lazy(() => import('./pages/Client/CaseBoardPage'));
 
 const theme = axelionTheme;
 
@@ -202,6 +203,8 @@ const AppContent = () => {
           <Route path="compare" element={<ComparePage />} />
           <Route path="cases" element={<CasesPage />} />
           <Route path="cases/:caseId" element={<CaseDetailsPage />} />
+          <Route path="cases/:caseId/board" element={<CaseBoardPage />} />
+          <Route path="case-chain" element={<CaseBoardPage />} />
           <Route path="portfolio" element={<PortfolioPage />} />
           <Route path="payments" element={<PaymentsPageGlass />} />
           <Route path="profile" element={<ProfilePageGlass />} />

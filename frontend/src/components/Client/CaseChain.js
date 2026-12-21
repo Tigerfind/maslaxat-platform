@@ -32,7 +32,7 @@ const SURE = { document: 'good', drawn: 'good', missing: 'bad' };
 const worst = (a, b) => (a === 'bad' || b === 'bad' ? 'bad' : a === 'warn' || b === 'warn' ? 'warn' : 'good');
 const zoomIn = (z, f) => Math.min(1.4, Math.max(0.5, Math.round(z * f * 100) / 100));
 
-const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, loadPdf, defaultShape = 'thread', board: drawnIn, onBoardSave, onAsk }) => {
+const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, loadPdf, defaultShape = 'thread', board: drawnIn, onBoardSave, onAsk, lead }) => {
   const { t } = useTranslation();
   // Начерченное людьми: свои листы и нити поверх цепочки ИИ (сохраняет onBoardSave)
   const [drawn, setDrawn] = useState(() => ({ ...EMPTY, ...drawnIn }));
@@ -364,6 +364,7 @@ const CaseChain = ({ chain: base, parties: partiesIn, title = '', onAttach, load
 
       <div className={onAsk ? 'chain-desk' : undefined}>
       <div className="chain-desk-main">
+      {lead}
       {shape === 'board' ? (
         <>
           {/* пустая доска (своя доска юриста по делу без разбора elex): первый лист кладут прямо сюда */}

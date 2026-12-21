@@ -33,7 +33,7 @@ export const caseRows = (c, t, language) => {
   const led = c.work?.status === 'active';
   return [
     c.work?.status === 'offered' && { key: 'offer', to: page, label: t('menu.offer'), note: t('menu.needAnswer'), hot: true },
-    { key: 'board', to: `${page}#board`, label: t('menu.board'), note: c.sheets ? t('menu.sheets', { n: c.sheets }) : '', sheets: c.sheets || 0 },
+    { key: 'board', to: `${page}/board`, label: t('menu.board'), note: c.sheets ? t('menu.sheets', { n: c.sheets }) : '', sheets: c.sheets || 0 },
     chatRow(c.chat, t('menu.lawyerChat'), t),
     meetingRow(c.meeting, `/consultations/${c.meeting?.id}`, t, language),
     { key: 'documents', to: `${page}#documents`, label: t('menu.documents'), note: c.documents || '' },
@@ -108,9 +108,9 @@ const MenuTree = ({ role, go: navigateTo, onInvite }) => {
   const openId = picked ?? items[0]?.id;
 
   if (!data) return null;
-  // дел ещё нет: доска появится из первого вопроса — строка ведёт туда, а не прячется
+  // дел ещё нет: строка ведёт на пустую доску, куда кладут первый документ
   if (!lawyer && !items.length && !data.offers.length && !data.meetings.length) {
-    return <section className="mt" aria-label={t('menu.board')}><button type="button" className="mt-head loose" onClick={() => go('/ai-chat')}><span>{t('menu.board')}</span><i>{t('menu.boardFirst')}</i></button></section>;
+    return <section className="mt" aria-label={t('menu.board')}><button type="button" className="mt-head loose" onClick={() => go('/case-chain')}><span>{t('menu.board')}</span><i>{t('menu.boardFirst')}</i></button></section>;
   }
   const list = lawyer ? '/lawyer/clients' : '/cases';
   return (
