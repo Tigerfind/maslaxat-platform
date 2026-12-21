@@ -35,6 +35,8 @@ const TEXT = {
     welcomeLawyer: (name) => `Здравствуйте${name ? `, ${name}` : ''}! Сюда приходят новые записи, сообщения и сроки клиентов. Документ для клиента пришлите сюда — положу в его консультацию.`,
     otherLawyer: 'Здесь я принимаю файлы: пришлите документ — положу в консультацию клиента. Переписка и дела — в кабинете.',
     ask: 'Спросить elex', cabinet: 'Открыть кабинет',
+    askCarry: 'Ответ со статьями закона даст elex в приложении. Нажмите «Спросить elex» — ваш вопрос уже будет там.\n\nДокументы и фото присылайте сюда — положу в дело.',
+    notText: 'Голосовые и стикеры я не разбираю. Напишите вопрос текстом или пришлите документ или фото — положу в дело.',
     needLink: 'Чтобы класть файлы в ваше досье, подключите аккаунт: «Настройки» → Telegram → «Подключить».',
     badType: 'Такой файл не подойдёт. Пришлите PDF, Word, TXT или фото.',
     tooBig: (mb) => `Файл больше ${mb} МБ. Загрузите его на сайте или пришлите частями.`,
@@ -102,6 +104,8 @@ const TEXT = {
     welcomeLawyer: (name) => `Assalomu alaykum${name ? `, ${name}` : ''}! Bu yerga yangi yozilishlar, xabarlar va mijozlar muddatlari keladi. Mijoz uchun hujjatni shu yerga yuboring — uning konsultatsiyasiga qo‘yaman.`,
     otherLawyer: 'Bu yerda fayllarni qabul qilaman: hujjat yuboring — mijoz konsultatsiyasiga qo‘yaman. Yozishmalar va ishlar — kabinetda.',
     ask: 'elexdan so‘rash', cabinet: 'Kabinetni ochish',
+    askCarry: 'Qonun moddalari bilan javobni ilovadagi elex beradi. «elexdan so‘rash»ni bosing — savolingiz u yerda bo‘ladi.\n\nHujjat va rasmlarni shu yerga yuboring — ishga qo‘yaman.',
+    notText: 'Ovozli xabar va stikerlarni tushunmayman. Savolni matn bilan yozing yoki hujjat, rasm yuboring — ishga qo‘yaman.',
     needLink: 'Fayllarni dosyengizga qo‘yish uchun akkauntni ulang: «Sozlamalar» → Telegram → «Ulash».',
     badType: 'Bunday fayl mos kelmaydi. PDF, Word, TXT yoki rasm yuboring.',
     tooBig: (mb) => `Fayl ${mb} MB dan katta. Uni saytda yuklang yoki qismlarga bo‘lib yuboring.`,
@@ -218,7 +222,7 @@ async function acceptLink(code, telegramId, t) {
   }
 }
 
-/** Ответ на сообщение человека или null. Уходит прямо в ответе на вебхук, текст людей нигде не сохраняем. */
+/** Ответ на сообщение человека или null. Уходит прямо в ответе на вебхук; текст хранится только как вопрос для elex — 15 минут в Redis, для своего аккаунта. */
 async function reply(update) {
   const query = update?.callback_query;
   if (query) {
@@ -250,9 +254,33 @@ async function reply(update) {
   const named = await files.named(message, { t, call, opens });
   if (named !== undefined) return named;
   // Вопрос текстом бот не разбирает: ведём туда, где на него ответят, — юриста в кабинет, остальных к elex
-  const known = await User.findOne({ where: { telegramId }, attributes: ['role'] });
+  const known = await User.findOne({ where: { telegramId }, attributes: ['id', 'role'] });
   if (known?.role === 'lawyer') return answer(t.otherLawyer, opens(t.cabinet, '/tg'));
+  const text = String(message.text || '').trim();
+  if (!text) return answer(t.notText, opens(t.open, '/tg'));
+  const carried = known && await carryQuestion(known.id, text);
+  if (carried) return answer(t.askCarry, opens(t.ask, `/tg?ask=${carried}`));
   return answer(t.other, opens(t.ask, '/tg?to=/ai-chat'), opens(t.open, '/tg'));
+}
+
+// ── Вопрос из чата бота в elex: человек не набирает его второй раз ──
+// Текст лежит в Redis 15 минут и только для своего аккаунта; забирается один раз.
+const askKey = (token) => `tg:ask:${token}`;
+async function carryQuestion(userId, text) {
+  const redis = getRedis();
+  if (!redis) return null;
+  const token = crypto.randomBytes(12).toString('base64url');
+  await redis.set(askKey(token), JSON.stringify({ userId, text: text.slice(0, 4000) }), { EX: 15 * 60 });
+  return token;
+}
+/** Вопрос по метке из кнопки; чужая метка ничего не отдаёт и не сгорает. */
+async function takeQuestion(token, userId) {
+  const redis = getRedis();
+  const raw = redis && /^[\w-]{10,40}$/.test(String(token)) && await redis.get(askKey(token));
+  const saved = raw && JSON.parse(raw);
+  if (saved?.userId !== userId) return null;
+  await redis.del(askKey(token));
+  return saved.text;
 }
 
 // ── Уведомления: очередь в Redis, отметка об отправке в базе ──
@@ -357,4 +385,4 @@ async function start() {
   logger.info('[Telegram] bot ready');
 }
 
-module.exports = { webhookSecret, reply, enqueue, drain, deliver, start, enabled, bind, createLink, switchFor };
+module.exports = { webhookSecret, reply, enqueue, drain, deliver, start, enabled, bind, createLink, switchFor, takeQuestion };

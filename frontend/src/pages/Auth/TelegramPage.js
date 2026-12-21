@@ -31,6 +31,12 @@ const TelegramPage = () => {
         if (data.token) { dispatch(loginSuccess({ user: data.user, token: data.token, role: data.role })); role = data.role; }
       }
       if (!role) return navigate(query.get('role') === 'lawyer' ? '/login?role=lawyer' : '/login', { replace: true });
+      // Вопрос, написанный боту: открываем elex сразу с ним, второй раз набирать не нужно
+      const ask = query.get('ask');
+      if (ask) {
+        const { data } = await api.get(`/telegram/ask/${encodeURIComponent(ask)}`).catch(() => ({ data: {} }));
+        return navigate('/ai-chat', { replace: true, state: data.text ? { autoSend: data.text } : undefined });
+      }
       const id = query.get('n');
       const { data } = id ? await api.get('/notifications').catch(() => ({ data: {} })) : { data: {} };
       const notification = data.notifications?.find((n) => n.id === id);

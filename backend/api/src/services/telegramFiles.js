@@ -160,7 +160,7 @@ async function put(user, key, file, saved, { t, opens }, title) {
     require('./notificationService').caseDocumentAdded(clientCase.id, user.name, doc.name);
   }
   const place = clientCase?.title || t.docsPlace;
-  const open = opens(t.open, clientCase ? `/tg?to=/cases/${clientCase.id}` : '/tg?to=/documents');
+  const open = opens(clientCase ? t.openCase : t.open, clientCase ? `/tg?to=/cases/${clientCase.id}` : '/tg?to=/documents');
   return {
     doc, place, open, caseId: clientCase?.id,
     text: `${clientCase ? t.saved(file.name, place) : t.savedLoose(file.name)}\n\n${t.next}`,
@@ -306,7 +306,7 @@ async function analyze(query, data, ctx) {
   const doc = user && await Document.findOne({ where: { id: data.slice(2), userId: user.id } });
   if (!doc) return done(t.placeGone, true);
   const chat = query.message.chat.id;
-  const opensDoc = ctx.opens(t.open, doc.clientCaseId ? `/tg?to=/cases/${doc.clientCaseId}` : '/tg?to=/documents');
+  const opensDoc = ctx.opens(doc.clientCaseId ? t.openCase : t.open, doc.clientCaseId ? `/tg?to=/cases/${doc.clientCaseId}` : '/tg?to=/documents');
   // После разбора — следующий шаг: справка для того, кому она нужна, или документ на сайте
   const next = [[{ text: t.note, callback_data: `n:${doc.id}` }], [opensDoc]];
   const send = (text) => ctx.call('sendMessage', { chat_id: chat, text, reply_markup: { inline_keyboard: next } });
@@ -512,7 +512,8 @@ async function myCases(message, { t, opens }) {
   if (!rows.length) return { text: user.role === 'lawyer' ? t.noMatters : t.noCases, buttons: [opens(user.role === 'lawyer' ? t.cabinet : t.open, '/tg')] };
   rows.sort((a, b) => (a.next?.dueAt || Infinity) - (b.next?.dueAt || Infinity));
   const shown = rows.slice(0, 6);
-  const text = [t.casesTitle, ...shown.map((r, i) => `${i + 1}. ${short(r.title, 80)}\n${r.next ? `   ${t.until(day(r.next.dueAt))}: ${short(r.next.title, 80)}` : `   ${t.noDeadline}`}`)]
+  // Срок из справки уже начинается с даты («до 01.02.2027 внести залог») — второй раз её не пишем
+  const text = [t.casesTitle, ...shown.map((r, i) => `${i + 1}. ${short(r.title, 80)}\n   ${!r.next ? t.noDeadline : r.next.title.includes(day(r.next.dueAt)) ? short(r.next.title, 90) : `${t.until(day(r.next.dueAt))}: ${short(r.next.title, 80)}`}`)]
     .concat(rows.length > shown.length ? [t.more(rows.length - shown.length)] : []).join('\n\n');
   const buttons = user.role === 'lawyer'
     ? [opens(t.cabinet, '/tg?to=/lawyer/matters'), opens(t.deadlinesBtn, '/tg?to=/lawyer/deadlines')]

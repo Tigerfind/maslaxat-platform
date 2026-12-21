@@ -50,6 +50,23 @@ const said = (text, extra = {}) => ({ message: { text, chat: { id: 77, type: 'pr
 
 beforeEach(async () => { mockRedis = null; await resetDb(); axios.post.mockReset().mockResolvedValue({ data: { result: true } }); });
 
+test('вопрос текстом переносится в elex: только владельцу, один раз; голосовое — понятный ответ', async () => {
+  mockRedis = memoryRedis();
+  const anna = await makeClient('anna-ask@test.uz', { telegramId: '77' });
+  const other = await makeClient('other-ask@test.uz');
+  const asked = (await hook(said('Арендодатель не возвращает залог'))).body;
+  expect(asked.text).toMatch(/^Ответ со статьями закона даст elex/);
+  const url = asked.reply_markup.inline_keyboard[0][0].web_app.url;
+  const token = new URL(url).searchParams.get('ask');
+  expect(url).not.toContain('залог'); // текст вопроса в ссылку не попадает
+  const get = (u) => request(app).get(`/api/telegram/ask/${token}`).set('Authorization', `Bearer ${tokenFor(u)}`);
+  expect((await get(other)).status).toBe(404); // чужой аккаунт не видит и не сжигает
+  expect((await get(anna)).body).toEqual({ text: 'Арендодатель не возвращает залог' });
+  expect((await get(anna)).status).toBe(404);
+  const voice = (await hook({ message: { voice: { file_id: 'V', duration: 2 }, chat: { id: 77, type: 'private' }, from: { id: 77, language_code: 'ru' } } })).body;
+  expect(voice.text).toMatch(/^Голосовые и стикеры я не разбираю/);
+});
+
 test('/start отвечает на языке человека и даёт кнопку мини-приложения', async () => {
   const ru = (await hook(said('/start'))).body;
   expect(ru).toMatchObject({ method: 'sendMessage', chat_id: 77 });
@@ -278,7 +295,7 @@ describe('файл в бот → в досье', () => {
     expect(await models.CaseAuditEvent.count({ where: { clientCaseId: lease.id, eventType: 'document_linked' } })).toBe(1);
     const last = calls('editMessageText').at(-1);
     expect(last.text).toMatch(/^«Договор аренды\.pdf» в деле: Спор с арендодателем\.\n\nРазобрать — /);
-    expect(buttons(last).map((b) => b.text)).toEqual(['Разобрать', 'Сделать справку', 'Открыть eMaslaXat']);
+    expect(buttons(last).map((b) => b.text)).toEqual(['Разобрать', 'Сделать справку', 'Открыть дело']);
     expect(last.reply_markup.inline_keyboard[2][0].web_app.url).toBe(`https://site.test/tg?to=/cases/${lease.id}`);
     expect(String(axios.get.mock.calls[0][0])).toBe('https://api.telegram.org/file/bot123456:secret-part/documents/file_1.pdf');
     // та же кнопка второй раз — уже ничего не кладёт
@@ -295,7 +312,7 @@ describe('файл в бот → в досье', () => {
     finish({ documentType: 'Договор аренды', risk: 'Высокий', score: 40, risks: ['п. 3: a', 'п. 4: b', 'п. 5: c', 'п. 6: d'] });
     await until(() => calls('sendMessage').length === 2);
     expect(analyze).toHaveBeenCalledTimes(1);
-    expect(buttons(calls('sendMessage')[1]).map((b) => b.text)).toEqual(['Сделать справку', 'Открыть eMaslaXat']); // следующий шаг
+    expect(buttons(calls('sendMessage')[1]).map((b) => b.text)).toEqual(['Сделать справку', 'Открыть дело']); // следующий шаг
     expect(calls('sendMessage')[1].text).toBe('«Договор аренды.pdf»: Договор аренды. Риск: Высокий, оценка 40 из 100.\n\n• п. 3: a\n• п. 4: b\n• п. 5: c\nи ещё 1 — в приложении');
     expect((await doc.reload()).status).toBe('rejected');
   });
@@ -316,7 +333,7 @@ describe('файл в бот → в досье', () => {
     await until(() => calls('editMessageText').some((b) => b.text.startsWith('Положил')));
     const done = calls('editMessageText').find((b) => b.text.startsWith('Положил'));
     expect(done.text).toMatch(/^Положил 2 файла: Спор\.\n\nНе подошли: «c\.exe»/);
-    expect(buttons(done).map((b) => b.text)).toEqual(['Открыть eMaslaXat']);
+    expect(buttons(done).map((b) => b.text)).toEqual(['Открыть дело']);
     expect(await models.Document.count({ where: { clientCaseId: lease.id } })).toBe(2);
     let told = 0;
     for (let i = 0; i < 50 && !told; i += 1) { told = await models.Notification.count({ where: { userId: lawyer.id, type: 'case_document' } }); if (!told) await new Promise((r) => { setTimeout(r, 30); }); }
@@ -376,7 +393,7 @@ describe('файл в бот → в досье', () => {
     await press(naming.reply_markup.inline_keyboard.at(-1)[0].callback_data);
     expect(calls('editMessageText')[1]).toMatchObject({ text: 'Куда положить «scan_001.pdf»?' });
     expect(buttons(calls('editMessageText')[1]).map((b) => b.text)).toEqual(['Новое дело', 'Просто в документы']);
-    expect((await hook(said('просто текст'))).body.text).toMatch(/^Вопросы я принимаю/); // после «назад» текст — не название
+    expect((await hook(said('просто текст'))).body.text).toMatch(/^Ответ со статьями закона даст elex/); // после «назад» текст — не название
     await press(buttons(calls('editMessageText')[1])[0].callback_data);
 
     expect((await hook(said('я'))).body.text).toBe('Название — от 2 до 120 знаков. Напишите ещё раз.');
@@ -389,7 +406,7 @@ describe('файл в бот → в досье', () => {
     expect(made.title).toBe('Спор с соседом о заборе');
     expect(await models.Document.count({ where: { clientCaseId: made.id } })).toBe(1);
     // название больше не ждём: следующее сообщение — обычное
-    expect((await hook(said('ещё текст'))).body.text).toMatch(/^Вопросы я принимаю/);
+    expect((await hook(said('ещё текст'))).body.text).toMatch(/^Ответ со статьями закона даст elex/);
   });
 
   test('новое дело → справка для юриста: elex читает файл, справка в деле у клиента и у юриста с доступом', async () => {
