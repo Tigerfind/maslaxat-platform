@@ -12,7 +12,8 @@ import SkillsField from './SkillsField';
 import { specLabel } from '../../utils/specLabel';
 import { MIN_WEEKLY_SLOTS, countWeeklySlots } from '../../utils/schedulePolicy';
 import { resolvePublicAssetUrl } from '../../services/clientService';
-import { MISSING, autosaveDraft, mergeLinkedin } from './onboardingDraft';
+import { autosaveDraft, mergeLinkedin } from './onboardingDraft';
+import { MissingList, ProfilePreview, StageLine } from './OnboardingFinish';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const emptyExperience = { organization: '', position: '', startDate: '', endDate: '', isCurrent: false, description: '' };
@@ -78,7 +79,6 @@ const OnboardingWizard = ({ onComplete }) => {
   const [docs, setDocs] = useState([]);
   const [docType, setDocType] = useState('license');
   const hydrated = useRef(false);
-  const tabs = useRef(null);
   const saveSequence = useRef(0);
   const saveQueue = useRef(Promise.resolve());
   const skipNextAutosave = useRef(false);
@@ -142,11 +142,10 @@ const OnboardingWizard = ({ onComplete }) => {
     return () => clearTimeout(timer);
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { tabs.current?.children[step]?.scrollIntoView?.({ block: 'nearest', inline: 'center' }); }, [step, loading]);
 
-  // на последнем шаге сразу видно, чего не хватает, а не после отказа
+  // чего не хватает — видно на нити шагов с самого начала, а не после отказа
   useEffect(() => {
-    if (loading || step !== 5) return;
+    if (loading) return;
     saveQueue.current.catch(() => false).then(() => lawyerService.verification.getChecklist())
       .then((answer) => setMissing(answer.missing || [])).catch(() => setMissing(null));
   }, [step, loading]);
@@ -230,9 +229,7 @@ const OnboardingWizard = ({ onComplete }) => {
           <h1 id="lawyer-onboarding-title" style={{ fontWeight: 400 }}>{t('onboarding.title')}</h1>
           <button type="button" onClick={() => { dispatch(logout()); navigate('/login'); }} style={{ ...btnGhost, border: 'none', flex: 'none' }}>{t('nav.logout')}</button>
         </div>
-        <div role="tablist" aria-label={t('onboarding.title')} ref={tabs} className="onboarding-tabs">
-          {steps.map((title, index) => <button key={title} type="button" role="tab" aria-selected={index === step} onClick={() => setStep(index)} style={{ flex: 'none', minHeight: 44, padding: '8px 14px', whiteSpace: 'nowrap', borderRadius: 999, border: '1px solid var(--border)', background: index === step ? 'var(--accent)' : 'var(--surface)', color: index === step ? 'var(--on-accent)' : 'var(--text2)' }}>{index + 1}. {title}</button>)}
-        </div>
+        <StageLine steps={steps} step={step} missing={missing} onStep={setStep} filled={[true, true, data.experiences.length > 0, data.educations.length > 0, data.certificates.length > 0 || docs.length > 0, true]} />
 
         {step === 0 && <div style={{ ...card, display: 'grid', gap: 14 }}>
           <section className="onboarding-li" aria-busy={fromLinkedin.busy}>
@@ -432,26 +429,35 @@ const OnboardingWizard = ({ onComplete }) => {
           />
           <p style={{ margin: 0, fontSize: 13, color: 'var(--text3)' }}>{t('onboarding.uploadedDocs')}: {docs.length}</p>
         </div></div>}
-        {step === 5 && missing?.length > 0 && <section role="status" className="onboarding-missing">
-          <h2>{t('onboarding.missTitle')}</h2>
-          <ul>{missing.map((key) => {
-            const [at, label] = MISSING[key] || [null, key];
-            return <li key={key}>{key === 'verifiedContact' ? <button type="button" onClick={() => navigate('/verify-email')}><span>{t(label)}</span></button> : at === null ? t(label) : <button type="button" onClick={() => setStep(at)}><span>{t(label)}</span><small>{steps[at]}</small></button>}</li>;
-          })}</ul>
-        </section>}
-        {step === 5 && <div style={{ ...card, display: 'grid', gap: 12 }}><h2>{data.name}</h2><strong>{data.professionalTitle}</strong><p>{data.description}</p><p>{data.specializations.map((s) => specLabel(t, s)).join(' · ')}</p>{data.skills?.length > 0 && <p>{data.skills.join(' · ')}</p>}<p>{data.location}{data.region ? `, ${data.region}` : ''} · {data.languages.map((code) => t('lawyerProfile.langNames')[code] || code).join(', ')}</p><p>{[Number(data.price) > 0 && `${Number(data.price).toLocaleString()} ${t('lawyers.sum')}`, `${data.experience} ${t('lawyerProfile.years')}`].filter(Boolean).join(' · ')}</p><h3>{t('onboarding.experience')}</h3>{data.experiences.map((item) => <p key={`${item.organization}-${item.position}`}>{item.position} — {item.organization}</p>)}<h3>{t('lawyerProfile.education')}</h3>{data.educations.map((item) => <p key={`${item.university}-${item.specialty}`}>{item.university}, {item.specialty}</p>)}{data.certificates.length > 0 && <><h3>{t('lawyerProfile.achievements')}</h3>{data.certificates.map((item) => <p key={`${item.title}-${item.organization}`}>{item.title}{item.organization ? ` — ${item.organization}` : ''}</p>)}</>}</div>}
+        {step === 5 && <div className="wiz-finish">
+          <section role="status" className="wiz-todo">
+            {missing?.length > 0 ? <>
+              <h2>{t('onboarding.finLeft', { n: missing.length })}</h2>
+              <p>{t('onboarding.finLeftHint')}</p>
+              <MissingList missing={missing} steps={steps} onStep={setStep} onContact={() => navigate('/verify-email')} />
+            </> : missing && <>
+              <h2>{t('onboarding.finReady')}</h2>
+              <p>{t('onboarding.finReadyText')}</p>
+            </>}
+          </section>
+          <section>
+            <h2 className="wiz-h">{t('onboarding.finPreview')}</h2>
+            <ProfilePreview data={data} />
+          </section>
+        </div>}
 
         <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap', alignItems: 'center' }}>
           {step > 0 && <button type="button" onClick={() => setStep((current) => current - 1)} style={btnGhost}>{t('onboarding.back')}</button>}
           <button type="button" disabled={saving} onClick={() => saveDraft(step)} style={btnGhost}>{saving ? t('onboarding.saving') : t('common.save')}</button>
           {step < 5
             ? <button type="button" onClick={next} style={btnPrimary}>{t('onboarding.next')}</button>
-            : <button type="button" onClick={submit} style={btnPrimary}>{t('onboarding.publish')}</button>}
+            : <button type="button" onClick={submit} disabled={missing?.length > 0} style={{ ...btnPrimary, ...(missing?.length > 0 && { opacity: 0.45, cursor: 'not-allowed' }) }}>{t('onboarding.publish')}</button>}
+          {step === 5 && missing?.length > 0 && !problem && <span style={{ color: 'var(--text3)', fontSize: 13.5 }}>{t('onboarding.finBlocked', { n: missing.length })}</span>}
           {problem ? <span role="alert" style={{ color: 'var(--error)', fontSize: 13.5 }}>{problem}</span> : savedAt && <span style={{ color: 'var(--text3)', fontSize: 12.5 }}>{t('onboarding.savedToast')} · {new Date(savedAt).toLocaleTimeString()}</span>}
         </div>
       </div>
       </div>
-      <style>{`.onboarding-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;padding-bottom:4px}.onboarding-li{display:grid;gap:8px;padding-bottom:16px;border-bottom:1px solid var(--border)}.onboarding-li p{margin:0;color:var(--text2);font-size:14px}.onboarding-li p[role=status]{color:var(--text)}.onboarding-li[aria-busy=true] label{opacity:.6;pointer-events:none}.onboarding-missing{padding:18px;border-top:1px solid var(--border)}.onboarding-missing h2{margin:0 0 6px;font-size:18px;font-weight:600}.onboarding-missing ul{margin:0;padding:0;list-style:none}.onboarding-missing li{min-height:44px;display:flex;align-items:center;color:var(--text2)}.onboarding-missing button{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-height:44px;padding:10px 0;border:0;background:none;color:var(--accent-dark);font:inherit;text-align:left;cursor:pointer}.onboarding-missing button span{text-decoration:underline;text-underline-offset:3px}.onboarding-missing small{color:var(--text3);font-size:13px}@media(max-width:520px){.onboarding-tabs{flex-wrap:nowrap;overflow-x:auto;scroll-padding-inline:16px}.onboarding-tabs::after{content:"";flex:0 0 8px}.onboarding-scroll{padding-left:12px !important;padding-right:12px !important}.onboarding-schedule-row{grid-template-columns:1fr !important}.onboarding-schedule-row>label{grid-column:1}.onboarding-schedule-row>input{width:100%}}`}</style>
+      <style>{`.onboarding-li{display:grid;gap:8px;padding-bottom:16px;border-bottom:1px solid var(--border)}.onboarding-li p{margin:0;color:var(--text2);font-size:14px}.onboarding-li p[role=status]{color:var(--text)}.onboarding-li[aria-busy=true] label{opacity:.6;pointer-events:none}@media(max-width:520px){.onboarding-scroll{padding-left:12px !important;padding-right:12px !important}.onboarding-schedule-row{grid-template-columns:1fr !important}.onboarding-schedule-row>label{grid-column:1}.onboarding-schedule-row>input{width:100%}}`}</style>
     </Dialog>
   );
 };
