@@ -241,8 +241,14 @@ const LawyerProfileEditPage = () => {
   return (
     <GlassShell active="/lawyer/profile/edit" title={t('lawyerPanel.profileTitle')} subtitle={t('lawyerPanel.profileSub')} role="lawyer">
       <div style={{ maxWidth: 820, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {/* Форма длинная: строка разделов сверху ведёт к нужному месту, «Сохранить» всегда под рукой внизу */}
+        <nav className="profile-jump" aria-label={t('lawyerPanel.jumpLabel')}>
+          {[['pe-photo', 'jumpPhoto'], ['pe-about', 'jumpAbout'], ['pe-hours', 'jumpHours'], ['pe-docs', 'jumpDocs']].map(([id, key]) => (
+            <button key={id} type="button" className="console-tab" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })}>{t(`lawyerPanel.${key}`)}</button>
+          ))}
+        </nav>
         {/* Photo — «Аврора-обложка» (вариант C) */}
-        <div style={{ ...glassCard, padding: 0, overflow: 'hidden' }}>
+        <div id="pe-photo" className="profile-anchor" style={{ ...glassCard, padding: 0, overflow: 'hidden' }}>
           {/* Обложка: меш-градиент (аврора) + стеклянная кнопка «Сменить фото» */}
           <div className="lp-cover" style={{
             height: 120, position: 'relative',
@@ -268,14 +274,14 @@ const LawyerProfileEditPage = () => {
             <div style={{ position: 'relative', width: 96, height: 96 }}>
               <div style={{
                 width: 96, height: 96, borderRadius: 26, border: '4px solid var(--surface)',
-                background: form.avatarPreview ? `center/cover no-repeat url(${form.avatarPreview})` : 'linear-gradient(135deg, #B8956E, #8B7355)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 30, fontWeight: 400,
+                background: form.avatarPreview ? `center/cover no-repeat url(${form.avatarPreview})` : 'var(--accent)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--on-accent)', fontSize: 30, fontWeight: 400,
                 boxShadow: '0 12px 26px rgba(0,0,0,0.22)',
               }}>
                 {!form.avatarPreview && initialsOf(user?.name)}
               </div>
               {verificationStatus === 'approved' && (
-                <div title={t('verification.approvedNote')} style={{ position: 'absolute', right: -6, bottom: -6, width: 30, height: 30, borderRadius: '50%', background: '#6E9A5F', border: '3px solid var(--surface)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 15 }}>
+                <div title={t('verification.approvedNote')} style={{ position: 'absolute', right: -6, bottom: -6, width: 30, height: 30, borderRadius: '50%', background: 'var(--success)', border: '3px solid var(--surface)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 15 }}>
                   <CheckRounded sx={{ fontSize: 16 }} />
                 </div>
               )}
@@ -305,7 +311,7 @@ const LawyerProfileEditPage = () => {
         <AccountPanel role="lawyer" id={user?.id} />
 
         {/* Main info */}
-        <div style={{ ...glassCard, padding: 26 }}>
+        <div id="pe-about" className="profile-anchor" style={{ ...glassCard, padding: 26 }}>
           <div style={cardHeading}>{t('lawyerPanel.mainInfo')}</div>
 
           <div style={fieldLabel}>{t('lawyerPanel.about')}</div>
@@ -416,7 +422,7 @@ const LawyerProfileEditPage = () => {
         </div>
 
         {/* Schedule */}
-        <div style={{ ...glassCard, padding: 26 }}>
+        <div id="pe-hours" className="profile-anchor" style={{ ...glassCard, padding: 26 }}>
           <div style={cardHeading}>{t('lawyerPanel.schedule')}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {DAY_KEYS.map((key, idx) => {
@@ -467,10 +473,11 @@ const LawyerProfileEditPage = () => {
         </div>
 
         {/* Верификационные документы (диплом/лицензия/удостоверение) */}
-        <VerificationDocuments initialStatus={verificationStatus} />
+        <div id="pe-docs" className="profile-anchor"><VerificationDocuments initialStatus={verificationStatus} /></div>
 
-        {/* Save */}
+        {/* Save — прилипает к низу экрана, пока форма длиннее окна */}
         <button
+          className="profile-save"
           onClick={handleSave}
           disabled={saving}
           style={{

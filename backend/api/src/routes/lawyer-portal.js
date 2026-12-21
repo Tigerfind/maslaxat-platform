@@ -706,6 +706,10 @@ router.post('/reviews/:id/reply', async (req, res, next) => {
     review.replyText = reply.slice(0, 2000);
     review.repliedAt = new Date();
     await review.save();
+    // клиент должен узнать, что юрист ответил на его отзыв (уведомление открывает профиль юриста)
+    const replier = await User.findByPk(req.userId, { attributes: ['name'] });
+    await notificationService.createNotification(review.clientId, 'review_reply', 'Юрист ответил на ваш отзыв',
+      `${replier?.name || 'Юрист'}: ${review.replyText.slice(0, 140)}`, { reviewId: review.id, lawyerId: req.userId });
 
     res.json({ success: true, message: 'Ответ добавлен' });
   } catch (err) {
@@ -713,26 +717,7 @@ router.post('/reviews/:id/reply', async (req, res, next) => {
   }
 });
 
-// POST /reviews/:id/helpful — mark review as helpful
-router.post('/reviews/:id/helpful', async (req, res, next) => {
-  try {
-    const review = await Review.findByPk(req.params.id);
-    if (!review) {
-      return res.status(404).json({ error: 'Отзыв не найден' });
-    }
-    // Нельзя накручивать «полезность» собственному отзыву
-    if (review.lawyerId === req.userId) {
-      return res.status(403).json({ error: 'Нельзя отмечать свой отзыв' });
-    }
-
-    review.helpfulCount = (review.helpfulCount || 0) + 1;
-    await review.save();
-
-    res.json({ success: true, helpfulCount: review.helpfulCount });
-  } catch (err) {
-    next(err);
-  }
-});
+// «Полезно» юрист не ставит: путь позволял накручивать отзывы другим юристам без ограничений, интерфейс его не вызывал
 
 // ─── NOTIFICATIONS ──────────────────────────────────────────
 

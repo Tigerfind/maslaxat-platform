@@ -19,6 +19,7 @@ import ErrorState from '../../components/UI/ErrorState';
 import { createClientMessageId, firstReply, isConsultationWritable, mergeChatMessages, normalizeMessagePage, sendChatMessage } from '../../utils/chatMessages';
 import { localeForLanguage } from '../../utils/consultationLocale';
 import { meetLogo } from '../../components/Brand/Logo';
+import QuickReplies from '../../components/Chat/QuickReplies';
 import './talk.css';
 
 // socket.io на корне хоста; VITE_API_URL в проде содержит /api — срезаем.
@@ -335,6 +336,7 @@ const ChatPage = () => {
           <div ref={messagesEndRef} />
       </div>
 
+      {!isReadOnly && user?.role === 'lawyer' && <QuickReplies userId={user.id} draft={newMessage} onPick={(reply) => setNewMessage((cur) => (cur.trim() ? `${cur.trimEnd()} ${reply}` : reply))} />}
       {isReadOnly ? <p role="status" className="duo-do duo-closed">{t('chat.readOnly')}</p> : (
         <div className="duo-do">
           <TextField
