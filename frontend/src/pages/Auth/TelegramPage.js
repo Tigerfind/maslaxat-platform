@@ -8,7 +8,7 @@ import { notificationTarget } from '../../utils/notificationTarget';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
 
 // Куда можно попасть по кнопке бота: только свои страницы кабинета
-const SAFE = /^\/(documents|settings|cases\/[0-9a-f-]{36}(?:#documents)?|consultations\/chat\/[0-9a-f-]{36})$/;
+const SAFE = /^\/(documents|settings|ai-chat|lawyer\/matters|lawyer\/deadlines|cases\/[0-9a-f-]{36}(?:#documents)?|consultations\/chat\/[0-9a-f-]{36})$/;
 
 /** Первая страница мини-приложения: узнаёт человека по Telegram и ведёт в кабинет или к уведомлению, из которого он пришёл. */
 const TelegramPage = () => {

@@ -19,7 +19,10 @@ export const notificationTarget = ({ type, metadata }, role) => {
     if (role === 'lawyer') return ['/lawyer/matters', { state: { consultationId: m.consultationId } }];
     return [m.caseId ? `/cases/${m.caseId}` : '/payments'];
   }
-  if (type === 'case_deadline') return [m.clientCaseId ? `/cases/${m.clientCaseId}` : '/deadlines'];
+  if (type === 'case_deadline') {
+    if (role === 'lawyer') return ['/lawyer/deadlines']; // дело клиента юристу не открыть: его сроки — на своей странице
+    return [m.clientCaseId ? `/cases/${m.clientCaseId}` : '/deadlines'];
+  }
   if (m.consultationId) return [m.missedCall ? `/consultations/video/${m.consultationId}` : '/consultations'];
   return [];
 };
