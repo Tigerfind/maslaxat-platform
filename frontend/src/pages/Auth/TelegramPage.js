@@ -8,7 +8,7 @@ import { notificationTarget } from '../../utils/notificationTarget';
 import LoadingSpinner from '../../components/UI/LoadingSpinner';
 
 // Куда можно попасть по кнопке бота: только свои страницы кабинета
-const SAFE = /^\/(documents|settings|cases\/[0-9a-f-]{36}|consultations\/chat\/[0-9a-f-]{36})$/;
+const SAFE = /^\/(documents|settings|ai-chat|lawyer\/matters|lawyer\/deadlines|cases\/[0-9a-f-]{36}(?:#documents)?|consultations\/chat\/[0-9a-f-]{36})$/;
 
 /** Первая страница мини-приложения: узнаёт человека по Telegram и ведёт в кабинет или к уведомлению, из которого он пришёл. */
 const TelegramPage = () => {
@@ -31,6 +31,12 @@ const TelegramPage = () => {
         if (data.token) { dispatch(loginSuccess({ user: data.user, token: data.token, role: data.role })); role = data.role; }
       }
       if (!role) return navigate(query.get('role') === 'lawyer' ? '/login?role=lawyer' : '/login', { replace: true });
+      // Вопрос, написанный боту: открываем elex сразу с ним, второй раз набирать не нужно
+      const ask = query.get('ask');
+      if (ask) {
+        const { data } = await api.get(`/telegram/ask/${encodeURIComponent(ask)}`).catch(() => ({ data: {} }));
+        return navigate('/ai-chat', { replace: true, state: data.text ? { autoSend: data.text } : undefined });
+      }
       const id = query.get('n');
       const { data } = id ? await api.get('/notifications').catch(() => ({ data: {} })) : { data: {} };
       const notification = data.notifications?.find((n) => n.id === id);

@@ -10,6 +10,7 @@ export const notificationTarget = ({ type, metadata }, role) => {
   const m = metadata || {};
   if (FIXED[type]) return [FIXED[type]];
   if ((type === 'case_document' || type === 'chat_message') && m.consultationId) return [`/consultations/chat/${m.consultationId}`];
+  if (type === 'case_document' && m.matterId) return [`/lawyer/matters/${m.matterId}/case`]; // справка клиента в открытых юристу материалах
   if (type === 'call_transcript') return [`/consultations/${m.consultationId}/transcript`];
   if (type === 'case_analyzed') return [`/cases/${m.caseId}`];
   if (type === 'invoice') return [`/invoices/${m.invoiceId}`];
@@ -22,7 +23,10 @@ export const notificationTarget = ({ type, metadata }, role) => {
     if (role === 'lawyer') return ['/lawyer/matters', { state: { consultationId: m.consultationId } }];
     return [m.caseId ? `/cases/${m.caseId}` : '/payments'];
   }
-  if (type === 'case_deadline') return [m.clientCaseId || m.caseId ? `/cases/${m.clientCaseId || m.caseId}` : '/deadlines'];
+  if (type === 'case_deadline') {
+    if (role === 'lawyer') return ['/lawyer/deadlines']; // дело клиента юристу не открыть: его сроки — на своей странице
+    return [m.clientCaseId || m.caseId ? `/cases/${m.clientCaseId || m.caseId}` : '/deadlines'];
+  }
   // /consultations — страница клиента: юриста оттуда выбрасывало на главную кабинета
   if (m.consultationId) return [m.missedCall ? `/consultations/video/${m.consultationId}` : role === 'lawyer' ? '/lawyer/consultations' : '/consultations'];
   return [];
