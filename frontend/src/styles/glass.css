@@ -1202,3 +1202,11 @@ details .ask-text { margin: 0 0 10px; }
 .board-drop { margin-bottom: 18px; padding: 20px; border: 1px dashed var(--border-strong, var(--border)); border-radius: var(--radius-lg, 16px); background: repeating-linear-gradient(135deg, transparent 0 22px, rgba(0,0,0,0.025) 22px 23px); }
 @media (min-width: 1000px) { .board-page .chain-desk { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; } .board-page .chain-ask { position: sticky; top: 16px; padding: 0 0 0 20px; border-left: 1px solid var(--border); border-top: 0; } }
 .chain-ask-input { width: 100%; box-sizing: border-box; resize: vertical; padding: 10px 12px; font: inherit; font-size: 15px; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong, var(--border)); border-radius: var(--radius); }
+
+/* шаги доски: строка ромбов, текущий залит, пройденные — приглушены */
+.board-steps { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 16px; padding: 0; list-style: none; font-size: 13.5px; color: var(--text3, var(--text2)); }
+.board-steps li { position: relative; padding-left: 16px; }
+.board-steps li::before { content: ""; position: absolute; left: 0; top: 6px; width: 7px; height: 7px; border: 1.5px solid var(--accent); transform: rotate(45deg); }
+.board-steps li[aria-current] { color: var(--text); font-weight: 600; }
+.board-steps li[aria-current]::before, .board-steps li[data-done]::before { background: var(--accent); }
+.board-steps li[data-done] { text-decoration: line-through; text-decoration-color: var(--border); }

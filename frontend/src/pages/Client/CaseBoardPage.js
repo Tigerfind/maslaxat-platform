@@ -18,6 +18,16 @@ import { useTranslation } from '../../i18n';
 const useNarrow = () => !useMediaQuery('(min-width:1440px)');
 const note = { margin: '6px 0 0', fontSize: 14, lineHeight: 1.6, color: 'var(--text2)' };
 
+/** Три шага доски — что делать сейчас; текущий отмечен ромбом. */
+const Steps = ({ at }) => {
+  const { t } = useTranslation();
+  return (
+    <ol className="board-steps" aria-label={t('menu.board')}>
+      {[1, 2, 3].map((n) => <li key={n} aria-current={n === at ? 'step' : undefined} data-done={n < at ? '' : undefined}>{t(`cases.boardStep${n}`)}</li>)}
+    </ol>
+  );
+};
+
 /** Справа от доски: пока дела нет — вопрос уходит в чат elɘx. */
 const AskAside = () => {
   const { t } = useTranslation();
@@ -60,6 +70,7 @@ const BoardStart = () => {
       <div className="board-page">
         <div className="chain-desk">
           <div className="chain-desk-main">
+            <Steps at={build.isLoading ? 2 : 1} />
             {isLoading ? <SkeletonLine height={220} /> : (
               <div className="board-drop">
                 <CaseInput text={text} onText={setText} onSubmit={build.mutate} busy={build.isLoading} rows={4} minLength={19}
@@ -112,6 +123,7 @@ const CaseBoard = ({ caseId }) => {
           <button type="button" className="chain-link" onClick={() => navigate(`/cases/${caseId}`)}>{t('cases.boardToCase')}</button>
           {chain.length > 0 && !analyzing && <button type="button" className="chain-link" aria-expanded={adding} onClick={() => setAdding(!adding)}>{t('cases.boardAddDoc')}</button>}
         </div>
+        {item && <Steps at={analyzing ? 2 : chain.length ? 3 : 1} />}
         {!item && (isError
           ? <div role="alert"><p style={note}>{t('cases.loadError')}</p><button type="button" className="chain-link" onClick={() => refetch()}>{t('cases.retry')}</button></div>
           : <SkeletonLine height={220} />)}

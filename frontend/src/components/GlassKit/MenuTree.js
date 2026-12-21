@@ -76,14 +76,23 @@ export const BoardThumb = ({ n }) => {
   );
 };
 
-const Row = ({ label, note, hot, on, onClick, sheets }) => (
-  <li><button type="button" aria-current={on ? 'page' : undefined} onClick={onClick} title={label}><span>{label}</span>{note !== '' && note != null && <i className={hot ? 'hot' : undefined}>{note}</i>}</button>{sheets > 0 && <BoardThumb n={sheets} />}</li>
+/** Знак Case chain: два листа дела, связанные нитью — в меню видно, что это доска, а не ещё один раздел. */
+export const ChainMark = () => (
+  <svg className="mt-chain" viewBox="0 0 20 16" aria-hidden="true">
+    <rect x="1" y="1.5" width="7" height="9" rx="1.5" />
+    <rect x="12" y="5.5" width="7" height="9" rx="1.5" />
+    <path d="M8 6c2.5 0 2 4 4 4" />
+  </svg>
+);
+
+const Row = ({ rowKey, label, note, hot, on, onClick, sheets }) => (
+  <li><button type="button" aria-current={on ? 'page' : undefined} onClick={onClick} title={label}>{rowKey === 'board' && <ChainMark />}<span>{label}</span>{note !== '' && note != null && <i className={hot ? 'hot' : undefined}>{note}</i>}</button>{sheets > 0 && <BoardThumb n={sheets} />}</li>
 );
 
 const Folder = ({ id, title, note, rows, open, on, here, go, onToggle }) => (
   <div className={`mt-folder${open ? ' open' : ''}`}>
     <button type="button" className="mt-head" aria-expanded={open} aria-current={on ? 'page' : undefined} onClick={onToggle} title={title}><span>{title}</span>{!open && note ? <i>{note}</i> : null}</button>
-    {open && <ul id={`mt-${id}`}>{rows.map((r) => <Row key={r.key} {...r} on={here(r)} onClick={() => go(r.to, r.state)} />)}</ul>}
+    {open && <ul id={`mt-${id}`}>{rows.map((r) => <Row key={r.key} rowKey={r.key} {...r} on={here(r)} onClick={() => go(r.to, r.state)} />)}</ul>}
   </div>
 );
 
@@ -110,7 +119,7 @@ const MenuTree = ({ role, go: navigateTo, onInvite }) => {
   if (!data) return null;
   // дел ещё нет: строка ведёт на пустую доску, куда кладут первый документ
   if (!lawyer && !items.length && !data.offers.length && !data.meetings.length) {
-    return <section className="mt" aria-label={t('menu.board')}><button type="button" className="mt-head loose" onClick={() => go('/case-chain')}><span>{t('menu.board')}</span><i>{t('menu.boardFirst')}</i></button></section>;
+    return <section className="mt" aria-label={t('menu.board')}><button type="button" className="mt-head loose" onClick={() => go('/case-chain')}><ChainMark /><span>{t('menu.board')}</span><i>{t('menu.boardFirst')}</i></button></section>;
   }
   const list = lawyer ? '/lawyer/clients' : '/cases';
   return (
