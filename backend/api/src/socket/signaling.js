@@ -134,7 +134,11 @@ function initSignaling(io) {
       return true;
     };
     const ringing = rings.waiting(socket.data.userId);
-    if (ringing) screensOf(socket.data.userId).then((screens) => socket.emit('incoming-call', { ...ringing.payload, webOpen: webOpen(screens) }));
+    if (ringing) {
+      screensOf(socket.data.userId)
+        .then((screens) => socket.emit('incoming-call', { ...ringing.payload, webOpen: webOpen(screens) }))
+        .catch(() => socket.emit('incoming-call', ringing.payload)); // Redis не ответил — звоним как раньше, без мелодии программы
+    }
 
     // Join a consultation video room
     // seat — страница звонка: вернулась после обрыва, а её прежнее соединение сервер ещё считает живым
