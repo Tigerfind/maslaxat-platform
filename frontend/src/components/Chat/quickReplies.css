@@ -1,0 +1,12 @@
+/* Быстрые ответы юриста: одна прокручиваемая строка над полем, без карточек */
+.quick-replies { flex: none; display: flex; gap: 6px; overflow-x: auto; width: calc(100% - 24px); max-width: 836px; box-sizing: border-box; margin: 0 auto; padding: 0 2px 8px; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 92%, transparent); }
+.quick-replies::-webkit-scrollbar { display: none; }
+.qr-chip { flex: none; display: inline-flex; align-items: center; border: 1px solid var(--border-strong); border-radius: 999px; transition: border-color .15s; }
+.qr-chip:hover { border-color: var(--accent); }
+.qr-chip > button, .qr-add { min-height: 34px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--text2); cursor: pointer; }
+.qr-chip > button:first-child { max-width: 240px; padding: 0 4px 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr-chip > button:first-child:active, .qr-add:active { transform: scale(.97); }
+.qr-x { width: 28px; padding: 0 10px 0 2px; color: var(--text3) !important; }
+.qr-x:hover { color: var(--error) !important; }
+.qr-add { flex: none; padding: 0 12px; border: 1px dashed var(--accent); border-radius: 999px; color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .qr-chip { transition: none; } .qr-chip > button:active, .qr-add:active { transform: none; } }

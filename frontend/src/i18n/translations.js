@@ -891,6 +891,12 @@ const translations = {
     },
   },
 
+  // быстрые ответы юриста в чате (components/Chat/QuickReplies.js)
+  quickReplies: {
+    ru: { label: 'Быстрые ответы', save: '+ В быстрые ответы', remove: 'Убрать заготовку', defaults: ['Добрый день! Изучаю ваши материалы, отвечу сегодня.', 'Пришлите, пожалуйста, копию договора.', 'Нужен паспорт и решение суда — загрузите их в дело.', 'Подготовил ответ, проверьте документ в деле.'] },
+    uz: { label: 'Тезкор жавоблар', save: '+ Тезкор жавобларга', remove: 'Олиб ташлаш', defaults: ['Ассалому алайкум! Материалларингизни ўрганяпман, бугун жавоб бераман.', 'Илтимос, шартнома нусхасини юборинг.', 'Паспорт ва суд қарори керак — уларни ишга юкланг.', 'Жавоб тайёр, ишдаги ҳужжатни текширинг.'] },
+    en: { label: 'Quick replies', save: '+ Save as quick reply', remove: 'Remove', defaults: ['Hello! I am reviewing your materials and will reply today.', 'Please send a copy of the contract.', 'I need your passport and the court decision — please upload them to the case.', 'The reply is ready, please check the document in the case.'] },
+  },
   // перенос профиля из LinkedIn в анкете юриста (LinkedinImport.js)
   liImport: {
     ru: { head: 'Перенести профиль из LinkedIn — без перепечатывания', step1: 'Откройте свой профиль', open: 'Открыть LinkedIn', step2: 'Нажмите «Ещё» → «Сохранить в PDF»', step3: 'Перетащите файл сюда или', pick: 'выберите PDF', reading: 'Читаем профиль…', took: 'Перенесли из LinkedIn — проверьте и поправьте, если нужно:', nothing: 'В файле не нашлось нового: всё уже заполнено.', left: 'Телефон, лицензию, цену и часы приёма LinkedIn не знает — их впишите сами.', again: 'Другой PDF', undo: 'Отменить перенос', title: 'Звание: {{v}}', about: 'О себе', city: 'Город: {{v}}', years: 'Стаж: {{n}} лет', jobs: 'Места работы: {{n}}', edu: 'Учёба: {{n}}', certs: 'Сертификаты: {{n}}', skills: 'Навыки: {{n}}', specs: 'Направления: {{n}}', langs: 'Языки: {{n}}' },
