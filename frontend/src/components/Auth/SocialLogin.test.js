@@ -1,0 +1,50 @@
+import React from 'react';
+import { vi } from 'vitest';
+import { render, waitFor } from '@testing-library/react';
+import api from '../../services/api';
+import { LanguageProvider } from '../../i18n';
+import SocialLogin, { socialButtons, takeTelegramReturn, telegramAuthUrl } from './SocialLogin';
+
+vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
+
+const config = { google: { enabled: true }, telegram: { enabled: true, botId: '42' }, apple: { enabled: true }, linkedin: { enabled: true } };
+const asApp = () => { window.Capacitor = { isNativePlatform: () => true, Plugins: { Browser: { close: vi.fn(() => Promise.resolve()) } } }; };
+const b64 = (value) => btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+afterEach(() => { delete window.Capacitor; window.history.replaceState(null, '', '/'); vi.clearAllMocks(); });
+
+test('в приложении из входов через соцсети остаются Telegram и LinkedIn', () => {
+  expect(socialButtons(config, 'client')).toEqual(['google', 'telegram', 'apple', 'linkedin']);
+  asApp();
+  expect(socialButtons(config, 'client')).toEqual(['telegram', 'linkedin']);
+  expect(socialButtons(config, 'lawyer')).toEqual(['telegram', 'linkedin']);
+});
+
+test('окно Telegram открывается от имени сайта и возвращает на страницу возврата с ролью', () => {
+  const url = new URL(telegramAuthUrl('42', 'lawyer'));
+  expect(url.origin + url.pathname).toBe('https://oauth.telegram.org/auth');
+  expect(url.searchParams.get('bot_id')).toBe('42');
+  expect(url.searchParams.get('return_to')).toBe(`${url.searchParams.get('origin')}/telegram-return.html?role=lawyer`);
+});
+
+test('ответ Telegram из адреса читается один раз, отказ и мусор — не вход', () => {
+  window.history.replaceState(null, '', `/login#tgAuthResult=${b64({ id: 7, first_name: 'Ali', auth_date: 1, hash: 'h' })}`);
+  expect(takeTelegramReturn()).toMatchObject({ id: 7, hash: 'h' });
+  expect(window.location.hash).toBe('');
+  expect(takeTelegramReturn()).toBeNull();
+  window.history.replaceState(null, '', `/login#tgAuthResult=${b64(false)}`);
+  expect(takeTelegramReturn()).toBeNull();
+  window.history.replaceState(null, '', '/login#tgAuthResult=%%%');
+  expect(takeTelegramReturn()).toBeNull();
+});
+
+test('приложение открылось ссылкой с ответом Telegram — браузер закрыт, вход отправлен с ролью', async () => {
+  asApp();
+  api.post.mockResolvedValue({ data: { token: 't' } });
+  const onSuccess = vi.fn();
+  window.history.replaceState(null, '', `/login?role=lawyer#tgAuthResult=${b64({ id: 7, auth_date: 1, hash: 'h' })}`);
+  render(<LanguageProvider><SocialLogin config={config} role="lawyer" onSuccess={onSuccess} onError={vi.fn()} /></LanguageProvider>);
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledWith({ token: 't' }));
+  expect(window.Capacitor.Plugins.Browser.close).toHaveBeenCalled();
+  expect(api.post).toHaveBeenCalledWith('/auth/telegram', expect.objectContaining({ id: 7, hash: 'h', role: 'lawyer', acceptedTerms: true }));
+});

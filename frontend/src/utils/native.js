@@ -7,6 +7,14 @@ export const isNative = () => Boolean(window.Capacitor?.isNativePlatform?.());
 /** Адрес сайта для ссылок, которые человек отправит другому: внутри приложения location — capacitor://localhost. */
 export const publicOrigin = () => import.meta.env.VITE_PUBLIC_URL || window.location.origin;
 
+/** Окно браузера поверх приложения (Safari на iPhone, Chrome на Android) — для входа, который в самом приложении не открывается. onClosed — человек закрыл окно сам. */
+export const openBrowser = async (url, onClosed) => {
+  const { Browser } = plugins();
+  const handle = onClosed && await Browser.addListener('browserFinished', () => { handle.remove(); onClosed(); });
+  await Browser.open({ url, presentationStyle: 'popover' });
+};
+export const closeBrowser = () => { if (isNative()) plugins().Browser?.close()?.catch(() => {}); };
+
 /** iPhone: смахнуть от края — «назад». Выключается, пока на экране меню, которое открывают тем же свайпом. */
 export const backSwipe = (on) => { if (isNative()) plugins().AppLook?.setBackSwipe?.({ on })?.catch(() => {}); };
 
