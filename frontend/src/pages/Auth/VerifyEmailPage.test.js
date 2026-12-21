@@ -64,3 +64,10 @@ test('показывает ошибку API и позволяет запроси
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Отправить новый код' })); });
   await waitFor(() => expect(api.post).toHaveBeenLastCalledWith('/auth/resend-verification'));
 });
+
+test('почта на сервере выключена: не просит код, пускает в кабинет', async () => {
+  api.get.mockResolvedValue({ data: { email: false } });
+  renderPage();
+  expect(await screen.findByText(/Сейчас мы не можем отправить письмо с кодом/)).toBeTruthy();
+  expect(screen.queryByLabelText(/Код из письма/)).toBeNull();
+});

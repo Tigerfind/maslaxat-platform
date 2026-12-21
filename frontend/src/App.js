@@ -59,10 +59,12 @@ const SettingsPageGlass = lazy(() => import('./pages/Settings/SettingsPageGlass'
 const HelpPage = lazy(() => import('./pages/Help/HelpPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/Auth/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/Auth/ResetPasswordPage'));
+const PromoLinkPage = lazy(() => import('./pages/Promo/PromoLinkPage'));
 const SpecializationsPageGlass = lazy(() => import('./pages/Admin/SpecializationsPageGlass'));
 const AdminLawyersPage = lazy(() => import('./pages/Admin/AdminLawyersPage'));
 const AdminUsersPage = lazy(() => import('./pages/Admin/AdminUsersPage'));
 const AdminPromosPage = lazy(() => import('./pages/Admin/AdminPromosPage'));
+const AdminSubscriptionsPage = lazy(() => import('./pages/Admin/AdminSubscriptionsPage'));
 const AdminSupportPage = lazy(() => import('./pages/Admin/AdminSupportPage'));
 const AdminReviewsPage = lazy(() => import('./pages/Admin/AdminReviewsPage'));
 const AdminFinancePage = lazy(() => import('./pages/Admin/AdminFinancePage'));
@@ -177,6 +179,7 @@ const AppContent = () => {
         <Route path="/oauth/linkedin" element={<LinkedInCallbackPage />} />
         <Route path="/forgot-password" element={!isAuthenticated ? <ForgotPasswordPage /> : <Navigate to="/start" />} />
         <Route path="/reset-password" element={!isAuthenticated ? <ResetPasswordPage /> : <Navigate to="/start" />} />
+        <Route path="/promo/:code" element={<PromoLinkPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/calculator" element={<CalcPage role="guest" />} />
         <Route path="/calculator/:court" element={<CalcPage role="guest" />} />
@@ -363,6 +366,11 @@ const AppContent = () => {
         <Route path="/admin/promos" element={
           <ProtectedRoute allowedRoles={['admin']}>
             <AdminPromosPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/subscriptions" element={
+          <ProtectedRoute allowedRoles={['admin']}>
+            <AdminSubscriptionsPage />
           </ProtectedRoute>
         } />
         <Route path="/admin/support" element={

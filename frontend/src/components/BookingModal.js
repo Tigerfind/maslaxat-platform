@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { readPromo, dropPromo } from '../utils/pendingPromo';
 import { useSelector } from 'react-redux';
 import { Dialog } from '@mui/material';
 import Icon from './UI/Icon';
@@ -73,6 +74,8 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null, probl
   const [promoPercent, setPromoPercent] = useState(0);
   const [promoMsg, setPromoMsg] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
+  // Скидка из ссылки /promo/КОД ждёт окна записи: подставляем, проверяет человек сам кнопкой «Применить»
+  useEffect(() => { const p = open && readPromo(); if (p?.booking) setPromo((v) => v || p.code); }, [open]);
   const [availableDates, setAvailableDates] = useState([]);
   const [slotMeta, setSlotMeta] = useState(null);
   // Пока слоты грузятся, «нет окон» показывать нельзя — это будет мигать
@@ -400,6 +403,7 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null, probl
       openStage('lawyer'); // в меню появляется «С юристом»
       sessionStorage.removeItem(DRAFT);
       setMadeId(booking?.consultation?.id || null);
+      if (booking?.consultation?.promoCode) dropPromo();
 
       // Модель B «оплата через 5 минут звонка»: предоплаты при брони НЕТ
       // (requiresPayment=false). Деньги спишутся на 5-й минуте разговора.

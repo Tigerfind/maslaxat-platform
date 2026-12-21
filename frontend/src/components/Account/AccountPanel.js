@@ -60,6 +60,7 @@ const AccountPanel = ({ role, id }) => {
           <span>{t('account.asks')}</span>
           {sub && (sub.aiLimit ? <><b>{t('account.left', { n: asks, of: sub.aiLimit })}</b><Left n={asks} of={sub.aiLimit} /></> : <b>{t('account.noLimit')}</b>)}
         </div>
+        {sub?.aiLimit && sub.aiBonus > 0 && <div className="acc-row"><span /><b>{t('promoLink.bonus', { n: sub.aiBonus })}</b></div>}
         {role === 'client' && sub?.consultationsPerMonth > 0 && (
           <div className="acc-row"><span>{t('account.meets')}</span><b>{t('account.left', { n: sub.consultationsLeft, of: sub.consultationsPerMonth })}</b><Left n={sub.consultationsLeft} of={sub.consultationsPerMonth} /></div>
         )}

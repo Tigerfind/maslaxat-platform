@@ -996,6 +996,16 @@ const Subscription = sequelize.define('Subscription', {
     type: DataTypes.INTEGER,
     defaultValue: 0,
   },
+  // Откуда план: 'paid' | 'admin' | 'promo:КОД'; null у старых строк
+  source: {
+    type: DataTypes.STRING(64),
+  },
+  // Запас вопросов elex сверх дневного лимита (промокод «+N вопросов»); не сгорает в полночь
+  aiBonus: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 0,
+  },
 });
 
 // ─── PAYMENT MODEL ──────────────────────────────────────────
@@ -1245,8 +1255,15 @@ const Promo = sequelize.define('Promo', {
   },
   discountPercent: {
     type: DataTypes.INTEGER,
-    allowNull: false,
+    allowNull: true, // null у кода на план
     validate: { min: 1, max: 100 },
+  },
+  // Код на план вместо скидки: 'basic' | 'pro'; null = скидка на консультацию
+  plan: {
+    type: DataTypes.STRING(16),
+  },
+  planDays: {
+    type: DataTypes.INTEGER, // на сколько дней план; null = бессрочно
   },
   isActive: {
     type: DataTypes.BOOLEAN,
@@ -1266,8 +1283,49 @@ const Promo = sequelize.define('Promo', {
     type: DataTypes.INTEGER, // минимальная сумма для применения
     defaultValue: 0,
   },
+  // Что даёт код: 'discount' — скидка на запись, 'plan' — план на дни, 'ai' — +N вопросов elex
+  kind: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'discount' },
+  // Как код создавали в админке: days | gift | friends | discount | ai (только для подписи в списке)
+  preset: { type: DataTypes.STRING(16) },
+  aiCredits: { type: DataTypes.INTEGER },
+  audience: { type: DataTypes.STRING(8), allowNull: false, defaultValue: 'all' }, // all | client | lawyer
+  onePerUser: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  note: { type: DataTypes.STRING(200) }, // для кого или зачем; видит только админ
+  createdBy: { type: DataTypes.UUID },
 }, {
   indexes: [{ name: 'promos_code_key', unique: true, fields: ['code'] }],
+});
+
+// Журнал действий администратора: только добавление, правка и удаление запрещены
+const AdminEvent = sequelize.define('AdminEvent', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  adminId: { type: DataTypes.UUID },
+  action: { type: DataTypes.STRING(40), allowNull: false },
+  targetType: { type: DataTypes.STRING(40) },
+  targetId: { type: DataTypes.UUID },
+  meta: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
+}, {
+  tableName: 'admin_events', updatedAt: false,
+  indexes: [
+    { name: 'admin_events_target_idx', fields: ['target_type', 'target_id', 'created_at'] },
+    { name: 'admin_events_created_idx', fields: ['created_at'] },
+  ],
+  hooks: {
+    beforeUpdate() { throw new Error('Admin events are append-only'); },
+    beforeBulkUpdate() { throw new Error('Admin events are append-only'); },
+    beforeDestroy() { throw new Error('Admin events are append-only'); },
+    beforeBulkDestroy() { throw new Error('Admin events are append-only'); },
+  },
+});
+
+// Кто воспользовался кодом на план: один раз на человека
+const PromoRedemption = sequelize.define('PromoRedemption', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  promoId: { type: DataTypes.UUID, allowNull: false },
+  userId: { type: DataTypes.UUID, allowNull: false },
+}, {
+  updatedAt: false,
+  indexes: [{ name: 'promo_redemptions_promo_user_unique', unique: true, fields: ['promo_id', 'user_id'] }],
 });
 
 // ─── WITHDRAWAL MODEL (леджер выводов юриста) ───────────────
@@ -1518,6 +1576,10 @@ Payment.belongsTo(Invoice, { foreignKey: 'invoiceId', as: 'invoice' });
 User.hasMany(Withdrawal, { foreignKey: 'lawyerId', as: 'withdrawals' });
 Withdrawal.belongsTo(User, { foreignKey: 'lawyerId', as: 'lawyer' });
 
+Promo.hasMany(PromoRedemption, { foreignKey: 'promoId', as: 'redemptions', onDelete: 'CASCADE' });
+PromoRedemption.belongsTo(Promo, { foreignKey: 'promoId' });
+PromoRedemption.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
 // User <-> Subscription (1:1 — у каждого пользователя одна активная подписка)
 User.hasOne(Subscription, { foreignKey: 'userId', as: 'subscription' });
 Subscription.belongsTo(User, { foreignKey: 'userId' });
@@ -1563,6 +1625,8 @@ module.exports = {
   Subscription,
   SupportTicket,
   Promo,
+  PromoRedemption,
+  AdminEvent,
   Withdrawal,
   FinancialEvent,
   PushSubscription,

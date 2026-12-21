@@ -3,6 +3,13 @@ const { Subscription, Payment } = require('../models');
 const { authenticate } = require('../middleware/auth');
 const { aiUsedToday, FREE_LIMIT } = require('../middleware/aiLimit');
 const { computeSubscriptionBenefit } = require('../services/subscriptionService');
+const { redeemPromo } = require('../services/promoService');
+const { distributedRateLimit } = require('../middleware/distributedRateLimit');
+
+// Код на план стоит денег: перебор ограничен 10 попытками в час на человека
+const redeemLimiter = distributedRateLimit({ prefix: 'promo-redeem', windowSeconds: 60 * 60, max: 10, keyGenerator: (req) => req.userId });
+// Новые аккаунты обходят счёт по человеку — второй счёт по адресу
+const redeemIpLimiter = distributedRateLimit({ prefix: 'promo-redeem-ip', windowSeconds: 60 * 60, max: process.env.NODE_ENV === 'production' ? 30 : 1000, keyGenerator: (req) => req.ip });
 const { paymentProvider, testPaymentsAllowed } = require('../services/paymeCheckout');
 
 const PLANS = {
@@ -44,7 +51,8 @@ router.get('/my', authenticate, async (req, res, next) => {
       isExpired,
       aiLimit: PLANS[activePlan].aiLimit === Infinity ? null : PLANS[activePlan].aiLimit,
       aiUsedToday: Math.min(used, FREE_LIMIT),
-      consultationsPerMonth: PLANS[activePlan].consultations,
+      aiBonus: subscription.aiBonus || 0, // вопросы из промокода сверх дневных
+      consultationsPerMonth: benefit.limit,
       consultationsLeft: benefit.remaining,
       consultationsUsed: benefit.used,
       price: PLANS[activePlan].price,
@@ -96,9 +104,9 @@ router.post('/upgrade', authenticate, async (req, res, next) => {
     expiresAt.setMonth(expiresAt.getMonth() + 1); // +1 месяц
 
     if (subscription) {
-      await subscription.update({ plan, price, expiresAt });
+      await subscription.update({ plan, price, expiresAt, source: 'paid' });
     } else {
-      subscription = await Subscription.create({ userId: req.userId, plan, price, expiresAt });
+      subscription = await Subscription.create({ userId: req.userId, plan, price, expiresAt, source: 'paid' });
     }
 
     res.json({
@@ -108,6 +116,30 @@ router.post('/upgrade', authenticate, async (req, res, next) => {
       message: `Подписка "${PLANS[plan].label}" оплачена (тест) и активирована до ${expiresAt.toLocaleDateString('ru-RU')}`,
     });
   } catch (err) {
+    next(err);
+  }
+});
+
+// ─── POST /api/subscriptions/redeem ──────────────────────────
+// Промокод на план: { code }. Без оплаты, один раз на человека.
+const REDEEM_ERRORS = {
+  empty: 'Введите промокод',
+  notfound: 'Промокод не найден или неактивен',
+  expired: 'Срок действия промокода истёк',
+  limit: 'Промокод уже использован максимальное число раз',
+  used: 'Вы уже воспользовались этим промокодом',
+  better: 'У вас уже действует такой же или более полный план',
+  audience: 'Этот промокод не для вашего вида аккаунта',
+  atBooking: 'Это скидка на запись к юристу: введите код при записи',
+};
+router.post('/redeem', authenticate, redeemIpLimiter, redeemLimiter, async (req, res, next) => {
+  try {
+    const r = await redeemPromo(req.body?.code, req.userId, req.userRole);
+    if (!r.valid) return res.status(r.reason === 'used' ? 409 : 400).json({ reason: r.reason, error: REDEEM_ERRORS[r.reason] });
+    const { valid, ...rest } = r;
+    res.json({ success: true, ...rest });
+  } catch (err) {
+    if (err.name === 'SequelizeUniqueConstraintError') return res.status(409).json({ reason: 'used', error: REDEEM_ERRORS.used });
     next(err);
   }
 });

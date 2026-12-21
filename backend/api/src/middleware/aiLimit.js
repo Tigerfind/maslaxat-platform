@@ -21,6 +21,17 @@ const pgCounter = {
 // AI_FREE_LIMIT — бесплатных вопросов в день; переменной нет — три
 const PLAN_LIMITS = { free: Number(process.env.AI_FREE_LIMIT) || 3, basic: Infinity, pro: Infinity };
 
+// Запас вопросов из промокода «+N вопросов»: тратится, когда дневные кончились, и не сгорает.
+// Атомарно, как INCR: параллельные запросы не уведут один вопрос дважды. null — запаса нет.
+const takeBonus = async (userId) => {
+  const [rows] = await sequelize.query(
+    'UPDATE subscriptions SET ai_bonus = ai_bonus - 1 WHERE user_id = :userId AND ai_bonus > 0 RETURNING ai_bonus',
+    { replacements: { userId } },
+  );
+  return rows.length ? rows[0].ai_bonus : null;
+};
+const giveBonus = (userId) => sequelize.query('UPDATE subscriptions SET ai_bonus = ai_bonus + 1 WHERE user_id = :userId', { replacements: { userId } });
+
 // Сутки считаем по Ташкенту (UTC+5 круглый год): иначе «завтра» наступало бы в пять утра
 const aiDay = (now = new Date()) => new Date(now.getTime() + 5 * 3600000).toISOString().slice(0, 10);
 
@@ -58,9 +69,19 @@ const checkAIRateLimit = async (req, res, next) => {
     if (n === 1) await redis.expire(key, 86400);
 
     if (n > limit) {
-      // Превышение: сразу возвращаем слот (этот запрос его не займёт) и 429.
+      // Превышение: сразу возвращаем слот (этот запрос его не займёт).
       // Refund-on-finish на этой ветке НЕ вешаем — иначе двойной decr.
       await redis.decr(key);
+      const left = await takeBonus(req.userId);
+      if (left !== null) {
+        // Вопрос из запаса; при неуспехе он возвращается в запас, а не в дневной счётчик
+        let back = false;
+        req.refundAI = () => { if (back) return; back = true; giveBonus(req.userId).catch(() => {}); };
+        res.on('finish', () => { if (res.statusCode >= 400) req.refundAI(); });
+        res.set('X-AI-Bonus', left);
+        req.subscriptionPlan = 'free';
+        return next();
+      }
       return res.status(429).json({
         error: 'Достигнут дневной лимит AI запросов (3/день для бесплатного плана)',
         limit,
@@ -103,7 +124,11 @@ const reserveAi = async (userId) => {
   const key = `ai_limit:${userId}:${aiDay()}`;
   const n = await redis.incr(key);
   if (n === 1) await redis.expire(key, 86400);
-  if (n > PLAN_LIMITS.free) { await redis.decr(key); return { ok: false }; }
+  if (n > PLAN_LIMITS.free) {
+    await redis.decr(key);
+    if (await takeBonus(userId) === null) return { ok: false };
+    return { ok: true, refund: () => giveBonus(userId).catch(() => {}) };
+  }
   return { ok: true, refund: () => redis.decr(key).catch(() => {}) };
 };
 

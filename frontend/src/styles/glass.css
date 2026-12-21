@@ -637,11 +637,11 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
 @media (max-width: 700px) { .console-hours-times:has(input) { grid-column: 1 / -1; grid-row: 3; margin-bottom: 8px; } .console-hours input[type="time"] { flex: 1; min-width: 0; } }
 @media (prefers-reduced-motion: reduce) { .console-track > i, .console-hours > button > i { transition: none; } }
 
-/* ---------- Стекло, вариант B (выбран владельцем 18.12.2026): кабинет клиента и юриста — один лист стекла над фоном ---------- */
+/* ---------- Стекло, вариант B (выбран владельцем 18.12.2026): кабинет клиента, юриста и админа — один лист стекла над фоном ---------- */
 /* Свет фона и лист считаются из --accent и --surface, поэтому бумага с бронзой и графит с янтарём получаются сами. */
-/* Без color-mix (старые браузеры) кабинет остаётся сплошным, как раньше. У админа стекла нет. */
+/* Без color-mix (старые браузеры) кабинет остаётся сплошным, как раньше. С 21.12.2026 стекло и у админа (слово владельца). */
 @supports (color: color-mix(in srgb, red, blue)) {
-  :root:is([data-role="client"], [data-role="lawyer"]) {
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) {
     --shell-bg: radial-gradient(620px 420px at 6% 0%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%), radial-gradient(560px 520px at 98% 100%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 70%), repeating-linear-gradient(45deg, color-mix(in srgb, var(--accent) 6%, transparent) 0 1px, transparent 1px 28px), var(--canvas);
     --side-bg: transparent; --side-brd: transparent; --head-bg: transparent;
     --sheet: color-mix(in srgb, var(--surface) 62%, transparent);
@@ -649,32 +649,35 @@ button.console-scale:focus-visible, .console-btn:focus-visible, .console-tab:foc
     --sheet-shadow: 0 8px 28px rgba(26, 26, 26, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.6);
   }
   /* на стекле над бронзовым светом прежний третий серый не добирал 4.5:1 */
-  :root:is([data-role="client"], [data-role="lawyer"]):not([data-theme="dark"]) { --text3: #6B655E; }
-  :root[data-theme="dark"]:is([data-role="client"], [data-role="lawyer"]) {
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]):not([data-theme="dark"]) { --text3: #6B655E; }
+  :root[data-theme="dark"]:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) {
     --sheet-brd: rgba(255, 255, 255, 0.09);
     --sheet-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   }
-  :root:is([data-role="client"], [data-role="lawyer"]) .glass-shell-sheet { background: var(--sheet); }
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) .glass-shell-sheet { background: var(--sheet); }
   /* выбранный раздел — ромб на нити и тёмное слово; плашка под ним спорила с ромбами дел ниже */
-  :root:is([data-role="client"], [data-role="lawyer"]) :is(.glass-shell, .slide-menu) .nav-active { background: none !important; }
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) :is(.glass-shell, .slide-menu) .nav-active { background: none !important; }
   /* Формы внутри листа повторяют его скругление: кнопки и поля — мягкий прямоугольник 14px, круглое только в шапке. */
   /* !important нужен из-за радиусов, заданных прямо в компонентах (8px в теме MUI и в style). */
-  :root:is([data-role="client"], [data-role="lawyer"]) { --radius: 14px; }
-  :root:is([data-role="client"], [data-role="lawyer"]) :is(.MuiButton-root, .console-btn, .consultation-select) { border-radius: var(--radius) !important; }
-  :root:is([data-role="client"], [data-role="lawyer"]) .consultation-action:is(.consultation-action-join, .consultation-action-pay) { border-radius: var(--radius); }
-  :root:is([data-role="client"], [data-role="lawyer"]) .glass-shell-header :is(button, .MuiButtonBase-root) { border-radius: 999px !important; }
-  :root:is([data-role="client"], [data-role="lawyer"]) :is(.MuiOutlinedInput-root, .MuiOutlinedInput-notchedOutline), :root:is([data-role="client"], [data-role="lawyer"]) .glass-shell-sheet :is(textarea, select:not(.consultation-select), input:not([type="checkbox"], [type="radio"], [type="range"])) { border-radius: 14px !important; }
-  :root:is([data-role="client"], [data-role="lawyer"]) .glass-shell-sheet :is(.MuiOutlinedInput-root, textarea, select) { background: color-mix(in srgb, var(--surface) 70%, transparent) !important; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06); }
-  :root:is([data-role="client"], [data-role="lawyer"]) .consultation-select { padding-inline: 16px 12px; }
-  :root:is([data-role="client"], [data-role="lawyer"]) .MuiDialog-paper { border-radius: 24px !important; }
-  :root:is([data-role="client"], [data-role="lawyer"]) :is(.MuiMenu-paper, .MuiPopover-paper) { border-radius: 16px !important; }
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) { --radius: 14px; }
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) :is(.MuiButton-root, .console-btn, .consultation-select) { border-radius: var(--radius) !important; }
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) .consultation-action:is(.consultation-action-join, .consultation-action-pay) { border-radius: var(--radius); }
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) .glass-shell-header :is(button, .MuiButtonBase-root) { border-radius: 999px !important; }
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) :is(.MuiOutlinedInput-root, .MuiOutlinedInput-notchedOutline), :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) .glass-shell-sheet :is(textarea, select:not(.consultation-select), input:not([type="checkbox"], [type="radio"], [type="range"])) { border-radius: 14px !important; }
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) .glass-shell-sheet :is(.MuiOutlinedInput-root, textarea, select) { background: color-mix(in srgb, var(--surface) 70%, transparent) !important; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06); }
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) .consultation-select { padding-inline: 16px 12px; }
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) .MuiDialog-paper { border-radius: 24px !important; }
+  :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) :is(.MuiMenu-paper, .MuiPopover-paper) { border-radius: 16px !important; }
+  /* у админа старые карточки MUI: на листе они стекло потоньше, а не белые плитки */
+  :root[data-role="admin"] .glass-shell-sheet :is(.MuiCard-root, .MuiPaper-root):not(.MuiAlert-root) { background: color-mix(in srgb, var(--surface) 55%, transparent) !important; border-color: var(--sheet-brd) !important; border-radius: 20px !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5) !important; }
+  :root[data-role="admin"] .glass-shell-sheet :is(.MuiTableHead-root .MuiTableRow-root, .MuiTableHead-root .MuiTableCell-root) { background: transparent !important; }
   @media (min-width: 1024px) {
     /* размытие только на широком экране: лист неподвижен, под ним ничего не прокручивается */
-    :root:is([data-role="client"], [data-role="lawyer"]) .glass-shell-sheet { height: calc(100% - 24px) !important; margin: 12px 12px 12px 0; border: 1px solid var(--sheet-brd); border-radius: 24px; box-shadow: var(--sheet-shadow); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
+    :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) .glass-shell-sheet { height: calc(100% - 24px) !important; margin: 12px 12px 12px 0; border: 1px solid var(--sheet-brd); border-radius: 24px; box-shadow: var(--sheet-shadow); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
   }
   @media (max-width: 1023px) {
     /* shortcut: на телефоне лист плотнее и без размытия (бережём батарею), вернуть blur, если владелец попросит */
-    :root:is([data-role="client"], [data-role="lawyer"]) { --sheet: color-mix(in srgb, var(--surface) 82%, transparent); }
+    :root:is([data-role="client"], [data-role="lawyer"], [data-role="admin"]) { --sheet: color-mix(in srgb, var(--surface) 82%, transparent); }
   }
 }
 

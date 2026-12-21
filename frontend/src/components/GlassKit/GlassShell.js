@@ -4,7 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { useMediaQuery } from '@mui/material';
 import {
-  GridViewOutlined, GavelOutlined, CalendarMonthOutlined, DescriptionOutlined, ReceiptLongOutlined, ForumOutlined, SettingsOutlined, HelpOutlineOutlined, LogoutOutlined, AccountBalanceWalletOutlined, PeopleAltOutlined, StarBorderOutlined,
+  GridViewOutlined, GavelOutlined, CalendarMonthOutlined, DescriptionOutlined, ReceiptLongOutlined, ForumOutlined, SettingsOutlined, HelpOutlineOutlined, LogoutOutlined, AccountBalanceWalletOutlined, PeopleAltOutlined, StarBorderOutlined, WorkspacePremiumOutlined,
 } from '../UI/iconSet';
 import { logout } from '../../store/slices/authSlice';
 import { useTranslation } from '../../i18n';
@@ -15,6 +15,7 @@ import CommandBar from '../UI/CommandBar';
 import clientService from '../../services/clientService';
 import { readStage, markStage, stageOf } from '../../utils/clientStage';
 import SupportFAB from '../UI/SupportFAB';
+import PendingPromo from '../PendingPromo';
 import Logo from '../Brand/Logo';
 import PlanMoment, { PlanBadge } from '../Plan/PlanMoment';
 import RunningTimer from '../Matters/RunningTimer';
@@ -52,6 +53,7 @@ export const NAV = {
     { key: '/admin/promos', tKey: 'admin.promos', icon: <ReceiptLongOutlined sx={{ fontSize: 20 }} /> },
     { key: '/admin/reviews', tKey: 'nav.reviews', icon: <StarBorderOutlined sx={{ fontSize: 20 }} /> },
     { key: '/admin/finance', group: 'nav.groupMoney', tKey: 'adminFinance.title', icon: <AccountBalanceWalletOutlined sx={{ fontSize: 20 }} /> },
+    { key: '/admin/subscriptions', tKey: 'adminSubs.title', icon: <WorkspacePremiumOutlined sx={{ fontSize: 20 }} /> },
   ],
 };
 
@@ -240,7 +242,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
       }}
     >
       <div style={{ height: 64, flexShrink: 0, padding: '0 24px', borderBottom: `1px solid ${sideBorder}`, display: 'flex', alignItems: 'center' }}>
-        {plain ? <button type="button" className="menu-home" onClick={() => (role === 'lawyer' ? go('/lawyer/dashboard') : ask())} aria-label="eMaslaXat"><Logo height={30} tile={role === 'lawyer'} /></button> : <Logo height={30} />}
+        {plain ? <button type="button" className="menu-home" onClick={() => (role === 'lawyer' ? go('/lawyer/dashboard') : ask())} aria-label="eMaslaXat"><Logo height={30} tile={role === 'lawyer'} /></button> : <Logo height={30} tile />}
       </div>
       {side && wideNav && <Splitter name="side" edge="right" min={220} max={420} keep={720} label={t('nav.resize')} />}
       <nav aria-label={t('nav.mainNavigation')} className={side ? 'nav-tight' : undefined} style={{ flex: side ? '0 1 auto' : 1, minHeight: 0, padding: side ? '8px 12px' : '12px 12px 16px', display: 'flex', flexDirection: 'column', gap: side ? 0 : 4, overflowY: 'auto' }}>
@@ -334,6 +336,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
               {sections.map(([key, tKey]) => <button key={key} type="button" role="tab" className="console-tab" aria-selected={key === pageKey} onClick={() => go(key)}>{t(tKey)}{key === '/deadlines' && due > 0 && <i>{due}</i>}</button>)}
             </div>
           )}
+          {role !== 'admin' && !bare && <PendingPromo />}
           {children}
         </main>
       </div>

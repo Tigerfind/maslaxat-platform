@@ -16,7 +16,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  keyframes,
   CircularProgress,
   Card,
   Button,
@@ -26,8 +25,6 @@ import {
   Dashboard,
   People,
   Gavel,
-  AttachMoney,
-  TrendingUp,
   CheckCircle,
   PersonAdd,
   Close,
@@ -40,20 +37,10 @@ import {
 import adminService from '../../services/adminService';
 import { useTranslation } from '../../i18n';
 import MonthBars from '../../components/UI/MonthBars';
+import OwnerPulse from '../../components/Admin/OwnerPulse';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import { axelionColors } from '../../theme/axelionTheme';
 import ResponsiveDataView, { MobileDataField } from '../../components/UI/ResponsiveDataView';
-
-const fadeInUp = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-`;
 
 const AdminDashboardGlass = () => {
   const navigate = useNavigate();
@@ -205,172 +192,21 @@ const AdminDashboardGlass = () => {
           </Alert>
         )}
 
-        {/* Stats Cards. При ошибке — «—», а не 0: ноль читался бы как факт. */}
-        <Grid container spacing={3} sx={{ mb: 4 }}>
+        <OwnerPulse />
+
+        {/* Цифры платформы одной лентой, без плиток со значками. При ошибке — «—», а не 0: ноль читался бы как факт. */}
+        <dl className="pulse-figures">
           {[
-            {
-              icon: <People sx={{ fontSize: 22 }} />,
-              label: t('admin.totalUsers'),
-              value: stats ? (stats.totalUsers ?? 0).toLocaleString() : '—',
-              color: 'var(--accent)',
-            },
-            {
-              icon: <Gavel sx={{ fontSize: 22 }} />,
-              label: t('admin.lawyers'),
-              value: stats ? (stats.totalLawyers ?? 0).toLocaleString() : '—',
-              color: axelionColors.warning,
-            },
-            {
-              icon: <People sx={{ fontSize: 22 }} />,
-              label: t('admin.clients'),
-              value: stats ? (stats.totalClients ?? 0).toLocaleString() : '—',
-              color: axelionColors.bronze,
-            },
-            {
-              icon: <CheckCircle sx={{ fontSize: 22 }} />,
-              label: t('admin.activeConsultations'),
-              value: stats ? (stats.activeConsultations ?? 0).toLocaleString() : '—',
-              color: axelionColors.success,
-            },
-          ].map((stat, index) => (
-            <Grid
-              item
-              xs={12}
-              sm={6}
-              lg={3}
-              key={index}
-              sx={{
-                animation: `${fadeInUp} 0.6s ease-out`,
-                animationDelay: `${index * 0.1}s`,
-                animationFillMode: 'both',
-              }}
-            >
-              <Card
-                sx={{
-                  background: 'var(--card-glass)',
-                  border: `1px solid ${'var(--border)'}`,
-                  borderRadius: '8px',
-                  boxShadow: '0 2px 6px rgba(26, 26, 26, 0.06)',
-                  p: 3,
-                  transition: 'box-shadow 0.15s',
-                  '&:hover': {
-                    boxShadow: '0 4px 12px rgba(26, 26, 26, 0.1)',
-                    },
-                }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <Box
-                    sx={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: '8px',
-                      background: 'var(--nav-active)',
-                      color: 'var(--accent-dark)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    {stat.icon}
-                  </Box>
-                  <Box>
-                    <Typography variant="body2" sx={{ color: 'var(--text3)' }} gutterBottom>
-                      {stat.label}
-                    </Typography>
-                    <Typography variant="h5" fontWeight="bold" sx={{ color: 'var(--text)' }}>
-                      {stat.value}
-                    </Typography>
-                  </Box>
-                </Box>
-              </Card>
-            </Grid>
+            [t('admin.totalUsers'), stats ? (stats.totalUsers ?? 0).toLocaleString() : '—'],
+            [t('admin.lawyers'), stats ? (stats.totalLawyers ?? 0).toLocaleString() : '—'],
+            [t('admin.clients'), stats ? (stats.totalClients ?? 0).toLocaleString() : '—'],
+            [t('admin.activeConsultations'), stats ? (stats.activeConsultations ?? 0).toLocaleString() : '—'],
+            [t('admin.monthRevenue'), stats ? formatCurrency(stats.monthlyRevenue || 0) : '—'],
+            [t('admin.totalRevenue'), stats ? formatCurrency(stats.totalRevenue || 0) : '—'],
+          ].map(([label, value]) => (
+            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
           ))}
-        </Grid>
-
-        {/* Revenue Stats */}
-        <Grid container spacing={3} sx={{ mb: 4 }}>
-          <Grid item xs={12} sm={6}>
-            <Card
-              sx={{
-                background: 'var(--card-glass)',
-                border: `1px solid ${'var(--border)'}`,
-                borderRadius: '8px',
-                boxShadow: '0 2px 6px rgba(26, 26, 26, 0.06)',
-                p: 3,
-                transition: 'box-shadow 0.15s',
-                '&:hover': {
-                  boxShadow: '0 4px 12px rgba(26, 26, 26, 0.1)',
-                },
-              }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Box
-                  sx={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: '8px',
-                    background: 'var(--nav-active)',
-                    color: 'var(--accent-dark)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <AttachMoney sx={{ fontSize: 22 }} />
-                </Box>
-                <Box>
-                  <Typography variant="body2" sx={{ color: 'var(--text3)' }} gutterBottom>
-                    {t('admin.monthRevenue')}
-                  </Typography>
-                  <Typography variant="h5" fontWeight="bold" sx={{ color: 'var(--text)' }}>
-                    {stats ? formatCurrency(stats.monthlyRevenue || 0) : '—'}
-                  </Typography>
-                </Box>
-              </Box>
-            </Card>
-          </Grid>
-
-          <Grid item xs={12} sm={6}>
-            <Card
-              sx={{
-                background: 'var(--card-glass)',
-                border: `1px solid ${'var(--border)'}`,
-                borderRadius: '8px',
-                boxShadow: '0 2px 6px rgba(26, 26, 26, 0.06)',
-                p: 3,
-                transition: 'box-shadow 0.15s',
-                '&:hover': {
-                  boxShadow: '0 4px 12px rgba(26, 26, 26, 0.1)',
-                },
-              }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Box
-                  sx={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: '8px',
-                    background: 'var(--nav-active)',
-                    color: 'var(--accent-dark)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <TrendingUp sx={{ fontSize: 22 }} />
-                </Box>
-                <Box>
-                  <Typography variant="body2" sx={{ color: 'var(--text3)' }} gutterBottom>
-                    {t('admin.totalRevenue')}
-                  </Typography>
-                  <Typography variant="h5" fontWeight="bold" sx={{ color: 'var(--text)' }}>
-                    {stats ? formatCurrency(stats.totalRevenue || 0) : '—'}
-                  </Typography>
-                </Box>
-              </Box>
-            </Card>
-          </Grid>
-        </Grid>
+        </dl>
 
         {/* Real reports / analytics */}
         {reports && (

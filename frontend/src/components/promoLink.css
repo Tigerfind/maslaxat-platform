@@ -1,0 +1,9 @@
+/* Код из ссылки: крупно моноширинным; строка «код ждёт» над страницей кабинета */
+.promo-link-code { margin: 0; font: 600 28px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .06em; color: var(--accent-dark, var(--accent)); word-break: break-all; }
+.promo-pending { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; max-width: 1180px; margin: 0 auto 16px; padding: 10px 0;
+  border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text); }
+.promo-pending span { flex: 1 1 220px; }
+.promo-pending button { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; cursor: pointer; }
+.promo-pending-go { color: var(--accent-dark, var(--accent)); font-weight: 600; }
+.promo-pending-later { color: var(--text2); }
+.promo-pending button:hover { text-decoration: underline; text-underline-offset: 3px; }

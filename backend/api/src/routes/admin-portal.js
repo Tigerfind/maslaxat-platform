@@ -4,7 +4,7 @@ const fs = require('fs');
 const {
   sequelize, User, LawyerProfile, LawyerExperience, LawyerEducation, LawyerCertificate,
   LawyerProfileStatusHistory, Consultation, Review, Specialization, SupportTicket,
-  Promo, LawyerDocument, Withdrawal, Payment, FinancialEvent, ConsultationMeeting, MeetingEvent, ZoomConnection,
+  Promo, PromoRedemption, AdminEvent, Subscription, LawyerDocument, Withdrawal, Payment, FinancialEvent, ConsultationMeeting, MeetingEvent, ZoomConnection,
 } = require('../models');
 const { authenticate, authorize } = require('../middleware/auth');
 const { recomputeLawyerRating } = require('../services/ratingService');
@@ -12,6 +12,10 @@ const { withLawyerCounts } = require('../services/specializationStats');
 const notifications = require('../services/notificationService');
 const { computeProfileCompleteness } = require('../services/lawyerProfileCompleteness');
 const { disconnectUserSockets } = require('../socket/io');
+const { setPlan } = require('../services/subscriptionService');
+const promoService = require('../services/promoService');
+
+const PLAN_CODES = ['basic', 'pro'];
 
 // All routes require admin authentication
 router.use(authenticate, authorize('admin'));
@@ -135,6 +139,28 @@ router.get('/users/:id', async (req, res, next) => {
       return res.status(404).json({ error: 'Пользователь не найден' });
     }
     res.json(user);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /users/:id/reset-link — одноразовая ссылка сброса пароля, когда почта не доходит.
+// Пароли админ не видит (их нет: только хеш). Ссылку он передаёт человеку сам, по телефону или в Telegram.
+// Риск: кто получил ссылку, тот войдёт в аккаунт. Поэтому 30 минут, одна, человек получает уведомление,
+// выдача пишется в журнал, а на админа ссылку выдать нельзя. 2FA и блокировка действуют и после неё.
+router.post('/users/:id/reset-link', async (req, res, next) => {
+  try {
+    const user = await User.findByPk(req.params.id);
+    if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
+    if (user.role === 'admin') return res.status(403).json({ error: 'Администратору ссылку не выдаём' });
+    const token = require('crypto').randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+    await user.update({ resetToken: token, resetTokenExpiry: expiresAt });
+    require('../config/logger').info('admin reset link issued', { adminId: req.userId, userId: user.id });
+    await AdminEvent.create({ adminId: req.userId, action: 'user.resetLink', targetType: 'user', targetId: user.id });
+    await notifications.createNotification(user.id, 'password_reset_link', 'Ссылка для смены пароля',
+      'Администратор выдал ссылку для смены пароля. Если вы её не просили, напишите в поддержку.', {});
+    res.json({ url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${token}`, expiresAt });
   } catch (err) {
     next(err);
   }
@@ -728,12 +754,111 @@ router.patch('/reviews/:id', async (req, res, next) => {
   }
 });
 
-// ─── PROMO CODES (CRUD) ─────────────────────────────────────
-// GET /admin/promos — список промокодов
+// ─── PROMO CODES ────────────────────────────────────────────
+// Три механизма: скидка на запись, план на дни, +N вопросов elex. Заготовки в админке
+// («для близких», «подарок», «дни подписки») — это планы с разными настройками.
+const PRESET_KIND = { days: 'plan', gift: 'plan', friends: 'plan', discount: 'discount', ai: 'ai' };
+const CODE_RE = /^[A-Z0-9-]{4,32}$/;
+const today = () => new Date(new Date().toDateString());
+const logAdmin = (req, action, target, meta = {}) => AdminEvent.create({ adminId: req.userId, action, targetType: 'promo', targetId: target.id, meta: { code: target.code, ...meta } });
+
+/** Проверяет поля кода. existing — при правке: вид и план у созданного кода не меняются. */
+function promoFields(body, existing) {
+  const out = {};
+  const has = (k) => body[k] !== undefined;
+  const kind = existing ? existing.kind : body.kind || (body.plan ? 'plan' : body.preset ? PRESET_KIND[body.preset] : 'discount');
+  if (!promoService.KINDS.includes(kind)) return { error: 'Вид кода: скидка, план или вопросы elex' };
+  if (!existing) {
+    out.kind = kind;
+    if (body.preset != null && body.preset !== '') {
+      if (PRESET_KIND[body.preset] !== kind) return { error: 'Заготовка не подходит к виду кода' };
+      out.preset = body.preset;
+    }
+  }
+  const preset = existing ? existing.preset : out.preset;
+  if (kind === 'plan') {
+    if (!existing) {
+      if (!PLAN_CODES.includes(body.plan)) return { error: 'План: basic или pro' };
+      out.plan = body.plan;
+    }
+    if (!existing || has('planDays')) {
+      const days = body.planDays === '' || body.planDays == null ? null : Number(body.planDays);
+      if (days != null && !(Number.isInteger(days) && days >= 1 && days <= 3650)) return { error: 'Срок плана — от 1 до 3650 дней или пусто (бессрочно)' };
+      out.planDays = days;
+    }
+  }
+  if (kind === 'discount' && (!existing || body.discountPercent != null)) {
+    const pct = Number(body.discountPercent);
+    if (!Number.isInteger(pct) || pct < 1 || pct > 100) return { error: 'Скидка должна быть от 1 до 100%' };
+    out.discountPercent = pct;
+  }
+  if (kind === 'discount' && body.minAmount != null) {
+    if (Number(body.minAmount) < 0) return { error: 'Минимальная сумма не может быть отрицательной' };
+    out.minAmount = Number(body.minAmount) || 0;
+  }
+  if (kind === 'ai' && (!existing || has('aiCredits'))) {
+    const n = Number(body.aiCredits);
+    if (!Number.isInteger(n) || n < 1 || n > 1000) return { error: 'Вопросов elex — от 1 до 1000' };
+    out.aiCredits = n;
+  }
+  if (has('usageLimit')) {
+    const lim = body.usageLimit === '' || body.usageLimit === null ? null : Number(body.usageLimit);
+    if (lim != null && !(Number.isInteger(lim) && lim >= 1)) return { error: 'Лимит использований должен быть не меньше 1' };
+    // Лимит ниже уже использованного количества сделал бы код мёртвым «задним числом».
+    if (existing && lim != null && lim < (existing.usedCount || 0)) return { error: `Лимит нельзя опустить ниже уже использованных (${existing.usedCount})` };
+    out.usageLimit = lim;
+  }
+  if (preset === 'gift' && (!existing || 'usageLimit' in out)) out.usageLimit = 1; // подарок — одному человеку
+  if (has('expiresAt')) {
+    // Дата в прошлом молча создавала мёртвый код
+    if (body.expiresAt && new Date(body.expiresAt) < today()) return { error: 'Дата окончания не может быть в прошлом' };
+    out.expiresAt = body.expiresAt || null;
+  }
+  if (kind === 'discount') {
+    if (!existing) out.audience = 'client'; // скидку при записи применяет только клиент
+  } else if (has('audience')) {
+    if (!promoService.AUDIENCES.includes(body.audience)) return { error: 'Для кого: all, client или lawyer' };
+    out.audience = body.audience;
+  }
+  // План и вопросы — всегда один раз на человека (так устроен учёт), скидку можно разрешить повторно
+  if (kind === 'discount' && has('onePerUser')) out.onePerUser = Boolean(body.onePerUser);
+  else if (!existing) out.onePerUser = true;
+  if (has('note')) out.note = String(body.note || '').trim().slice(0, 200) || null;
+  if (has('isActive') && body.isActive != null) out.isActive = Boolean(body.isActive);
+  return { values: out };
+}
+
+// GET /admin/promos — список промокодов с числом новых людей
 router.get('/promos', async (req, res, next) => {
   try {
     const promos = await Promo.findAll({ order: [['createdAt', 'DESC']] });
-    res.json(promos);
+    const fresh = await promoService.newPeopleCounts(promos);
+    res.json(promos.map((p) => ({ ...p.toJSON(), newPeople: fresh[p.id] || 0 })));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /admin/promos/new-code — случайный код, который ещё не занят
+router.get('/promos/new-code', async (req, res, next) => {
+  try {
+    for (let i = 0; i < 5; i += 1) {
+      const code = promoService.generateCode();
+      if (!(await Promo.findOne({ where: { code } }))) return res.json({ code });
+    }
+    res.status(503).json({ error: 'Не удалось подобрать свободный код, попробуйте ещё раз' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /admin/promos/events — журнал: кто и когда создал, изменил, выключил, удалил код
+router.get('/promos/events', async (req, res, next) => {
+  try {
+    const rows = await AdminEvent.findAll({ where: { targetType: 'promo' }, order: [['createdAt', 'DESC']], limit: 200 });
+    const admins = await User.findAll({ where: { id: [...new Set(rows.map((r) => r.adminId).filter(Boolean))] }, attributes: ['id', 'name', 'email'] });
+    const byId = new Map(admins.map((a) => [a.id, a]));
+    res.json(rows.map((r) => ({ id: r.id, at: r.createdAt, action: r.action, promoId: r.targetId, meta: r.meta, admin: byId.get(r.adminId) || null })));
   } catch (err) {
     next(err);
   }
@@ -742,35 +867,18 @@ router.get('/promos', async (req, res, next) => {
 // POST /admin/promos — создать промокод
 router.post('/promos', async (req, res, next) => {
   try {
-    const { code, discountPercent, minAmount, usageLimit, expiresAt, isActive } = req.body;
-    if (!code || !String(code).trim()) return res.status(400).json({ error: 'Укажите код' });
-    const pct = Number(discountPercent);
-    if (!Number.isInteger(pct) || pct < 1 || pct > 100) {
-      return res.status(400).json({ error: 'Скидка должна быть от 1 до 100%' });
-    }
-    // Дата в прошлом молча создавала мёртвый код: promoService всегда отклонял бы его.
-    if (expiresAt && new Date(expiresAt) < new Date(new Date().toDateString())) {
-      return res.status(400).json({ error: 'Дата окончания не может быть в прошлом' });
-    }
-    if (minAmount != null && Number(minAmount) < 0) {
-      return res.status(400).json({ error: 'Минимальная сумма не может быть отрицательной' });
-    }
-    if (usageLimit != null && usageLimit !== '' && Number(usageLimit) < 1) {
-      return res.status(400).json({ error: 'Лимит использований должен быть не меньше 1' });
-    }
+    const code = String(req.body.code || '').trim().toUpperCase();
+    if (!code) return res.status(400).json({ error: 'Укажите код' });
+    if (!CODE_RE.test(code)) return res.status(400).json({ error: 'Код — от 4 до 32 знаков: латинские буквы, цифры и дефис' });
+    const { error, values } = promoFields(req.body, null);
+    if (error) return res.status(400).json({ error });
     const [promo, created] = await Promo.findOrCreate({
-      where: { code: String(code).trim().toUpperCase() },
-      defaults: {
-        code: String(code).trim().toUpperCase(),
-        discountPercent: pct,
-        minAmount: Number(minAmount) || 0,
-        usageLimit: usageLimit != null && usageLimit !== '' ? Number(usageLimit) : null,
-        expiresAt: expiresAt || null,
-        isActive: isActive !== false,
-      },
+      where: { code },
+      defaults: { code, ...values, isActive: values.isActive !== false, createdBy: req.userId },
     });
     if (!created) return res.status(409).json({ error: 'Такой промокод уже существует' });
-    res.status(201).json(promo);
+    await logAdmin(req, 'promo.create', promo, { kind: promo.kind, preset: promo.preset, plan: promo.plan, planDays: promo.planDays, aiCredits: promo.aiCredits, discountPercent: promo.discountPercent, usageLimit: promo.usageLimit, expiresAt: promo.expiresAt, audience: promo.audience });
+    res.status(201).json({ ...promo.toJSON(), newPeople: 0 });
   } catch (err) {
     next(err);
   }
@@ -781,47 +889,98 @@ router.patch('/promos/:id', async (req, res, next) => {
   try {
     const promo = await Promo.findByPk(req.params.id);
     if (!promo) return res.status(404).json({ error: 'Промокод не найден' });
-    const { discountPercent, minAmount, usageLimit, expiresAt, isActive } = req.body;
-    if (discountPercent != null) {
-      const pct = Number(discountPercent);
-      if (!Number.isInteger(pct) || pct < 1 || pct > 100) {
-        return res.status(400).json({ error: 'Скидка должна быть от 1 до 100%' });
-      }
-      promo.discountPercent = pct;
+    const { error, values } = promoFields(req.body, promo);
+    if (error) return res.status(400).json({ error });
+    const changes = {};
+    const flat = (k, v) => (v == null ? null : k === 'expiresAt' ? new Date(v).toISOString().slice(0, 10) : v);
+    Object.entries(values).forEach(([k, v]) => {
+      if (flat(k, promo[k]) !== flat(k, v)) changes[k] = [flat(k, promo[k]), flat(k, v)];
+    });
+    await promo.update(values);
+    const keys = Object.keys(changes);
+    if (keys.length) {
+      const action = keys.length === 1 && keys[0] === 'isActive' ? (promo.isActive ? 'promo.enable' : 'promo.disable') : 'promo.update';
+      await logAdmin(req, action, promo, { changes });
     }
-    if (minAmount != null) {
-      if (Number(minAmount) < 0) return res.status(400).json({ error: 'Минимальная сумма не может быть отрицательной' });
-      promo.minAmount = Number(minAmount) || 0;
-    }
-    if (usageLimit !== undefined) {
-      const lim = usageLimit === '' || usageLimit === null ? null : Number(usageLimit);
-      // Лимит ниже уже использованного количества сделал бы код мёртвым «задним числом».
-      if (lim != null && lim < (promo.usedCount || 0)) {
-        return res.status(400).json({ error: `Лимит нельзя опустить ниже уже использованных (${promo.usedCount})` });
-      }
-      promo.usageLimit = lim;
-    }
-    if (expiresAt !== undefined) {
-      if (expiresAt && new Date(expiresAt) < new Date(new Date().toDateString())) {
-        return res.status(400).json({ error: 'Дата окончания не может быть в прошлом' });
-      }
-      promo.expiresAt = expiresAt || null;
-    }
-    if (isActive != null) promo.isActive = Boolean(isActive);
-    await promo.save();
     res.json(promo);
   } catch (err) {
     next(err);
   }
 });
 
-// DELETE /admin/promos/:id — удалить
+// GET /admin/promos/:id/redemptions — кто воспользовался кодом; new — пришёл по нему
+router.get('/promos/:id/redemptions', async (req, res, next) => {
+  try {
+    const promo = await Promo.findByPk(req.params.id);
+    if (!promo) return res.status(404).json({ error: 'Промокод не найден' });
+    res.json(await promoService.usersOf(promo));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /admin/promos/:id — удалить код, которым ещё не пользовались
 router.delete('/promos/:id', async (req, res, next) => {
   try {
     const promo = await Promo.findByPk(req.params.id);
     if (!promo) return res.status(404).json({ error: 'Промокод не найден' });
+    // Удаление стёрло бы, кто и когда им воспользовался: такой код только выключают
+    if (promo.usedCount > 0 || await PromoRedemption.count({ where: { promoId: promo.id } })) {
+      return res.status(409).json({ error: 'Кодом уже пользовались — выключите его, чтобы не потерять историю' });
+    }
+    await logAdmin(req, 'promo.delete', promo, { kind: promo.kind });
     await promo.destroy();
     res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── ПОДПИСКИ ───────────────────────────────────────────────
+// Платежи здесь не трогаются: выдача и отключение плана ничего не списывают и не возвращают.
+const subStatus = (s, now = new Date()) => (s.plan === 'free' ? 'off'
+  : !s.expiresAt ? 'forever'
+    : new Date(s.expiresAt) > now ? 'active' : 'expired');
+
+// GET /admin/subscriptions?status=active|forever|expired|all&q= — платные и выданные планы
+router.get('/subscriptions', async (req, res, next) => {
+  try {
+    const { status = 'all', q } = req.query;
+    const userWhere = q ? { [Op.or]: [
+      { name: { [Op.iLike]: `%${q}%` } }, { email: { [Op.iLike]: `%${q}%` } }, { phone: { [Op.iLike]: `%${q}%` } },
+    ] } : undefined;
+    const rows = await Subscription.findAll({
+      where: { plan: { [Op.ne]: 'free' } }, // бесплатные строки создаются всем автоматически
+      include: [{ model: User, attributes: ['id', 'name', 'email', 'phone', 'role'], where: userWhere, required: true }],
+      order: [['updatedAt', 'DESC']],
+      limit: 500,
+    });
+    const list = rows.map((s) => ({
+      userId: s.userId, user: s.User, plan: s.plan, expiresAt: s.expiresAt,
+      source: s.source, price: s.price, status: subStatus(s), updatedAt: s.updatedAt,
+    }));
+    res.json(status === 'all' ? list : list.filter((s) => s.status === status));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /admin/subscriptions/:userId — выдать план вручную или отключить ({ plan: 'free' })
+// { plan: 'basic'|'pro'|'free', expiresAt: 'YYYY-MM-DD' | null (бессрочно) }
+router.put('/subscriptions/:userId', async (req, res, next) => {
+  try {
+    const { plan, expiresAt } = req.body;
+    if (![...PLAN_CODES, 'free'].includes(plan)) return res.status(400).json({ error: 'План: basic, pro или free' });
+    let until = null;
+    if (plan !== 'free' && expiresAt) {
+      until = new Date(`${String(expiresAt).slice(0, 10)}T23:59:59+05:00`); // до конца дня по Ташкенту
+      if (Number.isNaN(until.getTime()) || until < new Date()) return res.status(400).json({ error: 'Дата окончания должна быть в будущем' });
+    }
+    const user = await User.findByPk(req.params.userId, { attributes: ['id'] });
+    if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
+    const result = await setPlan(user.id, plan, { until, source: 'admin' });
+    await AdminEvent.create({ adminId: req.userId, action: plan === 'free' ? 'plan.revoke' : 'plan.grant', targetType: 'user', targetId: user.id, meta: { plan, expiresAt: result.expiresAt } });
+    res.json({ success: true, ...result, status: subStatus(result) });
   } catch (err) {
     next(err);
   }

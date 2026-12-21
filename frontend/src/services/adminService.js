@@ -42,6 +42,9 @@ export const adminUserService = {
   },
 
   // Suspend/Activate user
+  // Одноразовая ссылка смены пароля (30 мин): админ передаёт её человеку сам
+  resetLink: async (userId) => (await api.post(`/admin/users/${userId}/reset-link`)).data,
+
   toggleUserStatus: async (userId, status) => {
     try {
       const response = await api.put(`/admin/users/${userId}/status`, { status });
@@ -211,6 +214,12 @@ export const adminPromoService = {
     const response = await api.delete(`/admin/promos/${id}`);
     return response.data;
   },
+  redemptions: async (id) => {
+    const response = await api.get(`/admin/promos/${id}/redemptions`);
+    return response.data;
+  },
+  newCode: async () => (await api.get('/admin/promos/new-code')).data,
+  events: async () => (await api.get('/admin/promos/events')).data,
 };
 
 // Финансы: заявки на вывод и журнал платежей
@@ -250,6 +259,10 @@ const adminService = {
   consultations: adminConsultationService,
   support: adminSupportService,
   promos: adminPromoService,
+  subscriptions: {
+    list: async (params) => (await api.get('/admin/subscriptions', { params })).data,
+    set: async (userId, data) => (await api.put(`/admin/subscriptions/${userId}`, data)).data,
+  },
   reviews: adminReviewService,
   finance: adminFinanceService,
 };

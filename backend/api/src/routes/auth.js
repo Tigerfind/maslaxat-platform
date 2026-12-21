@@ -26,6 +26,7 @@ const phoneRequestLimiter = distributedRateLimit({ prefix: 'phone-request', wind
 const phoneVerifyLimiter = distributedRateLimit({ prefix: 'phone-verify', windowSeconds: 15 * 60, max: productionMax(10), keyGenerator: normalizedPhoneKey });
 const forgotAccountLimiter = distributedRateLimit({ prefix: 'forgot-account', windowSeconds: 60 * 60, max: productionMax(5), keyGenerator: normalizedEmailKey });
 const resetTokenLimiter = distributedRateLimit({ prefix: 'reset-token', windowSeconds: 60 * 60, max: productionMax(10), keyGenerator: (req) => req.body?.token || req.ip });
+const resetCheckLimiter = distributedRateLimit({ prefix: 'reset-check-ip', windowSeconds: 60 * 60, max: productionMax(30), keyGenerator: (req) => req.ip });
 const resendUserLimiter = distributedRateLimit({ prefix: 'resend-user', windowSeconds: 60 * 60, max: productionMax(5), keyGenerator: (req) => req.userId || req.ip });
 const emailVerifyLimiter = distributedRateLimit({ prefix: 'email-verify-user', windowSeconds: 15 * 60, max: productionMax(10), keyGenerator: (req) => req.userId || req.ip });
 const twoFactorChallengeLimiter = distributedRateLimit({ prefix: 'twofa-challenge', windowSeconds: 15 * 60, max: productionMax(10), keyGenerator: (req) => req.body?.tempToken || req.ip });
@@ -652,6 +653,21 @@ router.post('/forgot-password', emailLimiter, forgotAccountLimiter, async (req, 
   }
 });
 
+// POST /api/auth/reset-password/check — жива ли ссылка, до ввода пароля. Токен не расходует.
+// POST, а не GET: токен не попадает в логи адресов.
+router.post('/reset-password/check', resetCheckLimiter, async (req, res, next) => {
+  try {
+    const token = typeof req.body?.token === 'string' ? req.body.token : '';
+    const user = token && await User.findOne({
+      where: { resetToken: token, resetTokenExpiry: { [Op.gt]: new Date() } },
+      attributes: ['id'],
+    });
+    res.json({ valid: Boolean(user) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/auth/reset-password
 router.post('/reset-password', resetTokenLimiter, async (req, res, next) => {
   try {
@@ -677,12 +693,13 @@ router.post('/reset-password', resetTokenLimiter, async (req, res, next) => {
       user.resetTokenExpiry = null;
       user.passwordChangedAt = new Date();
       await user.save({ transaction });
-      return user.id;
+      return user;
     });
-    if (changed) disconnectUserSockets(changed);
-    if (!changed) return res.status(400).json({ error: 'Недействительная или просроченная ссылка для сброса' });
+    if (!changed) return res.status(400).json({ error: 'Недействительная или просроченная ссылка для сброса', code: 'RESET_TOKEN_INVALID' });
+    disconnectUserSockets(changed.id);
 
-    res.json({ message: 'Пароль успешно изменён' });
+    // Сразу входим, тем же путём, что обычный вход: блокировка и 2FA действуют.
+    return issueFor(changed, res, 200, { message: 'Пароль успешно изменён' });
   } catch (err) {
     next(err);
   }

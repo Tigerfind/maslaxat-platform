@@ -4,6 +4,8 @@ import { toast } from 'react-toastify';
 import clientService from '../services/clientService';
 import { useTranslation } from '../i18n';
 import Icon from './UI/Icon';
+import { promoDoneText, promoFailText } from '../utils/pendingPromo';
+import { celebratePlan } from './Plan/PlanMoment';
 import './Account/account.css';
 
 // Юристу консультации по подписке не положены, поэтому у него один платный вариант
@@ -24,6 +26,24 @@ const AILimitUpsell = ({ open, onClose, onUpgraded, title, current, role = 'clie
   const plans = plansAbove(current, role);
   const [picked, setPicked] = useState(null);
   const plan = plans.find((p) => p.key === picked) || plans[0];
+  const [code, setCode] = useState(null); // null — поле скрыто за ссылкой «Есть промокод»
+
+  const redeem = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const res = await clientService.subscription.redeem(code);
+      toast.success(promoDoneText(t, res));
+      if (res.plan) celebratePlan(res.plan);
+      onUpgraded?.(res.plan || current);
+      setCode(null);
+      onClose?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.reason === 'atBooking' ? t('promoLink.atBooking') : promoFailText(t, err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const upgrade = async () => {
     setBusy(true);
@@ -53,6 +73,14 @@ const AILimitUpsell = ({ open, onClose, onUpgraded, title, current, role = 'clie
         ))}
       </div>
       {plan && <button type="button" className="sub-go" disabled={busy} onClick={upgrade}>{busy ? t('aiLimit.processing') : t('account.pick', { name: t(`aiLimit.plan_${plan.key}`) })}</button>}
+      {code === null ? (
+        <button type="button" className="sub-promo-ask" onClick={() => setCode('')}>{t('aiLimit.promoAsk')}</button>
+      ) : (
+        <form className="sub-promo" onSubmit={redeem}>
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} aria-label={t('aiLimit.promoField')} placeholder={t('aiLimit.promoField')} autoFocus autoCapitalize="characters" autoComplete="off" spellCheck={false} />
+          <button type="submit" disabled={busy || !code.trim()}>{t('aiLimit.promoApply')}</button>
+        </form>
+      )}
       {!title && <small>{t('aiLimit.resetHint')}</small>}
     </Dialog>
   );

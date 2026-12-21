@@ -26,4 +26,10 @@
 .sub-plan span { display: block; margin-top: 5px; font-size: 15px; line-height: 1.5; color: var(--text2); }
 .sub .sub-go { width: 100%; min-height: 54px; margin-top: 14px; border: 0; border-radius: 27px; font: inherit; font-size: 17px; font-weight: 600; color: var(--on-accent); background: var(--accent); cursor: pointer; }
 .sub .sub-go:disabled { opacity: .5; cursor: default; }
+.sub .sub-promo-ask { display: block; margin: 12px auto 0; padding: 8px; border: 0; background: none; font: inherit; font-size: 15px; color: var(--text2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sub .sub-promo { display: flex; gap: 8px; margin-top: 12px; }
+.sub .sub-promo input { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 23px; font: inherit; font-size: 16px; letter-spacing: .04em; color: inherit; background: transparent; }
+.sub .sub-promo input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sub .sub-promo button { flex: none; min-height: 46px; padding: 0 18px; border: 0; border-radius: 23px; font: inherit; font-weight: 600; color: var(--accent); background: var(--aip-fill); cursor: pointer; }
+.sub .sub-promo button:disabled { opacity: .5; cursor: default; }
 .sub > small { display: block; margin-top: 12px; font-size: 14px; text-align: center; color: var(--text2); }

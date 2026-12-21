@@ -27,6 +27,11 @@ const VerifyEmailPage = () => {
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(location.state?.verificationDelivery === 'sent' ? 60 : 0);
   const verificationStarted = useRef(false);
+  // Почта на сервере выключена: код не придёт ни сейчас, ни по «Отправить новый код» — не держим человека у поля
+  const [emailOff, setEmailOff] = useState(false);
+  useEffect(() => {
+    Promise.resolve(api.get('/system/capabilities')).then((r) => setEmailOff(r?.data?.email === false)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!legacyToken || verificationStarted.current) return;
@@ -112,7 +117,15 @@ const VerifyEmailPage = () => {
           </>
         )}
 
-        {status === 'form' && isAuthenticated && (
+        {status === 'form' && isAuthenticated && emailOff && (
+          <>
+            <Typography variant="h6" sx={{ mb: 1 }}>{t('authFlow.verifyCodeTitle')}</Typography>
+            <Typography color="var(--text2)" sx={{ mb: 3 }}>{t('authFlow.verifyEmailOff')}</Typography>
+            <Button variant="contained" onClick={goHome}>{t('authFlow.goDashboard')}</Button>
+          </>
+        )}
+
+        {status === 'form' && isAuthenticated && !emailOff && (
           <Box component="form" onSubmit={handleSubmit}>
             <Typography variant="h6" sx={{ mb: 1 }}>{t('authFlow.verifyCodeTitle')}</Typography>
             <Typography color="var(--text2)" sx={{ mb: 3 }}>{t('authFlow.verifyCodeText')} <strong>{user?.email}</strong></Typography>

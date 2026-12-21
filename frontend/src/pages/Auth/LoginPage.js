@@ -221,7 +221,7 @@ const LoginPage = () => {
             </div>
             <div className="login-row">
               <label><input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />{t('login.rememberMe')}</label>
-              <button type="button" className="login-link" onClick={() => navigate('/forgot-password')}>{t('login.forgotPassword')}</button>
+              <button type="button" className="login-link" onClick={() => navigate('/forgot-password', { state: { email: formData.email } })}>{t('login.forgotPassword')}</button>
             </div>
             <button type="submit" className="login-submit" disabled={loading}>
               {loading ? <CircularProgress size={20} sx={{ color: 'inherit' }} /> : t('login.login')}
