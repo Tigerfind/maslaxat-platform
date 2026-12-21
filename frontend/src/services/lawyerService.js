@@ -40,10 +40,6 @@ export const lawyerReviewsService = {
     return response.data;
   },
 
-  markHelpful: async (reviewId) => {
-    const response = await api.post(`/lawyer/reviews/${reviewId}/helpful`);
-    return response.data;
-  },
 };
 
 // Lawyer Dashboard Stats

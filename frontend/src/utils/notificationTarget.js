@@ -12,6 +12,7 @@ export const notificationTarget = ({ type, metadata }, role) => {
   if (type === 'call_transcript') return [`/consultations/${m.consultationId}/transcript`];
   if (type === 'case_analyzed') return [`/cases/${m.caseId}`];
   if (type === 'invoice') return [`/invoices/${m.invoiceId}`];
+  if (type === 'review_reply' && m.lawyerId) return [`/lawyers/${m.lawyerId}`];
   if (type === 'client_plan_seen') return [`/lawyer/clients/${m.clientId}?month=${m.month}`];
   if (type.startsWith('matter_')) {
     // клиент просит вести дело: форма условий сразу с ним
