@@ -1773,7 +1773,7 @@ const translations = {
   },
 
   aiLimit: {
-    ru: {
+    ru: { storeNote: 'На бесплатном плане — 3 вопроса elɘx в день. Завтра лимит обновится сам.',
       title: 'Дневной лимит исчерпан',
       subtitle: 'На бесплатном плане — 3 запроса к elɘx в день. Оформите подписку и общайтесь без ограничений.',
       popular: 'Популярный',
@@ -1790,7 +1790,7 @@ const translations = {
       success: 'Подписка оформлена', error: 'Не удалось оформить подписку',
       paymeSoon: 'Оплата через Click скоро будет доступна',
     },
-    uz: {
+    uz: { storeNote: 'Бепул тарифда — кунига elɘx’га 3 та савол. Эртага лимит ўзи янгиланади.',
       title: 'Кунлик лимит тугади',
       subtitle: 'Бепул тарифда — кунига elɘx’га 3 та сўров. Обуна расмийлаштиринг ва чекловсиз мулоқот қилинг.',
       popular: 'Оммабоп',
@@ -1807,7 +1807,7 @@ const translations = {
       success: 'Обуна расмийлаштирилди', error: 'Обунани расмийлаштириб бўлмади',
       paymeSoon: 'Click орқали тўлов тез орада мавжуд бўлади',
     },
-    en: {
+    en: { storeNote: 'The free plan includes 3 elɘx questions a day. The limit resets by itself tomorrow.',
       title: 'Daily limit reached',
       subtitle: 'The free plan includes 3 elɘx requests per day. Upgrade to chat without limits.',
       popular: 'Popular',
@@ -2960,9 +2960,18 @@ const translations = {
   },
 
   // ==================== AI ЧАТ ====================
+  erase: {
+    ru: { open: 'Удалить аккаунт', title: 'Удалить аккаунт?', text: 'Заявка уйдёт в поддержку. Мы удалим аккаунт и личные данные и напишем вам, когда всё будет готово. Вернуть аккаунт после этого нельзя.', go: 'Отправить заявку', why: 'Почему уходите (необязательно)', sent: 'Заявка на удаление отправлена', fail: 'Не удалось отправить заявку. Напишите в поддержку' },
+    uz: { open: 'Аккаунтни ўчириш', title: 'Аккаунт ўчирилсинми?', text: 'Ариза қўллаб-қувватлашга юборилади. Аккаунт ва шахсий маълумотларни ўчириб, тайёр бўлганда сизга ёзамиз. Шундан кейин аккаунтни тиклаб бўлмайди.', go: 'Ариза юбориш', why: 'Нега кетяпсиз (ихтиёрий)', sent: 'Ўчириш аризаси юборилди', fail: 'Аризани юбориб бўлмади. Қўллаб-қувватлашга ёзинг' },
+    en: { open: 'Delete account', title: 'Delete your account?', text: 'The request goes to support. We will delete the account and personal data and let you know when it is done. The account cannot be restored after that.', go: 'Send request', why: 'Why are you leaving (optional)', sent: 'Deletion request sent', fail: 'Could not send the request. Please contact support' },
+  },
+  lock: {
+    ru: { reason: 'Откройте eMaslaXat', title: 'Приложение закрыто', open: 'Открыть', out: 'Выйти и войти заново', face: 'Вход по Face ID', touch: 'Вход по Touch ID', device: 'Вход по отпечатку или коду телефона', hint: 'Спрашивать при запуске и после минуты без приложения' },
+    uz: { reason: 'eMaslaXat’ни очинг', title: 'Илова ёпиқ', open: 'Очиш', out: 'Чиқиш ва қайта кириш', face: 'Face ID орқали кириш', touch: 'Touch ID орқали кириш', device: 'Бармоқ изи ёки телефон коди орқали кириш', hint: 'Ишга туширганда ва бир дақиқадан кейин сўраш' },
+    en: { reason: 'Unlock eMaslaXat', title: 'The app is locked', open: 'Unlock', out: 'Sign out and sign in again', face: 'Sign in with Face ID', touch: 'Sign in with Touch ID', device: 'Sign in with fingerprint or phone passcode', hint: 'Ask at launch and after a minute away' },
+  },
   ai: {
-    ru: {
-      deleteChat: 'Удалить беседу', deleteConfirm: 'Удалить беседу «{{title}}»? Вернуть её будет нельзя.', deleted: 'Беседа удалена',
+    ru: { deleteChat: 'Удалить беседу', deleteConfirm: 'Удалить беседу «{{title}}»? Вернуть её будет нельзя.', deleted: 'Беседа удалена',
       subtitleLawyer: 'Законы Узбекистана со ссылками на статьи', storeNote: 'Беседы хранятся в вашем аккаунте, пока вы их не удалите. Имя, телефон и почта из профиля elɘx не передаются; то, что вы написали сами, он читает как есть. Файлы, приложенные в беседе по делу, остаются в досье этого дела.',
       title: 'Новый вопрос',
       subtitle: 'Ответ по законам Узбекистана — бесплатно',
@@ -3023,8 +3032,7 @@ const translations = {
       exceeds: 'превышает',
       attached: 'Прикреплено', loadError: 'Не удалось загрузить историю чатов', historyError: 'Не удалось загрузить этот чат', attachFile: 'Прикрепить файл', offline: 'Нет подключения к интернету. История доступна, отправка возобновится после подключения.',
     },
-    uz: {
-      deleteChat: 'Суҳбатни ўчириш', deleteConfirm: '«{{title}}» суҳбати ўчирилсинми? Уни қайтариб бўлмайди.', deleted: 'Суҳбат ўчирилди',
+    uz: { deleteChat: 'Суҳбатни ўчириш', deleteConfirm: '«{{title}}» суҳбати ўчирилсинми? Уни қайтариб бўлмайди.', deleted: 'Суҳбат ўчирилди',
       subtitleLawyer: 'Ўзбекистон қонунлари, моддаларга ҳаволалар билан', storeNote: 'Суҳбатлар сиз ўчирмагунингизча аккаунтингизда сақланади. Профилдаги исм, телефон ва почта elɘx’га берилмайди; ўзингиз ёзганингизни у борича ўқийди. Иш бўйича суҳбатга илова қилинган файллар шу иш досьесида қолади.',
       title: 'Янги савол',
       subtitle: 'Ўзбекистон қонунлари бўйича жавоб — бепул',
@@ -3085,8 +3093,7 @@ const translations = {
       exceeds: 'ҳажмдан ошди:',
       attached: 'Илова қилинди', loadError: 'Чатлар тарихини юклаб бўлмади', historyError: 'Бу чатни юклаб бўлмади', attachFile: 'Файл бириктириш', offline: 'Интернет алоқаси йўқ. Тарих очиқ, хабар юбориш улангандан кейин тикланади.',
     },
-    en: {
-      deleteChat: 'Delete conversation', deleteConfirm: 'Delete “{{title}}”? This cannot be undone.', deleted: 'Conversation deleted',
+    en: { deleteChat: 'Delete conversation', deleteConfirm: 'Delete “{{title}}”? This cannot be undone.', deleted: 'Conversation deleted',
       subtitleLawyer: 'Uzbek law with references to the articles', storeNote: 'Conversations stay in your account until you delete them. Your profile name, phone and email are not sent to elɘx; whatever you type yourself it reads as is. Files attached in a conversation about a case stay in that case file.',
       title: 'New question',
       subtitle: 'Answers under the laws of Uzbekistan — free',

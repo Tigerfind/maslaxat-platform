@@ -112,3 +112,8 @@
 }
 @keyframes bkUp { from { transform: translateY(60%); } }
 @media (prefers-reduced-motion: reduce) { .bk-body, .MuiPaper-root.bk { animation: none; } }
+
+/* промокод принят: подтверждение проявляется, как при оплате тарифа */
+.bk-note.ok { color: var(--accent-dark); font-weight: 600; animation: bkOk .45s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes bkOk { 0% { opacity: 0; transform: translateY(6px) scale(.96); } 60% { opacity: 1; transform: scale(1.03); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bk-note.ok { animation: none; } }

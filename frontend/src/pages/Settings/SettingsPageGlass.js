@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { lockKind as findLockKind, lockOn, setLock, unlockNow } from '../../components/Plan/AppLock';
 import './settings.css';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -17,6 +18,7 @@ import { useTranslation } from '../../i18n';
 import GlassShell, { storedDark, themeKey } from '../../components/GlassKit/GlassShell';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import api from '../../services/api';
+import ConfirmDialog from '../../components/UI/ConfirmDialog';
 import clientService from '../../services/clientService';
 import { getInstallEnvironment, requestInstallPrompt } from '../../utils/pwaInstall';
 
@@ -220,6 +222,10 @@ const SettingsPageGlass = () => {
   const dispatch = useDispatch();
   const { role, user } = useSelector((s) => s.auth);
   const { t } = useTranslation();
+  // вход по лицу или отпечатку — только в приложении и если на телефоне есть блокировка
+  const [lockKind, setLockKind] = useState('none');
+  const [lock, setLockState] = useState(lockOn);
+  useEffect(() => { findLockKind().then(setLockKind); }, []);
 
   // ── appSettings: local-only preferences (NOT theme/language) ──
   const defaultSettings = {
@@ -242,6 +248,7 @@ const SettingsPageGlass = () => {
 
   const [settings, setSettings] = useState(loadSettings);
   const [confirmDialog, setConfirmDialog] = useState(false);
+  const [erase, setErase] = useState(false);
   const [phoneInput, setPhoneInput] = useState(user?.phone || '');
   const [phoneCode, setPhoneCode] = useState('');
   const [phoneSent, setPhoneSent] = useState(false);
@@ -448,6 +455,10 @@ const SettingsPageGlass = () => {
           />
         </Section>}
 
+        {lockKind !== 'none' && <Section icon={<LockOutlined sx={{ fontSize: 20 }} />} title={t(`lock.${lockKind}`)}>
+          <Row label={t(`lock.${lockKind}`)} description={t('lock.hint')} control={<Toggle label={t(`lock.${lockKind}`)} on={lock} onClick={async () => { if (lock || await unlockNow(t('lock.reason'))) { setLock(!lock); setLockState(!lock); } }} />} last />
+        </Section>}
+
         {/* ── Двухфакторная аутентификация (юристы/админ) ── */}
         <div className="set-sec" data-nav={t('settings.nav2fa')}><TwoFactorSection /></div>
         <div className="set-sec" data-nav="Zoom"><ZoomConnectionSection /></div>
@@ -602,6 +613,26 @@ const SettingsPageGlass = () => {
             {t('settings.logoutBtn')}
           </button>
         </div>
+
+        {/* ── Удалить аккаунт: App Store 5.1.1(v) и Google Play требуют начать удаление в самом приложении ── */}
+        <button type="button" className="console-btn" onClick={() => setErase(true)} style={{ alignSelf: 'flex-start', minHeight: 44, padding: '8px 2px', border: 0, background: 'none', color: 'var(--text2)', fontFamily: 'inherit', fontSize: 14, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>{t('erase.open')}</button>
+        <ConfirmDialog
+          open={erase}
+          title={t('erase.title')}
+          message={t('erase.text')}
+          confirmLabel={t('erase.go')}
+          danger
+          withReason
+          reasonLabel={t('erase.why')}
+          onClose={() => setErase(false)}
+          onConfirm={async (why) => {
+            try {
+              await api.post('/support', { subject: 'Удаление аккаунта', message: `Прошу удалить аккаунт ${user?.email || user?.phone || `#${user?.id}`} и мои данные.${why ? `\nПричина: ${why}` : ''}` });
+              toast.success(t('erase.sent'));
+            } catch { toast.error(t('erase.fail')); }
+            setErase(false);
+          }}
+        />
 
         {/* ── Info footer ── */}
         <div style={{ fontSize: 12, color: 'var(--text3)', textAlign: 'center', padding: '4px 0 8px' }}>

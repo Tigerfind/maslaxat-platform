@@ -4,6 +4,7 @@ import { CloseOutlined, DownloadOutlined, InsertDriveFileOutlined } from './icon
 import { useTranslation } from '../../i18n';
 import { consultationDialogPaperSx } from '../../utils/consultationLocale';
 import { getPreviewKind } from '../../utils/documentFiles';
+import { isNative, shareFile } from '../../utils/native';
 
 // Универсальный предпросмотр документа без скачивания.
 // fetchBlob: async () => Blob — загружает файл (у разных мест разные эндпоинты).
@@ -25,6 +26,8 @@ const DocumentPreviewDialog = ({ open, onClose, name = '', fetchBlob, onDownload
           const blob = await fetchBlob();
           if (!alive) return;
            const k = getPreviewKind(name, blob.type);
+          // в приложении PDF сразу уходит в системный просмотр: внутри страницы WebView его не рисует
+          if (k === 'pdf' && isNative()) { const link = window.URL.createObjectURL(blob); shareFile(link, name || 'document.pdf').catch(() => {}).finally(() => window.URL.revokeObjectURL(link)); onClose?.(); return; }
           setKind(k);
           if (k === 'image' || k === 'pdf') {
             objUrl = window.URL.createObjectURL(blob);
@@ -41,7 +44,7 @@ const DocumentPreviewDialog = ({ open, onClose, name = '', fetchBlob, onDownload
       alive = false;
       if (objUrl) window.URL.revokeObjectURL(objUrl);
     };
-  }, [open, fetchBlob, name]);
+  }, [open, fetchBlob, name]); // eslint-disable-line react-hooks/exhaustive-deps -- onClose новый на каждом рендере родителя, файл заново не грузим
 
   return (
     <Dialog open={open} onClose={onClose} aria-labelledby="document-preview-title" maxWidth="md" fullWidth PaperProps={{ sx: consultationDialogPaperSx }}>
@@ -60,7 +63,7 @@ const DocumentPreviewDialog = ({ open, onClose, name = '', fetchBlob, onDownload
             <img src={url} alt={name} style={{ maxWidth: '100%', maxHeight: '72vh', borderRadius: 8 }} />
           </Box>
         ) : kind === 'pdf' ? (
-          <Box><iframe src={url} title={name} style={{ width: '100%', height: '62dvh', border: 'none' }} /><Box sx={{ textAlign: 'center', pt: 1 }}>{onDownload && <Button onClick={onDownload} startIcon={<DownloadOutlined />}>{t('preview.download')}</Button>}<Button component="a" href={url} target="_blank" rel="noopener noreferrer">{t('documents.openPdf')}</Button></Box></Box>
+          <Box>{!isNative() /* WebView в приложении PDF внутри страницы не рисует: открываем системным просмотром */ && <iframe src={url} title={name} style={{ width: '100%', height: '62dvh', border: 'none' }} />}<Box sx={{ textAlign: 'center', pt: 1 }}>{onDownload && <Button onClick={onDownload} startIcon={<DownloadOutlined />}>{t('preview.download')}</Button>}<Button component="a" href={url} title={name} target="_blank" rel="noopener noreferrer">{t('documents.openPdf')}</Button></Box></Box>
         ) : (
           <Box sx={{ textAlign: 'center', py: 5 }}>
             <InsertDriveFileOutlined sx={{ fontSize: 48, color: 'var(--text3)', mb: 1 }} />

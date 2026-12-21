@@ -1,4 +1,5 @@
 import api from '../services/api';
+import { notificationTarget } from './notificationTarget';
 import { isNative } from './native';
 
 // Телефон звонит, даже когда приложение закрыто: экран звонка рисует сам телефон (app-shell, PhoneCall), а страница только
@@ -25,7 +26,15 @@ export const startPhone = (authToken, { onAnswer, onRinging, onOpen }) => {
   let stopped = false;
   on(PhoneCall, 'answered', take);
   on(PhoneCall, 'ringing', ({ id }) => onRinging(id));
-  on(PushNotifications, 'pushNotificationActionPerformed', ({ notification }) => { const url = notification?.data?.url; if (/^\/(?!\/)/.test(url || '')) onOpen(url); });
+  // нажали на уведомление: экран — по адресу из пуша, иначе по виду уведомления, как в колокольчике
+  on(PushNotifications, 'pushNotificationActionPerformed', ({ notification }) => {
+    const { url, type, meta } = notification?.data || {};
+    if (/^\/(?!\/)/.test(url || '')) return onOpen(url);
+    let metadata = {};
+    try { metadata = JSON.parse(meta || '{}'); } catch { /* старый сервер без meta */ }
+    const [path, options] = type ? notificationTarget({ type, metadata }, localStorage.getItem('role')) : [];
+    if (path) onOpen(path, options);
+  });
   (async () => {
     // Сначала узнаём свой токен, потом говорим «ответили»: иначе сервер пришлёт отмену и на этот телефон, и он звякнет посреди разговора
     const { push, voipToken } = await PhoneCall.setup({ api: api.defaults.baseURL, lang: (localStorage.getItem('language') || '').replace('uzl', 'uz-Latn') });

@@ -310,3 +310,13 @@
 
 /* беседу смахивают влево; удалить кнопкой можно в её меню сверху */
 .aip-chats .ai-conv-del:not(:focus-visible) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+
+/* Мелкое на телефоне: метки-чипы (их нажимают) и подсказки полей — не меньше 12–13px; ссылки внутри строки — зона нажатия 44px без сдвига текста */
+@media (max-width: 600px) {
+  .MuiChip-label { font-size: 13px; }
+  .MuiChip-root { min-height: 40px; }
+  :root .MuiFormHelperText-root { font-size: 12.5px; }
+  :root .MuiSlider-root .MuiSlider-markLabel { font-size: 12px; }
+  :is(.console-empty, .console-foot) a { display: inline-block; padding: 13px 0; margin: -13px 0; }
+}

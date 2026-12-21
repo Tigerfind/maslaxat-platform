@@ -49,6 +49,24 @@ const TOOLS_CSS = `
   .tools-desk.hub .tools-go { position: absolute; right: 0; top: 18px; }
 }
 @media (max-width: 520px) { .tools-out { text-align: left !important; flex-basis: 100% !important; } }
+/* Телефон: без коробок на бумаге (один слой, а не стекло на стекле), разделы — строками сверху, виды и суды — одной лентой под палец */
+@media (max-width: 600px) {
+  .tools-desk { display: flex; flex-direction: column; }
+  .tools-desk > .tools-lead { order: -2; }
+  .tools-desk > .tools-rows { order: -1; margin-bottom: 28px; }
+  .tools-row b { font-weight: 500 !important; }
+  .tools-glass { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; border-radius: 0; padding: 0; margin-bottom: 24px; }
+  .tools-rows { padding: 0; border-block: 1px solid var(--border); }
+  .tools-row { min-height: 60px; padding: 12px 0; }
+  .tools-row b { font-size: 17px !important; }
+  .tools-row small { display: -webkit-box !important; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .tools-kinds, .tools-courts { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; scroll-snap-type: x proximity; }
+  .tools-kinds::-webkit-scrollbar, .tools-courts::-webkit-scrollbar { display: none; }
+  .tools-kinds button, .tools-courts > * { flex: none; scroll-snap-align: start; }
+  .tools-kinds button, .tools-courts > * { min-height: 44px; }
+}
+.tools-pane { animation: toolsIn .22s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tools-pane { animation: none; } }
 `;
 const todayIso = () => new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10); // календарь Ташкента
 
@@ -158,7 +176,7 @@ const CalcPage = ({ role: asked = 'client' }) => {
   const brvTotal = brv.data ? brvSum(count, brv.data) : 0;
   const copy = (text) => navigator.clipboard?.writeText(text).then(() => toast.success(t('tools.copied')), () => toast.error(t('common.error')));
   const courtPicker = (
-    <div role="radiogroup" aria-labelledby="tools-court-l" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+    <div role="radiogroup" aria-labelledby="tools-court-l" className="tools-courts" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 16 }}>
       <span id="tools-court-l" style={{ ...label, margin: '0 4px 0 0' }}>{t('calc.court')}</span>
       {COURTS.map((c) => (
         <button key={c} type="button" role="radio" aria-checked={form.court === c} onClick={() => set({ court: c })} className="tools-chip">
@@ -362,7 +380,7 @@ const CalcPage = ({ role: asked = 'client' }) => {
               <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{t(`tools.kind_${k}`)}</button>
             ))}
           </div>
-          <div style={{ paddingTop: 20 }}>{blocks[kind]()}</div>
+          <div key={kind} className="tools-pane" style={{ paddingTop: 20 }}>{blocks[kind]()}</div>
         </section>
 
         {hub && (
@@ -370,8 +388,8 @@ const CalcPage = ({ role: asked = 'client' }) => {
             {tools.map((x) => (
               <Link key={x.to} to={x.to} className="tools-row">
                 <span style={{ minWidth: 0 }}>
-                  <span style={{ ...serifH, display: 'block', fontSize: 18 }}>{x.title}</span>
-                  <span style={{ ...text2, display: 'block', marginTop: 4, fontSize: 14, overflowWrap: 'anywhere' }}>{x.text}</span>
+                  <b style={{ ...serifH, display: 'block', fontSize: 18 }}>{x.title}</b>
+                  <small style={{ ...text2, display: 'block', marginTop: 4, fontSize: 14, overflowWrap: 'anywhere' }}>{x.text}</small>
                 </span>
                 <span aria-hidden="true" className="tools-go">→</span>
               </Link>

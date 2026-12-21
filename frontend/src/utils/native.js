@@ -1,4 +1,5 @@
 import { startIntro } from './intro';
+import '../styles/inApp.css';
 
 // Что отличается, когда сайт открыт внутри приложения iOS/Android. В браузере всё это молчит.
 const plugins = () => window.Capacitor?.Plugins || {};
@@ -27,6 +28,10 @@ const toBase64 = (blob) => new Promise((resolve, reject) => {
   r.readAsDataURL(blob);
 });
 
+/** Ссылка в системное окно «Поделиться» телефона: в приложении — своё (в WebView Android navigator.share нет), на сайте — браузерное */
+export const canShareLink = () => isNative() || Boolean(navigator.share);
+export const shareLink = ({ text, url }) => (isNative() ? plugins().Share.share({ text, url }) : navigator.share({ text, url })).catch(() => {});
+
 /** Файл, который сайт отдал бы через <a download>, приложение сохраняет и показывает «Поделиться». */
 export const shareFile = async (href, name) => {
   const { Filesystem, Share } = plugins();
@@ -52,6 +57,10 @@ export const startNative = () => {
   if (!isNative()) return;
   const html = document.documentElement;
   html.classList.add('in-app');
+  // Куда идёт человек: вперёд (ссылка, кнопка) или назад (жест, кнопка «назад» системы) — от этого зависит, как появится экран
+  const push = window.history.pushState;
+  window.history.pushState = function pushed(...args) { html.dataset.nav = 'fwd'; return push.apply(this, args); };
+  window.addEventListener('popstate', () => { html.dataset.nav = 'back'; });
   const paint = () => {
     const color = getComputedStyle(html).getPropertyValue('--canvas').trim();
     const dark = html.dataset.theme === 'dark';
@@ -63,11 +72,21 @@ export const startNative = () => {
   new MutationObserver(paint).observe(html, { attributes: true, attributeFilter: ['data-theme', 'data-role'] });
   paint();
   paintBars = () => setTimeout(paint, 300);
+  const revoke = URL.revokeObjectURL;
+  URL.revokeObjectURL = (url) => setTimeout(() => revoke.call(URL, url), 10000); // сайт гасит ссылку сразу после click(), а «Поделиться» читает файл позже
   const click = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function nativeClick() {
     if (this.download && /^(blob|data):/.test(this.href)) shareFile(this.href, this.download).catch(() => {}); // закрыл «Поделиться» — тоже сюда
     else click.call(this);
   };
+  // Новой вкладки в приложении нет: файл уходит в «Поделиться» (там просмотр и «Открыть в…»), страница — в окно браузера поверх, текущий экран не теряется
+  window.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[target="_blank"][href]');
+    if (!a || a.download || !(/^(blob|https?):/.test(a.href) || a.origin === window.location.origin)) return; // на iPhone своя страница — capacitor://localhost
+    e.preventDefault();
+    if (a.href.startsWith('blob:')) shareFile(a.href, a.title || 'document.pdf').catch(() => {});
+    else openBrowser(a.origin === window.location.origin ? publicOrigin() + a.pathname + a.search + a.hash : a.href).catch(() => {});
+  }, true);
   if (!intro && root) { // без живой заставки (меньше движения, перезагрузка): системная стоит, пока не нарисован первый экран
     const ready = new MutationObserver(() => { if (drawn()) { ready.disconnect(); unveil(250); } });
     ready.observe(root, { childList: true, subtree: true });

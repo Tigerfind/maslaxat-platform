@@ -250,7 +250,7 @@ const LawyerDashboardGlass = () => {
                         animation: 'growBar .5s cubic-bezier(.4,0,.2,1)',
                       }}
                     />
-                    <div style={{ fontSize: 11, color: 'var(--text3)' }}>{day}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text3)' }}>{day}</div>
                   </div>
                 );
               })}
@@ -258,11 +258,11 @@ const LawyerDashboardGlass = () => {
             <div style={{ display: 'flex', gap: 16, marginTop: 22, paddingTop: 20, borderTop: '1px solid var(--border)' }}>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 20, fontWeight: 400, color: 'var(--text)' }}>{stats?.responseRate ? `${stats.responseRate}%` : '—'}</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)', letterSpacing: 0 }}>{t('lawyerPanel.responseRate')}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--text3)', letterSpacing: 0 }}>{t('lawyerPanel.responseRate')}</div>
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 20, fontWeight: 400, color: 'var(--accent)' }}>{stats?.rating ? `★ ${stats.rating}` : '—'}</div>
-                <div style={{ fontSize: 11, color: 'var(--text3)', letterSpacing: 0 }}>{t('lawyerPanel.rating')}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--text3)', letterSpacing: 0 }}>{t('lawyerPanel.rating')}</div>
               </div>
             </div>
           </div>

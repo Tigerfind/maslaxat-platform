@@ -6,7 +6,7 @@ import { logout } from '../../store/slices/authSlice';
 import { useTranslation } from '../../i18n';
 import { toast } from 'react-toastify';
 import Icon from '../UI/Icon';
-import { publicOrigin } from '../../utils/native';
+import { isNative, publicOrigin } from '../../utils/native';
 import AILimitUpsell, { plansAbove } from '../AILimitUpsell';
 import './account.css';
 
@@ -49,7 +49,7 @@ const AccountPanel = ({ role, id }) => {
   const until = paid && sub.expiresAt && new Date(sub.expiresAt).toLocaleDateString(language, { day: 'numeric', month: 'long' });
   const rows = role === 'lawyer'
     ? [['/lawyer/analytics', 'earned'], [`/lawyers/${id}`, 'look'], ['/settings', 'settings']]
-    : [['/payments', 'pays'], ['/gift', 'gift'], ['/settings', 'settings']];
+    : [['/payments', 'pays'], ...(isNative() ? [] : [['/gift', 'gift']]), ['/settings', 'settings']];
   return (
     <section className="acc" aria-label={t('account.plan')} aria-busy={sub === null}>
       {sub === false ? <button type="button" className="acc-row" onClick={load}><span>{t('account.retry')}</span></button> : <>
