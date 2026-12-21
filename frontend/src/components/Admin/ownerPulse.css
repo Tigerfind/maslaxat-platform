@@ -28,7 +28,24 @@
 .pulse-facts dt { color: var(--text2); }
 .pulse-facts dd { margin: 0; color: var(--text); }
 
+/* Лента цифр платформы под сводкой: число крупно, подпись мелко, между ними волосяные линии */
+.pulse-figures { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0 0 32px; padding: 0; border-block: 1px solid var(--border); }
+.pulse-figures div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 14px 16px 14px 0; min-width: 0; }
+.pulse-figures div + div { padding-left: 16px; border-left: 1px solid var(--border); }
+.pulse-figures dt { font-size: 13px; color: var(--text2); }
+.pulse-figures dd { margin: 0; font-size: 22px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 900px) {
+  .pulse-figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pulse-figures div:nth-child(4) { padding-left: 0; border-left: 0; }
+  .pulse-figures div:nth-child(n + 4) { border-top: 1px solid var(--border); }
+}
+
 @media (max-width: 600px) {
+  .pulse-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pulse-figures div:nth-child(n) { padding-left: 16px; border-left: 1px solid var(--border); border-top: 0; }
+  .pulse-figures div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .pulse-figures div:nth-child(n + 3) { border-top: 1px solid var(--border); }
+  .pulse-figures dd { font-size: 18px; }
   .pulse-wait a { grid-template-columns: 3ch 1fr; row-gap: 2px; }
   .pulse-wait small { grid-column: 2; white-space: normal; }
   .pulse-path { grid-template-columns: 1fr; }

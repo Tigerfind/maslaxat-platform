@@ -235,7 +235,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
       }}
     >
       <div style={{ height: 64, flexShrink: 0, padding: '0 24px', borderBottom: `1px solid ${sideBorder}`, display: 'flex', alignItems: 'center' }}>
-        {plain ? <button type="button" className="menu-home" onClick={() => (role === 'lawyer' ? go('/lawyer/dashboard') : ask())} aria-label="eMaslaXat"><Logo height={30} tile={role === 'lawyer'} /></button> : <Logo height={30} />}
+        {plain ? <button type="button" className="menu-home" onClick={() => (role === 'lawyer' ? go('/lawyer/dashboard') : ask())} aria-label="eMaslaXat"><Logo height={30} tile={role === 'lawyer'} /></button> : <Logo height={30} tile />}
       </div>
       {side && wideNav && <Splitter name="side" edge="right" min={220} max={420} keep={720} label={t('nav.resize')} />}
       <nav aria-label={t('nav.mainNavigation')} className={side ? 'nav-tight' : undefined} style={{ flex: side ? '0 1 auto' : 1, minHeight: 0, padding: side ? '8px 12px' : '12px 12px 16px', display: 'flex', flexDirection: 'column', gap: side ? 0 : 4, overflowY: 'auto' }}>
