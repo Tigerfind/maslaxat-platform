@@ -149,6 +149,15 @@ router.patch('/:id/steps', authenticate, authorize('client'), loadCase, async (r
   }
 });
 
+// PUT /api/client/cases/:id/board — свои листы и нити на доске дела
+router.put('/:id/board', authenticate, authorize('client'), loadCase, async (req, res, next) => {
+  try {
+    res.json(await require('../services/caseBoard').save(req.clientCase, req.body, 'client'));
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/client/cases/:id/chat — диалог по делу: ИИ видит документы и разбор
 router.post('/:id/chat', authenticate, authorize('client'), loadCase, async (req, res, next) => {
   try {

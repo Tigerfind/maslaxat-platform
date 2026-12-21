@@ -559,3 +559,28 @@ test('запись, снятая с отчёта, не идёт в файл кл
   expect(mine.length).toBe(2);
   expect(mine.every((e) => !('offReport' in e) && !('offReason' in e))).toBe(true);
 });
+
+test('доску дела чертят юрист и клиент; чужой не может; нить только между листами; старая версия не затирает новую', async () => {
+  const id = await active();
+  await as(client).post(`/${id}/share`, { share: true });
+  const { clientCaseId } = await Matter.findByPk(id);
+  await ClientCase.update({ analysis: { chain: [{ id: 'e1', title: 'Договор' }] } }, { where: { id: clientCaseId } });
+  const put = (user, url, body) => request(app).put(url).set('Authorization', `Bearer ${tokenFor(user)}`).send(body);
+  const sheet = { id: 'u1', title: 'Звонок директору', text: 'Обещал заплатить до пятницы' };
+
+  const drawn = await put(lawyer, `/api/matters/${id}/case/board`, { rev: 0, sheets: [sheet], links: [{ from: 'e1', to: 'u1' }] });
+  expect(drawn.status).toBe(200);
+  expect(drawn.body).toMatchObject({ rev: 1, sheets: [{ id: 'u1', by: 'lawyer' }], links: [{ from: 'e1', to: 'u1', by: 'lawyer' }] });
+  expect((await as(lawyer).get(`/${id}/case`)).body.analysis.board).toBeUndefined();
+  expect((await as(lawyer).get(`/${id}/case`)).body.board.rev).toBe(1);
+
+  expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 0, sheets: [] })).status).toBe(409); // устаревшая версия
+  expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 1, links: [{ from: 'e1', to: 'nope' }] })).status).toBe(400);
+  expect((await put(stranger, `/api/client/cases/${clientCaseId}/board`, { rev: 1, sheets: [] })).status).toBe(404);
+  expect((await put((await makeLawyer('board-other@test.uz')).user, `/api/matters/${id}/case/board`, { rev: 1 })).status).toBe(404);
+
+  const mine = await put(client, `/api/client/cases/${clientCaseId}/board`, { rev: 1, sheets: [sheet, { id: 'u2', title: 'Мой чек' }], links: [{ from: 'e1', to: 'u1' }, { from: 'u2', to: 'u1' }] });
+  expect(mine.status).toBe(200);
+  expect(mine.body.sheets.map((s) => s.by)).toEqual(['lawyer', 'client']); // подпись старого листа не меняется
+  expect(mine.body.links.map((l) => l.by)).toEqual(['lawyer', 'client']);
+});

@@ -11,4 +11,4 @@ export const ghostBtn = { ...btn, background: 'transparent', color: 'var(--text)
 // Цвет говорит то же, что и слово рядом: сильная позиция и мелкий риск — спокойные, слабая и высокий — тревожные
 export const POSITION_COLOR = { strong: 'var(--success)', medium: 'var(--warning)', weak: 'var(--error)' };
 export const RISK_COLOR = { high: 'var(--error)', medium: 'var(--warning)', low: 'var(--info)' };
-export const PROOF_COLOR = { document: 'var(--success)', scan: 'var(--warning)', check: 'var(--warning)', words: 'var(--text3)', missing: 'var(--error)' };
+export const PROOF_COLOR = { document: 'var(--success)', scan: 'var(--warning)', check: 'var(--warning)', words: 'var(--text3)', missing: 'var(--error)', drawn: 'var(--accent)' };

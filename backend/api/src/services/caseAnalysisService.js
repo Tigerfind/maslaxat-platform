@@ -36,6 +36,7 @@ const analysisView = (clientCase) => {
     startedAt: clientCase.analysisStartedAt,
     analysis: clientCase.analysis,
     doneSteps: clientCase.doneSteps,
+    board: clientCase.board || {},
   };
 };
 

@@ -431,6 +431,7 @@ const ClientCase = sequelize.define('ClientCase', {
   analysisStartedAt: { type: DataTypes.DATE }, // по нему виден разбор, прерванный перезапуском сервера
   analysis: { type: DataTypes.JSONB },
   doneSteps: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+  board: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} }, // начерченное людьми: { rev, sheets, links } (services/caseBoard)
   conversationId: { type: DataTypes.UUID }, // чат с ИИ по этому делу
 }, { tableName: 'client_cases', indexes: [{ name: 'client_cases_client_status_updated_idx', fields: ['client_id', 'status', 'updated_at'] }] });
 

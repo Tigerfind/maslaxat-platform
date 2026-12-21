@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { useTranslation } from '../../i18n';
-import { kinOf, stepsOf } from './chainLinks';
+import { canLink, kinOf, stepsOf, withBoard } from './chainLinks';
 import { PROOF_COLOR } from './caseUi';
 
 const KNOT_X = 30;
@@ -17,8 +17,18 @@ const wide = () => !window.matchMedia || window.matchMedia('(min-width: 760px)')
  * Нить сплошная там, где есть документ, пунктирная — где только слова, и рвётся там, где бумаги нет.
  * Нажатие на звено проводит дуги к его причинам и следствиям, остальное уходит в тень.
  */
-const CaseChain = ({ chain, title = '', onAttach, loadPdf, defaultShape = 'thread' }) => {
+const EMPTY = { rev: 0, sheets: [], links: [] };
+const newId = () => `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+const CaseChain = ({ chain: base, title = '', onAttach, loadPdf, defaultShape = 'thread', board: drawnIn, onBoardSave }) => {
   const { t } = useTranslation();
+  // Начерченное людьми: свои листы и нити поверх цепочки ИИ (сохраняет onBoardSave)
+  const [drawn, setDrawn] = useState(() => ({ ...EMPTY, ...drawnIn }));
+  const [pick, setPick] = useState(null); // лист, от которого тянем нить: ждём, куда нажмут
+  const [draft, setDraft] = useState(null); // { from } — форма своего листа открыта
+  const [undo, setUndo] = useState(null);
+  const chain = useMemo(() => withBoard(base, drawn), [base, drawn]);
+  const canDraw = Boolean(onBoardSave);
   const [view, setView] = useState('all');
   const [open, setOpen] = useState(null);
   const [arcs, setArcs] = useState([]);
@@ -36,11 +46,42 @@ const CaseChain = ({ chain, title = '', onAttach, loadPdf, defaultShape = 'threa
   }, []);
   const shape = roomy ? picked : 'thread';
   useEffect(() => {
-    if (!open) return undefined;
-    const esc = (x) => { if (x.key === 'Escape') setOpen(null); };
+    if (!open && !pick && !draft) return undefined;
+    // Esc снимает сначала начатое черчение, потом выделение
+    const esc = (x) => { if (x.key !== 'Escape') return; if (pick) setPick(null); else if (draft) setDraft(null); else setOpen(null); };
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
-  }, [open]);
+  }, [open, pick, draft]);
+  const commit = async (next, { undoable = false } = {}) => {
+    const before = drawn;
+    setDrawn({ ...next, rev: before.rev });
+    setUndo(undoable ? before : null);
+    try {
+      setDrawn(await onBoardSave({ rev: before.rev, sheets: next.sheets, links: next.links }));
+    } catch (err) {
+      setDrawn(before);
+      setUndo(null);
+      toast.error(err?.response?.data?.error || t('cases.boardSaveError'));
+    }
+  };
+  const addSheet = (e) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const sheet = { id: newId(), title: String(f.get('title')).trim(), text: String(f.get('text') || '').trim() };
+    if (!sheet.title) return;
+    commit({ sheets: [...drawn.sheets, sheet], links: draft.from ? [...drawn.links, { from: draft.from, to: sheet.id }] : drawn.links });
+    setDraft(null);
+    setOpen(sheet.id);
+  };
+  const tie = (to) => {
+    if (!canLink(chain, pick, to)) { toast.info(t('cases.boardNoLoop')); return; }
+    commit({ sheets: drawn.sheets, links: [...drawn.links, { from: pick, to }] });
+    setPick(null);
+    setOpen(to);
+  };
+  const dropSheet = (id) => { commit({ sheets: drawn.sheets.filter((x) => x.id !== id), links: drawn.links.filter((l) => l.from !== id && l.to !== id) }, { undoable: true }); setOpen(null); };
+  const dropLink = (from, to) => commit({ sheets: drawn.sheets, links: drawn.links.filter((l) => !(l.from === from && l.to === to)) }, { undoable: true });
+  const proofText = (e) => t(e.proof === 'drawn' ? `cases.drawnBy_${e.by || 'lawyer'}` : `cases.proof_${e.proof}`);
   const pickShape = (v) => { setPicked(v); setOpen(null); try { localStorage.setItem(SHAPE_KEY, v); } catch { /* приватный режим */ } };
   const steps = useMemo(() => stepsOf(chain), [chain]);
   const [threads, setThreads] = useState([]);
@@ -76,7 +117,7 @@ const CaseChain = ({ chain, title = '', onAttach, loadPdf, defaultShape = 'threa
         if (!a || !b || b.l <= a.r) return null;
         const m = (a.r + b.l) / 2;
         const loose = [e.proof, byId[f.id]?.proof].some((p) => p === 'words' || p === 'missing');
-        return { key: `${f.id}-${e.id}`, d: `M${a.r} ${a.y} C${m} ${a.y}, ${m} ${b.y}, ${b.l} ${b.y}`, lit: lit.has(`${f.id}-${e.id}`), loose };
+        return { key: `${f.id}-${e.id}`, d: `M${a.r} ${a.y} C${m} ${a.y}, ${m} ${b.y}, ${b.l} ${b.y}`, lit: lit.has(`${f.id}-${e.id}`), loose, drawn: f.drawn };
       })).filter(Boolean));
     };
     draw();
@@ -97,7 +138,7 @@ const CaseChain = ({ chain, title = '', onAttach, loadPdf, defaultShape = 'threa
     return (
       <div className="chain-more">
         {e.text && <p>{e.text}</p>}
-        {e.from.map((f) => <p key={f.id} className="chain-why">{t('cases.follows')} <button type="button" className="chain-link" onClick={() => go(f.id)}>{byId[f.id].title}</button>{f.why && `: ${f.why}`}</p>)}
+        {e.from.map((f) => <p key={f.id} className="chain-why">{t('cases.follows')} <button type="button" className="chain-link" onClick={() => go(f.id)}>{byId[f.id].title}</button>{f.why && `: ${f.why}`}{f.drawn && canDraw && <> · <button type="button" className="chain-link chain-quiet" onClick={() => dropLink(f.id, e.id)}>{t('cases.boardDropLink')}</button></>}</p>)}
         {next.map((x) => <p key={x.id} className="chain-why">{t('cases.leadsTo')} <button type="button" className="chain-link" onClick={() => go(x.id)}>{x.title}</button></p>)}
         {e.quote && <blockquote>«{e.quote}»</blockquote>}
       </div>
@@ -105,7 +146,7 @@ const CaseChain = ({ chain, title = '', onAttach, loadPdf, defaultShape = 'threa
   };
   const placeOf = (e) => e.source && [e.source.name, e.source.page && t('cases.page', { n: e.source.page })].filter(Boolean).join(', ');
   const proofOf = (e) => (
-    <div className="chain-proof"><span>{t(`cases.proof_${e.proof}`)}</span>{placeOf(e) && `: ${placeOf(e)}`}
+    <div className="chain-proof"><span>{proofText(e)}</span>{placeOf(e) && `: ${placeOf(e)}`}
       {e.proof === 'missing' && onAttach && <button type="button" className="chain-link" onClick={onAttach}>{t('cases.attachHere')}</button>}
     </div>
   );
@@ -138,35 +179,55 @@ const CaseChain = ({ chain, title = '', onAttach, loadPdf, defaultShape = 'threa
           ))}
           {roomy && <span className="chain-shapes" role="group">{SHAPES.map((v) => <button key={v} type="button" className="chain-view" aria-pressed={shape === v} onClick={() => pickShape(v)}>{t(`cases.chain_${v}`)}</button>)}</span>}
         </div>
+        {canDraw && shape === 'board' && <button type="button" className="chain-link" onClick={() => { setPick(null); setDraft({ from: null }); }}>{t('cases.boardAddSheet')}</button>}
         {loadPdf && <button type="button" className="chain-link" disabled={saving} onClick={save}>{t(saving ? 'cases.chainPdfWait' : 'cases.chainPdf')}</button>}
       </div>
-      <p className="chain-note">{t(shape === 'board' ? 'cases.chainBoardHint' : 'cases.chainHint')}</p>
+      <p className="chain-note" aria-live="polite">
+        {pick ? <>{t('cases.boardPickHint', { title: byId[pick]?.title })} <button type="button" className="chain-link" onClick={() => setPick(null)}>{t('common.cancel')}</button></>
+          : undo ? <>{t('cases.boardRemoved')} <button type="button" className="chain-link" onClick={() => commit(undo)}>{t('cases.boardUndo')}</button></>
+            : t(shape === 'board' ? 'cases.chainBoardHint' : 'cases.chainHint')}
+      </p>
 
       {shape === 'board' ? (
         <>
           <div className="chain-board-wrap">
-            <div className="chain-board" ref={board} data-open={open ? '' : undefined}>
+            <div className="chain-board" ref={board} data-open={open && !pick ? '' : undefined} data-pick={pick ? '' : undefined}>
               <svg className="chain-threads" aria-hidden="true">
-                {threads.map((l) => <path key={`${open}-${l.key}`} pathLength="1" d={l.d} className={[l.lit && 'lit', l.loose && 'loose'].filter(Boolean).join(' ') || undefined} />)}
+                {threads.map((l) => <path key={`${open}-${l.key}`} pathLength="1" d={l.d} className={[l.lit && 'lit', l.loose && 'loose', l.drawn && 'drawn'].filter(Boolean).join(' ') || undefined} />)}
               </svg>
               {cols.map((col, i) => col && (
                 <div key={i} className="chain-col">
                   <div className="chain-col-h">{t('cases.chainStep', { n: i + 1 })}{(() => { const ds = col.map((e) => e.date).filter(Boolean); return ds.length ? <span>{ds[0] === ds[ds.length - 1] ? ds[0] : `${ds[0]} — ${ds[ds.length - 1]}`}</span> : null; })()}</div>
                   {col.map((e) => (
-                    <button key={e.id} type="button" data-link={e.id} data-role={roleOf(e.id)} className={`chain-sheet chain-${e.proof}`} style={{ '--proof': PROOF_COLOR[e.proof] }} aria-expanded={e.id === open} onClick={() => setOpen(e.id === open ? null : e.id)}>
+                    <button key={e.id} type="button" data-link={e.id} data-role={roleOf(e.id)} className={`chain-sheet chain-${e.proof}`} style={{ '--proof': PROOF_COLOR[e.proof] }} aria-expanded={e.id === open} onClick={() => (pick ? tie(e.id) : setOpen(e.id === open ? null : e.id))}>
                       {head(e)}
-                      <span className="chain-proof"><span>{t(`cases.proof_${e.proof}`)}</span></span>
+                      <span className="chain-proof"><span>{proofText(e)}</span></span>
                     </button>
                   ))}
                 </div>
               ))}
             </div>
           </div>
-          {opened && (
+          {draft && (
+            <form className="chain-draft" onSubmit={addSheet}>
+              {draft.from && <p className="chain-why">{t('cases.follows')} {byId[draft.from]?.title}</p>}
+              <input name="title" required maxLength={120} autoFocus placeholder={t('cases.boardSheetTitle')} aria-label={t('cases.boardSheetTitle')} />
+              <textarea name="text" rows={3} maxLength={1000} placeholder={t('cases.boardSheetText')} aria-label={t('cases.boardSheetText')} />
+              <div><button type="submit" className="chain-put">{t('cases.boardPut')}</button> <button type="button" className="chain-link" onClick={() => setDraft(null)}>{t('common.cancel')}</button></div>
+            </form>
+          )}
+          {opened && !draft && (
             <div className="chain-board-more">
               <div className="chain-title">{opened.title}</div>
               {more(opened)}
               {proofOf(opened)}
+              {canDraw && (
+                <div className="chain-draw">
+                  <button type="button" className="chain-link" onClick={() => setPick(opened.id)}>{t('cases.boardTie')}</button>
+                  <button type="button" className="chain-link" onClick={() => setDraft({ from: opened.id })}>{t('cases.boardAddFrom')}</button>
+                  {opened.proof === 'drawn' && <button type="button" className="chain-link chain-quiet" onClick={() => dropSheet(opened.id)}>{t('cases.boardDropSheet')}</button>}
+                </div>
+              )}
             </div>
           )}
         </>

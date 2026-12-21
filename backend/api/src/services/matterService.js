@@ -199,8 +199,13 @@ const sharedCase = async (user, id) => {
   const first = !(await seenSince(matter));
   await CaseAuditEvent.create({ clientCaseId: item.id, actorUserId: user.id, eventType: 'case_viewed_by_lawyer', metadata: { matterId: matter.id } });
   if (first) await tell(matter.clientId, 'matter_case_seen', 'Юрист открыл материалы вашего дела', matter); // один раз на каждое открытие доступа
-  const { status, analysis, doneSteps } = analysisView(item);
-  return { matterId: matter.id, title: item.title, description: item.description, analysisStatus: status, analysis, doneSteps, documents, deadlines, clientDone: done.map((e) => ({ id: e.id, title: e.metadata?.title, at: e.createdAt })) };
+  const { status, analysis, doneSteps, board } = analysisView(item);
+  return { matterId: matter.id, title: item.title, description: item.description, analysisStatus: status, analysis, doneSteps, board, documents, deadlines, clientDone: done.map((e) => ({ id: e.id, title: e.metadata?.title, at: e.createdAt })) };
+};
+const saveBoard = async (user, id, body) => {
+  const matter = await sharedMatter(user, id);
+  const item = await ClientCase.findByPk(matter.clientCaseId);
+  return require('./caseBoard').save(item, body, 'lawyer');
 };
 const sharedDocument = async (user, id, documentId) => {
   const matter = await sharedMatter(user, id);
@@ -817,5 +822,5 @@ const settlePayment = async (paymentId, performTime = Date.now()) => {
 
 module.exports = {
   OPEN_INVOICE, OUTCOMES, STAGES, addDeadline, answerOutcome, conflicts, publicOutcomes, setOutcome, addEntry, answer, answerLimit, askLimit, bill, cancelInvoice, autoPreview, clientReport, clients, clientsOverview, planCant, planSeen, remindPayment, reportEntry, reportFile, sendReport, close, dispute, getInvoice, list, offer, openPayment, removeEntry,
-  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, sharedDocument, start, pause, stop,
+  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, saveBoard, sharedDocument, start, pause, stop,
 };

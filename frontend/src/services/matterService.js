@@ -16,6 +16,7 @@ const matterService = {
   offer: (body) => post('', body),
   act: (id, action, body) => post(`/${id}/${action}`, body),
   sharedCase: async (id) => (await api.get(`/matters/${id}/case`)).data,
+  saveBoard: async (id, board) => (await api.put(`/matters/${id}/case/board`, board)).data,
   sharedChainPdf: async (id) => (await api.get(`/matters/${id}/case/chain.pdf`, { responseType: 'blob' })).data,
   sharedDocument: async (id, documentId) => (await api.get(`/matters/${id}/case/documents/${documentId}`, { responseType: 'blob' })).data,
   conflicts: async (params) => (await api.get('/matters/conflicts', { params })).data,

@@ -81,6 +81,7 @@ router.post('/:id/decline', run((req) => matters.answer(req.user, req.params.id,
 router.post('/:id/share', run((req) => matters.share(req.user, req.params.id, req.body.share === true)));
 router.post('/:id/nudge-case', authorize('client'), run((req) => matters.nudgeCase(req.user, req.params.id)));
 router.get('/:id/case', authorize('lawyer'), run((req) => matters.sharedCase(req.user, req.params.id)));
+router.put('/:id/case/board', authorize('lawyer'), run((req) => matters.saveBoard(req.user, req.params.id, req.body)));
 router.get('/:id/case/chain.pdf', authorize('lawyer'), async (req, res, next) => {
   try {
     const item = await matters.sharedCase(req.user, req.params.id);

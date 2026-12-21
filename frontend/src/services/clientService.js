@@ -562,6 +562,7 @@ export const clientCabinetService = {
   startCase: async (description, files) => (await api.post('/client/cases/analyze', caseForm({ description }, files), CASE_UPLOAD)).data,
   analyzeCase: async (caseId, extra, files) => (await api.post(`/client/cases/${caseId}/analyze`, caseForm({ extra }, files), CASE_UPLOAD)).data,
   getCaseAnalysis: async (caseId) => (await api.get(`/client/cases/${caseId}/analysis`)).data,
+  saveCaseBoard: async (caseId, board) => (await api.put(`/client/cases/${caseId}/board`, board)).data,
   caseChainPdf: async (caseId) => (await api.get(`/client/cases/${caseId}/chain.pdf`, { responseType: 'blob' })).data,
   setCaseSteps: async (caseId, doneSteps) => (await api.patch(`/client/cases/${caseId}/steps`, { doneSteps })).data,
   openCaseChat: async (caseId) => (await api.post(`/client/cases/${caseId}/chat`)).data.conversationId,

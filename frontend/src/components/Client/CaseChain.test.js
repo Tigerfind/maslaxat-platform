@@ -1,8 +1,9 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LanguageProvider } from '../../i18n';
 import CaseChain from './CaseChain';
-import { kinOf, stepsOf } from './chainLinks';
+import { canLink, kinOf, stepsOf, withBoard } from './chainLinks';
 
 const link = (id, from = [], more = {}) => ({ id, title: `Звено ${id}`, text: `текст ${id}`, proof: 'words', from: from.map((f) => ({ id: f, why: 'потому что' })), ...more });
 const chain = [link('e1'), link('e2', ['e1']), link('e3', ['e2'], { duty: { who: 'Работодатель', to: 'Работник', due: '10.11.2026', state: 'broken' } }), link('e4')];
@@ -48,4 +49,40 @@ test('доской: листы встают по шагам, выбор запо
   const again = render(<LanguageProvider><CaseChain chain={chain} defaultShape="board" /></LanguageProvider>);
   expect(again.container.querySelector('.chain-board')).toBeNull();
   expect(localStorage.getItem('chain-shape')).toBe('thread');
+});
+
+test('начерченное встаёт в цепочку: свой лист с причиной, своя нить; петлю не протянуть', () => {
+  const merged = withBoard(chain, { sheets: [{ id: 'u1', title: 'Звонок', by: 'client' }], links: [{ from: 'e3', to: 'u1' }, { from: 'e4', to: 'e2' }, { from: 'x', to: 'e1' }] });
+  expect(merged.find((e) => e.id === 'u1')).toMatchObject({ proof: 'drawn', from: [{ id: 'e3', drawn: true }] });
+  expect(merged.find((e) => e.id === 'e2').from.map((f) => f.id)).toEqual(['e1', 'e4']);
+  expect(stepsOf(merged).get('u1')).toBe(3);
+  expect(canLink(merged, 'e3', 'e1')).toBe(false); // e1 — причина e3: был бы круг
+  expect(canLink(merged, 'e1', 'e2')).toBe(false); // уже есть
+  expect(canLink(merged, 'e4', 'e3')).toBe(true);
+});
+
+test('на доске юрист кладёт свой лист отсюда и тянет нить; ошибка сохранения возвращает как было', async () => {
+  localStorage.clear();
+  const saved = [];
+  const onBoardSave = vi.fn(async (b) => { saved.push(b); return { ...b, rev: b.rev + 1, sheets: b.sheets.map((x) => ({ by: 'lawyer', ...x })) }; });
+  const { container } = render(<LanguageProvider><CaseChain chain={chain} defaultShape="board" board={{ rev: 4 }} onBoardSave={onBoardSave} /></LanguageProvider>);
+  fireEvent.click(container.querySelector('[data-link="e3"]'));
+  fireEvent.click(screen.getByRole('button', { name: 'Лист отсюда' }));
+  fireEvent.change(screen.getByLabelText('Что случилось'), { target: { value: 'Звонок директору' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Положить на доску' })); });
+  expect(saved[0]).toMatchObject({ rev: 4, sheets: [{ title: 'Звонок директору' }], links: [{ from: 'e3' }] });
+  const id = saved[0].sheets[0].id;
+  expect(container.querySelector(`[data-link="${id}"]`).textContent).toMatch(/Начертил юрист/);
+  expect([...container.querySelectorAll('.chain-col')].length).toBe(4);
+
+  fireEvent.click(container.querySelector('[data-link="e4"]'));
+  fireEvent.click(screen.getByRole('button', { name: 'Протянуть нить' }));
+  expect(container.querySelector('.chain-board').dataset.pick).toBe('');
+  await act(async () => { fireEvent.click(container.querySelector('[data-link="e2"]')); });
+  expect(saved[1]).toMatchObject({ rev: 5, links: [{ from: 'e3', to: id }, { from: 'e4', to: 'e2' }] });
+
+  onBoardSave.mockRejectedValueOnce({ response: { data: { error: 'Доску только что изменили' } } });
+  fireEvent.click(container.querySelector(`[data-link="${id}"]`));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Убрать лист' })); });
+  await waitFor(() => expect(container.querySelector(`[data-link="${id}"]`)).toBeTruthy());
 });

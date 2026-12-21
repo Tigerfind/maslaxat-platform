@@ -28,3 +28,21 @@ export const stepsOf = (chain) => {
   chain.forEach((e) => of(e.id));
   return step;
 };
+
+/** Цепочка ИИ вместе с начерченным людьми: свои листы встают как звенья, свои нити дописываются к причинам. */
+export const withBoard = (chain, board) => {
+  const sheets = (board?.sheets || []).map((s) => ({ ...s, proof: 'drawn', from: [] }));
+  const all = [...chain, ...sheets];
+  const ids = new Set(all.map((e) => e.id));
+  const links = (board?.links || []).filter((l) => ids.has(l.from) && ids.has(l.to));
+  if (!links.length && !sheets.length) return chain;
+  return all.map((e) => {
+    const add = links.filter((l) => l.to === e.id && !e.from.some((f) => f.id === l.from));
+    return add.length ? { ...e, from: [...e.from, ...add.map((l) => ({ id: l.from, why: '', drawn: true }))] } : e;
+  });
+};
+
+/** Можно ли протянуть нить a → b: не в себя, не второй раз и без петли (b не должен быть причиной a). */
+export const canLink = (chain, a, b) => a !== b
+  && !chain.find((e) => e.id === b)?.from.some((f) => f.id === a)
+  && !kinOf(chain, a).up.has(b);
