@@ -97,7 +97,8 @@ test('M4A onboarding is a keyboard-accessible full-height mobile dialog', async 
   // Из анкеты есть выход, а неподтверждённая почта ведёт на ввод кода, а не в тупик
   await expect(dialog.getByRole('button', { name: 'Выход' })).toBeVisible();
   await dialog.getByRole('tab', { name: /6\./ }).click();
-  await dialog.getByRole('button', { name: 'Отправить на проверку' }).click();
-  await dialog.getByRole('button', { name: 'Подтвердить email или телефон' }).click();
+  // Пока список «что осталось» не пуст, отправка закрыта, а у каждого пункта своя кнопка
+  await expect(dialog.getByRole('button', { name: 'Отправить на проверку' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Подтвердить', exact: true }).click();
   await expect(page).toHaveURL(/\/verify-email/);
 });

@@ -15,9 +15,9 @@ export function ElexWord() {
   );
 }
 
-// Ставит знак на место первого слова elex (всегда с маленькой) в переводе; дальше может идти текст самого человека, его не трогаем.
+// Ставит знак на место первого слова elex/elɘx (всегда с маленькой) в переводе; дальше может идти текст самого человека, его не трогаем.
 export default function ElexText({ children }) {
-  const at = children.indexOf('elex');
+  const at = children.search(/el[eɘ]x/);
   if (at < 0) return children;
   return <span>{children.slice(0, at)}<ElexWord />{children.slice(at + 4)}</span>;
 }

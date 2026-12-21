@@ -31,7 +31,7 @@ test('вопрос показывает статьи, разбор ИИ прих
   expect(document.querySelector('.home-stale')).toBeNull();
   const answer = { message: 'Увольнение без приказа незаконно.', blocks: { verdict: 'Увольнение без приказа незаконно.' }, sources: [], claim: 'a'.repeat(48) };
   const ai = vi.spyOn(clientService.aiChat, 'askGuest').mockResolvedValue(answer);
-  fireEvent.click(screen.getByRole('button', { name: /Получить разбор от elex/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Получить разбор от elɘx/ }));
   expect(await screen.findByText('Увольнение без приказа незаконно.')).toBeTruthy();
   expect(ai.mock.calls[0][0]).toBe('Уволили без приказа и расчёта');
   fireEvent.click(screen.getByRole('button', { name: /Сохранить в досье/ }));
@@ -45,9 +45,9 @@ test('статей нет — говорим об этом и оставляем
   vi.spyOn(clientService.aiChat, 'askGuest').mockRejectedValue({ response: { data: { code: 'GUEST_LIMIT' } } });
   open();
   ask('Сосед поёт по ночам громко');
-  expect(await screen.findByText('Точной статьи не нашли — elex разберёт ситуацию подробнее')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /Получить разбор от elex/ }));
-  expect((await screen.findByRole('alert')).textContent).toContain('elex сейчас недоступен');
+  expect(await screen.findByText('Точной статьи не нашли — elɘx разберёт ситуацию подробнее')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Получить разбор от elɘx/ }));
+  expect((await screen.findByRole('alert')).textContent).toContain('elɘx сейчас недоступен');
   expect(screen.getByRole('button', { name: /Записаться к юристу/ })).toBeTruthy();
 });
 
