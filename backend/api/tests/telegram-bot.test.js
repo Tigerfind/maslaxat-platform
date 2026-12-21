@@ -308,8 +308,10 @@ describe('файл в бот → в досье', () => {
       + 'Справка лежит в деле рядом с документом. Если вы открыли юристу материалы дела, он видит её там же.');
     await doc.reload();
     expect(doc.aiAnalysis).toMatchObject({ score: 70, notes: [{ purpose: 'lawyer', summary: 'Аренда квартиры на год.' }] });
+    let told = 0;
+    for (let i = 0; i < 50 && !told; i += 1) { told = await models.Notification.count({ where: { userId: lawyer.id, type: 'case_document', metadata: { matterId: matter.id } } }); if (!told) await new Promise((r) => { setTimeout(r, 30); }); }
+    expect(told).toBe(1);
     expect(await models.CaseAuditEvent.count({ where: { clientCaseId: made.id, eventType: 'document_note' } })).toBe(1);
-    expect(await models.Notification.count({ where: { userId: lawyer.id, type: 'case_document' } })).toBe(1);
 
     // на сайте: клиент видит справку в деле, юрист — в материалах дела
     const mine = await request(app).get(`/api/client/cases/${made.id}`).set('Authorization', `Bearer ${tokenFor(anna)}`);

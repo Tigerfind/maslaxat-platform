@@ -241,7 +241,7 @@ async function makeNote(query, data, ctx) {
       await doc.reload(); // пока elex читал, документ могли разобрать: разбор не затираем
       const notes = [...(doc.aiAnalysis?.notes || []).filter((n) => n.purpose !== purpose), note];
       await doc.update({ aiAnalysis: { ...doc.aiAnalysis, notes } });
-      if (doc.clientCaseId) await tellCase(doc, user, purpose);
+      if (doc.clientCaseId) tellCase(doc, user, purpose).catch((err) => logger.error(`[Telegram] note event: ${err.message}`)); // справка уже сохранена: сбой события её не отменяет
     } catch (err) {
       slot.refund(); // неудачная справка вопрос не тратит
       logger.error(`[Telegram] note: ${err.message}`);
