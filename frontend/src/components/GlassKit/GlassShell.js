@@ -336,7 +336,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
               {sections.map(([key, tKey]) => <button key={key} type="button" role="tab" className="console-tab" aria-selected={key === pageKey} onClick={() => go(key)}>{t(tKey)}{key === '/deadlines' && due > 0 && <i>{due}</i>}</button>)}
             </div>
           )}
-          {role !== 'admin' && <PendingPromo />}
+          {role !== 'admin' && !bare && <PendingPromo />}
           {children}
         </main>
       </div>

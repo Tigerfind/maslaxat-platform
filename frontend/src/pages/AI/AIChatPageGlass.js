@@ -5,6 +5,7 @@ import { Drawer, useMediaQuery } from '@mui/material';
 import { toast } from 'react-toastify';
 import { SendOutlined, StopOutlined, AttachFileOutlined, MicNoneOutlined, DescriptionOutlined, CloseOutlined, GavelOutlined, DeleteOutline, Add, ArrowUpwardRounded, ArrowForwardRounded, ArrowDownwardRounded } from '../../components/UI/iconSet';
 import clientService from '../../services/clientService';
+import PendingPromo from '../../components/PendingPromo'; // на телефоне у чата своя разметка (bare)
 import GlassShell from '../../components/GlassKit/GlassShell';
 import NotificationCenter from '../../components/UI/NotificationCenter';
 import AILimitUpsell from '../../components/AILimitUpsell';
@@ -813,6 +814,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           </div>
         )}
         {!online && <div role="status" style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(176,112,112,0.10)', color: 'var(--error)', fontSize: 13 }}>{t('ai.offline')}</div>}
+        {isPhone && <PendingPromo />}
         {isEmpty && isPhone && (
           <div className="aip-hello">
             <div><h1>{firstName ? t('ai.helloName', { name: firstName }) : t('ai.hello')}</h1><p>{t(lawyerMode ? 'ai.welcomeSubLawyer' : 'ai.welcomeSub')}</p><p className="ai-elex-note">{t('ai.elexNote')}</p></div>

@@ -20,7 +20,8 @@ const presetOf = (p) => p.preset || (p.kind === 'ai' ? 'ai' : p.kind === 'plan' 
 const BLANK = { code: '', plan: 'pro', planDays: '', aiCredits: '5', discountPercent: '10', minAmount: '0', usageLimit: '', expiresAt: '', audience: 'all', onePerUser: true, note: '' };
 const dayIso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const plusDays = (n) => dayIso(new Date(Date.now() + n * 86400000));
-export const linkOf = (code) => `${window.location.origin}/promo/${encodeURIComponent(code)}`;
+// Подарок открывается открыткой /gift/КОД (экран сессии дизайна), остальные коды — /promo/КОД
+export const linkOf = (code, preset) => `${window.location.origin}/${preset === 'gift' ? 'gift' : 'promo'}/${encodeURIComponent(code)}`;
 
 /** Что даёт код — одной фразой (и в списке, и в форме). */
 export const givesText = (t, p) => {
@@ -201,7 +202,7 @@ const AdminPromosPage = () => {
                         </button>
                         <div className="promo-acts">
                           <button type="button" onClick={() => copy(p.code, t('promoKit.copiedCode'), t)}>{t('promoKit.copyCode')}</button>
-                          <button type="button" onClick={() => copy(linkOf(p.code), t('promoKit.copiedLink'), t)}>{t('promoKit.copyLink')}</button>
+                          <button type="button" onClick={() => copy(linkOf(p.code, p.preset), t('promoKit.copiedLink'), t)}>{t('promoKit.copyLink')}</button>
                           <button type="button" onClick={() => toggle(p)}>{p.isActive ? t('promoKit.turnOff') : t('promoKit.turnOn')}</button>
                           <button type="button" onClick={() => openEdit(p)}>{t('promoKit.edit')}</button>
                           {!p.usedCount && <button type="button" className="danger" onClick={() => setRemoving(p)}>{t('promoKit.remove')}</button>}
@@ -236,7 +237,7 @@ const AdminPromosPage = () => {
             <p className="promo-hint">{t('promoKit.doneHint')}</p>
             <div className="promo-done-acts">
               <button type="button" className="promos-add" onClick={() => copy(editing.done.code, t('promoKit.copiedCode'), t)}>{t('promoKit.copyCode')}</button>
-              <button type="button" className="promo-ghost" onClick={() => copy(linkOf(editing.done.code), t('promoKit.copiedLink'), t)}>{t('promoKit.copyLink')}</button>
+              <button type="button" className="promo-ghost" onClick={() => copy(linkOf(editing.done.code, editing.done.preset), t('promoKit.copiedLink'), t)}>{t('promoKit.copyLink')}</button>
               <button type="button" className="promo-ghost" onClick={() => setEditing(null)}>{t('common.close')}</button>
             </div>
           </div>

@@ -5,6 +5,7 @@ import clientService from '../services/clientService';
 import { useTranslation } from '../i18n';
 import Icon from './UI/Icon';
 import { promoDoneText, promoFailText } from '../utils/pendingPromo';
+import { celebratePlan } from './Plan/PlanMoment';
 import './Account/account.css';
 
 // Юристу консультации по подписке не положены, поэтому у него один платный вариант
@@ -33,6 +34,7 @@ const AILimitUpsell = ({ open, onClose, onUpgraded, title, current, role = 'clie
     try {
       const res = await clientService.subscription.redeem(code);
       toast.success(promoDoneText(t, res));
+      if (res.plan) celebratePlan(res.plan);
       onUpgraded?.(res.plan || current);
       setCode(null);
       onClose?.();

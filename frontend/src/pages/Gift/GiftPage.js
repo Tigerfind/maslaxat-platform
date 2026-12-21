@@ -6,6 +6,8 @@ import GlassShell from '../../components/GlassKit/GlassShell';
 import Logo from '../../components/Brand/Logo';
 import { PLANS } from '../../components/AILimitUpsell';
 import { celebratePlan } from '../../components/Plan/PlanMoment';
+import { savePromo, dropPromo, promoFailText } from '../../utils/pendingPromo';
+import { rememberPath } from '../../utils/returnPath';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
 import './gift.css';
@@ -102,15 +104,17 @@ export const GiftRedeemPage = () => {
   const [state, setState] = useState('idle');
   const [error, setError] = useState('');
   const take = async () => {
-    if (!signedIn) { navigate('/login', { state: { from: `/gift/${code}` } }); return; }
+    // После входа любым способом код ждёт строкой «Код … ждёт», а вход по почте вернёт сюда же
+    if (!signedIn) { savePromo(code); rememberPath(`/gift/${code}`); navigate('/login'); return; }
     setState('busy'); setError('');
     try {
       const { data } = await api.post('/subscriptions/redeem', { code });
       setState('done');
-      celebratePlan(data?.plan || 'pro');
+      dropPromo();
+      if (data?.plan) celebratePlan(data.plan);
     } catch (err) {
       const s = err?.response?.status;
-      setError(s === 404 ? t('gift.errNotFound') : s === 409 ? t('gift.errUsed') : s === 429 ? t('gift.errTooMany') : err?.response?.data?.error || t('common.error'));
+      setError(s === 429 ? t('gift.errTooMany') : promoFailText(t, err));
       setState('idle');
     }
   };

@@ -10,6 +10,7 @@ import AuthSide from '../../components/Auth/AuthSide';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import { savePromo, dropPromo, promoDoneText, promoFailText } from '../../utils/pendingPromo';
 import '../../components/promoLink.css';
+import { celebratePlan } from '../../components/Plan/PlanMoment';
 
 const HOME = { client: '/start', lawyer: '/lawyer/dashboard', admin: '/admin/dashboard' };
 
@@ -35,6 +36,7 @@ const PromoLinkPage = () => {
     try {
       const res = await clientService.subscription.redeem(code);
       dropPromo();
+      if (res.plan) celebratePlan(res.plan);
       setDone({ text: promoDoneText(t, res, language === 'en' ? 'en-US' : language === 'uz' ? 'uz-UZ' : 'ru-RU') });
     } catch (err) {
       if (err?.response?.data?.reason === 'atBooking') {

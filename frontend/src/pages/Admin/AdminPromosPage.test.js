@@ -51,7 +51,8 @@ const openLink = (auth) => render(
 
 test('гость по ссылке: код сохраняется до входа, сервер не спрашиваем', () => {
   openLink({ isAuthenticated: false });
-  expect(screen.getByText('Код ABCD-EFGH сохранён')).toBeInTheDocument();
+  expect(screen.getByText('Код сохранён')).toBeInTheDocument();
+  expect(screen.getByText('ABCD-EFGH')).toBeInTheDocument();
   expect(readPromo().code).toBe('ABCD-EFGH');
   expect(clientService.subscription.redeem).not.toHaveBeenCalled();
 });
