@@ -184,6 +184,12 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
   }, [role, user?.id, activeKey, pageKey, navItems, stage]);
   const menuItems = menuFor(role, stage, activeKey);
   const [invite, setInvite] = useState(null); // у юриста: {} — новое приглашение, запись — уже отправленное
+  // ?invite=1 открывает приглашение с любой страницы юриста (первый шаг на пустом пульте, командная строка)
+  useEffect(() => {
+    if (role !== 'lawyer' || !new URLSearchParams(location.search).has('invite')) return;
+    setInvite({});
+    navigate(location.pathname, { replace: true });
+  }, [role, location.search, location.pathname, navigate]);
   // Число ближайших сроков на вкладке: один лёгкий запрос, только в разделе «Мои дела»
   const [due, setDue] = useState(0);
   useEffect(() => {
