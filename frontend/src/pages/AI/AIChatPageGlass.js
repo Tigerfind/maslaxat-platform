@@ -13,7 +13,7 @@ import LawSources from '../../components/LawSources';
 import { calcLink, decisionHint } from '../Tools/calcMath';
 import AnswerSheet from './AnswerSheet';
 import ChatStyles from './ChatStyles';
-import Questions, { answersOf } from './Questions';
+import Questions, { AskDock, answersOf } from './Questions';
 import { blocksOf, splitHeard } from './answerBlocks';
 import { docSheet, sheetBody } from './docSheet';
 import DocPaper, { DocLive, DocRow, leftIn } from './DocPaper';
@@ -923,7 +923,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       const shaped = shapeAnswer(m.text, sources);
                       const props = { text: accent(radarWords(shaped, t('ai.radar'))), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => citeTo(n, index) };
                       // текст сообщения повторяет те же вопросы — показываем только карточку
-                      if (qs(m)) return <Questions clarify={qs(m)} lang={langOf(m.text)} onSend={isLoading ? () => {} : (text) => handleSendMessage(text)} />;
+                      // последний вопрос elɘx — ответы внизу у поля ввода, в ленте только короткая строка
+                      if (qs(m)) return <p className="ai-ask-note">{qs(m).questions.map((x) => x.question).join(' · ')}<span>{t('ai.askBelow', {}, langOf(m.text))}</span></p>;
                       return m.live
                         ? <LiveText {...props} follow={!isPhone} onDone={() => setMessages((list) => list.map((x) => (x === m ? { ...x, live: false } : x)))} />
                         : (() => {
@@ -1136,6 +1137,10 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {isPhone && <div ref={tailRef} aria-hidden="true" className="aip-tail" />}
       </div>
 
+      {(() => {
+        const clar = !isLoading && lastMessage && !lastMessage.isUser ? lastMessage.blocks?.clarify : null;
+        return clar?.questions?.length ? <AskDock key={messages.length} clarify={clar} lang={langOf(lastMessage.text)} onSend={(text) => handleSendMessage(text)} /> : null;
+      })()}
       {/* Composer */}
       <div
         className={dropping ? 'ai-composer dropping' : 'ai-composer'} style={{ borderTop: '1px solid var(--border)', padding: '10px 20px 8px', background: 'var(--surface)', zIndex: 2 }}

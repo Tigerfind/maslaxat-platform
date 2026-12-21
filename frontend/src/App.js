@@ -93,6 +93,8 @@ const InvitePage = lazy(() => import('./pages/Invite/InvitePage'));
 const DraftPage = lazy(() => import('./pages/Client/DraftPage'));
 const CaseDetailsPage = lazy(() => import('./pages/Client/CaseDetailsPage'));
 const CaseBoardPage = lazy(() => import('./pages/Client/CaseBoardPage'));
+const GiftPage = lazy(() => import('./pages/Gift/GiftPage'));
+const GiftRedeemPage = lazy(() => import('./pages/Gift/GiftPage').then((m) => ({ default: m.GiftRedeemPage })));
 
 const theme = axelionTheme;
 
@@ -110,6 +112,8 @@ const queryClient = new QueryClient({
 // Дело завели, переименовали или убрали в архив — меню слева показывает это сразу, а не через минуту
 api.interceptors.response.use((res) => {
   if (res.config?.method !== 'get' && /\/client\/cases/.test(res.config?.url || '')) queryClient.invalidateQueries('menu');
+  // оформили план или ввели промокод — бейдж, цвет и заставка подтягиваются сразу
+  if (res.config?.method !== 'get' && /\/subscriptions\//.test(res.config?.url || '')) queryClient.invalidateQueries('plan');
   return res;
 });
 
@@ -211,6 +215,8 @@ const AppContent = () => {
           <Route path="portfolio" element={<PortfolioPage />} />
           <Route path="payments" element={<PaymentsPageGlass />} />
           <Route path="profile" element={<ProfilePageGlass />} />
+          <Route path="gift" element={<GiftPage />} />
+          <Route path="gift/:code" element={<GiftRedeemPage />} />
         </Route>
 
         {/* Video call — accessible to both client and lawyer, fullscreen (no Layout) */}
@@ -235,12 +241,12 @@ const AppContent = () => {
         {/* Settings & Help — доступны всем авторизованным ролям (свой GlassShell-каркас) */}
         <Route path="/settings" element={
           <ProtectedRoute allowedRoles={['client', 'lawyer', 'admin']}>
-            <SettingsPageGlass />
+            <div className="page-in"><SettingsPageGlass /></div>
           </ProtectedRoute>
         } />
         <Route path="/help" element={
           <ProtectedRoute allowedRoles={['client', 'lawyer', 'admin']}>
-            <HelpPage />
+            <div className="page-in"><HelpPage /></div>
           </ProtectedRoute>
         } />
 

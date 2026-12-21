@@ -1,0 +1,30 @@
+/* Тариф: бейдж у имени, свой акцент у Про, заставка покупки (PlanMoment.js) */
+:root[data-theme="light"][data-plan="pro"] { --accent: #93651C; --accent-dark: #6E4A12; --accent-light: #C9A15A; }
+:root[data-theme="dark"][data-plan="pro"] { --accent: #DDB66B; --accent-dark: #E8C888; --accent-light: #EED9AE; --on-accent: #171614; }
+
+.plan-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; }
+.plan-badge.plan-basic { border: 1px solid var(--accent-light); color: var(--accent-dark); }
+.plan-badge.plan-pro { background: var(--accent); color: var(--on-accent); }
+
+.plan-moment { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--canvas) 78%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2); animation: pmFade .35s ease-out; }
+.plan-skip { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 18px; min-height: 40px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--text2); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }
+.plan-stage { max-width: 420px; text-align: center; }
+.plan-mark { position: relative; width: 120px; height: 120px; margin: 0 auto 22px; display: grid; place-items: center; animation: pmMark .9s cubic-bezier(.2, 1.2, .3, 1) both; }
+.plan-mark svg { position: relative; z-index: 1; }
+.plan-ring { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--accent); opacity: 0; animation: pmRing 1.6s ease-out .35s 2; }
+.plan-ring::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 22%, transparent), transparent); }
+.plan-kick { margin: 0; font-size: 13.5px; color: var(--text3); animation: pmUp .5s ease-out .35s both; }
+.plan-moment h2 { margin: 6px 0 18px; font-family: var(--font-serif, ui-serif, Georgia, serif); font-size: clamp(28px, 6vw, 38px); font-weight: 600; line-height: 1.15; color: var(--text); animation: pmUp .5s ease-out .45s both; }
+.plan-moment ul { list-style: none; margin: 0 0 26px; padding: 0; text-align: left; }
+.plan-moment li { position: relative; padding: 9px 0 9px 22px; border-top: 1px solid var(--border); font-size: 15px; color: var(--text2); animation: pmUp .45s ease-out both; animation-delay: calc(.6s + var(--i) * .09s); }
+.plan-moment li::before { content: ""; position: absolute; left: 3px; top: 16px; width: 7px; height: 7px; background: var(--accent); transform: rotate(45deg); }
+.plan-moment .console-btn { min-width: 200px; animation: pmUp .45s ease-out 1s both; }
+@keyframes pmFade { from { opacity: 0; } }
+@keyframes pmMark { from { opacity: 0; transform: scale(.6) rotate(-45deg); } }
+@keyframes pmRing { 0% { opacity: .9; transform: scale(.7); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes pmUp { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) {
+  .plan-moment { animation: pmFade .3s ease-out; }
+  .plan-mark, .plan-ring, .plan-kick, .plan-moment h2, .plan-moment li, .plan-moment .console-btn { animation: none; }
+}
+.plan-moment .plan-until { margin: -4px 0 14px; font-size: 14px; color: var(--text3); }

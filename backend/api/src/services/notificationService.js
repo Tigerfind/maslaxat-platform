@@ -1,4 +1,5 @@
-const { Notification, User } = require('../models');
+const { Op } = require('sequelize');
+const { Notification, User, Matter } = require('../models');
 const logger = require('../config/logger');
 const { emitToUser } = require('../socket/io');
 const pushService = require('./pushService');
@@ -161,9 +162,34 @@ async function notifyDocumentAnalyzed(userId, documentName, score) {
   );
 }
 
+/**
+ * Клиент добавил в дело документ или срок — юристы, которым он открыл материалы этого дела, узнают.
+ * Пачка за 10 минут — одно уведомление: десять фото не должны дать юристу десять сообщений в Telegram.
+ * Название документа и срока только в тексте на сайте: в Telegram уходит один заголовок.
+ */
+async function tellCaseLawyers(clientCaseId, type, title, body) {
+  if (!clientCaseId) return;
+  const matters = await Matter.findAll({ where: { clientCaseId, status: 'active', caseSharedAt: { [Op.ne]: null } }, attributes: ['id', 'lawyerId'] });
+  for (const m of matters) await notifyOnce(m.lawyerId, type, title, body, { matterId: m.id, caseId: clientCaseId }, { matterId: m.id });
+}
+
+/** Уведомление, если такого же непрочитанного (по match в metadata) не было последние 10 минут. */
+async function notifyOnce(userId, type, title, body, metadata, match) {
+  const fresh = await Notification.count({ where: { userId, type, isRead: false, metadata: match, createdAt: { [Op.gt]: new Date(Date.now() - 10 * 60000) } } });
+  return fresh ? null : createNotification(userId, type, title, body, metadata);
+}
+const caseDocumentAdded = (clientCaseId, who, name) => tellCaseLawyers(clientCaseId, 'case_document', 'Клиент добавил документ в дело', `${who || 'Клиент'}: ${name}`)
+  .catch((err) => logger.error(`[Notify] case document: ${err.message}`));
+const caseDeadlineAdded = (clientCaseId, who, title, dueAt) => tellCaseLawyers(clientCaseId, 'case_deadline', 'Клиент поставил срок по делу', `${who || 'Клиент'}: ${title} — до ${new Date(dueAt).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' })}`)
+  .catch((err) => logger.error(`[Notify] case deadline: ${err.message}`));
+
 module.exports = {
   TYPES,
   createNotification,
+  tellCaseLawyers,
+  notifyOnce,
+  caseDocumentAdded,
+  caseDeadlineAdded,
   notifyNewBooking,
   notifyPaid,
   notifyBookingAccepted,

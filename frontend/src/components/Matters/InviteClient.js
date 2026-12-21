@@ -46,7 +46,9 @@ const InviteClient = ({ invite, onClose }) => {
         </div>
         <button type="button" disabled={revoke.isLoading} onClick={() => revoke.mutate()} style={{ ...linkBtn, marginTop: 14, textAlign: 'left', color: 'var(--text2)' }}>{t('invite.revoke')}</button>
       </> : <>
-        <p style={{ ...text2, margin: '6px 0 20px' }}>{t('invite.hint')}</p>
+        <p style={{ ...text2, margin: '6px 0 12px' }}>{t('invite.hint')}</p>
+        {/* что это даёт самому юристу — ради чего звать клиента сюда, а не в мессенджер */}
+        <ul className="invite-gains">{(Array.isArray(t('invite.gains')) ? t('invite.gains') : []).map((line) => <li key={line}>{line}</li>)}</ul>
         <form onSubmit={(e) => { e.preventDefault(); make.mutate(); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
           <Field label={t('invite.name')}><input style={field} value={form.clientName} onChange={(e) => set({ clientName: e.target.value })} placeholder={t('invite.namePlace')} minLength={2} maxLength={120} autoFocus required /></Field>
           <TermsFields form={form} set={set} />

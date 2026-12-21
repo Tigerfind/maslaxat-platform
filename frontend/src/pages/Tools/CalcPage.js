@@ -39,6 +39,15 @@ const TOOLS_CSS = `
 @keyframes toolsIn { from { opacity: .35; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tools-result { animation: none; } .tools-go { transition: none; } }
 .tools-chip { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+/* кабинет: калькулятор слева шире, три других инструмента столбцом справа — края экрана не пустуют */
+.tools-desk { max-width: 760px; margin: 0 auto; }
+@media (min-width: 1100px) {
+  .tools-desk.hub { max-width: 1240px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto 1fr; column-gap: 24px; align-items: start; }
+  .tools-desk.hub > .tools-lead { grid-column: 1 / -1; }
+  .tools-desk.hub > .tools-rows { position: sticky; top: 8px; }
+  .tools-desk.hub .tools-row { position: relative; align-items: flex-start; padding: 20px 30px 20px 0; }
+  .tools-desk.hub .tools-go { position: absolute; right: 0; top: 18px; }
+}
 @media (max-width: 520px) { .tools-out { text-align: left !important; flex-basis: 100% !important; } }
 `;
 const todayIso = () => new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10); // календарь Ташкента
@@ -341,8 +350,8 @@ const CalcPage = ({ role: asked = 'client' }) => {
   return (
     <Frame active={role === 'lawyer' ? '/lawyer/calc' : '/calc'} title={hub ? t('tools.title') : pageTitle} subtitle={role === 'guest' ? t(fixedCourt ? `calc.seoText_${fixedCourt}` : 'calc.seoText') : hub ? undefined : t('calc.subtitle')} role={role}>
       <style>{TOOLS_CSS}</style>
-      <div style={{ maxWidth: 760, margin: '0 auto' }}>
-        {hub && <p style={{ ...text2, margin: '0 0 16px' }}>{t('tools.subtitle')}</p>}
+      <div className={`tools-desk${hub ? ' hub' : ''}`}>
+        {hub && <p className="tools-lead" style={{ ...text2, margin: '0 0 16px' }}>{t('tools.subtitle')}</p>}
         <section className="tools-glass" aria-labelledby="tools-calc-h">
           <div>{/* обёртка: телефонный каркас сплющивает section > h2 в плоский список */}
             <h2 id="tools-calc-h" style={serifH}>{t('tools.calcTitle')}</h2>

@@ -7,11 +7,12 @@ import useCabinetLook from '../../hooks/useCabinetLook';
 import Logo from '../../components/Brand/Logo';
 import { latinize } from '../../utils/uzLatin';
 import { useTranslation } from '../../i18n';
+import { QRCodeSVG } from 'qrcode.react';
 
 const TEXT = {
   ru: {
     title: 'eMaslaXat на компьютере',
-    lead: 'Таймер по делам всегда под рукой: в углу экрана, без открытой вкладки.',
+    lead: 'Таймер по делам в углу экрана — без открытой вкладки браузера.',
     get: { mac: 'Скачать для Mac', macIntel: 'Скачать для Mac на Intel', win: 'Скачать для Windows' },
     other: 'Другие сборки', names: { mac: 'Mac на Apple-чипе', macIntel: 'Mac на Intel', win: 'Windows' },
     version: 'Версия {v}', soon: 'Ссылки на загрузку появятся здесь совсем скоро.',
@@ -19,16 +20,17 @@ const TEXT = {
     can: [
       'Таймер идёт по выбранному делу и встаёт сам, когда вы отошли от компьютера.',
       'На время видеоконсультации таймер ждёт, звонок записывается в дело клиента один раз.',
-      'Звонок клиента и новое сообщение приходят, даже если сайт закрыт.',
+      'Пока программа запущена, звонок клиента и новое сообщение приходят и при закрытом сайте.',
     ],
     first: 'Первый запуск',
     firstMac: 'Mac: откройте файл и перетащите eMaslaXat в «Программы». Программа подписана и проверена Apple.',
     firstWin: 'Windows: если появится синее окно «Windows защитила ваш компьютер», нажмите «Подробнее», затем «Выполнить в любом случае».',
+    qr: 'eMaslaXat на телефоне: наведите камеру — откроется сайт, его можно добавить на экран «Домой».',
     need: 'Нужно: macOS 12 или новее, Windows 10 или 11 (64-бит). Вход — почта и пароль юриста eMaslaXat.',
   },
   uz: {
     title: 'eMaslaXat компьютерда',
-    lead: 'Ишлар бўйича таймер доим ёнингизда: экран бурчагида, вкладка очмасдан.',
+    lead: 'Ишлар бўйича таймер экран бурчагида — браузер вкладкаси очмасдан.',
     get: { mac: 'Mac учун юклаб олиш', macIntel: 'Intel’ли Mac учун юклаб олиш', win: 'Windows учун юклаб олиш' },
     other: 'Бошқа версиялар', names: { mac: 'Apple чипли Mac', macIntel: 'Intel’ли Mac', win: 'Windows' },
     version: 'Версия {v}', soon: 'Юклаб олиш ҳаволалари шу ерда тез орада пайдо бўлади.',
@@ -36,16 +38,17 @@ const TEXT = {
     can: [
       'Таймер танланган иш бўйича юради ва компьютердан узоқлашсангиз ўзи тўхтайди.',
       'Видеоконсультация вақтида таймер кутади, қўнғироқ мижоз ишига бир марта ёзилади.',
-      'Мижоз қўнғироғи ва янги хабар сайт ёпиқ бўлса ҳам келади.',
+      'Дастур ишлаб турганда мижоз қўнғироғи ва янги хабар сайт ёпиқ бўлса ҳам келади.',
     ],
     first: 'Биринчи ишга тушириш',
     firstMac: 'Mac: файлни очинг ва eMaslaXat’ни «Программы» (Applications) папкасига судраб ўтказинг. Дастур имзоланган ва Apple томонидан текширилган.',
     firstWin: 'Windows: «Windows компьютерингизни ҳимоя қилди» деган кўк ойна чиқса, «Подробнее», кейин «Выполнить в любом случае» тугмасини босинг.',
+    qr: 'eMaslaXat телефонда: камерани йўналтиринг — сайт очилади, уни «Бош экран»га қўшиш мумкин.',
     need: 'Керак: macOS 12 ёки янгироқ, Windows 10 ёки 11 (64-бит). Кириш — eMaslaXat юристининг почтаси ва пароли.',
   },
   en: {
     title: 'eMaslaXat for desktop',
-    lead: 'Your matter timer always at hand: in the corner of the screen, no browser tab needed.',
+    lead: 'Your matter timer in the corner of the screen — no browser tab needed.',
     get: { mac: 'Download for Mac', macIntel: 'Download for Intel Mac', win: 'Download for Windows' },
     other: 'Other builds', names: { mac: 'Mac with Apple chip', macIntel: 'Intel Mac', win: 'Windows' },
     version: 'Version {v}', soon: 'Download links will appear here very soon.',
@@ -53,11 +56,12 @@ const TEXT = {
     can: [
       'The timer runs on the chosen matter and pauses by itself when you step away.',
       'During a video consultation the timer waits; the call is recorded in the client’s matter once.',
-      'Client calls and new messages reach you even with the website closed.',
+      'While the app is running, client calls and new messages reach you even with the website closed.',
     ],
     first: 'First launch',
     firstMac: 'Mac: open the file and drag eMaslaXat to Applications. The app is signed and notarized by Apple.',
     firstWin: 'Windows: if a blue “Windows protected your PC” window appears, click “More info”, then “Run anyway”.',
+    qr: 'eMaslaXat on your phone: point the camera — the site opens, and you can add it to the Home screen.',
     need: 'Requires macOS 12 or later, Windows 10 or 11 (64-bit). Sign in with your eMaslaXat lawyer email and password.',
   },
 };
@@ -112,10 +116,15 @@ const DesktopPage = () => {
       </Box>
       <Container maxWidth="md" sx={{ py: { xs: 5, md: 8 } }}>
         <Box className="auth-sheet" sx={{ p: { xs: 3, md: 6 } }}>
-          <Typography component="h1" sx={{ fontSize: { xs: 28, md: 40 }, fontWeight: 600, color: C.textDark, lineHeight: 1.15 }}>{t.title}</Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 2, md: 2.5 } }}>
+            {/* та же иконка, что у программы в Dock и на панели задач — человек узнает её после установки */}
+            <Box component="img" src="/desktop/icon.png" alt="" sx={{ width: { xs: 56, md: 72 }, height: { xs: 56, md: 72 }, flexShrink: 0, filter: 'drop-shadow(0 6px 14px rgba(0,0,0,0.12))' }} />
+            <Typography component="h1" sx={{ fontSize: { xs: 28, md: 40 }, fontWeight: 600, color: C.textDark, lineHeight: 1.15 }}>{t.title}</Typography>
+          </Box>
           <Typography sx={{ color: C.textSecondary, fontSize: { xs: 16, md: 18 }, lineHeight: 1.6, mt: 1.5, maxWidth: 560 }}>{t.lead}</Typography>
 
-          <Box sx={{ mt: 4, minHeight: 72 }} aria-live="polite">
+          <Box sx={{ mt: 4, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 3 }}>
+          <Box sx={{ minHeight: 72 }} aria-live="polite">
             {ready && main && (
               <>
                 <Box component="a" href={info[main]} download sx={{ display: 'inline-flex', alignItems: 'center', px: 3.5, py: 1.6, borderRadius: '14px', bgcolor: 'var(--accent)', color: 'var(--on-accent, #fff)', fontWeight: 600, fontSize: 17, textDecoration: 'none', '&:hover': { bgcolor: 'var(--accent-dark)' }, '&:focus-visible': { outline: '2px solid var(--accent-dark)', outlineOffset: 3 } }}>
@@ -133,6 +142,16 @@ const DesktopPage = () => {
                 ))}
               </Typography>
             )}
+          </Box>
+          {/* на компьютере — QR, чтобы открыть eMaslaXat на телефоне, не набирая адрес */}
+          {mine && (
+            <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1.5, maxWidth: 300 }}>
+              <Box sx={{ p: 1, bgcolor: '#fff', borderRadius: '12px', border: `1px solid ${C.borderLight}`, lineHeight: 0 }}>
+                <QRCodeSVG value={`${window.location.origin}/`} size={96} fgColor="#1F1E1C" level="M" />
+              </Box>
+              <Typography sx={{ color: C.textMuted, fontSize: 13, lineHeight: 1.5 }}>{t.qr}</Typography>
+            </Box>
+          )}
           </Box>
 
           <Box component="ul" sx={{ listStyle: 'none', p: 0, m: '40px 0 0', borderTop: `1px solid ${C.borderLight}` }}>

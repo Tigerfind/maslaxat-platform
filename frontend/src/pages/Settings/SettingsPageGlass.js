@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import './settings.css';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
@@ -75,8 +76,32 @@ const Toggle = ({ on, onClick, label }) => (
 );
 
 // значок у заголовка раздела ничего не сообщал: раздел называет себя словами
+/** Слева на широком экране — разделы, как в настройках Claude: клик прокручивает, текущий подсвечен. Список берётся из страницы: скрытые разделы (2FA у клиента, Zoom) в него не попадают */
+const SettingsNav = ({ deps }) => {
+  const { t } = useTranslation();
+  const [items, setItems] = useState([]);
+  const [at, setAt] = useState(0);
+  const lock = React.useRef(0); // после клика подсветка держится на выбранном, даже если последний раздел не доехал до верха
+  useEffect(() => {
+    let io;
+    const id = setTimeout(() => {
+      const els = [...document.querySelectorAll('.set-sec')].filter((e) => e.offsetHeight > 0 && e.dataset.nav);
+      setItems(els);
+      io = new IntersectionObserver((es) => { const v = es.filter((e) => e.isIntersecting).map((e) => els.indexOf(e.target)); if (v.length && Date.now() > lock.current) setAt(Math.min(...v)); }, { rootMargin: '-20% 0px -60% 0px' });
+      els.forEach((e) => io.observe(e));
+    }, 50);
+    return () => { clearTimeout(id); io?.disconnect(); };
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  if (items.length < 3) return null;
+  return (
+    <nav className="set-nav" aria-label={t('settings.title')}>
+      {items.map((el, i) => <button key={el.dataset.nav} type="button" aria-current={i === at || undefined} onClick={() => { setAt(i); lock.current = Date.now() + 1200; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{el.dataset.nav}</button>)}
+    </nav>
+  );
+};
+
 const Section = ({ title, subtitle, children }) => (
-  <div style={glassCard}>
+  <div style={glassCard} className="set-sec" data-nav={title}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
       <div>
         <div style={sectionTitle}>{title}</div>
@@ -367,7 +392,9 @@ const SettingsPageGlass = () => {
 
   return (
     <GlassShell active="/settings" title={t('settings.title')} subtitle={t('settings.subtitle')} role={role || 'client'}>
-      <div style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div className="set-wrap">
+      <SettingsNav deps={[settingsLoading, role]} />
+      <div className="set-col">
         {settingsLoading && <div role="status" style={{ ...glassCard, padding: 16, textAlign: 'center', color: 'var(--text3)' }}>{t('common.loading')}</div>}
         {settingsError && <div role="alert" style={{ ...glassCard, padding: 16, color: 'var(--error)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><span style={{ flex: 1 }}>{t('settings.loadErrorCached')}</span><button type="button" onClick={fetchSettings} style={{ minHeight: 44, border: '1px solid var(--border)', borderRadius: 10, background: 'transparent', color: 'var(--text)', padding: '8px 14px' }}>{t('common.retry')}</button></div>}
         {/* ── Уведомления ── */}
@@ -422,9 +449,9 @@ const SettingsPageGlass = () => {
         </Section>}
 
         {/* ── Двухфакторная аутентификация (юристы/админ) ── */}
-        <TwoFactorSection />
-        <ZoomConnectionSection />
-        <LinkedInConnectionSection />
+        <div className="set-sec" data-nav={t('settings.nav2fa')}><TwoFactorSection /></div>
+        <div className="set-sec" data-nav="Zoom"><ZoomConnectionSection /></div>
+        <div className="set-sec" data-nav="LinkedIn"><LinkedInConnectionSection /></div>
 
         <Section
           icon={<PhoneOutlined sx={{ fontSize: 20 }} />}
@@ -528,7 +555,7 @@ const SettingsPageGlass = () => {
                   width: 40,
                   height: 40,
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
+                  background: 'var(--accent)',
                   flexShrink: 0,
                 }}
               />
@@ -651,6 +678,7 @@ const SettingsPageGlass = () => {
           </button>
         </DialogActions>
       </Dialog>
+      </div>
     </GlassShell>
   );
 };

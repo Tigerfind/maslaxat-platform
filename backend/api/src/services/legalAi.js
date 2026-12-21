@@ -713,7 +713,30 @@ const analyzeDocument = async (file, side = '') => analyze({
   content: 'Проверь этот документ.',
 });
 
-const DRAFT_FORMAT = `Напиши готовый документ на русском языке, который человек распечатает и подпишет. Только текст документа, без пояснений.
+// Справка — короткая записка о документе для того, кто её будет читать. Ключ — цель, которую человек выбрал кнопкой
+const NOTE_PURPOSES = {
+  self: 'Человек хочет понять документ сам: объясни простыми словами, без юридических терминов, что в нём написано и что из этого следует для него.',
+  lawyer: 'Человек идёт с этим документом к юристу: собери выжимку для юриста — стороны, предмет, ключевые условия, сроки и суммы; в questions — что спросить у юриста.',
+  reply: 'Человек получил этот документ и должен ответить: что от него требуют, к какому сроку, чем грозит молчание и на что можно возразить.',
+  sign: 'Человек собирается подписать документ: что он берёт на себя, что опасно и что попросить изменить до подписи.',
+  court: 'Документ пойдёт в суд или госорган: что он доказывает, чего в нём не хватает и какие бумаги приложить к нему.',
+};
+const NOTE_SCHEMA = obj({
+  documentType: str, summary: str, points: list(str), dates: list(str), todo: list(str), questions: list(str), relevantLaws: list(str),
+});
+
+/** Справка по документу для выбранной цели → { documentType, summary, points, dates, todo, questions, relevantLaws, sources }. */
+const documentNote = async (file, purpose) => analyze({
+  instructions: `${NOTE_PURPOSES[purpose] || NOTE_PURPOSES.self}\n`
+    + 'summary — 2–3 предложения: что это за документ и главное в нём. points — до 5 главных положений, каждое одной фразой, с номером пункта, если он есть. '
+    + 'dates — сроки, даты и суммы ровно как в документе («до 15.01.2027 вернуть 12 000 000 сум»); чего в документе нет, не пиши. todo — до 4 действий по порядку. '
+    + 'questions — до 3 вопросов, которые стоит выяснить. relevantLaws — ссылки на статьи. Отвечай на языке документа, коротко.',
+  schema: NOTE_SCHEMA,
+  files: [file],
+  content: 'Сделай справку по этому документу.',
+});
+
+const DRAFT_FORMAT =`Напиши готовый документ на русском языке, который человек распечатает и подпишет. Только текст документа, без пояснений.
 Разметка по строкам:
 > строка шапки: кому, от кого, адрес, телефон (каждая с новой строки и с «> »)
 # название документа (одна строка)
@@ -750,5 +773,5 @@ const draftDocument = async ({ name, hint, content }) => {
 };
 
 module.exports = {
-  AiUnavailableError, analyzeCase, analyzeDocument, ask, currentBrv, draftDocument, filesToBlocks, langOf, provenFixes, withSums,
+  AiUnavailableError, analyzeCase, analyzeDocument, documentNote, NOTE_PURPOSES, ask, currentBrv, draftDocument, filesToBlocks, langOf, provenFixes, withSums,
 };

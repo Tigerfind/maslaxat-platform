@@ -1205,3 +1205,36 @@ details .ask-text { margin: 0 0 10px; }
 .board-drop { margin-bottom: 18px; padding: 20px; border: 1px dashed var(--border-strong, var(--border)); border-radius: var(--radius-lg, 16px); background: repeating-linear-gradient(135deg, transparent 0 22px, rgba(0,0,0,0.025) 22px 23px); }
 @media (min-width: 1000px) { .board-page .chain-desk { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; } .board-page .chain-ask { position: sticky; top: 16px; padding: 0 0 0 20px; border-left: 1px solid var(--border); border-top: 0; } }
 .chain-ask-input { width: 100%; box-sizing: border-box; resize: vertical; padding: 10px 12px; font: inherit; font-size: 15px; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong, var(--border)); border-radius: var(--radius); }
+
+/* шаги доски: строка ромбов, текущий залит, пройденные — приглушены */
+.board-steps { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 16px; padding: 0; list-style: none; font-size: 13.5px; color: var(--text3, var(--text2)); }
+.board-steps li { position: relative; padding-left: 16px; }
+.board-steps li::before { content: ""; position: absolute; left: 0; top: 6px; width: 7px; height: 7px; border: 1.5px solid var(--accent); transform: rotate(45deg); }
+.board-steps li[aria-current] { color: var(--text); font-weight: 600; }
+.board-steps li[aria-current]::before, .board-steps li[data-done]::before { background: var(--accent); }
+.board-steps li[data-done] { text-decoration: line-through; text-decoration-color: var(--border); }
+
+/* транскрипт: что сделать с разговором — итоги, документ, поиск по тексту */
+.talk-next { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.talk-find { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.talk-find input { width: 220px; height: 38px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); font: inherit; font-size: 14px; color: var(--text); }
+.talk-find input:focus { outline: 0; border-color: var(--accent); }
+.talk-find span { font-size: 13px; color: var(--text3); white-space: nowrap; }
+.talk mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+@media (max-width: 600px) { .talk-find { margin-left: 0; width: 100%; } .talk-find input { flex: 1; width: auto; } }
+
+/* транскрипт: шаг по совпадениям, текущее ярче */
+.talk-step { width: 30px; height: 30px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text2); cursor: pointer; font-size: 14px; }
+.talk-step:hover { color: var(--text); border-color: var(--accent); }
+.talk mark[data-cur] { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+
+/* Приглашение клиента: что даёт юристу — ромбами, как в пульте */
+.invite-gains { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 6px; font-size: 14px; color: var(--text); }
+.invite-gains > li { position: relative; padding-left: 18px; }
+.invite-gains > li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 7px; height: 7px; background: var(--accent); transform: rotate(45deg); }
+
+/* Редактор профиля юриста: строка разделов прилипает сверху, «Сохранить» — снизу */
+.profile-jump { position: sticky; top: 0; z-index: 3; display: flex; gap: 4px; overflow-x: auto; padding: 8px 0; background: var(--canvas); border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.profile-jump::-webkit-scrollbar { display: none; }
+.profile-anchor { scroll-margin-top: 96px; }
+.profile-save { position: sticky; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 3; box-shadow: 0 8px 24px color-mix(in srgb, var(--canvas) 70%, transparent); }

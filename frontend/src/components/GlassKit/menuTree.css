@@ -42,3 +42,8 @@
 .mt-thumb { display: block; width: calc(100% - 28px); max-width: 160px; height: auto; margin: 2px 0 6px 22px; padding: 4px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .mt-thumb rect { fill: var(--bg-soft, var(--surface)); stroke: var(--accent-light); stroke-width: 1.2; }
 .mt-thumb line { stroke: var(--accent-light); stroke-width: 1.2; }
+
+/* знак Case chain: листы — линией, нить — акцентом; у открытой доски листы заливаются */
+.mt-chain { width: 18px; height: 15px; flex-shrink: 0; fill: none; stroke: var(--text2); stroke-width: 1.4; }
+.mt-chain path { stroke: var(--accent); stroke-linecap: round; }
+[aria-current] > .mt-chain rect { fill: var(--accent-light, rgba(139,105,64,.25)); stroke: var(--accent); }

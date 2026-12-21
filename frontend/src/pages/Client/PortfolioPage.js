@@ -333,9 +333,7 @@ const PortfolioPage = () => {
                     borderBottom: i < timeline.length - 1 ? '1px dashed var(--border)' : 'none',
                   }}
                 >
-                  <div style={{ width: 38, height: 38, flexShrink: 0, borderRadius: '50%', background: e.tint, color: e.color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {e.icon}
-                  </div>
+                  <span aria-hidden="true" style={{ width: 9, height: 9, flexShrink: 0, marginTop: 5, transform: 'rotate(45deg)', background: e.color }} />
                   <div>
                     <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{e.title}</div>
                     <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 3 }}>{fmtDate(e.date)}</div>

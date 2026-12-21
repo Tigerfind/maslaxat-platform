@@ -66,11 +66,11 @@ const RatingDialog = ({ open, onClose, onSubmit, lawyerName }) => {
         },
       }}
     >
-      {/* Gradient header with overlapping lawyer avatar */}
+      {/* Шапка с аватаром юриста поверх края */}
       <Box
         sx={{
           position: 'relative',
-          background: 'linear-gradient(135deg, #C9A36E 0%, #9A7B52 100%)',
+          background: 'var(--accent)',
           px: 3.5,
           pt: 3.25,
           pb: 5.5,
@@ -103,7 +103,7 @@ const RatingDialog = ({ open, onClose, onSubmit, lawyerName }) => {
             width: 56,
             height: 56,
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, #6A8A9A, #4A6A7A)',
+            background: 'var(--accent-dark)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -161,7 +161,7 @@ const RatingDialog = ({ open, onClose, onSubmit, lawyerName }) => {
             onClick={handleSubmit}
             disabled={rating === 0 || submitting}
             sx={{
-              background: `linear-gradient(135deg, ${axelionColors.gold}, ${axelionColors.bronze})`,
+              background: 'var(--accent)',
               color: 'var(--on-accent)',
               textTransform: 'none',
               fontWeight: 600,

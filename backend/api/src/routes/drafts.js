@@ -79,7 +79,10 @@ router.post('/docx', authenticate, authorize('client', 'lawyer'), loadCase, asyn
     });
     if (!document) throw Object.assign(new Error('Превышен лимит хранилища документов'), { status: 413 });
     filePath = null; // файл теперь принадлежит документу
-    if (req.clientCase) await CaseAuditEvent.create({ clientCaseId: req.clientCase.id, actorUserId: req.userId, eventType: 'document_linked', metadata: { documentId: document.id } });
+    if (req.clientCase) {
+      await CaseAuditEvent.create({ clientCaseId: req.clientCase.id, actorUserId: req.userId, eventType: 'document_linked', metadata: { documentId: document.id } });
+      require('../services/notificationService').caseDocumentAdded(req.clientCase.id, req.user?.name, document.name);
+    }
     res.status(201).json(document);
   } catch (err) {
     if (filePath) fs.promises.unlink(filePath).catch(() => {});

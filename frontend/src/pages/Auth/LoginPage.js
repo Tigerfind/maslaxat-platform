@@ -110,7 +110,8 @@ const LoginPage = () => {
 
       finishLogin(response.data, email);
     } catch (err) {
-      const message = err.response?.data?.error || err.message || t('login.loginError');
+      // сервер пишет ошибку по-русски — частую (неверный пароль) показываем на языке страницы
+      const message = err.response?.status === 401 ? t('login.invalidCredentials') : err.response?.data?.error || err.message || t('login.loginError');
       dispatch(loginFailure(message));
     }
   };

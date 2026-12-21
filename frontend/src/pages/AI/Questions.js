@@ -66,3 +66,63 @@ export default function Questions({ clarify, lang, onSend }) {
     </form>
   );
 }
+
+/**
+ * Вопросы elɘx у поля ввода, как в приложении Claude: по одному, варианты — пронумерованными строками,
+ * цифра на клавиатуре выбирает, Enter — дальше. После последнего ответа уходит одно сообщение.
+ */
+export function AskDock({ clarify, lang, onSend }) {
+  const { t: tr } = useTranslation();
+  const t = (key, params) => tr(key, params, lang);
+  const { questions } = clarify;
+  const [at, setAt] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const own = useRef(null);
+  const q = questions[at];
+  const last = at === questions.length - 1;
+  const next = (patch = {}) => {
+    const all = { ...answers, ...patch };
+    setAnswers(all);
+    if (!last) { setAt(at + 1); return; }
+    const text = answersText(questions, all);
+    onSend(text || clarify.skip || t('ai.askNoAnswers'));
+  };
+  const pick = (o) => next({ [at]: o });
+  const typed = answers[at] && !q.options.includes(answers[at]) ? answers[at] : '';
+  return (
+    <section className="ask-dock" aria-label={t('ai.clarifyTitle')} onKeyDown={(e) => {
+      if (e.target.tagName === 'INPUT') return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= q.options.length) { e.preventDefault(); pick(q.options[n - 1]); }
+    }}>
+      <header>
+        <b>{q.question}</b>
+        {questions.length > 1 && <span>{t('ai.askStep', { n: at + 1, of: questions.length })}</span>}
+      </header>
+      {q.why && <small className="ai-why">{q.why}</small>}
+      <ol key={at}>
+        {q.options.map((o, k) => (
+          <li key={o} style={{ '--i': k }}>
+            <button type="button" aria-pressed={answers[at] === o} onClick={() => pick(o)}>
+              <i aria-hidden="true">{k + 1}</i>
+              <span><b>{o}{q.recommended === o && <em>{t('ai.optRecommended')}</em>}</b>{q.hints?.[k] && <small>{q.hints[k]}</small>}</span>
+            </button>
+          </li>
+        ))}
+        <li style={{ '--i': q.options.length }}>
+          <form onSubmit={(e) => { e.preventDefault(); next(typed ? { [at]: typed } : {}); }}>
+            <i aria-hidden="true">{q.options.length + 1}</i>
+            <input ref={own} value={typed} onChange={(e) => setAnswers((was) => ({ ...was, [at]: e.target.value }))}
+              placeholder={t(q.options.length ? 'ai.clarifyOwnField' : 'ai.clarifyAnswerField')} aria-label={`${q.question}: ${t('ai.clarifyOwnField')}`} enterKeyHint={last ? 'send' : 'next'} />
+            {typed && <button type="submit" className="console-btn primary">{t(last ? 'ai.clarifySend' : 'ai.askNext')}</button>}
+          </form>
+        </li>
+      </ol>
+      <footer>
+        {at > 0 && <button type="button" onClick={() => setAt(at - 1)}>← {t('ai.askBack')}</button>}
+        <button type="button" onClick={() => next({ [at]: '' })}>{t('ai.askSkip')}</button>
+        {clarify.skip && <button type="button" onClick={() => onSend(clarify.skip)}>{clarify.skip}</button>}
+      </footer>
+    </section>
+  );
+}

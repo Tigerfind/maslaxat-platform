@@ -15,7 +15,7 @@ import {
   Button,
   useMediaQuery,
 } from '@mui/material';
-import { CloudUploadOutlined, DescriptionOutlined, DownloadOutlined, DeleteOutlined, CloseOutlined, EditNote, GavelOutlined, WarningAmberOutlined, VisibilityOutlined, FolderOutlined, AutoAwesomeOutlined, LightbulbOutlined } from '../../components/UI/iconSet';
+import { CloudUploadOutlined, DescriptionOutlined, DownloadOutlined, CloseOutlined, EditNote, GavelOutlined, WarningAmberOutlined, VisibilityOutlined, FolderOutlined, AutoAwesomeOutlined, LightbulbOutlined } from '../../components/UI/iconSet';
 import clientService from '../../services/clientService';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import { withUndo } from '../../components/UI/SwipeRow';
@@ -46,7 +46,7 @@ const glassCard = {
 };
 
 const goldGradientBtn = {
-  background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))',
+  background: 'var(--accent)',
   color: 'var(--on-accent)',
   border: 'none',
   fontSize: 13,
@@ -665,7 +665,7 @@ const DocumentsPageGlass = () => {
                   style={{
                     fontSize: 13, fontWeight: 500, padding: '9px 16px', borderRadius: 'var(--radius)',
                     cursor: 'pointer', fontFamily: 'inherit',
-                    background: active ? 'linear-gradient(135deg, var(--accent), var(--accent-dark))' : 'transparent',
+                    background: active ? 'var(--accent)' : 'transparent',
                     color: active ? 'var(--on-accent)' : 'var(--text2)',
                     border: `1px solid ${active ? 'transparent' : 'var(--border)'}`,
                   }}
@@ -759,9 +759,6 @@ const DocumentsPageGlass = () => {
       >
         <DialogContent sx={{ p: '28px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-            <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgba(176,112,112,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--error)', flexShrink: 0 }}>
-              <DeleteOutlined sx={{ fontSize: 22 }} />
-            </div>
             <div style={{ fontSize: 18, fontWeight: 500, color: 'var(--text)' }}>{t('documents.deleteModalTitle')}?</div>
           </div>
           {selectedDocument && (
@@ -958,7 +955,7 @@ const DocumentsPageGlass = () => {
               <button
                 onClick={() => { if (previewDoc) handleDownload(previewDoc); }}
                 style={{
-                  background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))', color: 'var(--on-accent)', border: 'none',
+                  background: 'var(--accent)', color: 'var(--on-accent)', border: 'none',
                   fontSize: 12, fontWeight: 600, letterSpacing: 0, textTransform: 'none', padding: '11px 22px',
                   borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8,
                 }}

@@ -17,6 +17,7 @@ import { readStage, markStage, stageOf } from '../../utils/clientStage';
 import SupportFAB from '../UI/SupportFAB';
 import PendingPromo from '../PendingPromo';
 import Logo from '../Brand/Logo';
+import PlanMoment, { PlanBadge } from '../Plan/PlanMoment';
 import RunningTimer from '../Matters/RunningTimer';
 import Splitter from '../UI/Splitter';
 import SlideMenu from '../UI/SlideMenu';
@@ -186,6 +187,12 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
   }, [role, user?.id, activeKey, pageKey, navItems, stage]);
   const menuItems = menuFor(role, stage, activeKey);
   const [invite, setInvite] = useState(null); // у юриста: {} — новое приглашение, запись — уже отправленное
+  // ?invite=1 открывает приглашение с любой страницы юриста (первый шаг на пустом пульте, командная строка)
+  useEffect(() => {
+    if (role !== 'lawyer' || !new URLSearchParams(location.search).has('invite')) return;
+    setInvite({});
+    navigate(location.pathname, { replace: true });
+  }, [role, location.search, location.pathname, navigate]);
   // Число ближайших сроков на вкладке: один лёгкий запрос, только в разделе «Мои дела»
   const [due, setDue] = useState(0);
   useEffect(() => {
@@ -317,6 +324,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
               <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--nav-active)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-dark)', fontSize: 15, fontWeight: 600 }}>
                 {(user?.name?.charAt(0) || 'К').toUpperCase()}
               </div>
+              <PlanBadge />
             </button>
           </div>
         </header>}
@@ -335,6 +343,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
 
       {invite && <InviteClient invite={invite.id ? invite : null} onClose={() => setInvite(null)} />}
       {(isDesktop || role === 'admin') && <SupportFAB />}
+      {(role === 'client' || role === 'lawyer') && <PlanMoment />}
       {role === 'admin' && <MobileBottomNav />}
       <CommandBar role={role} navItems={plain ? commandsOf(role) : navItems} activeKey={pageKey} open={cmdOpen} onOpen={openCmd} onClose={() => setCmdOpen(false)} bar={role !== 'admin' && !/\/ai/.test(pageKey || '') && !(isPhone && dock !== undefined)} />
 

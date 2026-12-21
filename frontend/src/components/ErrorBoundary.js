@@ -50,7 +50,7 @@ class ErrorBoundary extends React.Component {
         <button
           onClick={this.handleReload}
           style={{
-            background: 'linear-gradient(135deg, #B8956E, #9A7B5A)', color: '#FFFFFF',
+            background: 'var(--accent)', color: '#FFFFFF',
             border: 'none', borderRadius: 8, padding: '12px 28px', fontSize: 14, fontWeight: 500,
             letterSpacing: 0, cursor: 'pointer', fontFamily: 'inherit',
           }}

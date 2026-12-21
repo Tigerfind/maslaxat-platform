@@ -41,10 +41,10 @@ const glassCard = {
 };
 
 const AV_BG = [
-  'linear-gradient(135deg,#B8956E,#8B7355)',
-  'linear-gradient(135deg,#6A8A9A,#4A6A7A)',
-  'linear-gradient(135deg,#7A9A6B,#5A7A4B)',
-  'linear-gradient(135deg,#C4A35A,#9A7B3A)',
+  'var(--accent)',
+  'var(--info)',
+  'var(--success)',
+  'var(--warning)',
 ];
 
 const initialsOf = (name = '') =>
@@ -128,10 +128,10 @@ const LawyerDashboardGlass = () => {
   }
 
   const statCards = [
-    { icon: <PaymentsOutlined />, value: `${formatCurrency(stats?.monthlyEarnings)} ${t('lawyerPanel.sum')}`, label: t('lawyerPanel.statMonthEarned'), bg: 'rgba(122,154,107,0.14)', color: '#7A9A6B' },
-    { icon: <PeopleAltOutlined />, value: stats?.activeClients ?? 0, label: t('lawyerPanel.statActiveClients'), bg: 'rgba(184,149,110,0.14)', color: '#B8956E' },
-    { icon: <CheckCircleOutline />, value: stats?.completedConsultations ?? 0, label: t('lawyerPanel.statCompleted'), bg: 'rgba(106,138,154,0.14)', color: '#6A8A9A' },
-    { icon: <SavingsOutlined />, value: `${formatCurrency(stats?.totalEarnings)} ${t('lawyerPanel.sum')}`, label: t('lawyerPanel.statTotalIncome'), bg: 'rgba(196,163,90,0.14)', color: '#C4A35A' },
+    { icon: <PaymentsOutlined />, value: `${formatCurrency(stats?.monthlyEarnings)} ${t('lawyerPanel.sum')}`, label: t('lawyerPanel.statMonthEarned'), bg: 'color-mix(in srgb, var(--success) 14%, transparent)', color: 'var(--success)' },
+    { icon: <PeopleAltOutlined />, value: stats?.activeClients ?? 0, label: t('lawyerPanel.statActiveClients'), bg: 'color-mix(in srgb, var(--accent) 14%, transparent)', color: 'var(--accent)' },
+    { icon: <CheckCircleOutline />, value: stats?.completedConsultations ?? 0, label: t('lawyerPanel.statCompleted'), bg: 'color-mix(in srgb, var(--info) 14%, transparent)', color: 'var(--info)' },
+    { icon: <SavingsOutlined />, value: `${formatCurrency(stats?.totalEarnings)} ${t('lawyerPanel.sum')}`, label: t('lawyerPanel.statTotalIncome'), bg: 'color-mix(in srgb, var(--warning) 14%, transparent)', color: 'var(--warning)' },
   ];
 
   const weeklyData = Array.isArray(stats?.weeklyActivity) && stats.weeklyActivity.length
@@ -150,7 +150,7 @@ const LawyerDashboardGlass = () => {
 
   const typeChip = (isVideo) => ({
     color: isVideo ? 'var(--accent)' : 'var(--info)',
-    bg: isVideo ? 'rgba(184,149,110,0.14)' : 'rgba(106,138,154,0.14)',
+    bg: isVideo ? 'color-mix(in srgb, var(--accent) 14%, transparent)' : 'color-mix(in srgb, var(--info) 14%, transparent)',
     label: isVideo ? t('lawyerPanel.typeVideo') : t('lawyerPanel.typeChat'),
   });
 
@@ -194,7 +194,7 @@ const LawyerDashboardGlass = () => {
               fontSize: 13, fontWeight: 500, color: 'var(--text)',
             }}
           >
-            <span style={{ width: 9, height: 9, borderRadius: '50%', background: acceptingBookings ? '#7A9A6B' : 'var(--text3)' }} />
+            <span style={{ width: 9, height: 9, borderRadius: '50%', background: acceptingBookings ? 'var(--success)' : 'var(--text3)' }} />
             {acceptingBookings ? t('lawyerPanel.online') : t('lawyerPanel.offline')}
             <PowerSettingsNewOutlined sx={{ fontSize: 17, color: 'var(--text3)' }} />
           </button>
@@ -205,7 +205,7 @@ const LawyerDashboardGlass = () => {
           <section className="first-console">
             <h2>{t('lawyerPanel.firstTitle')}</h2>
             <p>{t('lawyerPanel.firstNote')}</p>
-            <ol>{(Array.isArray(t('lawyerPanel.firstSteps')) ? t('lawyerPanel.firstSteps') : []).map(([title, note, path]) => (
+            <ol>{(Array.isArray(t('lawyerPanel.firstSteps')) ? t('lawyerPanel.firstSteps') : []).filter(([, , path]) => stats.verificationStatus === 'approved' || !path.includes('invite')).map(([title, note, path]) => (
               <li key={path}><button type="button" onClick={() => navigate(path)}><b>{title}</b><span>{note}</span></button></li>
             ))}</ol>
           </section>
@@ -229,10 +229,10 @@ const LawyerDashboardGlass = () => {
         {/* Финансы · Сила профиля · Поделиться профилем */}
         <DashboardExtras />
 
-        <div style={{ marginTop: 20 }}>
-          {/* Weekly activity */}
-          <div style={{ ...glassCard, padding: 24, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>{t('lawyerPanel.weeklyActivity')}</div>
+        {/* Неделя — вторичное: строка пульта, раскрывается по нажатию */}
+        <details className="console-fold padded" style={{ marginTop: 20 }}>
+          <summary style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)' }}>{t('lawyerPanel.weeklyActivity')}</summary>
+          <div style={{ display: 'flex', flexDirection: 'column', paddingTop: 8 }}>
             <div style={{ fontSize: 12, color: 'var(--text3)', marginBottom: 24 }}>{t('lawyerPanel.consultationsDone')}</div>
             <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10, minHeight: 150 }}>
               {weekDayLabels.map((day, i) => {
@@ -245,7 +245,7 @@ const LawyerDashboardGlass = () => {
                       title={`${val}`}
                       style={{
                         width: '100%', height: `${heightPct}%`,
-                        background: isMax ? 'var(--accent)' : 'rgba(184,149,110,0.22)',
+                        background: isMax ? 'var(--accent)' : 'color-mix(in srgb, var(--accent) 22%, transparent)',
                         borderRadius: '6px 6px 0 0', transformOrigin: 'bottom',
                         animation: 'growBar .5s cubic-bezier(.4,0,.2,1)',
                       }}
@@ -266,7 +266,7 @@ const LawyerDashboardGlass = () => {
               </div>
             </div>
           </div>
-        </div>
+        </details>
 
         {/* Upcoming consultations */}
         <div style={{ ...glassCard, marginTop: 20, overflow: 'hidden' }}>
@@ -288,7 +288,7 @@ const LawyerDashboardGlass = () => {
               const chip = typeChip(isVideo);
               return (
                 <div key={c.id || i} className="ld-upcoming-row" style={{ padding: '16px 24px', borderBottom: '1px solid var(--canvas)', display: 'flex', alignItems: 'center', gap: 16 }}>
-                  <div style={{ width: 42, height: 42, borderRadius: '50%', background: AV_BG[i % AV_BG.length], display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF', fontSize: 14, flexShrink: 0 }}>{initialsOf(c.clientName)}</div>
+                  <div style={{ width: 42, height: 42, borderRadius: '50%', background: AV_BG[i % AV_BG.length], display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--on-accent)', fontSize: 14, flexShrink: 0 }}>{initialsOf(c.clientName)}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--text)' }}>{c.clientName}</div>
                     <div style={{ fontSize: 13, color: 'var(--text3)' }}>{c.topic}</div>

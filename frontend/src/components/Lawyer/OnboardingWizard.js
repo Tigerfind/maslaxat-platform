@@ -13,6 +13,7 @@ import { specLabel } from '../../utils/specLabel';
 import { MIN_WEEKLY_SLOTS, countWeeklySlots } from '../../utils/schedulePolicy';
 import { resolvePublicAssetUrl } from '../../services/clientService';
 import { autosaveDraft, mergeLinkedin } from './onboardingDraft';
+import LinkedinImport, { takenRows } from './LinkedinImport';
 import { MissingList, PriceHint, ProfilePreview, StageLine } from './OnboardingFinish';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -160,24 +161,26 @@ const OnboardingWizard = ({ onComplete }) => {
   }, [step, loading]);
 
   const update = (name, value) => setData((current) => ({ ...current, [name]: value }));
-  const [fromLinkedin, setFromLinkedin] = useState({ busy: false, done: '' });
+  const [fromLinkedin, setFromLinkedin] = useState({ busy: false, result: null });
   // PDF профиля LinkedIn заполняет только пустое и дописывает недостающие места работы и учёбы; сохраняет юрист сам
   const importLinkedin = async (file) => {
     if (!file || fromLinkedin.busy) return;
-    setFromLinkedin({ busy: true, done: '' });
+    setFromLinkedin((current) => ({ ...current, busy: true }));
     setProblem('');
     try {
       const form = new FormData();
       form.append('file', file);
       const { data: found } = await api.post('/lawyer/profile/linkedin-pdf', form, { headers: { 'Content-Type': 'multipart/form-data' } });
-      const { next, fields, jobs, edu, certs } = mergeLinkedin(data, found);
+      const { next } = mergeLinkedin(data, found);
       setData(next);
-      setFromLinkedin({ busy: false, done: `${t('onboarding.liDone', { fields, jobs, edu, certs })} ${t(next.avatar ? 'onboarding.liHasPhoto' : 'onboarding.liNoPhoto')}` });
+      setFromLinkedin({ busy: false, result: { rows: takenRows(data, next, t), before: data } });
     } catch (error) {
-      setFromLinkedin({ busy: false, done: '' });
+      setFromLinkedin((current) => ({ ...current, busy: false }));
       setProblem(error.response?.data?.error || t('onboarding.liFailed'));
     }
   };
+  // отмена переноса возвращает анкету к тому, что было до файла
+  const undoLinkedin = () => { if (fromLinkedin.result?.before) setData(fromLinkedin.result.before); setFromLinkedin({ busy: false, result: null }); };
   const updateRow = (name, index, value) => setData((current) => ({
     ...current,
     [name]: current[name].map((row, rowIndex) => (rowIndex === index ? { ...row, ...value } : row)),
@@ -241,11 +244,7 @@ const OnboardingWizard = ({ onComplete }) => {
         <StageLine steps={steps} step={step} missing={missing} onStep={setStep} filled={[true, true, data.experiences.length > 0, data.educations.length > 0, data.certificates.length > 0 || docs.length > 0, true]} />
 
         {step === 0 && <div style={{ ...card, display: 'grid', gap: 14 }}>
-          <section className="onboarding-li" aria-busy={fromLinkedin.busy}>
-            <p>{t('onboarding.liLead')}</p>
-            <FilePicker label={t('onboarding.liHow')} accept="application/pdf,.pdf" buttonText={t(fromLinkedin.busy ? 'onboarding.liReading' : 'onboarding.liUpload')} onFiles={(files) => importLinkedin(files[0])} />
-            {fromLinkedin.done && <p role="status">{fromLinkedin.done}</p>}
-          </section>
+          <LinkedinImport busy={fromLinkedin.busy} result={fromLinkedin.result} onFile={importLinkedin} onUndo={undoLinkedin} />
           <Labeled label={t('onboarding.lblName')} required>
             <input style={field} value={data.name} onChange={(e) => update('name', e.target.value)} />
           </Labeled>
