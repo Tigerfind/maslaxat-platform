@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { publicOrigin } from '../../utils/native';
+import { canShareLink, publicOrigin, shareLink } from '../../utils/native';
 import { Dialog, useMediaQuery } from '@mui/material';
 import { useMutation, useQuery } from 'react-query';
 import { toast } from 'react-toastify';
@@ -42,7 +42,7 @@ const InviteClient = ({ invite, onClose }) => {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 20 }}>
           <button type="button" onClick={copy} style={goldBtn} aria-live="polite">{t(copied ? 'invite.copied' : 'invite.copy')}</button>
           <a href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(words)}`} target="_blank" rel="noreferrer" style={{ ...ghostBtn, textDecoration: 'none' }}>{t('invite.telegram')}</a>
-          {phone && navigator.share && <button type="button" onClick={() => navigator.share({ text: words, url: link }).catch(() => {})} style={ghostBtn}>{t('invite.share')}</button>}
+          {phone && canShareLink() && <button type="button" onClick={() => shareLink({ text: words, url: link })} style={ghostBtn}>{t('invite.share')}</button>}
         </div>
         <button type="button" disabled={revoke.isLoading} onClick={() => revoke.mutate()} style={{ ...linkBtn, marginTop: 14, textAlign: 'left', color: 'var(--text2)' }}>{t('invite.revoke')}</button>
       </> : <>

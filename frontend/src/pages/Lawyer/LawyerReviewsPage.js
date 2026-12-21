@@ -102,7 +102,7 @@ const LawyerReviewsPage = () => {
       <div className="lawyer-reviews-grid" style={{ maxWidth: 1060, minWidth: 0, margin: '0 auto', display: 'grid', gridTemplateColumns: 'minmax(240px, 280px) minmax(0, 1fr)', gap: 40, alignItems: 'start' }}>
 
         {/* Слева: оценка и шкалы, каждая шкала — фильтр */}
-        <div style={{ position: 'sticky', top: 0, background: 'var(--canvas)' }}>
+        <div style={{ position: 'sticky', top: 0 }}>{/* без своего фона: под колонкой ничего не проезжает, а фон давал второй слой на телефоне */}
           <dl className="console-figures" style={{ marginBottom: 12, paddingLeft: 10 }}>
             <div>
               <dt>{t('lawyers.reviewsLabel')}: {stats.total || 0}</dt>

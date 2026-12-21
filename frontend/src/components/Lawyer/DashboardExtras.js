@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { publicOrigin } from '../../utils/native';
+import { isNative, publicOrigin, shareLink } from '../../utils/native';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, CircularProgress } from '@mui/material';
@@ -57,6 +57,7 @@ const DashboardExtras = () => {
   const approved = (checklist?.verificationStatus || '') === 'approved';
 
   const copyLink = async () => {
+    if (isNative()) { shareLink({ url: profileUrl }); return; } // в приложении — системное «Поделиться», «Скопировать» там тоже есть
     try { await navigator.clipboard.writeText(profileUrl); setCopied(true); setTimeout(() => setCopied(false), 1500); }
     catch { /* clipboard недоступен */ }
   };
@@ -137,7 +138,7 @@ const DashboardExtras = () => {
         </div>
         <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
           <button onClick={copyLink} style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'linear-gradient(135deg,var(--accent),var(--accent-dark))', color: 'var(--on-accent)', border: 'none', fontSize: 12.5, fontWeight: 600, padding: '10px 18px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit' }}>
-            <ContentCopyOutlined sx={{ fontSize: 16 }} /> {copied ? t('dashExtra.copied') : t('dashExtra.copy')}
+            {isNative() ? <><ShareOutlined sx={{ fontSize: 16 }} /> {t('invite.share')}</> : <><ContentCopyOutlined sx={{ fontSize: 16 }} /> {copied ? t('dashExtra.copied') : t('dashExtra.copy')}</>}
           </button>
         </div>
         {!approved && (

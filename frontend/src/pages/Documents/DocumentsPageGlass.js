@@ -23,6 +23,7 @@ import { PhoneItem, PhoneSheet } from '../../components/GlassKit/PhoneChrome';
 import { useTranslation } from '../../i18n';
 import ErrorState from '../../components/UI/ErrorState';
 import { DOCUMENT_ACCEPT, DOCUMENT_FORMAT_LABEL, DOCUMENT_MAX_BYTES, getPreviewKind, isAllowedDocumentFile, normalizeDocumentFile } from '../../utils/documentFiles';
+import { isNative, shareFile } from '../../utils/native';
 
 /*
   ─────────────────────────────────────────────────────────────
@@ -329,6 +330,8 @@ const DocumentsPageGlass = () => {
       const blob = await clientService.documents.downloadDocument(doc.id);
       // Тип берём из blob (сервер ставит Content-Type), иначе — по расширению имени
       const kind = getPreviewKind(doc.name, blob.type);
+      // в приложении PDF сразу уходит в системный просмотр: внутри страницы WebView его не рисует
+      if (kind === 'pdf' && isNative()) { const link = window.URL.createObjectURL(blob); shareFile(link, doc.name || 'document.pdf').catch(() => {}).finally(() => window.URL.revokeObjectURL(link)); setPreviewOpen(false); return; }
       setPreviewKind(kind);
       if (kind === 'image' || kind === 'pdf') {
         setPreviewUrl(window.URL.createObjectURL(blob));
@@ -941,10 +944,10 @@ const DocumentsPageGlass = () => {
             <img src={previewUrl} alt={previewDoc?.name} style={{ maxWidth: '100%', maxHeight: '72vh', display: 'block', margin: '0 auto' }} />
           ) : previewKind === 'pdf' && previewUrl ? (
             <div style={{ width: '100%' }}>
-              <iframe src={previewUrl} title={previewDoc?.name} style={{ width: '100%', height: '62dvh', border: 'none' }} />
-              <div style={{ padding: 12, textAlign: 'center', borderTop: '1px solid var(--border)' }}>
-                <a href={previewUrl} target="_blank" rel="noopener noreferrer" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '8px 16px' }}>{t('documents.openPdf')}</a>
-                <button type="button" onClick={() => previewDoc && handleDownload(previewDoc)} style={{ ...ghostBtn, minHeight: 44, marginLeft: 8, padding: '8px 16px' }}>{t('documents.download')}</button>
+              {!isNative() /* WebView в приложении PDF внутри страницы не рисует: открываем системным просмотром */ && <iframe src={previewUrl} title={previewDoc?.name} style={{ width: '100%', height: '62dvh', border: 'none' }} />}
+              <div style={isNative() ? { padding: '48px 20px', textAlign: 'center' } : { padding: 12, textAlign: 'center', borderTop: '1px solid var(--border)' }}>
+                <a href={previewUrl} title={previewDoc?.name} target="_blank" rel="noopener noreferrer" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '8px 16px', ...(isNative() && { padding: '8px 24px', borderRadius: 22, fontWeight: 600, color: 'var(--on-accent)', background: 'var(--accent)', textDecoration: 'none' }) }}>{t('documents.openPdf')}</a>
+                {!isNative() /* в приложении «Открыть» уже даёт «Сохранить в Файлы» */ && <button type="button" onClick={() => previewDoc && handleDownload(previewDoc)} style={{ ...ghostBtn, minHeight: 44, marginLeft: 8, padding: '8px 16px' }}>{t('documents.download')}</button>}
               </div>
             </div>
           ) : (

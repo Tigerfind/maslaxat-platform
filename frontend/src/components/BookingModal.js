@@ -266,7 +266,9 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null, probl
         setPromoBad(false);
         setPromoPercent(res.discountPercent || 0);
         setPromoMsg('');
+        buzz('success'); // скидка встала — телефон отзывается, строка скидки проявляется
       } else {
+        buzz('error');
         setPromoApplied(false);
         setPromoBad(true);
         setPromoPercent(0);
@@ -586,7 +588,7 @@ const BookingModal = ({ open, onClose, lawyer, initialConsultation = null, probl
                   <input value={promo} onChange={(e) => setPromo(e.target.value)} placeholder={t('booking.promo')} aria-label={t('booking.promo')} autoCapitalize="characters" autoComplete="off" enterKeyHint="done" />
                   {promo.trim() && <button type="submit" className="bk-word" disabled={promoLoading}>{promoLoading ? t('booking.checking') : t('booking.apply')}</button>}
                 </form>
-                <p role="status" className={promoBad ? 'bk-note bad' : 'bk-note'}>{promoApplied ? `${t('booking.promoOk')} −${promoPercent}%` : promoBad && (promoMsg || t('booking.promoBad'))}</p>
+                <p role="status" className={promoBad ? 'bk-note bad' : promoApplied ? 'bk-note ok' : 'bk-note'}>{promoApplied ? `${t('booking.promoOk')} −${promoPercent}%` : promoBad && (promoMsg || t('booking.promoBad'))}</p>
                 <p className="bk-gift plain"><b>{t('money.viaClick')}</b>{t('money.viaClickNote')}</p>
               </>
             )}

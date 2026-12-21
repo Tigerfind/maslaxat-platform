@@ -87,7 +87,7 @@ const GlobalCallListener = () => {
         setCall(null);
         if (onCallPageRef.current) finishPhoneCall(consultationId);
       },
-      onOpen: (path) => navigate(path),
+      onOpen: (path, options) => navigate(path, options),
     });
 
     return () => {

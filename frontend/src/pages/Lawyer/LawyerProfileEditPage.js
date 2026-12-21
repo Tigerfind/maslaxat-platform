@@ -294,15 +294,15 @@ const LawyerProfileEditPage = () => {
             <div style={{ display: 'flex', gap: 24, marginTop: 16, flexWrap: 'wrap' }}>
               <div>
                 <div style={{ fontSize: 16, fontWeight: 650, color: 'var(--text)', lineHeight: 1 }}>{Number(meta.rating) > 0 ? `${Number(meta.rating).toFixed(1)}★` : '—'}</div>
-                <div style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'none', letterSpacing: 0, marginTop: 4 }}>{t('lawyerPanel.rating')}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--text3)', textTransform: 'none', letterSpacing: 0, marginTop: 4 }}>{t('lawyerPanel.rating')}</div>
               </div>
               <div>
                 <div style={{ fontSize: 16, fontWeight: 650, color: 'var(--text)', lineHeight: 1 }}>{meta.cases || 0}</div>
-                <div style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'none', letterSpacing: 0, marginTop: 4 }}>{t('lawyerPanel.consultationsDone')}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--text3)', textTransform: 'none', letterSpacing: 0, marginTop: 4 }}>{t('lawyerPanel.consultationsDone')}</div>
               </div>
               <div>
                 <div style={{ fontSize: 16, fontWeight: 650, color: 'var(--text)', lineHeight: 1 }}>{form.location || '—'}</div>
-                <div style={{ fontSize: 10.5, color: 'var(--text3)', textTransform: 'none', letterSpacing: 0, marginTop: 4 }}>{t('lawyerPanel.city')}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--text3)', textTransform: 'none', letterSpacing: 0, marginTop: 4 }}>{t('lawyerPanel.city')}</div>
               </div>
             </div>
           </div>

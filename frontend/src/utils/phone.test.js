@@ -37,7 +37,9 @@ test('телефон записан, ответ до загрузки стран
   expect(post.mock.calls.map((c) => c[1])).toEqual([{ kind: 'ios_voip', token: 'voip' }, { kind: 'ios', token: 'plain' }]);
   on.pushNotificationActionPerformed({ notification: { data: { url: '//чужой.сайт' } } });
   on.pushNotificationActionPerformed({ notification: { data: { url: '/cases/1' } } });
-  expect(h.onOpen.mock.calls).toEqual([['/cases/1']]);
+  on.pushNotificationActionPerformed({ notification: { data: { type: 'case_document', meta: '{"consultationId":"7"}' } } }); // без адреса — по виду, как колокольчик
+  on.pushNotificationActionPerformed({ notification: { data: { type: 'chat_message', meta: 'не json' } } });
+  expect(h.onOpen.mock.calls).toEqual([['/cases/1'], ['/consultations/chat/7', undefined]]);
   expect(thisPhone()).toBe('voip');
   expect(knew).toBe('voip'); // свой токен известен до «ответили», иначе сервер позвонит отменой на этот же телефон
   stop(); leavePhone();

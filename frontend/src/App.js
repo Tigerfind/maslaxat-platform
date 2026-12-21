@@ -18,6 +18,7 @@ import { LanguageProvider, useTranslation } from './i18n';
 // Components
 import Layout from './components/Layout/Layout';
 import GlobalCallListener from './components/Call/GlobalCallListener';
+import AppLock from './components/Plan/AppLock';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoadingSpinner from './components/UI/LoadingSpinner';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -31,34 +32,39 @@ import { isNative, setAppIcon } from './utils/native';
 import { isTelegram, showBack } from './utils/telegram';
 
 // Pages
-const LoginPage = lazy(() => import('./pages/Auth/LoginPage'));
-const RegisterPage = lazy(() => import('./pages/Auth/RegisterPage'));
-const WelcomePage = lazy(() => import('./pages/Auth/WelcomePage'));
-const LinkedInCallbackPage = lazy(() => import('./pages/Auth/LinkedInCallbackPage'));
-const StartPage = lazy(() => import('./pages/Client/StartPage'));
-const DashboardPageGlass = lazy(() => import('./pages/Dashboard/DashboardPageGlass'));
-const LawyerDashboard = lazy(() => import('./pages/Lawyer/LawyerDashboardGlass'));
-const LawyerSchedulePage = lazy(() => import('./pages/Lawyer/LawyerSchedulePage'));
-const LawyerConsultationsPage = lazy(() => import('./pages/Lawyer/LawyerConsultationsPage'));
-const LawyerAnalyticsPage = lazy(() => import('./pages/Lawyer/LawyerAnalyticsPage'));
-const LawyerReviewsPage = lazy(() => import('./pages/Lawyer/LawyerReviewsPage'));
-const LawyerProfileEditPage = lazy(() => import('./pages/Lawyer/LawyerProfileEditPage'));
+// В приложении экраны клиента и юриста лежат на телефоне: после первого экрана тихо подгружаем их по одному, чтобы переход не ждал загрузки.
+// Админку, лендинг, звонки и т. п. не трогаем: их стили и код не нужны в кабинете
+const loaders = [];
+const page = (load) => { loaders.push(load); return lazy(load); };
+const warmScreens = () => loaders.reduce((turn, load) => turn.then(() => new Promise((done) => setTimeout(done, 40))).then(() => load().catch(() => {})), Promise.resolve());
+const LoginPage = page(() => import('./pages/Auth/LoginPage'));
+const RegisterPage = page(() => import('./pages/Auth/RegisterPage'));
+const WelcomePage = page(() => import('./pages/Auth/WelcomePage'));
+const LinkedInCallbackPage = page(() => import('./pages/Auth/LinkedInCallbackPage'));
+const StartPage = page(() => import('./pages/Client/StartPage'));
+const DashboardPageGlass = page(() => import('./pages/Dashboard/DashboardPageGlass'));
+const LawyerDashboard = page(() => import('./pages/Lawyer/LawyerDashboardGlass'));
+const LawyerSchedulePage = page(() => import('./pages/Lawyer/LawyerSchedulePage'));
+const LawyerConsultationsPage = page(() => import('./pages/Lawyer/LawyerConsultationsPage'));
+const LawyerAnalyticsPage = page(() => import('./pages/Lawyer/LawyerAnalyticsPage'));
+const LawyerReviewsPage = page(() => import('./pages/Lawyer/LawyerReviewsPage'));
+const LawyerProfileEditPage = page(() => import('./pages/Lawyer/LawyerProfileEditPage'));
 const AdminDashboard = lazy(() => import('./pages/Admin/AdminDashboardGlass'));
-const AIChatPageGlass = lazy(() => import('./pages/AI/AIChatPageGlass'));
-const ConsultationsPageGlass = lazy(() => import('./pages/Consultations/ConsultationsPageGlass'));
-const ConsultationDetailsPage = lazy(() => import('./pages/Consultations/ConsultationDetailsPage'));
-const TranscriptPage = lazy(() => import('./pages/Consultations/TranscriptPage'));
+const AIChatPageGlass = page(() => import('./pages/AI/AIChatPageGlass'));
+const ConsultationsPageGlass = page(() => import('./pages/Consultations/ConsultationsPageGlass'));
+const ConsultationDetailsPage = page(() => import('./pages/Consultations/ConsultationDetailsPage'));
+const TranscriptPage = page(() => import('./pages/Consultations/TranscriptPage'));
 const VideoCallPage = lazy(() => import('./pages/Consultations/VideoCallPage'));
 const ZoomMeetingPage = lazy(() => import('./pages/Consultations/ZoomMeetingPage'));
-const ChatPage = lazy(() => import('./pages/Consultations/ChatPage'));
-const LawyersPageGlass = lazy(() => import('./pages/Lawyers/LawyersPageGlass'));
-const LawyerProfilePage = lazy(() => import('./pages/Lawyers/LawyerProfilePage'));
-const DocumentsPageGlass = lazy(() => import('./pages/Documents/DocumentsPageGlass'));
-const ProfilePageGlass = lazy(() => import('./pages/Profile/ProfilePageGlass'));
-const SettingsPageGlass = lazy(() => import('./pages/Settings/SettingsPageGlass'));
-const HelpPage = lazy(() => import('./pages/Help/HelpPage'));
-const ForgotPasswordPage = lazy(() => import('./pages/Auth/ForgotPasswordPage'));
-const ResetPasswordPage = lazy(() => import('./pages/Auth/ResetPasswordPage'));
+const ChatPage = page(() => import('./pages/Consultations/ChatPage'));
+const LawyersPageGlass = page(() => import('./pages/Lawyers/LawyersPageGlass'));
+const LawyerProfilePage = page(() => import('./pages/Lawyers/LawyerProfilePage'));
+const DocumentsPageGlass = page(() => import('./pages/Documents/DocumentsPageGlass'));
+const ProfilePageGlass = page(() => import('./pages/Profile/ProfilePageGlass'));
+const SettingsPageGlass = page(() => import('./pages/Settings/SettingsPageGlass'));
+const HelpPage = page(() => import('./pages/Help/HelpPage'));
+const ForgotPasswordPage = page(() => import('./pages/Auth/ForgotPasswordPage'));
+const ResetPasswordPage = page(() => import('./pages/Auth/ResetPasswordPage'));
 const SpecializationsPageGlass = lazy(() => import('./pages/Admin/SpecializationsPageGlass'));
 const AdminLawyersPage = lazy(() => import('./pages/Admin/AdminLawyersPage'));
 const AdminUsersPage = lazy(() => import('./pages/Admin/AdminUsersPage'));
@@ -67,30 +73,30 @@ const AdminSupportPage = lazy(() => import('./pages/Admin/AdminSupportPage'));
 const AdminReviewsPage = lazy(() => import('./pages/Admin/AdminReviewsPage'));
 const AdminFinancePage = lazy(() => import('./pages/Admin/AdminFinancePage'));
 const AdminConsultationsPage = lazy(() => import('./pages/Admin/AdminConsultationsPage'));
-const LawyerMattersPage = lazy(() => import('./pages/Lawyer/LawyerMattersPage'));
-const CalcPage = lazy(() => import('./pages/Tools/CalcPage'));
-const ComparePage = lazy(() => import('./pages/Tools/ComparePage'));
-const LawyerDeadlinesPage = lazy(() => import('./pages/Lawyer/LawyerDeadlinesPage'));
-const LawyerCasePage = lazy(() => import('./pages/Lawyer/LawyerCasePage'));
-const LawyerMatterBoardPage = lazy(() => import('./pages/Lawyer/LawyerMatterBoardPage'));
-const LawyerClientPage = lazy(() => import('./pages/Lawyer/LawyerClientPage'));
-const LawyerClientsPage = lazy(() => import('./pages/Lawyer/LawyerClientsPage'));
-const InvoicePage = lazy(() => import('./pages/Payments/InvoicePage'));
-const PortfolioPage = lazy(() => import('./pages/Client/PortfolioPage'));
-const PaymentsPageGlass = lazy(() => import('./pages/Payments/PaymentsPageGlass'));
-const VerifyEmailPage = lazy(() => import('./pages/Auth/VerifyEmailPage'));
-const TelegramPage = lazy(() => import('./pages/Auth/TelegramPage'));
+const LawyerMattersPage = page(() => import('./pages/Lawyer/LawyerMattersPage'));
+const CalcPage = page(() => import('./pages/Tools/CalcPage'));
+const ComparePage = page(() => import('./pages/Tools/ComparePage'));
+const LawyerDeadlinesPage = page(() => import('./pages/Lawyer/LawyerDeadlinesPage'));
+const LawyerCasePage = page(() => import('./pages/Lawyer/LawyerCasePage'));
+const LawyerMatterBoardPage = page(() => import('./pages/Lawyer/LawyerMatterBoardPage'));
+const LawyerClientPage = page(() => import('./pages/Lawyer/LawyerClientPage'));
+const LawyerClientsPage = page(() => import('./pages/Lawyer/LawyerClientsPage'));
+const InvoicePage = page(() => import('./pages/Payments/InvoicePage'));
+const PortfolioPage = page(() => import('./pages/Client/PortfolioPage'));
+const PaymentsPageGlass = page(() => import('./pages/Payments/PaymentsPageGlass'));
+const VerifyEmailPage = page(() => import('./pages/Auth/VerifyEmailPage'));
+const TelegramPage = page(() => import('./pages/Auth/TelegramPage'));
 const HomePage = lazy(() => import('./pages/Home/HomePage'));
 const LegalPage = lazy(() => import('./pages/Legal/LegalPage'));
 const DesktopPage = lazy(() => import('./pages/Desktop/DesktopPage'));
-const MyLawyersPage = lazy(() => import('./pages/Client/MyLawyersPage'));
-const MessagesPage = lazy(() => import('./pages/Client/MessagesPage'));
-const DeadlinesPage = lazy(() => import('./pages/Client/DeadlinesPage'));
-const CasesPage = lazy(() => import('./pages/Client/CasesPage'));
-const InvitePage = lazy(() => import('./pages/Invite/InvitePage'));
-const DraftPage = lazy(() => import('./pages/Client/DraftPage'));
-const CaseDetailsPage = lazy(() => import('./pages/Client/CaseDetailsPage'));
-const CaseBoardPage = lazy(() => import('./pages/Client/CaseBoardPage'));
+const MyLawyersPage = page(() => import('./pages/Client/MyLawyersPage'));
+const MessagesPage = page(() => import('./pages/Client/MessagesPage'));
+const DeadlinesPage = page(() => import('./pages/Client/DeadlinesPage'));
+const CasesPage = page(() => import('./pages/Client/CasesPage'));
+const InvitePage = page(() => import('./pages/Invite/InvitePage'));
+const DraftPage = page(() => import('./pages/Client/DraftPage'));
+const CaseDetailsPage = page(() => import('./pages/Client/CaseDetailsPage'));
+const CaseBoardPage = page(() => import('./pages/Client/CaseBoardPage'));
 const GiftPage = lazy(() => import('./pages/Gift/GiftPage'));
 const GiftRedeemPage = lazy(() => import('./pages/Gift/GiftPage').then((m) => ({ default: m.GiftRedeemPage })));
 
@@ -140,6 +146,7 @@ const AppContent = () => {
 
   // вошёл юрист — иконка на телефоне становится тёмной; вышел или вошёл клиент — светлой
   useEffect(() => { setAppIcon(isAuthenticated ? role : null); }, [isAuthenticated, role]);
+  useEffect(() => { if (!isNative()) return undefined; const id = setTimeout(warmScreens, 2500); return () => clearTimeout(id); }, []);
 
   useEffect(() => {
     const syncToken = (event) => {
@@ -157,6 +164,7 @@ const AppContent = () => {
       <PWAInstallPrompt hasBottomNav={isAuthenticated} />
       <ConnectivityStatus hasBottomNav={isAuthenticated} />
       {isAuthenticated && <GlobalCallListener />}
+      {isAuthenticated && <AppLock />}
       {isAuthenticated && <EmailVerificationBanner />}
       <div id="main-content" tabIndex="-1">
       <Suspense fallback={(
@@ -212,8 +220,9 @@ const AppContent = () => {
           <Route path="portfolio" element={<PortfolioPage />} />
           <Route path="payments" element={<PaymentsPageGlass />} />
           <Route path="profile" element={<ProfilePageGlass />} />
-          <Route path="gift" element={<GiftPage />} />
-          <Route path="gift/:code" element={<GiftRedeemPage />} />
+          {/* в приложении из магазинов подарок подписки только через встроенную покупку (App Store 3.1.1, Google Play Billing) — экрана нет */}
+          <Route path="gift" element={isNative() ? <Navigate to="/start" replace /> : <GiftPage />} />
+          <Route path="gift/:code" element={isNative() ? <Navigate to="/start" replace /> : <GiftRedeemPage />} />
         </Route>
 
         {/* Video call — accessible to both client and lawyer, fullscreen (no Layout) */}

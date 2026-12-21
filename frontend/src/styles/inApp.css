@@ -1,0 +1,22 @@
+/* Только приложение на телефоне (html.in-app ставит utils/native.js). Сайт эти правила не видят.
+   Всё в :where — нулевой вес: у любого компонента своё правило важнее. */
+
+/* Отклик пальцу: нажатое чуть уходит вглубь, как кнопка под пальцем. Подсветку браузера убираем — она серой плашкой */
+:where(.in-app) { -webkit-tap-highlight-color: transparent; }
+:where(.in-app) :where(button, a[href], summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"], label:has(input)) {
+  transition: transform .16s cubic-bezier(.2, .8, .2, 1), opacity .16s;
+}
+:where(.in-app) :where(button, a[href], summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"], label:has(input)):where(:active):where(:not(:disabled, [aria-disabled="true"])) {
+  transform: scale(.97); opacity: .86; transition-duration: .06s;
+}
+
+/* Новый экран въезжает справа; «назад» (жест или кнопка системы уже провели страницу) только проявляется */
+.in-app .screen { animation: inAppIn .3s cubic-bezier(.2, .8, .2, 1) both; }
+.in-app[data-nav="back"] .screen { animation: inAppBack .2s ease-out both; }
+@keyframes inAppIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes inAppBack { from { opacity: .5; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .in-app .screen, .in-app[data-nav="back"] .screen { animation: none; }
+  :where(.in-app) :where(button, a[href], summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"], label:has(input)):where(:active) { transform: none; }
+}

@@ -4,6 +4,8 @@ import { useSelector } from 'react-redux';
 import { clientSubscriptionService } from '../../services/clientService';
 import { useTranslation } from '../../i18n';
 import Logo from '../Brand/Logo';
+import { buzz } from '../../utils/haptics';
+import { isNative } from '../../utils/native';
 import './plan.css';
 
 const PAID = ['basic', 'pro'];
@@ -60,6 +62,7 @@ const PlanMoment = () => {
 
   useEffect(() => {
     if (!show) return undefined;
+    if (isNative()) buzz('success'); // только в приложении: сайт не меняем
     btn.current?.focus();
     const key = (e) => { if (e.key === 'Escape') setShow(null); };
     window.addEventListener('keydown', key);

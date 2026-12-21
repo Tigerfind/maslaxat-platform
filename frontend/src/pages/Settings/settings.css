@@ -2,6 +2,7 @@
 .set-wrap { display: flex; justify-content: center; gap: 40px; align-items: flex-start; }
 .set-col { width: 100%; max-width: 720px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 .set-sec { scroll-margin-top: 16px; }
+.set-sec:empty { display: none; } /* раздел, которого у этой роли нет (2FA, Zoom, LinkedIn у клиента), не оставляет пустую полосу */
 .set-nav { display: none; }
 @media (min-width: 1100px) {
   .set-nav { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 2px; width: 200px; flex-shrink: 0; }
