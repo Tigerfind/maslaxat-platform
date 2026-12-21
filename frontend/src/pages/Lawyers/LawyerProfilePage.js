@@ -61,6 +61,7 @@ const normalizeLawyer = (payload, fallbackName) => {
     location: profile.location || '',
     region: profile.region || '',
     languages: Array.isArray(profile.languages) ? profile.languages : [],
+    skills: Array.isArray(profile.skills) ? profile.skills : [],
     consultationFormats: Array.isArray(profile.consultationFormats) ? profile.consultationFormats : [],
     consultationDurations: Array.isArray(profile.consultationDurations) ? profile.consultationDurations : [],
     durationPrices: profile.durationPrices || {},
@@ -353,6 +354,7 @@ const LawyerProfilePage = () => {
                   <Rule45 style={{ marginTop: 28 }} />
                   <div className="lpv2-detail-grid">
                     {lawyer.specializations.length > 0 && <div><h3>{t('lawyerProfileV2.specializations')}</h3><div className="lpv2-chips">{lawyer.specializations.map((item) => <span key={item}>{specLabel(t, item)}</span>)}</div></div>}
+                    {lawyer.skills.length > 0 && <div><h3>{t('onboarding.lblSkills')}</h3><p>{lawyer.skills.join(' · ')}</p></div>}
                     {lawyer.languages.length > 0 && <div><h3>{t('lawyerProfile.languages')}</h3><p>{lawyer.languages.map((code) => langNames[code] || code).join(', ')}</p></div>}
                     {place && <div><h3>{t('lawyerProfileV2.workRegion')}</h3><p>{place}</p></div>}
                     {lawyer.consultationFormats.length > 0 && <div><h3>{t('lawyerProfileV2.formats')}</h3><div className="lpv2-format-list">{lawyer.consultationFormats.map((format) => { const Icon = FORMAT_ICONS[format] || ChatBubbleOutline; return <span key={format}><Icon />{formatName(format)}</span>; })}</div></div>}

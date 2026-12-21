@@ -8,6 +8,7 @@ import api from '../../services/api';
 import lawyerService from '../../services/lawyerService';
 import { useTranslation } from '../../i18n';
 import { SPECIALIZATION_NAMES } from '../../constants/specializations';
+import SkillsField from './SkillsField';
 import { specLabel } from '../../utils/specLabel';
 import { MIN_WEEKLY_SLOTS, countWeeklySlots } from '../../utils/schedulePolicy';
 import { resolvePublicAssetUrl } from '../../services/clientService';
@@ -83,7 +84,7 @@ const OnboardingWizard = ({ onComplete }) => {
   const skipNextAutosave = useRef(false);
   const [data, setData] = useState({
     name: '', email: '', phone: '', avatar: '', professionalTitle: '', description: '',
-    location: '', region: '', languages: ['ru', 'uz'], linkedinUrl: '', specializations: [],
+    location: '', region: '', languages: ['ru', 'uz'], linkedinUrl: '', specializations: [], skills: [],
     licenseNumber: '', licenseIssuer: '', licenseIssuedAt: '', licenseExpiresAt: '',
     experience: 0, price: 100000, consultationFormats: ['chat', 'webrtc'],
     consultationDurations: [30, 60], timezone: 'Asia/Tashkent', schedule: {},
@@ -278,6 +279,7 @@ const OnboardingWizard = ({ onComplete }) => {
         {step === 1 && <div style={{ ...card, display: 'grid', gap: 16 }}>
           <span style={{ fontSize: 12.5, color: 'var(--text2)', fontWeight: 500 }}>{t('onboarding.specMultiHint')}<span style={{ color: 'var(--accent-dark)' }}> *</span></span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{SPECIALIZATION_NAMES.map((spec) => <button type="button" key={spec} onClick={() => update('specializations', data.specializations.includes(spec) ? data.specializations.filter((item) => item !== spec) : [...data.specializations, spec])} aria-pressed={data.specializations.includes(spec)} style={{ minHeight: 44, padding: '0 16px', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13.5, borderRadius: 999, border: '1px solid var(--border)', background: data.specializations.includes(spec) ? 'var(--accent)' : 'var(--surface)', color: data.specializations.includes(spec) ? 'var(--on-accent)' : 'var(--text)' }}>{specLabel(t, spec)}</button>)}</div>
+          <SkillsField value={data.skills || []} onChange={(list) => update('skills', list)} t={t} inputStyle={field} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 12 }}>
             <Labeled label={t('onboarding.lblLicenseNo')} required>
               <input style={field} value={data.licenseNumber || ''} onChange={(e) => update('licenseNumber', e.target.value)} />
@@ -437,7 +439,7 @@ const OnboardingWizard = ({ onComplete }) => {
             return <li key={key}>{key === 'verifiedContact' ? <button type="button" onClick={() => navigate('/verify-email')}><span>{t(label)}</span></button> : at === null ? t(label) : <button type="button" onClick={() => setStep(at)}><span>{t(label)}</span><small>{steps[at]}</small></button>}</li>;
           })}</ul>
         </section>}
-        {step === 5 && <div style={{ ...card, display: 'grid', gap: 12 }}><h2>{data.name}</h2><strong>{data.professionalTitle}</strong><p>{data.description}</p><p>{data.specializations.map((s) => specLabel(t, s)).join(' · ')}</p><p>{data.location}{data.region ? `, ${data.region}` : ''} · {data.languages.map((code) => t('lawyerProfile.langNames')[code] || code).join(', ')}</p><p>{[Number(data.price) > 0 && `${Number(data.price).toLocaleString()} ${t('lawyers.sum')}`, `${data.experience} ${t('lawyerProfile.years')}`].filter(Boolean).join(' · ')}</p><h3>{t('onboarding.experience')}</h3>{data.experiences.map((item) => <p key={`${item.organization}-${item.position}`}>{item.position} — {item.organization}</p>)}<h3>{t('lawyerProfile.education')}</h3>{data.educations.map((item) => <p key={`${item.university}-${item.specialty}`}>{item.university}, {item.specialty}</p>)}{data.certificates.length > 0 && <><h3>{t('lawyerProfile.achievements')}</h3>{data.certificates.map((item) => <p key={`${item.title}-${item.organization}`}>{item.title}{item.organization ? ` — ${item.organization}` : ''}</p>)}</>}</div>}
+        {step === 5 && <div style={{ ...card, display: 'grid', gap: 12 }}><h2>{data.name}</h2><strong>{data.professionalTitle}</strong><p>{data.description}</p><p>{data.specializations.map((s) => specLabel(t, s)).join(' · ')}</p>{data.skills?.length > 0 && <p>{data.skills.join(' · ')}</p>}<p>{data.location}{data.region ? `, ${data.region}` : ''} · {data.languages.map((code) => t('lawyerProfile.langNames')[code] || code).join(', ')}</p><p>{[Number(data.price) > 0 && `${Number(data.price).toLocaleString()} ${t('lawyers.sum')}`, `${data.experience} ${t('lawyerProfile.years')}`].filter(Boolean).join(' · ')}</p><h3>{t('onboarding.experience')}</h3>{data.experiences.map((item) => <p key={`${item.organization}-${item.position}`}>{item.position} — {item.organization}</p>)}<h3>{t('lawyerProfile.education')}</h3>{data.educations.map((item) => <p key={`${item.university}-${item.specialty}`}>{item.university}, {item.specialty}</p>)}{data.certificates.length > 0 && <><h3>{t('lawyerProfile.achievements')}</h3>{data.certificates.map((item) => <p key={`${item.title}-${item.organization}`}>{item.title}{item.organization ? ` — ${item.organization}` : ''}</p>)}</>}</div>}
 
         <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap', alignItems: 'center' }}>
           {step > 0 && <button type="button" onClick={() => setStep((current) => current - 1)} style={btnGhost}>{t('onboarding.back')}</button>}

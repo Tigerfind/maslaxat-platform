@@ -1,3 +1,4 @@
+import { addSkill } from './SkillsField';
 // Что сервер назвал незаполненным → на каком шаге это и как называется. Шага нет — исправляется не в анкете.
 export const MISSING = {
   photo: [0, 'onboarding.lblPhoto'],
@@ -35,6 +36,7 @@ export const mergeLinkedin = (data, found) => {
   filled.forEach((key) => { next[key] = found[key]; });
   if (!Number(data.experience) && found.experience) next.experience = found.experience;
   next.specializations = [...new Set([...data.specializations, ...found.specializations])];
+  next.skills = (found.skills || []).reduce(addSkill, data.skills || []);
   if (found.languages.length) next.languages = [...new Set([...data.languages, ...found.languages])];
   const same = (row) => [row.organization || row.university || row.title, row.position || row.specialty || ''].join('|').toLowerCase();
   const added = {};
@@ -43,5 +45,5 @@ export const mergeLinkedin = (data, found) => {
     next[list] = [...data[list], ...fresh];
     added[list] = fresh.length;
   });
-  return { next, fields: filled.length + next.specializations.length - data.specializations.length, jobs: added.experiences, edu: added.educations, certs: added.certificates };
+  return { next, fields: filled.length + next.specializations.length - data.specializations.length + next.skills.length - (data.skills || []).length, jobs: added.experiences, edu: added.educations, certs: added.certificates };
 };

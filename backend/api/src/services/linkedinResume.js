@@ -11,6 +11,7 @@ const SCHEMA = obj({
   professionalTitle: str, description: str, location: str, linkedinUrl: str, experienceYears: str,
   languages: { type: 'array', items: str }, // коды ru, uz, en…; лишнее отсеет clean
   specializations: { type: 'array', items: str }, // строго из SPECS отсеет clean
+  skills: { type: 'array', items: str },
   experiences: { type: 'array', items: obj({ organization: str, position: str, startDate: str, endDate: str, isCurrent: str, description: str }) },
   educations: { type: 'array', items: obj({ university: str, specialty: str, degree: str, startYear: str, endYear: str, country: str, city: str }) },
   certificates: { type: 'array', items: obj({ title: str, organization: str, issuedAt: str }) },
@@ -24,6 +25,7 @@ const PROMPT = `Это текст PDF профиля LinkedIn юриста. Пе
 - location — город. linkedinUrl — адрес профиля linkedin.com/in/..., с https://.
 - experienceYears — сколько полных лет юридической практики по датам мест работы.
 - specializations — только из списка: ${SPECS.join(', ')}; только явно видные из опыта, навыков или заголовка.
+- skills — навыки из раздела Top Skills / «Основные навыки» / Skills, как написаны, до 15. Нет раздела — пустой список.
 - languages — двухбуквенные коды (ru, uz, en…) только из раздела Languages / «Языки». Нет такого раздела — пустой список, язык самого профиля не в счёт.
 - country и city учёбы — только если написаны рядом с вузом.
 - Даты мест работы — YYYY-MM-01 (месяц из текста, иначе 01-01). Текущее место: isCurrent "да", endDate пустая; прошлое — isCurrent "нет".
@@ -46,6 +48,7 @@ function clean(found) {
     experience: Math.min(Math.max(Number.parseInt(found.experienceYears, 10) || 0, 0), 60),
     languages: [...new Set((found.languages || []).map((l) => String(l).trim().toLowerCase()).filter((l) => /^[a-z]{2}$/.test(l)))].slice(0, 8),
     specializations: [...new Set((found.specializations || []).filter((s) => SPECS.includes(s)))],
+    skills: ((seen) => (found.skills || []).map((s) => cut(s, 60)).filter((s) => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase())).slice(0, 15))(new Set()),
     experiences: (found.experiences || []).map((r) => ({ ...r, isCurrent: r.isCurrent === true || /^(да|yes|true)$/i.test(String(r.isCurrent).trim()) })).map((r) => ({
       organization: cut(r.organization, 150), position: cut(r.position, 150), startDate: day(r.startDate),
       endDate: r.isCurrent ? '' : day(r.endDate), isCurrent: Boolean(r.isCurrent), description: cut(r.description, 1000),
