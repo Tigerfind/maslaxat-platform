@@ -39,8 +39,9 @@ test('шаг на доске: правее самой дальней причи�
 test('доской: листы встают по шагам, выбор запоминается, Esc снимает выделение', () => {
   localStorage.clear();
   const { container, unmount } = render(<LanguageProvider><CaseChain chain={chain} defaultShape="board" /></LanguageProvider>);
-  const cols = [...container.querySelectorAll('.chain-col')].map((c) => [...c.querySelectorAll('[data-link]')].map((b) => b.dataset.link));
-  expect(cols).toEqual([['e1', 'e4'], ['e2'], ['e3']]);
+  const cols = {};
+  container.querySelectorAll('[data-link]').forEach((b) => { (cols[b.closest('.chain-spot').style.left] = cols[b.closest('.chain-spot').style.left] || []).push(b.dataset.link); });
+  expect(Object.values(cols)).toEqual([['e1', 'e4'], ['e2'], ['e3']]);
   fireEvent.click(container.querySelector('[data-link="e3"]'));
   expect(screen.getByText('текст e3')).toBeTruthy();
   expect(container.querySelector('[data-link="e4"]').dataset.role).toBe('far');
@@ -75,7 +76,7 @@ test('на доске юрист кладёт свой лист отсюда и 
   expect(saved[0]).toMatchObject({ rev: 4, sheets: [{ title: 'Звонок директору' }], links: [{ from: 'e3' }] });
   const id = saved[0].sheets[0].id;
   expect(container.querySelector(`[data-link="${id}"]`).textContent).toMatch(/Начертил юрист/);
-  expect([...container.querySelectorAll('.chain-col')].length).toBe(4);
+  expect(container.querySelector(`[data-link="${id}"]`).dataset.col).toBe('3'); // встал следом за e3
 
   fireEvent.click(container.querySelector('[data-link="e4"]'));
   fireEvent.click(screen.getByRole('button', { name: 'Протянуть нить' }));
@@ -106,9 +107,11 @@ test('участники: человек компании встаёт внут�
 test('на доске «Стороны»: человек слева в строке своей компании, вид и сторона над именем, «проверьте имя»; открыть компанию — светятся её звенья', () => {
   localStorage.clear();
   const { container } = render(<LanguageProvider><CaseChain chain={chain} parties={parties} defaultShape="board" /></LanguageProvider>);
-  const col = container.querySelector('.chain-who');
-  expect(col.textContent).toMatch(/Стороны[\s\S]*учредитель[\s\S]*Юсупов А\. А\.[\s\S]*Проверьте имя[\s\S]*ООО · другая сторона[\s\S]*Шахар Маркет/);
-  expect([...col.querySelector('.chain-who-row').querySelectorAll('button[data-link]')].map((x) => x.dataset.link)).toEqual(['p2', 'p1']);
+  const spot = (id) => container.querySelector(`[data-link="${id}"]`).closest('.chain-spot');
+  expect(container.querySelector('.chain-col-h').textContent).toBe('Стороны');
+  expect(spot('p2').textContent).toMatch(/учредитель[\s\S]*Юсупов А\. А\.[\s\S]*Проверьте имя/);
+  expect(spot('p1').textContent).toMatch(/ООО · другая сторона[\s\S]*Шахар Маркет/);
+  expect(parseFloat(spot('p2').style.left)).toBeLessThan(parseFloat(spot('p1').style.left));
   expect(container.querySelector('[data-link="p1"] .chain-art').dataset.art).toBe('company');
   fireEvent.click(container.querySelector('[data-link="p1"]'));
   expect(container.querySelector('[data-link="e3"]').dataset.role).toBe('down');
@@ -116,6 +119,38 @@ test('на доске «Стороны»: человек слева в стро�
   expect(screen.getByText(/учредитель · 60%/, { selector: 'p' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Нитью' }));
   expect(container.querySelector('.chain-who-list').textContent).toMatch(/Юсупов А\. А\. — учредитель · 60%, ООО «Шахар Маркет»/);
+});
+
+test('лист двигают: первая перестановка закрепляет всю картину, «Вернуть как было» возвращает и сама отменяется', async () => {
+  localStorage.clear();
+  const onBoardSave = vi.fn(async (b) => ({ rev: 1, pos: b.pos }));
+  const { container } = render(<LanguageProvider><CaseChain chain={chain} defaultShape="board" onBoardSave={onBoardSave} /></LanguageProvider>);
+  const left = (id) => parseFloat(container.querySelector(`[data-link="${id}"]`).closest('.chain-spot').style.left);
+  const was = left('e2');
+  await act(async () => { fireEvent.keyDown(container.querySelector('[data-link="e2"]'), { key: 'ArrowRight', altKey: true }); });
+  expect(left('e2')).toBe(was + 24);
+  expect(Object.keys(onBoardSave.mock.calls[0][0].pos).sort()).toEqual(['e1', 'e2', 'e3', 'e4']);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Вернуть как было' })); });
+  expect(left('e2')).toBe(was);
+  expect(onBoardSave).toHaveBeenLastCalledWith({ pos: {} });
+  await act(async () => { fireEvent.click(container.querySelector('.chain-note button')); });
+  expect(left('e2')).toBe(was + 24);
+});
+
+test('нить открывает карточку: кто, что сделал, чем подтверждено; слой гасит свои листы; новое подсвечено', () => {
+  localStorage.clear();
+  const own = chain.map((e) => (e.id === 'e4' ? { ...e, part: 'court', added: 'T1' } : e));
+  const { container } = render(<LanguageProvider><CaseChain chain={own} parties={parties} defaultShape="board" grown={{ at: 'T1', n: 1, docs: ['иск.pdf'] }} /></LanguageProvider>);
+  fireEvent.click(container.querySelector('[data-thread="p1>e3"]'));
+  const card = container.querySelector('.chain-board-more');
+  expect(card.querySelector('[data-fact="who"]').textContent).toMatch(/Шахар Маркет/);
+  expect(card.querySelector('[data-fact="did"]').textContent).toMatch(/должен/);
+  expect(card.querySelector('[data-fact="proof"]')).toBeTruthy();
+  expect(container.querySelector('[data-link="e4"]').dataset.fresh).toBe('');
+  expect(container.querySelector('.chain-grown').textContent).toMatch(/\+1 · иск\.pdf/);
+  fireEvent.click(screen.getByRole('button', { name: /^Суд/ }));
+  expect(container.querySelector('[data-link="e4"]')).toBeNull();
+  expect(container.querySelector('[data-link="e1"]')).toBeTruthy();
 });
 
 test('значки листов по смыслу', () => {

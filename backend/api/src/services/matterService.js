@@ -211,6 +211,7 @@ const saveBoard = async (user, id, body) => {
   const item = await ClientCase.findByPk(matter.clientCaseId);
   return require('./caseBoard').save(item, body, 'lawyer');
 };
+const caseWords = async (user, id, lang) => require('./caseWords').wordsFor(await ClientCase.findByPk((await sharedMatter(user, id)).clientCaseId), lang);
 const askBoard = async (user, id, body) => {
   const matter = await sharedMatter(user, id);
   return require('./caseBoardAsk').ask(await ClientCase.findByPk(matter.clientCaseId), body);
@@ -958,6 +959,6 @@ const callEnded = async (consultationId, at = new Date()) => {
 
 module.exports = {
   callStarted, callEnded, LIVE_HOURS,
-  OPEN_INVOICE, OUTCOMES, STAGES, addDeadline, answerOutcome, conflicts, publicOutcomes, setOutcome, addEntry, answer, answerLimit, askLimit, bill, cancelInvoice, autoPreview, clientReport, clients, clientsOverview, planCant, planSeen, remindPayment, reportEntry, reportFile, sendReport, close, dispute, getInvoice, list, offer, openPayment, removeEntry,
-  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, aiBrief, saveBoard, askBoard, ownBoard, saveOwnBoard, askOwnBoard, ownBoardPdf, importClientBoard, sharedDocument, start, pause, stop,
+  OPEN_INVOICE, OUTCOMES, STAGES, addDeadline, answerOutcome, conflicts, sameScript, publicOutcomes, setOutcome, addEntry, answer, answerLimit, askLimit, bill, cancelInvoice, autoPreview, clientReport, clients, clientsOverview, planCant, planSeen, remindPayment, reportEntry, reportFile, sendReport, close, dispute, getInvoice, list, offer, openPayment, removeEntry,
+  termsOf, openThread, settlePayment, deadlines, removeDeadline, setStage, share, nudgeCase, askLead, practice, practiceOf, sharedCase, aiBrief, saveBoard, caseWords, askBoard, ownBoard, saveOwnBoard, askOwnBoard, ownBoardPdf, importClientBoard, sharedDocument, start, pause, stop,
 };

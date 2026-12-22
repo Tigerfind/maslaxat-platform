@@ -11,6 +11,14 @@ export const answersText = (questions, answers) => questions
 /** Обратно из сообщения: только сами ответы — для свёрнутой строки «Вы ответили: …». */
 export const answersOf = (text) => String(text || '').split('\n').map((line) => line.split(' — ').pop().trim()).filter(Boolean);
 
+/** Текст elɘx до первого вопроса: сами вопросы стоят в карточке, вывод перед ними остаётся в ленте. */
+export const introOf = (text, { question, questions }) => {
+  const said = String(text || '');
+  const at = [question, ...questions.map((q) => q.question)].map((q) => (q ? said.indexOf(q) : -1)).filter((n) => n >= 0);
+  // вместе с вопросом уходит и его метка: «1. », «- », «**»
+  return (at.length ? said.slice(0, Math.min(...at)).replace(/(^|\n)[\s>*#-]*(\d+[.)])?[\s*]*$/, '') : said).trim();
+};
+
 /**
  * Вопросы перед документом: все сразу в одной карточке, ответы остаются внутри неё.
  * Наружу уходит одно сообщение; «без ответов» — обычным текстом.

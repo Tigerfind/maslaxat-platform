@@ -7,7 +7,7 @@ import { LanguageProvider } from '../../i18n';
 import clientService from '../../services/clientService';
 import CaseAnalysis from './CaseAnalysis';
 
-vi.mock('../../services/clientService', () => ({ default: { cabinet: { getCaseAnalysis: vi.fn(), analyzeCase: vi.fn(), setCaseSteps: vi.fn() }, lawyers: {} } }));
+vi.mock('../../services/clientService', () => ({ default: { cabinet: { getCaseAnalysis: vi.fn(), analyzeCase: vi.fn(), setCaseSteps: vi.fn(), caseWords: vi.fn(async () => ({ words: {}, done: true })) }, lawyers: {} } }));
 vi.mock('../Matters/CostForecast', () => ({ default: () => null }));
 vi.mock('../BookingModal', () => ({ default: () => null }));
 vi.mock('../AILimitUpsell', () => ({ default: () => null }));

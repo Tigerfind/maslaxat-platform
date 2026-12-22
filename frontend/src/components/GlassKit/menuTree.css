@@ -24,6 +24,12 @@
 @media (prefers-reduced-motion: reduce) { .mt ul::before { animation: none; } }
 @media (max-width: 1023px) { .mt-head, .mt-add, .mt-chat, .mt li button { min-height: 44px; } .mt li::before { top: 18px; } .mt ul::before { bottom: 21px; } }
 
+/* «Цепь дела» с делами внутри: обычная строка меню, под ней та же нить */
+.mt.mt-boards { margin: 0; }
+.mt-boards > button[aria-expanded]::after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 3px 0 0; border: solid var(--text3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .2s; }
+.mt-boards > button[aria-expanded="true"]::after { margin-top: 3px; transform: rotate(225deg); }
+@media (prefers-reduced-motion: reduce) { .mt-boards > button::after { transition: none; } }
+
 /* кнопка «Новый вопрос» и подвал меню */
 .menu-ask { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 14px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--accent-dark); cursor: pointer; text-align: left; }
 .menu-ask:hover { background: var(--nav-hover); }

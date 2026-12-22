@@ -10,8 +10,9 @@ const {
   DOCUMENT_EXTENSIONS, fileFilterFor, validateUploadSignatures, cleanupUploadedFiles, createWithinUploadQuota,
 } = require('../services/uploadSecurity');
 const {
-  MAX_DOCUMENTS, STALE_MS, analysisView, documentsOf, runAnalysis, titleFrom,
+  MAX_DOCUMENTS, STALE_MS, analysisView, boardView, documentsOf, runAnalysis, titleFrom,
 } = require('../services/caseAnalysisService');
+const { wordsFor } = require('../services/caseWords');
 const { sendChain } = require('../services/chainPdf');
 
 const EXTENSIONS = DOCUMENT_EXTENSIONS.filter((ext) => ext !== '.doc'); // старый DOC прочитать нечем
@@ -82,12 +83,17 @@ router.post('/analyze', authenticate, authorize('client'), checkAIRateLimit, upl
   }
 });
 
-router.get('/:id/analysis', authenticate, authorize('client'), loadCase, (req, res) => res.json(analysisView(req.clientCase)));
+router.get('/:id/analysis', authenticate, authorize('client'), loadCase, (req, res, next) => boardView(req.clientCase, req.uiLang).then((view) => res.json(view), next));
 
-router.get('/:id/chain.pdf', authenticate, authorize('client'), loadCase, (req, res, next) => {
+// POST — вместе со схемой с экрана (body.scene): где стоят листы и как идут нити
+const chainPdf = (req, res, next) => {
   if (!req.clientCase.analysis?.chain?.length) return res.status(404).json({ error: 'Цепочки дела ещё нет: сначала разберите дело' });
-  return sendChain(res, req.clientCase).catch(next);
-});
+  return sendChain(res, req.clientCase, { scene: req.body?.scene, lang: req.uiLang }).catch(next);
+};
+router.route('/:id/chain.pdf').all(authenticate, authorize('client'), loadCase).get(chainPdf).post(chainPdf);
+
+// POST /api/client/cases/:id/words — доска на языке экрана: переводится один раз, дальше берётся из дела
+router.post('/:id/words', authenticate, authorize('client'), loadCase, (req, res, next) => wordsFor(req.clientCase, req.uiLang).then((x) => res.json(x), next));
 
 // POST /api/client/cases/:id/analyze — дополнить дело фактами или файлами и разобрать (заново)
 router.post('/:id/analyze', authenticate, authorize('client'), loadCase, checkAIRateLimit, upload, async (req, res, next) => {

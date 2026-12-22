@@ -18,7 +18,7 @@ import './menuTree.css';
  * Строки появляются, только когда за ними что-то есть: нет юриста — нет «Переписки».
  */
 
-const dayOf = (date, language) => new Date(date).toLocaleDateString(language === 'en' ? 'en' : 'ru', { day: 'numeric', month: 'short' });
+const dayOf = (date, language) => new Date(date).toLocaleDateString(language, { day: 'numeric', month: 'short' });
 const near = (date) => new Date(date) - Date.now() < 7 * 864e5;
 const hours = (minutes) => Math.round(minutes / 6) / 10;
 
@@ -40,7 +40,7 @@ export const caseRows = (c, t, language) => {
     c.deadline && { key: 'deadline', to: `${page}#deadlines`, label: c.deadline.title, note: t('menu.until', { date: dayOf(c.deadline.dueAt, language) }), hot: near(c.deadline.dueAt) },
     led && { key: 'pay', to: c.work.owed ? `/invoices/${c.work.owed.id}` : `${page}#hours`, label: t('menu.pay'), note: c.work.owed ? t('menu.invoice') : t('menu.hoursOf', { n: hours(c.work.minutes), of: c.work.hoursTo }), hot: Boolean(c.work.owed) },
     c.conversationId && { key: 'ai', to: '/ai-chat', state: { conversationId: c.conversationId }, label: t('menu.aiChat'), note: c.lawyer ? t('menu.onlyYou') : '' },
-    !c.lawyer && { key: 'call', to: '/lawyers', state: { caseId: c.id }, label: t('menu.callLawyer') },
+    !c.lawyer && { key: 'call', to: '/lawyers', state: { caseId: c.id }, label: t('menu.callLawyer'), note: t('menu.optional') },
   ].filter(Boolean);
 };
 
@@ -117,10 +117,8 @@ const MenuTree = ({ role, go: navigateTo, onInvite }) => {
   const openId = picked ?? items[0]?.id;
 
   if (!data) return null;
-  // дел ещё нет: строка ведёт на пустую доску, куда кладут первый документ
-  if (!lawyer && !items.length && !data.offers.length && !data.meetings.length) {
-    return <section className="mt" aria-label={t('menu.board')}><button type="button" className="mt-head loose" onClick={() => go('/case-chain')}><ChainMark /><span>{t('menu.board')}</span><i>{t('menu.boardFirst')}</i></button></section>;
-  }
+  // дел ещё нет: папок нет, пустая доска — в пункте «Цепь дела» выше
+  if (!lawyer && !items.length && !data.offers.length && !data.meetings.length) return null;
   const list = lawyer ? '/lawyer/clients' : '/cases';
   return (
     <section className="mt" aria-label={t(lawyer ? 'nav.clients' : 'nav.cases')}>
@@ -139,6 +137,23 @@ const MenuTree = ({ role, go: navigateTo, onInvite }) => {
       })}
       {lawyer && data.invites.map((i) => <button key={i.id} type="button" className="mt-head loose" onClick={() => onInvite(i)}><span>{i.clientName}</span><i>{t('menu.waiting')}</i></button>)}
     </section>
+  );
+};
+
+/** «Цепь дела» в меню: внутри — дела, выбор дела открывает его доску. Дел нет — пункт ведёт на пустую доску. row — строка меню своей оболочки. */
+export const BoardMenu = ({ go, row }) => {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const cases = useMenu('client')?.cases || [];
+  const standing = /^\/cases\/[^/]+\/board$/.test(pathname) || pathname === '/case-chain';
+  const [open, setOpen] = useState(standing);
+  useEffect(() => { if (standing) setOpen(true); }, [standing]);
+  if (!cases.length) return row({ onClick: () => go('/case-chain') });
+  return (
+    <div className="mt mt-boards">
+      {row({ onClick: () => setOpen(!open), 'aria-expanded': open })}
+      {open && <ul aria-label={t('menu.board')}>{cases.map((c) => <Row key={c.id} label={c.title} note={c.sheets ? t('menu.sheets', { n: c.sheets }) : ''} on={pathname === `/cases/${c.id}/board`} onClick={() => go(`/cases/${c.id}/board`)} />)}</ul>}
+    </div>
   );
 };
 

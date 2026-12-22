@@ -21,7 +21,7 @@ import PlanMoment, { PlanBadge } from '../Plan/PlanMoment';
 import RunningTimer from '../Matters/RunningTimer';
 import Splitter from '../UI/Splitter';
 import SlideMenu from '../UI/SlideMenu';
-import MenuTree, { RecentChats, useMenu } from './MenuTree';
+import MenuTree, { BoardMenu, RecentChats, useMenu } from './MenuTree';
 import InviteClient from '../Matters/InviteClient';
 import { PhoneDock, PhoneMenu, PhoneSheet, PhoneTop } from './PhoneChrome';
 
@@ -32,6 +32,7 @@ export const NAV = {
   client: [
     { key: '/ai-chat', place: 'ask', tKey: 'menu.ask' },
     { key: '/lawyers', tKey: 'nav.findLawyer', mark: 'people' },
+    { key: '/case-chain', tKey: 'menu.board', mark: 'chain', boards: true },
     { key: '/calc', tKey: 'nav.groupTools', mark: 'layers' },
     { key: '/cases', place: 'tree', after: 'case', tKey: 'nav.cases' },
   ],
@@ -216,11 +217,11 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
   const go = (key, state) => { navigate(key, state ? { state } : undefined); setDrawerOpen(false); };
   const ask = () => go('/ai-chat', { fresh: Date.now() });
   const today = useMenu(role)?.requests || 0; // новые записи, на которые юрист ещё не ответил
-  const navRow = (n) => {
+  const navRow = (n, own) => {
     const isActive = activeKey === n.key;
     return (
       <button key={n.key} type="button" onClick={() => go(n.key)} className={isActive ? 'nav-active' : undefined} style={navBtnStyle(isActive)} aria-current={isActive ? 'page' : undefined}
-        onMouseEnter={(e) => navHoverIn(e, isActive)} onMouseLeave={(e) => navHoverOut(e, isActive)}>
+        onMouseEnter={(e) => navHoverIn(e, isActive)} onMouseLeave={(e) => navHoverOut(e, isActive)} {...own}>
         {!plain && <span style={{ display: 'flex', width: 20, height: 20 }}>{n.icon}</span>}
         {n.mark && <Icon name={n.mark} size={18} />}
         <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t(n.tKey)}</span>
@@ -247,12 +248,12 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
       {side && wideNav && <Splitter name="side" edge="right" min={220} max={420} keep={720} label={t('nav.resize')} />}
       <nav aria-label={t('nav.mainNavigation')} className={side ? 'nav-tight' : undefined} style={{ flex: side ? '0 1 auto' : 1, minHeight: 0, padding: side ? '8px 12px' : '12px 12px 16px', display: 'flex', flexDirection: 'column', gap: side ? 0 : 4, overflowY: 'auto' }}>
         {role === 'client' && <button type="button" className="menu-ask" data-close-menu onClick={ask}><Icon name="plus" size={18} />{t('menu.ask')}</button>}
-        {menuItems.filter((n) => !n.place).map((n) => <React.Fragment key={n.key}>{n.group && <div style={groupLabelStyle}>{t(n.group)}</div>}{navRow(n)}</React.Fragment>)}
+        {menuItems.filter((n) => !n.place).map((n) => <React.Fragment key={n.key}>{n.group && <div style={groupLabelStyle}>{t(n.group)}</div>}{n.boards ? <BoardMenu go={go} row={(own) => navRow(n, own)} /> : navRow(n)}</React.Fragment>)}
         {plain && <MenuTree role={role} go={go} onInvite={(i = {}) => { setDrawerOpen(false); setInvite(i); }} />}
         {role === 'client' && !side && <div style={{ marginTop: 10 }}><RecentChats /></div>}
       </nav>
       {side && <div className="nav-side" onClick={(e) => { if (e.target.closest('[data-close-menu]')) setDrawerOpen(false); }}>{side}</div>}
-      {role === 'lawyer' && <div className="mt-foot" style={{ borderTop: `1px solid ${sideBorder}` }}>{menuItems.filter((n) => n.place === 'foot').map(navRow)}</div>}
+      {role === 'lawyer' && <div className="mt-foot" style={{ borderTop: `1px solid ${sideBorder}` }}>{menuItems.filter((n) => n.place === 'foot').map((n) => navRow(n))}</div>}
       <div className={plain ? 'nav-foot' : undefined} style={{ padding: '12px', borderTop: plain ? 0 : `1px solid ${sideBorder}`, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <button onClick={() => go('/settings')} aria-current={activeKey === '/settings' ? 'page' : undefined} style={navBtnStyle(activeKey === '/settings')}
           onMouseEnter={(e) => navHoverIn(e, activeKey === '/settings')} onMouseLeave={(e) => navHoverOut(e, activeKey === '/settings')}>
@@ -342,7 +343,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
       </div>
 
       {invite && <InviteClient invite={invite.id ? invite : null} onClose={() => setInvite(null)} />}
-      {(isDesktop || role === 'admin') && <SupportFAB />}
+      {(isDesktop || role === 'admin') && pageKey !== '/case-chain' && <SupportFAB />}
       {(role === 'client' || role === 'lawyer') && <PlanMoment />}
       {role === 'admin' && <MobileBottomNav />}
       <CommandBar role={role} navItems={plain ? commandsOf(role) : navItems} activeKey={pageKey} open={cmdOpen} onOpen={openCmd} onClose={() => setCmdOpen(false)} bar={role !== 'admin' && !/\/ai/.test(pageKey || '') && !(isPhone && dock !== undefined)} />

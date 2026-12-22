@@ -73,9 +73,16 @@ const prove = async (result, { files, description = '' }) => {
   };
   const scans = docs.some((d) => !d.pages.length);
 
+  // Числа из материалов дела подряд, без пробелов: сумму и срок, которых там нет, на доску не пускаем
+  const told = [description, ...docs.flatMap((d) => d.pages.map((p) => p.text))].join('\n').replace(/(?<=\d)[\s.,'’](?=\d)/g, '');
+  const spoken = (value) => {
+    const nums = String(value).replace(/(?<=\d)[\s.,'’](?=\d)/g, '').match(/\d+/g) || [];
+    return nums.length > 0 && nums.every((n) => told.includes(n));
+  };
+
   const ids = new Map(result.chain.map((e) => [e.id, e.title]));
-  const chain = inOrder(result.chain).map(({ source, quote, kind, from, who, to, due, state, ...event }) => {
-    const base = { ...event, ...(kind === 'duty' ? { duty: { who, to, due, state: state || 'open' } } : {}), from: from.filter((f) => ids.has(f.id) && f.id !== event.id) };
+  const chain = inOrder(result.chain).map(({ source, quote, kind, from, who, to, due, state, amount, part, ...event }) => {
+    const base = { ...event, ...(part && { part }), ...(amount && spoken(amount) && { amount }), ...(kind === 'duty' ? { duty: { who, to, due, state: state || 'open' } } : {}), from: from.filter((f) => ids.has(f.id) && f.id !== event.id) };
     if (kind === 'missing') return { ...base, proof: 'missing' };
     const named = docs.filter((d) => d.name === source);
     if (named.length && !named[0].pages.length) return { ...base, proof: 'scan', quote, source: { name: source } };
@@ -102,7 +109,12 @@ const prove = async (result, { files, description = '' }) => {
     // Выдуманную цитату не показываем; с фото сверить не можем, поэтому оставляем без источника
     return scans || (r.quote && squeeze(description).includes(squeeze(r.quote))) ? r : { ...r, quote: '' };
   });
-  return { ...result, chain, risks, parties };
+  // Выжимка документа: факт с числом, которого в тексте нет, не храним; у скана сверить не с чем
+  const digests = (result.digests || []).map(({ name, facts }) => {
+    const doc = docs.find((d) => d.name === name);
+    return doc && { name, facts: (facts || []).filter((f) => f && (!doc.pages.length || !/\d/.test(f) || spoken(f))).slice(0, 12).map((f) => f.slice(0, 240)) };
+  }).filter(Boolean);
+  return { ...result, chain, risks, parties, digests };
 };
 
 module.exports = { hasDate, inOrder, pagesOf, prove };

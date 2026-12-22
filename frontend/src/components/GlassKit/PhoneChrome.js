@@ -8,7 +8,7 @@ import SwipeRow from '../UI/SwipeRow';
 import Logo from '../Brand/Logo';
 import NotificationCenter from '../UI/NotificationCenter';
 import { menuFor, useDarkMode } from './GlassShell';
-import MenuTree, { RecentChats, useMenu } from './MenuTree';
+import MenuTree, { BoardMenu, RecentChats, useMenu } from './MenuTree';
 import InviteClient from '../Matters/InviteClient';
 import { readStage } from '../../utils/clientStage';
 import { useTranslation } from '../../i18n';
@@ -90,7 +90,7 @@ export const PhoneMenu = ({ id, open, onOpen, onClose, role, active, search: que
   const go = (key, state) => { onClose(); navigate(key, state ? { state } : undefined); };
   const items = menuFor(role, stage, active);
   const today = useMenu(role)?.requests || 0;
-  const row = (n) => <button key={n.key} type="button" className="aip-row" aria-current={n.key === active ? 'page' : undefined} onClick={() => go(n.key)}>{n.mark && <Icon name={n.mark} size={20} />}<span>{t(n.tKey)}</span>{n.key === '/lawyer/dashboard' && today > 0 && <i aria-label={t('menu.requests', { n: today })}>{today}</i>}</button>;
+  const row = (n, own) => <button key={n.key} type="button" className="aip-row" aria-current={n.key === active ? 'page' : undefined} onClick={() => go(n.key)} {...own}>{n.mark && <Icon name={n.mark} size={20} />}<span>{t(n.tKey)}</span>{n.key === '/lawyer/dashboard' && today > 0 && <i aria-label={t('menu.requests', { n: today })}>{today}</i>}</button>;
   return (<>
     {invite && <InviteClient invite={invite.id ? invite : null} onClose={() => setInvite(null)} />}
     <SlideMenu id={id} open={open} onOpen={onOpen} onClose={onClose} className="aip-menu">
@@ -101,12 +101,12 @@ export const PhoneMenu = ({ id, open, onOpen, onClose, role, active, search: que
       </div>
       <div className="aip-menu-list">
         {!search && <nav aria-label={t('nav.mainNavigation')}>
-          {items.filter((n) => !n.place).map(row)}
+          {items.filter((n) => !n.place).map((n) => (n.boards ? <BoardMenu key={n.key} go={go} row={(own) => row(n, own)} /> : row(n)))}
           <MenuTree role={role} go={go} onInvite={(i = {}) => { onClose(); setInvite(i); }} />
         </nav>}
         <div className="aip-chats">{children || <RecentChats search={search} className="aip-row" limit={50} />}</div>
         {!search && <div className="aip-menu-more">
-          {items.filter((n) => n.place === 'foot').map(row)}
+          {items.filter((n) => n.place === 'foot').map((n) => row(n))}
           <button type="button" className="aip-row" onClick={() => go('/help')}><span>{t('nav.support')}</span></button>
           <button type="button" className="aip-row" onClick={toggleDark} aria-pressed={dark}><span>{t('nav.theme')}</span><Icon name={dark ? 'sun' : 'moon'} size={18} /></button>
         </div>}

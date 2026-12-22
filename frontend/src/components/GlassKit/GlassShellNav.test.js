@@ -5,8 +5,8 @@ const keys = (...args) => menuFor(...args).map((item) => item.key);
 const tabs = (...args) => tabsFor(...args).map(([key]) => key);
 const t = (key, p) => (p ? `${key} ${Object.values(p).join('/')}` : key);
 
-test('меню клиента: вопрос, под ним юрист и инструменты; «Обзора» нет — его место заняли дела с доской; дела появляются с первым делом', () => {
-  expect(keys('client', {})).toEqual(['/ai-chat', '/lawyers', '/calc']);
+test('меню клиента: вопрос, под ним юрист, цепь дела и инструменты; «Обзора» нет — его место заняли дела с доской; дела появляются с первым делом', () => {
+  expect(keys('client', {})).toEqual(['/ai-chat', '/lawyers', '/case-chain', '/calc']);
   expect(keys('client', { case: true })).toEqual(NAV.client.map((item) => item.key));
   expect(keys('client', {}, '/cases')).toContain('/cases'); // раздел, где человек стоит, из меню не пропадает
   expect(keys('lawyer', {})).toEqual(NAV.lawyer.map((item) => item.key));

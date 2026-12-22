@@ -45,7 +45,7 @@ const LawyerMatterBoardPage = () => {
         <>
           {/* у клиента может быть своя доска с разбором elex — она в материалах дела, эта остаётся заметками юриста */}
           {m.caseShared && <p style={{ ...text2, marginBottom: 14 }}>{t('matters.boardShared')} <button type="button" className="chain-link" disabled={taking} onClick={take}>{t(taking ? 'matters.boardTaking' : 'matters.boardTake')}</button> · <Link to={`/lawyer/matters/${m.id}/case`} style={{ color: 'var(--accent)' }}>{t('matters.openCase')}</Link></p>}
-          <CaseChain key={`${m.id}-${gen}`} chain={NONE} title={m.title} defaultShape="board" board={m.board} onBoardSave={save} onAsk={drawn ? (q, h) => matterService.askOwnBoard(id, q, h) : undefined} loadPdf={drawn ? () => matterService.ownBoardPdf(id) : undefined} />
+          <CaseChain key={`${m.id}-${gen}`} chain={NONE} title={m.title} defaultShape="board" board={m.board} onBoardSave={save} onAsk={drawn ? (q, h) => matterService.askOwnBoard(id, q, h) : undefined} loadPdf={drawn ? (scene) => matterService.ownBoardPdf(id, scene) : undefined} />
         </>
       )}
     </GlassShell>

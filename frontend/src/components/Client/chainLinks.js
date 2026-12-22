@@ -86,3 +86,47 @@ export const fallOf = (chain, x) => {
   gone.delete(x);
   return { gone, held };
 };
+
+/** Слова дела на языке экрана (words: «как в деле» → перевод). Имена и цитаты не переводятся; raw держит исходное название. */
+export const inWords = (chain, parties = [], words = {}) => {
+  if (!Object.keys(words).length) return { chain, parties };
+  const w = (s) => words[s] || s;
+  return {
+    chain: chain.map((e) => ({
+      ...e, raw: e.title, title: w(e.title), text: w(e.text), ...(e.amount && { amount: w(e.amount) }),
+      ...(e.duty && { duty: { ...e.duty, who: w(e.duty.who), to: w(e.duty.to), due: w(e.duty.due) } }), from: (e.from || []).map((f) => ({ ...f, why: w(f.why) })),
+    })),
+    parties: parties.map((p) => ({ ...p, role: w(p.role), ties: (p.ties || []).map((x) => ({ ...x, label: w(x.label) })) })),
+  };
+};
+
+/** Два вопроса доска отвечает сама и сразу, без ИИ: кто за кем стоит и чего не хватает. */
+export const localAnswers = ({ chain, who, t }) => ({
+  who: () => {
+    if (!who.all.length) return { a: t('cases.askNoParties'), refs: [] };
+    const heads = who.all.filter((p) => !who.inside.has(p.id));
+    const lines = heads.map((p) => {
+      const members = who.all.filter((m) => who.inside.get(m.id)?.to === p.id).map((m) => `${m.name} — ${who.inside.get(m.id).label || m.role}`);
+      return `${p.name}${p.role ? ` (${p.role})` : ''}${members.length ? `: ${members.join('; ')}` : ''}`;
+    });
+    return { a: lines.join('\n'), refs: heads.map((p) => p.id).slice(0, 6) };
+  },
+  missing: () => {
+    const gaps = chain.filter((e) => e.proof === 'missing');
+    return gaps.length ? { a: `${t('cases.askMissingLead')}\n${gaps.map((e) => `— ${e.title}`).join('\n')}`, refs: gaps.map((e) => e.id).slice(0, 6) } : { a: t('cases.askNoGaps'), refs: [] };
+  },
+});
+
+const stemsOf = (s) => (String(s || '').toLowerCase().match(/\p{L}{4,}/gu) || []).map((w) => w.slice(0, 5));
+/** О каких листах речь в ответе: назван номер листа, имя участника или номер бумаги с её словом, либо почти всё название. */
+export const mentioned = (text, chain, parties = []) => {
+  const said = String(text || '').toLowerCase();
+  const words = new Set(stemsOf(said));
+  const has = (id) => new RegExp(`[\\[(,\\s]${id}[\\]),]`).test(said);
+  const people = parties.filter((p) => { const own = stemsOf(p.name); return has(p.id) || (own.length > 0 && own.every((w) => words.has(w))); });
+  const sheets = chain.filter((e) => {
+    const own = [e.title, e.raw].filter(Boolean).map((x) => ({ w: stemsOf(x), n: x.match(/№\s*(\S+)/)?.[1]?.toLowerCase() }));
+    return has(e.id) || own.some(({ w, n }) => (n ? said.includes(n) && w.some((x) => words.has(x)) : w.length > 1 && w.filter((x) => words.has(x)).length / w.length >= 0.75));
+  });
+  return [...sheets, ...people].map((x) => x.id);
+};

@@ -14,6 +14,7 @@ import AnalysisProgress from './AnalysisProgress';
 import CostForecast from '../Matters/CostForecast';
 import CaseChain from './CaseChain';
 import CaseInput from './CaseInput';
+import useWords from './useWords';
 import { POSITION_COLOR, RISK_COLOR, card, ghostBtn, goldBtn } from './caseUi';
 import { useBookingOpen } from '../../utils/booking';
 
@@ -65,6 +66,7 @@ const CaseAnalysis = ({ caseId, description = '', documents = [], onChanged }) =
   const { data: item, isError, refetch } = useQuery(key, () => clientService.cabinet.getCaseAnalysis(caseId), {
     staleTime: 0, refetchInterval: (c) => (c?.status === 'analyzing' ? 3000 : false),
   });
+  const { words } = useWords({ id: caseId, stamp: item?.startedAt, chain: item?.status === 'analyzing' ? null : item?.analysis?.chain, first: item?.words, load: () => clientService.cabinet.caseWords(caseId) });
   const improve = useRef(null);
   const before = useRef();
   useEffect(() => {
@@ -152,7 +154,7 @@ const CaseAnalysis = ({ caseId, description = '', documents = [], onChanged }) =
           {/* доска есть у каждого дела: без разбора на ней можно чертить самому; id — для строки «Доска дела» в меню */}
           {(
             <div id="board"><Section title={t('cases.chain')} note={a.chain?.length ? t('cases.chainProven', { n: a.chain.filter((e) => e.proof === 'document').length, all: a.chain.length }) : ''}>
-              <CaseChain chain={a.chain || []} parties={a.parties} title={item.title} onAsk={(q, h) => clientService.cabinet.askCaseBoard(caseId, q, h)} board={item.board} onBoardSave={async (b) => { const board = await clientService.cabinet.saveCaseBoard(caseId, b); save({ ...item, board }); return board; }} loadPdf={() => clientService.cabinet.caseChainPdf(caseId)} onAttach={() => improve.current?.scrollIntoView({ block: 'center' })} />
+              <CaseChain chain={a.chain || []} parties={a.parties} title={item.title} onAsk={(q, h) => clientService.cabinet.askCaseBoard(caseId, q, h)} board={item.board} words={words} grown={a.grown} onBoardSave={async (b) => { const board = await clientService.cabinet.saveCaseBoard(caseId, b); cache.setQueryData(key, (old) => ({ ...old, board })); return board; }} loadPdf={(scene) => clientService.cabinet.caseChainPdf(caseId, scene)} onAttach={() => improve.current?.scrollIntoView({ block: 'center' })} />
             </Section></div>
           )}
           {risks.length > 0 && <Section title={t('cases.risks')}>{risks.map((r, i) => <Risk key={r.title + i} risk={r} first={!i} />)}</Section>}

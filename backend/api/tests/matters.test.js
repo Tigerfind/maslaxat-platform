@@ -560,7 +560,7 @@ test('запись, снятая с отчёта, не идёт в файл кл
   expect(mine.every((e) => !('offReport' in e) && !('offReason' in e))).toBe(true);
 });
 
-test('доску дела чертят юрист и клиент; чужой не может; нить только между листами; старая версия не затирает новую', async () => {
+test('доску дела чертят юрист и клиент; чужой не может; нить только между листами, повисшая снимается; старая версия не затирает новую', async () => {
   const id = await active();
   await as(client).post(`/${id}/share`, { share: true });
   const { clientCaseId } = await Matter.findByPk(id);
@@ -577,7 +577,6 @@ test('доску дела чертят юрист и клиент; чужой н
   expect((await as(client).get('/menu')).body.cases.find((c) => c.id === clientCaseId).sheets).toBe(2);
 
   expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 0, sheets: [] })).status).toBe(409); // устаревшая версия
-  expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 1, links: [{ from: 'e1', to: 'nope' }] })).status).toBe(400);
   expect((await put(stranger, `/api/client/cases/${clientCaseId}/board`, { rev: 1, sheets: [] })).status).toBe(404);
   expect((await put((await makeLawyer('board-other@test.uz')).user, `/api/matters/${id}/case/board`, { rev: 1 })).status).toBe(404);
 
@@ -596,8 +595,12 @@ test('доску дела чертят юрист и клиент; чужой н
   expect(ok.body.marks).toEqual([{ from: 'e1', to: 'e2', ok: true, by: 'lawyer' }]);
   const both = await put(client, `/api/client/cases/${clientCaseId}/board`, { rev: 3, ...keep, marks: [{ from: 'e1', to: 'e2', ok: true }, { from: 'e2', to: 'e3', ok: false }] });
   expect(both.body.marks).toEqual([{ from: 'e1', to: 'e2', ok: true, by: 'lawyer' }, { from: 'e2', to: 'e3', ok: false, by: 'client' }]);
-  expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 4, ...keep, marks: [{ from: 'e1', to: 'e3', ok: true }] })).status).toBe(400);
   expect((await put(lawyer, `/api/matters/${id}/case/board`, { rev: 4, ...keep, marks: [{ from: 'e1', to: 'e2', ok: 'да' }] })).status).toBe(400);
+  // Новый разбор убрал лист или нить: доска сохраняется, повисшее снимается молча
+  const stale = await put(lawyer, `/api/matters/${id}/case/board`, { rev: 4, sheets: keep.sheets, links: [...keep.links, { from: 'e1', to: 'nope' }], marks: [{ from: 'e1', to: 'e3', ok: true }] });
+  expect(stale.status).toBe(200);
+  expect(stale.body).toMatchObject({ rev: 5, marks: [] });
+  expect(stale.body.links).toHaveLength(2);
 });
 
 test('видеозвонок: таймер встаёт, звонок пишется отдельно, за день время не двоится', async () => {
@@ -717,7 +720,7 @@ test('своя доска юриста у любого дела: без мате
   expect(saved.body.sheets.map((s) => s.by)).toEqual(['lawyer', 'lawyer']);
   expect((await as(lawyer).get(`/${id}/board`)).body.board.links).toEqual([{ from: 'u2', to: 'u1', by: 'lawyer' }]);
   expect((await put(lawyer, { rev: 0, sheets: [] })).status).toBe(409); // устаревшая версия не затирает
-  expect((await put(lawyer, { rev: 1, marks: [{ from: 'u2', to: 'u1', ok: true }] })).status).toBe(400); // отмечать можно только нити elex
+  expect((await put(lawyer, { rev: 1, marks: [{ from: 'u2', to: 'u1', ok: 'да' }] })).status).toBe(400);
   expect((await put(client, { rev: 1, sheets: [] })).status).toBe(403);
   expect((await put((await makeLawyer('own-board@test.uz')).user, { rev: 1, sheets: [] })).status).toBe(404);
   expect((await request(app).get(`/api/matters/${id}/board`).set('Authorization', `Bearer ${tokenFor(client)}`)).status).toBe(403);

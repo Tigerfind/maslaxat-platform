@@ -4,6 +4,7 @@ import { useQuery } from 'react-query';
 import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import CaseChain from '../../components/Client/CaseChain';
+import useWords from '../../components/Client/useWords';
 import DocNotes from '../../components/Client/DocNotes';
 import { LEVELS, Risk, Section } from '../../components/Client/CaseAnalysis';
 import LawSources from '../../components/LawSources';
@@ -32,6 +33,7 @@ const LawyerCasePage = () => {
   };
 
   const a = c?.analysis || {};
+  const { words } = useWords({ id: `m-${id}`, stamp: a.grown?.at, chain: a.chain, load: () => matterService.caseWords(id) });
   const risks = LEVELS.flatMap((l) => (a.risks || []).filter((r) => r.level === l));
   const open = (c?.deadlines || []).filter((d) => d.status === 'pending');
 
@@ -92,7 +94,7 @@ const LawyerCasePage = () => {
               </section>
               {a.chain?.length > 0 && (
                 <Section title={t('cases.chain')} note={t('cases.chainProven', { n: a.chain.filter((e) => e.proof === 'document').length, all: a.chain.length })}>
-                  <CaseChain chain={a.chain} parties={a.parties} title={c.title} defaultShape="board" board={c.board} onBoardSave={(b) => matterService.saveBoard(id, b)} onAsk={(q, h) => matterService.askBoard(id, q, h)} loadPdf={() => matterService.sharedChainPdf(id)} />
+                  <CaseChain chain={a.chain} parties={a.parties} title={c.title} defaultShape="board" board={c.board} onBoardSave={(b) => matterService.saveBoard(id, b)} onAsk={(q, h) => matterService.askBoard(id, q, h)} words={words} grown={a.grown} loadPdf={(scene) => matterService.sharedChainPdf(id, scene)} />
                 </Section>
               )}
               {risks.length > 0 && <Section title={t('cases.risks')}>{risks.map((r, i) => <Risk key={r.title + i} risk={r} first={!i} />)}</Section>}
