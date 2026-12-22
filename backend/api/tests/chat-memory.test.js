@@ -65,3 +65,20 @@ test('устройство: вопрос о машине и слово prompt �
   expect(hideInner('**Коротко:** да.\n\n1. Сверяю с методичкой.\n2. Подайте иск.', 'Можно ли?', 'ru')).toBe('**Коротко:** да.\n\n2. Подайте иск.');
   expect(speechLang('Эслатинг: қўшнимнинг исми ким, зарар қанча ва қачон бўлган эди?')).toBe('uz');
 });
+
+test('недопереведённый ответ переводится второй раз', async () => {
+  const { fitLang } = require('../src/services/aiEngine/fitLang');
+  const said = ['Претензия. First, a few answers:\n1. Кому направить претензию?', 'Claim. First, a few answers:\n1. Whom should the claim go to?'];
+  const out = await fitLang({ reply: 'Претензия. Сначала несколько ответов, чтобы текст подошёл:\n1. Кому направить претензию?', blocks: null }, 'en', async () => said.shift());
+  expect(out.reply).toMatch(/^Claim\./);
+});
+
+test('карточка не пропадает, если перевод вопросов сбился строками', async () => {
+  const { fitLang } = require('../src/services/aiEngine/fitLang');
+  const clarify = { question: 'Уточните', options: [], skip: 'Пропустить', questions: [{ question: 'Есть договор?', options: ['Да', 'Нет'], hints: ['Лучше всего', ''], recommended: 'Да' }] };
+  const translate = async (x) => (x.includes('\n') ? 'merged into one line' : { 'Уточните': 'Clarify', 'Пропустить': 'Skip', 'Есть договор?': 'Is there a contract?', 'Да': 'Yes', 'Нет': 'No', 'Лучше всего': 'Best' }[x] || x)
+    + (x.startsWith('Претенз') ? '' : '');
+  const out = await fitLang({ reply: 'Претензия. Сначала несколько ответов, чтобы текст подошёл вашему делу.', blocks: { clarify } }, 'en', async (x) => (x.startsWith('Претенз') ? 'Claim. First a few answers.' : translate(x)));
+  const q = out.blocks.clarify.questions[0];
+  expect([q.question, q.options, q.hints, q.recommended, out.blocks.clarify.skip]).toEqual(['Is there a contract?', ['Yes', 'No'], ['Best', ''], 'Yes', 'Skip']);
+});
