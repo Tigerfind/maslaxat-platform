@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useLayoutEffect } from 'react';
 import translations from './translations';
 import { latinize } from '../utils/uzLatin';
 
@@ -62,7 +62,7 @@ export const LanguageProvider = ({ children }) => {
   const language = latin ? 'uz' : choice;
 
   // Сохраняем язык в localStorage при изменении
-  useEffect(() => {
+  useLayoutEffect(() => {
     localStorage.setItem('language', choice);
     if (choice === 'uz' || choice === 'uzl') localStorage.setItem('language-script', '1');
     // Устанавливаем атрибут lang для HTML
@@ -152,6 +152,7 @@ export const LanguageProvider = ({ children }) => {
 
   const value = {
     language,
+    uiLang: choice, // язык экрана, как его ждёт сервер: ru, uz, uzl, en
     latin, // узбекский на латинице: для текстов, которые идут мимо t()
     setLanguage,
     t,

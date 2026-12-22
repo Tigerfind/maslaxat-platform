@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from '../../i18n';
+import { localAnswers } from './chainLinks';
 
 /**
  * «Спросить по делу» рядом с доской. Два вопроса доска отвечает сама и сразу (кто за кем стоит, чего не хватает),
@@ -12,21 +13,7 @@ const CaseAsk = ({ onAsk, go, nameOf, who, chain }) => {
   const box = useRef(null);
   const scroll = () => requestAnimationFrame(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; });
 
-  const local = {
-    who: () => {
-      if (!who.all.length) return { a: t('cases.askNoParties'), refs: [] };
-      const heads = who.all.filter((p) => !who.inside.has(p.id));
-      const lines = heads.map((p) => {
-        const members = who.all.filter((m) => who.inside.get(m.id)?.to === p.id).map((m) => `${m.name} — ${who.inside.get(m.id).label || m.role}`);
-        return `${p.name}${p.role ? ` (${p.role})` : ''}${members.length ? `: ${members.join('; ')}` : ''}`;
-      });
-      return { a: lines.join('\n'), refs: heads.map((p) => p.id).slice(0, 6) };
-    },
-    missing: () => {
-      const gaps = chain.filter((e) => e.proof === 'missing');
-      return gaps.length ? { a: `${t('cases.askMissingLead')}\n${gaps.map((e) => `— ${e.title}`).join('\n')}`, refs: gaps.map((e) => e.id).slice(0, 6) } : { a: t('cases.askNoGaps'), refs: [] };
-    },
-  };
+  const local = localAnswers({ chain, who, t });
 
   const send = async (question, key) => {
     const q = question.trim();

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from 'react-query';
 import { useSelector } from 'react-redux';
@@ -7,6 +7,8 @@ import { toast } from 'react-toastify';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import AILimitUpsell from '../../components/AILimitUpsell';
 import CaseChain from '../../components/Client/CaseChain';
+import BoardElex from '../../components/Client/BoardElex';
+import useWords from '../../components/Client/useWords';
 import CaseInput from '../../components/Client/CaseInput';
 import { SkeletonLine } from '../../components/UI/Skeleton';
 import clientService from '../../services/clientService';
@@ -88,7 +90,10 @@ const BoardStart = () => {
   );
 };
 
-/** Доска дела во всю ширину: доска слева, «Спросить по делу» справа, «+ Документ» — дополнить и пересобрать. */
+/**
+ * Доска дела во всю ширину: доска слева, elɘx справа, «+ Документ» — дополнить.
+ * Бумага, попавшая в дело мимо доски (раздел «Документы», чат), раскладывается сама, как только доску открыли.
+ */
 const CaseBoard = ({ caseId }) => {
   const { t } = useTranslation();
   const narrow = useNarrow();
@@ -109,6 +114,19 @@ const CaseBoard = ({ caseId }) => {
   const a = item?.analysis || {};
   const chain = a.chain || [];
   const analyzing = item?.status === 'analyzing' || analyze.isLoading;
+  const { words, wordsBusy } = useWords({ id: caseId, stamp: item?.startedAt, chain: analyzing ? null : chain, first: item?.words, load: () => clientService.cabinet.caseWords(caseId) });
+
+  // Один раз на каждый набор новых бумаг: не вышло (лимит, сбой) — остаётся строка с кнопкой, сами больше не пробуем
+  const waiting = item?.waiting || [];
+  const fresh = waiting.join('\n');
+  const tried = `board-auto:${caseId}`;
+  const layOut = () => clientService.cabinet.analyzeCase(caseId, '', []).then((c) => cache.setQueryData(key, c));
+  useEffect(() => {
+    if (!fresh || item.status !== 'ready' || !chain.length || sessionStorage.getItem(tried) === fresh) return;
+    sessionStorage.setItem(tried, fresh);
+    layOut().catch(() => {});
+  }, [fresh, item?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const input = (
     <div className="board-drop">
       <CaseInput text={text} onText={setText} onSubmit={analyze.mutate} busy={analyze.isLoading} rows={chain.length ? 2 : 4} minLength={-1}
@@ -124,18 +142,21 @@ const CaseBoard = ({ caseId }) => {
           <button type="button" className="chain-link" onClick={() => navigate(`/cases/${caseId}`)}>{t('cases.boardToCase')}</button>
           {chain.length > 0 && !analyzing && <button type="button" className="chain-link" aria-expanded={adding} onClick={() => setAdding(!adding)}>{t('cases.boardAddDoc')}</button>}
         </div>
-        {item && <Steps at={analyzing ? 2 : chain.length ? 3 : 1} />}
+        {item && (analyzing || !chain.length) && <Steps at={analyzing ? 2 : chain.length ? 3 : 1} />}
         {!item && (isError
           ? <div role="alert"><p style={note}>{t('cases.loadError')}</p><button type="button" className="chain-link" onClick={() => refetch()}>{t('cases.retry')}</button></div>
           : <SkeletonLine height={220} />)}
         {item && (
           <CaseChain chain={chain} parties={a.parties} title={item.title} defaultShape="board" board={item.board}
-            onAsk={(q, h) => clientService.cabinet.askCaseBoard(caseId, q, h)}
-            onBoardSave={async (b) => { const board = await clientService.cabinet.saveCaseBoard(caseId, b); cache.setQueryData(key, { ...item, board }); return board; }}
-            loadPdf={chain.length ? () => clientService.cabinet.caseChainPdf(caseId) : undefined}
+            fill words={words} grown={a.grown}
+            aside={(desk) => <BoardElex caseId={caseId} conversationId={item.conversationId} {...desk} onFiles={() => cache.invalidateQueries(key)} onLimit={() => setLimit(true)} />}
+            onBoardSave={async (b) => { const board = await clientService.cabinet.saveCaseBoard(caseId, b); cache.setQueryData(key, (old) => ({ ...old, board })); return board; }}
+            loadPdf={chain.length ? (scene) => clientService.cabinet.caseChainPdf(caseId, scene) : undefined}
             onAttach={() => setAdding(true)}
             lead={<>
               {analyzing && <div className="board-drop"><AnalysisProgress startedAt={item.startedAt} progress={item.progress} /></div>}
+              {!analyzing && waiting.length > 0 && chain.length > 0 && <p style={{ ...note, margin: '0 0 12px' }}>{t('cases.boardWaiting', { docs: waiting.join(', ') })} <button type="button" className="chain-link" onClick={() => layOut().catch((err) => (err.response?.data?.upgradeTo ? setLimit(true) : toast.error(err.response?.data?.error || t('cases.sendError'))))}>{t('cases.boardWaitingAdd')}</button></p>}
+              {wordsBusy && !analyzing && <p style={{ ...note, margin: '0 0 12px' }} role="status">{t('cases.boardWords')}</p>}
               {!analyzing && item.status === 'failed' && !chain.length && <p role="alert" style={{ ...note, marginTop: 0, marginBottom: 12, color: 'var(--error)' }}>{item.error}</p>}
               {!analyzing && (!chain.length || adding) && input}
             </>} />

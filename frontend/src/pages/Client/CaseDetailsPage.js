@@ -113,11 +113,13 @@ const CaseDetailsPage = () => {
         ? item.description && <details style={{ marginTop: 8, color: 'var(--text2)' }}><summary style={{ cursor: 'pointer', fontSize: 14, minHeight: 28 }}>{t('cases.yourStory')}</summary><Typography sx={{ mt: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.description}</Typography></details>
         : <Typography color="var(--text2)" sx={{ mt: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.description || t('cabinet.noDescription')}</Typography>}</Box><Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}><Button startIcon={<Edit />} onClick={() => setEditOpen(true)}>{t('common.edit')}</Button><Button color="warning" startIcon={<Archive />} onClick={archive}>{t('cabinet.archive')}</Button></Box></Box></Box>
       {!item.archivedAt && <Box sx={{ mb: 3 }}>
-        <PathLine step={pathStep} />
-        <p className="thread-stage-hint">{t(`path.next${pathStep}`)}</p>
+        {/* юрист — возможность, а не шаг: путь виден, только когда человек сам к юристу обратился */}
+        {pathStep > 1 && <PathLine step={pathStep} />}
+        <p className="thread-stage-hint">{t(pathStep > 1 ? `path.next${pathStep}` : 'cases.selfHint')}</p>
         {pathStep < 3 && <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 20px', mt: 1 }}>
-          <button type="button" className="console-btn primary" onClick={() => (primaryLawyer ? rebook() : navigate('/lawyers', { state: { caseId } }))}>{t('path.hour')}</button>
+          <button type="button" className="console-btn primary" onClick={() => navigate(`/cases/${caseId}/board`)}>{t('cases.openBoard')}</button>
           <button type="button" className="thread-action" onClick={() => navigate('/ai-chat', { state: item.conversationId ? { conversationId: item.conversationId } : undefined })}>{t('path.askAi')}</button>
+          <button type="button" className="thread-action" onClick={() => (primaryLawyer ? rebook() : navigate('/lawyers', { state: { caseId } }))}>{t(primaryLawyer ? 'path.hour' : 'menu.callLawyer')}</button>
         </Box>}
         {active.map((m) => <ShareCase key={m.id} matter={m} />)}
       </Box>}
