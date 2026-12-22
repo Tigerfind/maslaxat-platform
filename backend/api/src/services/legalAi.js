@@ -74,32 +74,53 @@ const badFile = (message) => Object.assign(new Error(message), { status: 400 });
 /** Файлы → блоки сообщения. PDF и фото модель читает сама, в том числе сканы. */
 const STUDIO_FILE_CHARS = 36000; // ≈ 12 тысяч токенов: больше модель на Studio не успеет прочитать
 
-/** Для Studio всё превращаем в текст; что не поместилось, честно называем в truncated. */
-const filesToText = async (files) => {
-  const texts = [];
-  for (const file of files) {
-    const ext = path.extname(file.name || file.path).toLowerCase();
-    const pages = await caseChain.pagesOf(file);
-    let text = pages.map((p) => (pages.length > 1 ? `[стр. ${p.page}]\n${p.text}` : p.text)).join('\n').trim();
-    if (text.replace(/\[стр\. \d+\]/g, '').trim().length < 20 && ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.webp'].includes(ext)) {
-      text = await studio.readScan(file.path, file.name).catch((err) => {
-        logger.warn('Scan not read', { message: err.message });
-        return '';
-      });
-      if (!text) throw badFile(`Не удалось прочитать «${file.name}». Сфотографируйте лист целиком при хорошем свете или загрузите DOCX.`);
-    }
-    if (!text) throw badFile(`Не удалось прочитать «${file.name}». Загрузите его в формате PDF или DOCX.`);
-    texts.push({ name: file.name, text });
-  }
-  const share = Math.floor(STUDIO_FILE_CHARS / Math.max(texts.length, 1));
-  return Object.assign(
-    texts.map(({ name, text }) => ({ type: 'text', text: `Файл «${name}»:\n${text.slice(0, share)}` })),
-    { truncated: texts.filter((t) => t.text.length > share).map((t) => t.name) },
-  );
+/** Делит место между блоками: короткие входят целиком, длинные — поровну остатком и с пометкой cut. */
+const fitBlocks = (blocks, room) => {
+  let left = Math.max(room, 0);
+  const take = new Map();
+  [...blocks].sort((a, b) => a.text.length - b.text.length).forEach((b, i, all) => {
+    take.set(b, Math.min(b.text.length, Math.floor(left / (all.length - i))));
+    left -= take.get(b);
+  });
+  // shortcut: от длинного файла берём начало; нужен весь — читать частями и сводить ответы
+  return blocks.map((b) => (take.get(b) < b.text.length ? { ...b, text: b.text.slice(0, take.get(b)), cut: true } : b));
 };
 
-const filesToBlocks = async (files) => {
-  if (studio.aiReady()) return filesToText(files);
+const elex = () => require('./aiEngine/elex');
+/** Studio и Elex читают только текст, PDF и фото картинкой берёт один Claude. */
+const textOnly = () => studio.aiReady() || elex().ready();
+
+/** Файлы → текст; что не поместилось, помечено cut. skipBad — нечитаемый файл не ошибка, а пометка unread (документы дела в чате). */
+const filesToText = async (files, { skipBad = false } = {}) => {
+  const texts = [];
+  for (const file of files) {
+    try {
+      texts.push({ type: 'text', name: file.name, text: `Файл «${file.name}»:\n${await fileText(file)}` });
+    } catch (err) {
+      if (!skipBad || err.status !== 400) throw err;
+      texts.push({ type: 'text', name: file.name, unread: true, text: `Файл «${file.name}» прочитать не удалось. Если вопрос о нём, так и скажи.` });
+    }
+  }
+  return fitBlocks(texts, STUDIO_FILE_CHARS);
+};
+
+const fileText = async (file) => {
+  const ext = path.extname(file.name || file.path).toLowerCase();
+  const pages = await caseChain.pagesOf(file);
+  let text = pages.map((p) => (pages.length > 1 ? `[стр. ${p.page}]\n${p.text}` : p.text)).join('\n').trim();
+  if (text.replace(/\[стр\. \d+\]/g, '').trim().length < 20 && ['.pdf', '.jpg', '.jpeg', '.png', '.gif', '.webp'].includes(ext)) {
+    text = await studio.readScan(file.path, file.name).catch((err) => {
+      logger.warn('Scan not read', { message: err.message });
+      return '';
+    });
+    if (!text) throw badFile(`Не удалось прочитать «${file.name}». Сфотографируйте лист целиком при хорошем свете или загрузите DOCX.`);
+  }
+  if (!text) throw badFile(`Не удалось прочитать «${file.name}». Загрузите его в формате PDF или DOCX.`);
+  return text;
+};
+
+const filesToBlocks = async (files, options) => {
+  if (textOnly()) return filesToText(files, options);
   const blocks = [];
   let total = 0;
   for (const { path: filePath, name } of files) {
@@ -401,9 +422,44 @@ const converseStudio = async ({ brief, instructions, messages, schema, steps, ab
   }
 };
 
+/**
+ * Elex: нормы ищет и сверяет он сам, поэтому плана и поиска здесь нет. Части большой схемы просим разом — ждать втрое меньше.
+ */
+const converseElex = async ({ instructions, messages, schema, steps, onStage = () => {} }) => {
+  const last = messages[messages.length - 1].content;
+  const parts = typeof last === 'string' ? [{ type: 'text', text: last }] : last;
+  const request = { system: instructions, blocks: parts.slice(0, -1), messages: [{ role: 'user', content: parts[parts.length - 1].text }] };
+  onStage('search');
+  const norms = new Map();
+  const keep = (answer) => { for (const n of answer.sources) norms.set(n.ref, n); return answer; };
+  if (!schema) return { text: keep(await elex().text(request)).text, norms, methods: [] };
+  const groups = steps || [Object.keys(schema.properties)];
+  onStage('write', { part: groups[0][0] });
+  const done = await Promise.all(groups.map((keys) => elex().json({
+    ...request, schema: { type: 'object', properties: Object.fromEntries(keys.map((k) => [k, schema.properties[k]])) },
+  }).then(keep)));
+  return { data: Object.assign({}, ...done.map((d) => d.data)), norms, methods: [], cut: done.flatMap((d) => d.blocks.filter((b) => b.cut)) };
+};
+
+/** Короткий ответ по схеме: Studio, а не настроена или не ответила — Elex. */
+const json = async (params) => {
+  if (studio.aiReady()) {
+    try { return await studio.json(params); } catch (err) { if (!elex().ready()) throw aiError(err); logger.warn('Studio failed, using Elex', { message: err.message }); }
+  }
+  return (await elex().json(params)).data;
+};
+
 /** Диалог до готового ответа → { text | data, norms, methods }. */
 const converse = async ({ forStudio, onStage, ...params }) => {
-  if (studio.aiReady()) return converseStudio({ ...forStudio, messages: params.messages, onStage });
+  if (studio.aiReady()) {
+    try {
+      return await converseStudio({ ...forStudio, messages: params.messages, onStage });
+    } catch (err) {
+      if (!elex().ready()) throw err;
+      logger.warn('Studio failed, using Elex', { message: err.message });
+    }
+  }
+  if (elex().ready()) return converseElex({ ...forStudio, messages: params.messages, onStage });
   const norms = new Map();
   const methods = new Set();
   const messages = [...params.messages];
@@ -469,7 +525,8 @@ const citedNorms = async (answer, norms) => {
 };
 
 const findFixes = async (answer, cited, thread) => {
-  if (answer.length < 300 || !cited.size) return [];
+  // без разговора со Studio отвечал Elex: он сверяет ответ с нормами сам
+  if (answer.length < 300 || !cited.size || (!thread && elex().ready())) return [];
   try {
     const seen = thread ? blocksText(thread.messages[thread.messages.length - 1].content) : '';
     const laws = [...cited.values()].filter((n) => !seen.includes(`[${n.ref}]`)).slice(0, thread ? 4 : 12)
@@ -611,11 +668,26 @@ const sourcesOf = ({ cited, missing }) => [...cited.values()]
   .map(({ ref, title, text, url, active, edition }) => ({ ref, title, text, url, active, edition }))
   .concat(missing.map((ref) => ({ ref, missing: true })));
 
-const cutNote = ({ truncated = [] }) => (truncated.length
-  ? `Важно: ${truncated.map((n) => `«${n}»`).join(', ')} — длинный файл, я прочитал только его начало.\n\n` : '');
+const CUT = {
+  ru: (n) => `Важно: ${n} — длинный файл, я прочитал только его начало.`,
+  uz: (n) => `Муҳим: ${n} — узун файл, мен фақат бошини ўқидим.`,
+  uzl: (n) => `Muhim: ${n} — uzun fayl, men faqat boshini oʻqidim.`,
+  en: (n) => `Note: ${n} is a long file, I read only the beginning.`,
+};
+const UNREAD = {
+  ru: (n) => `Не удалось прочитать ${n}: ответ дан без этого файла.`,
+  uz: (n) => `${n} файлини ўқиб бўлмади: жавоб бу файлсиз берилди.`,
+  uzl: (n) => `${n} faylini oʻqib boʻlmadi: javob bu faylsiz berildi.`,
+  en: (n) => `I could not read ${n}: this answer does not use that file.`,
+};
+/** Честно о файлах, которые прочитаны не целиком или не прочитаны вовсе. */
+const cutNote = (blocks, lang = 'ru') => [[CUT, 'cut'], [UNREAD, 'unread']].map(([say, key]) => {
+  const names = [...new Set(blocks.filter((b) => b[key] && b.name).map((b) => `«${b.name}»`))];
+  return names.length ? `${(say[lang] || say.ru)(names.join(', '))}\n\n` : '';
+}).join('');
 
 /** Ответ в чате. history — [{ role, content }] прошлых реплик, caseBlocks — материалы дела, onStage(этап, данные) — ход работы для экрана. */
-const ask = async ({ question, history = [], files = [], caseBlocks = [], onStage = () => {} }) => {
+const ask = async ({ question, history = [], files = [], caseBlocks = [], onStage = () => {}, lang }) => {
   const context = caseBlocks.length
     ? [{ role: 'user', content: caseBlocks }, { role: 'assistant', content: 'Материалы дела прочитал.' }] : [];
   const attached = await filesToBlocks(files);
@@ -653,7 +725,8 @@ const ask = async ({ question, history = [], files = [], caseBlocks = [], onStag
     }
   }
   return {
-    reply: cutNote(attached) + withSums(reply, await currentBrv()),
+    reply: cutNote([...caseBlocks, ...attached], lang) + withSums(reply, await currentBrv()),
+    ...(textOnly() && { read: attached }),
     category: CATEGORIES.includes(category) ? category : null,
     sources: sourcesOf(refs),
     ...(clarify ? { blocks: { clarify } } : {}),
@@ -705,7 +778,7 @@ const withoutPhantoms = async (result, schema, thread) => {
 const analyze = async ({ instructions, schema, steps, files, content, onStage = () => {} }) => {
   onStage('read');
   const attached = await filesToBlocks(files);
-  const { text, data, norms, methods, thread } = await converse({
+  const { text, data, norms, methods, thread, cut = [] } = await converse({
     onStage,
     forStudio: {
       instructions: `${instructions}\nКаждый риск и шаг — только о том, что есть в этом деле. Если статья действует при условии («если срок не установлен»), сначала проверь, есть ли оно здесь.`,
@@ -728,7 +801,7 @@ const analyze = async ({ instructions, schema, steps, files, content, onStage = 
   const refs = await citedNorms(answer, norms);
   for (const i of await findFixes(answer, refs.cited, thread)) result = mapStrings(result, (s) => s.replace(i.claim, () => i.fix));
   const brv = await currentBrv();
-  result.summary = cutNote(attached) + result.summary;
+  result.summary = cutNote([...attached, ...cut]) + result.summary;
   return { ...mapStrings(result, (s) => withSums(s, brv)), sources: sourcesOf(refs), methods };
 };
 
@@ -812,5 +885,5 @@ const draftDocument = async ({ name, hint, content }) => {
 };
 
 module.exports = {
-  AiUnavailableError, analyzeCase, translate, plainChat, analyzeDocument, documentNote, NOTE_PURPOSES, ask, currentBrv, draftDocument, filesToBlocks, langOf, provenFixes, withSums,
+  AiUnavailableError, analyzeCase, cutNote, filesToText, fitBlocks, json, translate, plainChat, analyzeDocument, documentNote, NOTE_PURPOSES, ask, currentBrv, draftDocument, filesToBlocks, langOf, provenFixes, withSums,
 };

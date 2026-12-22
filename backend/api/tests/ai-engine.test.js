@@ -132,12 +132,6 @@ describe('elex', () => {
     await expect(elex.ask({ question: 'Вопрос', signal: stop.signal, onStage: () => stop.abort() })).rejects.toMatchObject({ status: 503 });
     await upstreamClosed;
   });
-
-  test('файлы ведёт нынешний движок', async () => {
-    const current = jest.spyOn(require('../src/services/aiEngine/current'), 'ask').mockResolvedValue({ reply: 'ok' });
-    expect(await elex.ask({ question: 'В', files: [{}] })).toEqual({ engine: 'current', reply: 'ok' });
-    current.mockRestore();
-  });
 });
 
 test('cleanBlocks: файл Word проходит только как base64 в пределах размера', () => {

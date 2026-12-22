@@ -1,4 +1,4 @@
-const studio = require('./studio');
+const legalAi = require('./legalAi');
 
 /**
  * «Спросить по делу» рядом с доской: ответ только по разбору этого дела (цепочка, участники, начерченное),
@@ -33,11 +33,10 @@ const ask = async (item, body) => {
   if (!question) throw fail(400, 'Напишите вопрос');
   const analysis = item.analysis || {};
   if (!analysis.chain?.length && !item.board?.sheets?.length) throw fail(409, 'Сначала разберите дело или положите листы на доску: спрашивать пока не по чему');
-  if (!studio.aiReady()) throw fail(503, 'ИИ сейчас недоступен. Попробуйте позже.');
   const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
     .filter((m) => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string')
     .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
-  const { text, refs } = await studio.json({
+  const { text, refs } = await legalAi.json({
     system: `Ты помогаешь юристу и клиенту разобраться в деле. Отвечай только по материалам ниже, ничего не придумывай: имён, сумм, дат и документов, которых там нет. Если ответа в материалах нет, так и скажи и подскажи, какой документ нужен. Отвечай коротко, 2–5 предложений, на языке вопроса.
 text — ответ. refs — id листов из материалов ([e1], [p2], [u…]), о которых ответ, самый важный первым, не больше шести, без скобок.
 

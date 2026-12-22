@@ -34,6 +34,19 @@ const upload = multer({
 const messagesOf = (conversationId) => AIMessage.findAll({ where: { conversationId }, order: [['createdAt', 'ASC']], attributes: ['text', 'isUser', 'createdAt'] });
 const historyOf = async (conversation) => chatMemory.historyFor(conversation, await messagesOf(conversation.id));
 
+// Тексты файлов беседы: следующий вопрос («а что в пункте 4?») — про тот же файл, а сам файл после ответа удаляется.
+// shortcut: в памяти процесса на 2 часа, на диск и в базу не пишем; станет несколько копий сервера — перенести в Redis
+const HOLD_MS = 2 * 60 * 60 * 1000;
+const held = new Map();
+const hold = (id, blocks) => {
+  held.delete(id);
+  held.set(id, { at: Date.now(), blocks: blocks.slice(-5) });
+  for (const [key, x] of held) if (held.size > 200 || Date.now() - x.at > HOLD_MS) held.delete(key);
+};
+const heldFor = (id) => { const x = held.get(id); return x && Date.now() - x.at < HOLD_MS ? x.blocks : []; };
+// Файл без слов — тоже вопрос: человек хочет понять, что ему прислали
+const ABOUT_FILE = { ru: 'Что это за документ и что в нём для меня важно?', uz: 'Бу қандай ҳужжат ва унда мен учун нима муҳим?', uzl: 'Bu qanday hujjat va unda men uchun nima muhim?', en: 'What is this document and what in it matters to me?' };
+
 // ─── POST /api/ai/chat/message — send message (with optional files) ───
 router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files', 5), validateUploadSignatures(AI_ATTACHMENT_EXTENSIONS), async (req, res, next) => {
   const uploaded = req.files || [];
@@ -58,8 +71,10 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
   const stop = new AbortController(); // и ИИ дальше не работает: ответ уже некому читать
   res.on('close', () => { if (!res.writableEnded) { gone = true; stop.abort(); if (req.refundAI) req.refundAI(); } });
   try {
-    const { message, conversationId, matterId } = req.body;
-    if (!message || !message.trim()) {
+    const { conversationId, matterId } = req.body;
+    const said = String(req.body.message || '');
+    const message = said.trim() || !uploaded.length ? said : ABOUT_FILE[req.body.ui] || ABOUT_FILE.ru;
+    if (!message.trim()) {
       // файлы почистит finally
       return send(400, { error: 'Сообщение не может быть пустым' });
     }
@@ -86,6 +101,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     const prev = prevAnswer?.blocks?.lang || (prevSaid && chatLang.speechLang(prevSaid.text));
     const lang = chatLang.turnLang({ text: message, prev, ui: req.body.ui, picked: String(req.body.picked) === 'true' });
     const legalCase = conversation && await ClientCase.findOne({ where: { conversationId: conversation.id, clientId: req.userId } });
+    const before = conversation ? heldFor(conversation.id) : [];
     // Ход работы хранится вместе с ответом: когда начался каждый этап (мс от начала) и сколько статей найдено
     const run = { t0: Date.now(), log: [{ stage: 'read', t: 0 }] };
     if (live) line({ stage: 'read', lang }); // первый байт сразу; язык хода — чтобы ход работы шёл на языке человека: шлюз не рвёт долгий ответ
@@ -105,7 +121,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       // Юрист выбрал дело: сводка дела первой парой беседы; в базу идёт только сам вопрос
       history: [...(brief ? [{ role: 'user', content: brief.text }, { role: 'assistant', content: 'Понял, отвечаю по этому делу.' }] : []), ...(conversation ? await historyOf(conversation) : [])],
       files: attachments,
-      caseBlocks: legalCase ? await caseBlocks(legalCase) : [],
+      caseBlocks: [...(legalCase ? await caseBlocks(legalCase) : []), ...before],
     });
 
     // В базу пишем только состоявшийся обмен: при сбое ИИ не остаётся вопроса без ответа.
@@ -133,6 +149,8 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       sources: aiResponse.sources,
       blocks: { ...aiResponse.blocks, lang, trace: { t0: 0, end: Date.now() - run.t0, log: run.log, ...(run.found != null ? { found: run.found } : {}) } },
     });
+
+    if (aiResponse.read && !legalCase) hold(conversation.id, [...before, ...aiResponse.read]); // файлы дела и так читаются из досье
 
     // Беседа по делу: приложенные файлы остаются в досье, чтобы их видели ИИ в следующих ответах и юрист
     let savedFiles = 0;
@@ -173,6 +191,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     if (gone) return undefined;
     if (!(err instanceof legalAi.AiUnavailableError)) {
       if (!live) return next(err);
+      if (err.status >= 400 && err.status < 500) return send(err.status, { error: err.message }); // «Не удалось прочитать «скан.jpg»…» — говорим как есть
       logger.error('AI chat failed mid-stream', { message: err.message });
       return send(500, { error: 'Не удалось получить ответ. Попробуйте ещё раз.' });
     }

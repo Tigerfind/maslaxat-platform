@@ -21,7 +21,7 @@ const filesOf = async (clientCase) => (await documentsOf(clientCase))
 const caseBlocks = async (clientCase) => {
   const { sources, ...analysis } = clientCase.analysis || {};
   return [
-    ...await legalAi.filesToBlocks(await filesOf(clientCase)),
+    ...await legalAi.filesToBlocks(await filesOf(clientCase), { skipBad: true }),
     { type: 'text', text: `Моё дело «${clientCase.title}»:\n${clientCase.description || ''}\n\nПрошлый разбор дела:\n${JSON.stringify(analysis)}\n\n${await costNote(clientCase)}` },
   ];
 };
