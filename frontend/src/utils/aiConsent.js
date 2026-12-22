@@ -7,7 +7,7 @@ import { isNative } from './native';
 const KEY = 'ai-consent.v1'; // сменились получатели или состав данных — новая версия, спросим снова
 
 // Запросы, которые несут к ИИ текст, переписку, описание дела или файлы человека
-export const AI_REQUEST = /\/(ai\/chat\/message|ai\/guest|ai-chat\/message|analyze|board\/ask|ai-check|ai-analysis|profile\/linkedin-pdf)$|^\/?drafts\/?$/;
+export const AI_REQUEST = /\/(ai\/chat\/message|ai\/guest|ai-chat\/message|ai-chat\/conversations\/[^/]+\/compact|analyze|board\/ask|ai-check|ai-analysis|profile\/linkedin-pdf)$|^\/?drafts\/?$/;
 
 export const hasAiConsent = () => !isNative() || localStorage.getItem(KEY) === '1';
 
