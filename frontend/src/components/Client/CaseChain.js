@@ -3,7 +3,6 @@ import { ToastContainer, toast } from 'react-toastify';
 import { useTranslation } from '../../i18n';
 import { canLink, fallOf, inWords, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
 import { PROOF_COLOR } from './caseUi';
-import ChainIcon from './chainIcons';
 import ChainArt, { LAYERS, artOf, layersOf, partOf } from './chainArt';
 import CaseAsk from './CaseAsk';
 import BoardCanvas, { STEPS } from './BoardCanvas';
@@ -266,7 +265,7 @@ const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, l
   const head = (e) => (
     <>
       {(e.date || e.duty?.due) && <span className="chain-date">{e.duty?.due ? t('cases.dutyDue', { due: e.duty.due }) : e.date}</span>}
-      <span className="chain-title"><ChainIcon item={e} />{e.title}</span>
+      <span className="chain-title"><ChainArt item={e} size={20} />{e.title}</span>
       {e.duty && <span className="chain-duty">{[e.duty.who, e.duty.to].filter(Boolean).join(' → ')} <b data-state={e.duty.state}>{t(`cases.duty_${e.duty.state}`)}</b></span>}
     </>
   );

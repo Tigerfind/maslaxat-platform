@@ -195,9 +195,6 @@
 .chain-sheet.chain-drawn .chain-title { font-family: var(--font-serif, ui-serif, Georgia, serif); font-size: 15.5px; }
 .chain-board[data-pick] .chain-sheet { cursor: crosshair; }
 .chain-board[data-pick] .chain-sheet:hover { border-color: var(--accent); }
-.chain-icon { flex: none; display: inline-block; width: 14px; height: 14px; margin: 0 6px -2px 0; fill: none; stroke: var(--text3); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
-.chain-sheet[data-role="here"] .chain-icon, .chain-icon[data-icon="drawn"] { stroke: var(--accent); }
-.chain-icon[data-icon="missing"] { stroke: var(--error); }
 .chain-labels { z-index: 2; }
 .chain-labels text { font-size: 11px; font-weight: 500; fill: var(--text2); paint-order: stroke; stroke: var(--canvas); stroke-width: 5px; stroke-linejoin: round; animation: chain-label .3s .2s both; }
 @keyframes chain-label { from { opacity: 0; } }

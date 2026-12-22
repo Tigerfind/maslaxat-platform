@@ -1,6 +1,7 @@
 /* Доска дела — полотно: листы стоят по координатам, камера двигает и приближает всё сразу. Цвета и рисунки листов — в glass.css */
 .chain-root { min-width: 0; }
-.chain-board-wrap { height: clamp(420px, 66vh, 680px); padding: 0; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* размер плитки кратен шагу линий (22px·√2): узор едет вместе с доской без шва */
+.chain-board-wrap { background-size: 311.127px 311.127px, auto; height: clamp(420px, 66vh, 680px); padding: 0; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; }
 .chain-board-wrap .chain-board { position: absolute; left: 0; top: 0; display: block; width: 0; min-width: 0; height: 0; transform-origin: 0 0; }
 .chain-board-wrap .chain-board[data-glide] { transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
 .chain-board-wrap .chain-spot { position: absolute; width: 176px; }
@@ -129,8 +130,16 @@
   .chain-root:not(.chain-full) > .chain-bar .chain-link[aria-pressed] { order: -1; width: 100%; min-height: 46px; border-radius: 14px; background: var(--accent); color: var(--on-accent, #fff); text-align: center; text-decoration: none; }
 }
 @media (max-width: 999px) { .chain-layers > *, .chain-full .chain-legend > * { flex: none; } }
-.board-ai-form textarea { border: 0 !important; background: none !important; box-shadow: none !important; }
+:root:root:root:root .board-ai .board-ai-form textarea, :root:root:root:root .aip-shell .screen .board-ai .board-ai-form textarea { border: 0 !important; background: none !important; box-shadow: none !important; } /* сильнее общего правила полей телефона в phone.css */
 .chain-board-wrap .chain-threads path.tip { stroke-dasharray: none !important; stroke-linejoin: round; }
 .chain-layers { align-items: center; }
 .chain-layers > span { font-size: 13px; color: var(--text3); }
 .chain-layers > button[aria-pressed="false"] { text-decoration: line-through; text-decoration-color: var(--text3); }
+/* нить, прошедшая под названием листа, его не перечёркивает */
+.chain-board-wrap .chain-spot .chain-sheet > :not(.chain-pic, .chain-fresh) { text-shadow: 0 0 2px var(--canvas), 0 0 3px var(--canvas), 0 0 4px var(--canvas), 0 0 5px var(--canvas), 0 0 6px var(--canvas); }
+/* рисунок листа — в манере своих значков: графитовая линия, цвет стороны только в ромбе */
+.chain-art { flex: none; fill: none; stroke: var(--text); stroke-width: .85; stroke-linecap: butt; stroke-linejoin: miter; }
+.chain-art[width="20"] { stroke-width: 1.5; vertical-align: -4px; margin-right: 8px; }
+.chain-art .chain-gem { fill: var(--c, var(--accent)); stroke: none; }
+.chain-art[data-art="missing"] > path:first-child { stroke-dasharray: 1.8 1.4; }
+.chain-board-wrap .chain-sheet > .chain-pic { display: grid; }

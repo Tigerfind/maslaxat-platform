@@ -107,7 +107,7 @@ const keepIds = (prev, next, board = {}, docs = []) => {
   const parties = [...done.parties.map(dated), ...old.parties.filter((x) => !have.has(x.id) && refs.has(x.id))].sort((a, b) => nth(a) - nth(b));
   const full = renumber({ ...done, chain: require('./caseChain').inOrder(chain), parties }, (id) => id); // нити прежних листов к тому, чего уже нет, убираем
   const read = new Set((prev.docs || []).map((d) => d.id));
-  return { ...full, seq, grown: { at, n: [...chain, ...parties].filter((x) => x.added === at).length, docs: docs.filter((d) => !read.has(d.id)).map((d) => d.name) } };
+  return { ...full, seq, grown: { at, n: [...chain, ...parties].filter((x) => x.added && !was.has(x.id)).length, docs: docs.filter((d) => !read.has(d.id)).map((d) => d.name) } };
 };
 
 /** Переводит номера листов, причин и связей; ссылку в никуда и повтор выбрасывает. */

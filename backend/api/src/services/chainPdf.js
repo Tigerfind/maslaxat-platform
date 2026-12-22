@@ -54,7 +54,6 @@ const cleanScene = (scene, ids) => {
 };
 
 const NODE = { w: 176, pic: 80, h: 190 };
-const fade = (hex) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.16 + 251 * 0.84).toString(16).padStart(2, '0')).join('')}`;
 
 const drawScheme = (doc, scene, { title, line, T }) => {
   const { nodes, links, legend, sides } = scene;
@@ -78,20 +77,20 @@ const drawScheme = (doc, scene, { title, line, T }) => {
   nodes.forEach((n) => {
     const cx = n.x + NODE.w / 2, cy = n.y + NODE.pic / 2;
     doc.circle(cx, cy, NODE.pic / 2).fillColor(PAPER, 1).fill();
-    doc.save().translate(cx, cy).lineCap('round').lineJoin('round');
-    ART[n.art].forEach((p) => {
-      doc.opacity(p.o || 1).lineWidth(p.w || 2);
-      if (p.dash) doc.dash(p.dash, { space: p.dash });
-      if (p.t === 'path') doc.path(p.d); else if (p.t === 'circle') doc.circle(p.cx || 0, p.cy || 0, p.r); else doc.roundedRect(p.x, p.y, p.width, p.height, p.rx || 0);
-      if (p.fill) doc.fillAndStroke(p.fill === 'l' ? fade(n.color) : '#FFFFFF', n.color); else doc.strokeColor(n.color).stroke();
-      doc.undash();
-    });
+    // сетка 24 → 50 pt вокруг центра; линия графитовая, цвет стороны — в ромбе, как на экране
+    const [d, [gx, gy, r]] = ART[n.art];
+    doc.save().translate(cx - 25, cy - 25).scale(50 / 24).lineCap('butt').lineJoin('miter').lineWidth(0.85);
+    if (n.art === 'missing') doc.dash(1.8, { space: 1.4 });
+    doc.path(d).strokeColor(INK, 1).stroke().undash();
+    doc.path(`M${gx} ${gy - r}L${gx + r} ${gy}L${gx} ${gy + r}L${gx - r} ${gy}Z`).fillColor(n.color, 1).fill();
     doc.restore().opacity(1);
     let y = n.y + NODE.pic + 6;
     const put = (text, font, fs, color, rows) => {
       if (!text) return;
-      doc.font(font).fontSize(fs).fillColor(color);
+      doc.font(font).fontSize(fs);
       const height = Math.min(doc.heightOfString(text, { width: NODE.w - 8, align: 'center' }), doc.currentLineHeight(true) * rows);
+      const tw = Math.min(doc.widthOfString(text), NODE.w - 8); // подложка: нить не перечёркивает название
+      doc.rect(cx - tw / 2 - 2, y - 1, tw + 4, height).fillColor(PAPER, 0.92).fill().fillColor(color, 1);
       doc.text(text, n.x + 4, y, { width: NODE.w - 8, align: 'center', height: height + 1, ellipsis: true });
       y += height + 2;
     };
@@ -123,7 +122,7 @@ const drawScheme = (doc, scene, { title, line, T }) => {
   };
   const by = size[1] - M - 44;
   row(T.legend, legend, KIND, by, (x, y, key, c) => { doc.moveTo(x, y).lineTo(x + 22, y).lineWidth(2.4).strokeColor(c); if (DASH[key]) doc.dash(DASH[key][0] / 1.6, { space: DASH[key][1] / 1.6 }); doc.stroke().undash(); });
-  row(T.sides, sides, TONE, by + 22, (x, y, key, c) => doc.circle(x + 11, y, 5.5).lineWidth(1.6).fillAndStroke(fade(c), c));
+  row(T.sides, sides, TONE, by + 22, (x, y, key, c) => doc.path(`M${x + 11} ${y - 5}L${x + 16} ${y}L${x + 11} ${y + 5}L${x + 6} ${y}Z`).fillColor(c, 1).fill());
 };
 
 /** Цепочка дела на бумаге: звенья на нити, у каждого источник и из чего оно следует; в конце — кто кому что должен. scene — схема с экрана, встаёт первой. */
