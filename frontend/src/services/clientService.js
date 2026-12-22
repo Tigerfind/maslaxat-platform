@@ -605,6 +605,13 @@ export const clientCabinetService = {
 };
 
 const clientService = {
+  // что elɘx помнит о человеке: { on, at, facts: [{ id, kind, text, createdAt, conversation: { id, title } }] }
+  memory: {
+    get: async () => (await api.get('/client/ai-chat/memory')).data,
+    turn: async (on) => (await api.put('/client/ai-chat/memory', { on })).data,
+    forget: async (id) => (await api.delete(`/client/ai-chat/memory/${id}`)).data,
+    forgetAll: async () => (await api.delete('/client/ai-chat/memory')).data,
+  },
   dashboard: clientDashboardService,
   lawyers: clientLawyerService,
   consultations: clientConsultationService,

@@ -31,6 +31,7 @@ import Logo, { meetLogo } from '../../components/Brand/Logo';
 import SwipeRow from '../../components/UI/SwipeRow';
 import { useNews } from '../../utils/news';
 import { notGone, removeChat } from '../../utils/goneChats';
+import { MemoryOffer, Remembered } from '../../components/AI/Memory';
 import { AiConsentOff } from '../../components/AiConsent/AiConsent';
 import Camel, { CamelSeat } from './Camel';
 import Thinking, { Found, Trace, growLog } from './Thinking';
@@ -603,6 +604,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         category: response.category,
         sources: Array.isArray(response.sources) ? response.sources : [],
         savedFiles: response.savedFiles,
+        remembered: response.remembered,
         blocks: response.blocks,
         fresh: true, // только что пришёл: ячейки листа появляются по очереди
         trace: run.log.length ? { ...run, end: Date.now() } : undefined,
@@ -1161,10 +1163,11 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             </div>
           )
           );
-        })(m, index)}{index === lastAsked && <CamelSeat show={isLoading && !stage?.draft && !liveDoc} keep={isLoading} />}</React.Fragment>)}
+        })(m, index)}{m.remembered?.length > 0 && <Remembered items={m.remembered} />}{index === lastAsked && <CamelSeat show={isLoading && !stage?.draft && !liveDoc} keep={isLoading} />}</React.Fragment>)}
         {memory && memoryAt < 0 && <MemoryFold memory={memory} lang={langAt(messages.length - 1)} />}
 
         {/* индикатор один и тот же (счётчик времени не сбрасывается): до черновика — список этапов, с черновиком — строка над ним */}
+        {!isLoading && !messages[messages.length - 1]?.isUser && !messages[messages.length - 1]?.isError && messages.length > 0 && <MemoryOffer />}
         {isLoading && <Thinking lang={langAt(messages.length)} compact={isPhone || Boolean(stage?.draft) || Boolean(liveDoc)} writing={Boolean(stage?.draft)} stage={stage?.stage} found={stage?.found} sources={lawsLive ? undefined : stage?.sources} log={stage?.log} understood={stage?.understood} onWrong={() => stopRef.current?.abort()} files={messages[messages.length - 1]?.files?.length > 0} />}
 
         {/* короткий режим: черновик растёт тем же листом — вывод первым, риски и шаги следом; до сверки он помечен */}

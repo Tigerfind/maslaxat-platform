@@ -4,7 +4,7 @@ const fs = require('fs');
 const multer = require('multer');
 const rateLimit = require('express-rate-limit');
 const { authenticate } = require('../middleware/auth');
-const { AIConversation, AIMessage, ClientCase } = require('../models');
+const { AIConversation, AIFact, AIMessage, ClientCase, User } = require('../models');
 const crypto = require('crypto');
 const { checkAIRateLimit, aiDay, pgCounter } = require('../middleware/aiLimit');
 const { getRedis } = require('../config/redis');
@@ -19,6 +19,7 @@ const { sayBody } = require('../i18n/serverText');
 const { cleanTrace } = require('../services/innerWords');
 const chatLang = require('../services/chatLang');
 const chatMemory = require('../services/chatMemory');
+const userMemory = require('../services/userMemory');
 const { caseBlocks } = require('../services/caseAnalysisService');
 const { decodeUploadFilename } = require('../utils/uploadFilename');
 const { AI_ATTACHMENT_EXTENSIONS, fileFilterFor, validateUploadSignatures } = require('../services/uploadSecurity');
@@ -36,7 +37,7 @@ const upload = multer({
 
 // Прошлые реплики для модели: сжатая память парой и последние после неё (services/chatMemory.js)
 const messagesOf = (conversationId) => AIMessage.findAll({ where: { conversationId }, order: [['createdAt', 'ASC']], attributes: ['text', 'isUser', 'createdAt'] });
-const historyOf = async (conversation) => chatMemory.historyFor(conversation, await messagesOf(conversation.id));
+const historyOf = async (conversation, about) => chatMemory.historyFor(conversation, await messagesOf(conversation.id), about);
 
 // Тексты файлов беседы: следующий вопрос («а что в пункте 4?») — про тот же файл, а сам файл после ответа удаляется.
 // shortcut: в памяти процесса на 2 часа, на диск и в базу не пишем; станет несколько копий сервера — перенести в Redis
@@ -102,8 +103,15 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     const prevAnswer = conversation && await AIMessage.findOne({ where: { conversationId: conversation.id, isUser: false }, order: [['createdAt', 'DESC']] });
     // прошлый ход без ответа (elex не ответил) — его язык берём из слов человека, а не из языка интерфейса
     const prevSaid = !prevAnswer?.blocks?.lang && conversation && await AIMessage.findOne({ where: { conversationId: conversation.id, isUser: true }, order: [['createdAt', 'DESC']] });
-    const prev = prevAnswer?.blocks?.lang || (prevSaid && chatLang.speechLang(prevSaid.text));
+    // Память о человеке — только с его согласия; язык оттуда решает лишь первое слабое сообщение («ok»)
+    const knows = await userMemory.active(req.userId, req.userRole);
+    const facts = knows ? await userMemory.list(req.userId) : [];
+    const knownLang = facts.find((f) => f.kind === 'lang')?.text;
+    const prev = prevAnswer?.blocks?.lang || (prevSaid && chatLang.speechLang(prevSaid.text)) || knownLang;
     const lang = chatLang.turnLang({ text: message, prev, ui: req.body.ui, picked: String(req.body.picked) === 'true' });
+    const about = userMemory.asTurns(facts, lang);
+    // запоминаем параллельно с ответом: человек лишнего не ждёт
+    const noticed = knows && said.trim() ? userMemory.extract(said, facts, lang) : null;
     const legalCase = conversation && await ClientCase.findOne({ where: { conversationId: conversation.id, clientId: req.userId } });
     const before = conversation ? heldFor(conversation.id) : [];
     // Ход работы хранится вместе с ответом: когда начался каждый этап (мс от начала) и сколько статей найдено
@@ -123,7 +131,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       question: message,
       lang,
       // Юрист выбрал дело: сводка дела первой парой беседы; в базу идёт только сам вопрос
-      history: [...(brief ? [{ role: 'user', content: brief.text }, { role: 'assistant', content: 'Понял, отвечаю по этому делу.' }] : []), ...(conversation ? await historyOf(conversation) : [])],
+      history: [...(brief ? [{ role: 'user', content: brief.text }, { role: 'assistant', content: 'Понял, отвечаю по этому делу.' }] : []), ...(conversation ? await historyOf(conversation, about) : about)],
       files: attachments,
       caseBlocks: [...(legalCase ? await caseBlocks(legalCase) : []), ...before],
     });
@@ -179,6 +187,18 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       await conversation.save();
     }
 
+    // Не успело к ответу — не запоминаем: молча, без строки «Запомнил», ничего не сохраняется
+    let remembered = [];
+    if (noticed) {
+      let timer;
+      const found = await Promise.race([noticed, new Promise((resolve) => { timer = setTimeout(resolve, 2500, []); })]);
+      clearTimeout(timer);
+      const spoken = chatLang.speechLang(said);
+      // язык пишем один раз и меняем только с новой беседой: человек, что переключается на ходу, строк «Запомнил» не получает
+      if (spoken && spoken !== knownLang && (!knownLang || !conversationId) && !knows.noLang) found.push({ kind: 'lang', text: spoken });
+      remembered = await userMemory.remember(req.userId, conversation.id, found).catch((e) => { logger.warn('User memory not saved', { message: e.message }); return []; });
+    }
+
     // Free-лимит уже захвачен в checkAIRateLimit (reserve). Успешный ответ (2xx)
     // слот потрачивает; возврат на неуспехе делает res.on('finish') в гейте.
     send(200, {
@@ -188,7 +208,8 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       sources: aiResponse.sources,
       blocks: { ...aiResponse.blocks, lang },
       // беседа выросла за окно, которое читает ИИ: экран предложит сжать её
-      context: chatMemory.pressure(conversation, await messagesOf(conversation.id)),
+      context: chatMemory.pressure(conversation, await messagesOf(conversation.id), about),
+      remembered,
       savedFiles,
       ...(brief && { matter: { id: brief.id, title: brief.title, client: brief.client } }),
     });
@@ -317,6 +338,51 @@ router.get('/chat/conversations', authenticate, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// ─── Что elex помнит обо мне (services/userMemory) ───
+const memoryOf = async (userId) => {
+  const user = await User.findByPk(userId, { attributes: ['aiMemory', 'aiMemoryAt'] });
+  const facts = await AIFact.findAll({ where: { userId }, include: [{ model: AIConversation, as: 'conversation', attributes: ['id', 'title'] }], order: [['createdAt', 'ASC']] });
+  return { on: user.aiMemory, at: user.aiMemoryAt, facts: facts.map(({ id, kind, text, createdAt, conversation }) => ({ id, kind, text, createdAt, conversation })) };
+};
+
+router.get('/chat/memory', authenticate, async (req, res, next) => {
+  try { res.json(await memoryOf(req.userId)); } catch (err) { next(err); }
+});
+
+// PUT /api/ai/chat/memory { on } — согласие на память или отказ. Выключил — всё запомненное стирается.
+router.put('/chat/memory', authenticate, async (req, res, next) => {
+  try {
+    if (typeof req.body?.on !== 'boolean') return res.status(400).json({ error: 'Обновите страницу и ответьте ещё раз' });
+    if (req.userRole !== 'client') return res.status(403).json({ error: 'Доступ запрещён' });
+    await User.sequelize.transaction(async (transaction) => {
+      const user = await User.findByPk(req.userId, { transaction });
+      const { aiMemoryNoLang, ...settings } = user.settings || {};
+      await user.update({ aiMemory: req.body.on, aiMemoryAt: new Date(), settings }, { transaction });
+      if (!req.body.on) await AIFact.destroy({ where: { userId: req.userId }, transaction });
+    });
+    return res.json(await memoryOf(req.userId));
+  } catch (err) { return next(err); }
+});
+
+// DELETE /api/ai/chat/memory — забыть всё, память остаётся включённой
+router.delete('/chat/memory', authenticate, async (req, res, next) => {
+  try { await AIFact.destroy({ where: { userId: req.userId } }); res.json({ ok: true }); } catch (err) { next(err); }
+});
+
+// DELETE /api/ai/chat/memory/:id — забыть одну строку; уже стёртая — тоже успех
+router.delete('/chat/memory/:id', authenticate, async (req, res, next) => {
+  try {
+    const fact = /^[0-9a-f-]{36}$/i.test(req.params.id) && await AIFact.findOne({ where: { id: req.params.id, userId: req.userId } });
+    if (fact?.kind === 'lang') {
+      // язык слышен в каждом сообщении: без отметки он вернулся бы следующим же ответом
+      const user = await User.findByPk(req.userId);
+      await user.update({ settings: { ...user.settings, aiMemoryNoLang: true } });
+    }
+    if (fact) await fact.destroy();
+    res.json({ ok: true });
+  } catch (err) { next(err); }
 });
 
 // GET /api/ai/chat/history/:conversationId — conversation history

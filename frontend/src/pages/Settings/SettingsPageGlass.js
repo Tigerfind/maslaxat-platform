@@ -18,6 +18,7 @@ import { useTranslation } from '../../i18n';
 import GlassShell, { storedDark, themeKey } from '../../components/GlassKit/GlassShell';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import api from '../../services/api';
+import { MemoryList } from '../../components/AI/Memory';
 import { useAiConsent } from '../../components/AiConsent/AiConsent';
 import ConfirmDialog from '../../components/UI/ConfirmDialog';
 import clientService from '../../services/clientService';
@@ -508,6 +509,11 @@ const SettingsPageGlass = () => {
         </Section>
 
         {/* ── Приватность ── */}
+        {role === 'client' && user?.aiMemory !== undefined && (
+          <Section title={t('aiMemory.title')}>
+            <MemoryList toggle={(p) => <Row label={t('aiMemory.toggle')} description={`${t('aiMemory.desc')} ${t('aiMemory.never')}`} last control={<Toggle label={t('aiMemory.toggle')} {...p} />} />} />
+          </Section>
+        )}
         {typeof user?.aiConsent === 'boolean' && (
           <Section title="elɘx">
             <Row label={t('aiConsent.setting')} description={t(user.aiConsent ? 'aiConsent.who' : 'aiConsent.off')} last control={<Toggle label={t('aiConsent.setting')} on={user.aiConsent} onClick={() => !consentBusy && setConsent(!user.aiConsent)} />} />

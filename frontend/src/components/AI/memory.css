@@ -1,0 +1,18 @@
+.ai-remembered { list-style: none; margin: 0; padding: 0 0 0 32px; font-size: 14px; line-height: 1.5; color: var(--text2); }
+.ai-remembered li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 36px; }
+.ai-remembered b { font-weight: 500; color: var(--text); }
+.ai-memory-offer { margin-left: 32px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 15px; line-height: 1.5; color: var(--text2); }
+.ai-memory-offer p { margin: 0; max-width: 68ch; }
+.ai-memory-offer button { margin-right: 22px; }
+:is(.ai-remembered, .ai-memory-offer, .ai-memory, .ai-memory-note) button { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ai-memory-offer button:first-of-type { font-weight: 600; }
+:is(.ai-remembered, .ai-memory-offer, .ai-memory, .ai-memory-note) button:disabled { opacity: .5; cursor: default; }
+:is(.ai-remembered, .ai-memory-offer, .ai-memory, .ai-memory-note) button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ai-memory ul { list-style: none; margin: 0; padding: 0; }
+.ai-memory li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 15px; color: var(--text); }
+.ai-memory li > span { min-width: 0; overflow-wrap: anywhere; }
+.ai-memory li > button { flex: none; }
+.ai-memory small { display: block; margin-top: 2px; font-size: 13px; color: var(--text3); }
+.ai-memory small a { color: inherit; }
+.ai-memory-note { margin: 10px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--text2); }
+@media (max-width: 600px) { .ai-remembered { padding-left: 0; } .ai-memory-offer { margin-left: 0; } }
