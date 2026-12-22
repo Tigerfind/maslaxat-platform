@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'">
+<title>eMaslaXat</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.2v9.6L12.6 8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><path d="M5.5 3.5v9M10.5 3.5v9"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 16 16"><path d="M3 5.5h9.5L10 3M13 10.5H3.5L6 13"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5 8 8M11.5 9.5v4h-9v-9h4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></symbol>
+  <symbol id="i-find" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></symbol>
+</svg>
+<main id="root">
+  <header>
+    <!-- Знак «Узел»: контуры из frontend/src/components/Brand/logoPaths.js -->
+    <svg class="mark" viewBox="45 38 166 173" aria-hidden="true">
+      <mask id="g" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><rect width="256" height="256" fill="#fff"/><path d="M122.8 54L86.8 90M166 86.8L202 122.8M169.2 166L133.2 202M54 133.2L90 169.2" fill="none" stroke="#000" stroke-width="26"/></mask>
+      <mask id="b" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><rect width="256" height="256" fill="#fff"/><path d="M129 72H173M184 129V173M127 184H83M72 127V83" fill="none" stroke="#000" stroke-width="26"/></mask>
+      <g fill="none" stroke-width="16" stroke-miterlimit="4">
+        <path class="mark-text" d="M72 184V88a16 16 0 0 1 16-16h80a16 16 0 0 1 16 16v80a16 16 0 0 1-16 16z" mask="url(#g)"/>
+        <g mask="url(#b)"><path class="mark-accent" d="M72 184V88a16 16 0 0 1 16-16h80a16 16 0 0 1 16 16v80a16 16 0 0 1-16 16z" transform="rotate(135 128 128)"/></g>
+      </g>
+    </svg>
+    <button id="pill" type="button" hidden><span id="pillClock"></span><small id="pillPaused"></small><small id="pillWho"></small></button>
+    <button id="collapse" type="button" class="quiet" data-t="collapse"></button>
+    <button id="close" type="button" class="quiet" data-do="close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </header>
+
+  <section id="ring" role="alert" hidden>
+    <p class="ask" id="ringName"></p>
+    <p class="hint" data-t="calling"></p>
+    <div class="row"><button type="button" class="main" data-do="answer" data-t="answer"></button><button type="button" class="ghost" data-do="decline" data-t="decline"></button></div>
+    <p class="hint" data-t="answerHint"></p>
+    <div class="rule" aria-hidden="true"><i></i></div>
+  </section>
+
+  <p id="offline" role="status" hidden></p>
+  <p id="error" role="alert" hidden></p>
+
+  <form id="login" hidden>
+    <p class="ask" data-t="welcome"></p>
+    <p class="hint" data-t="welcomeHint"></p>
+    <button type="button" class="main wide" id="browser" data-do="browser"><svg class="i"><use href="#i-out"/></svg><span data-t="viaBrowser"></span></button>
+    <p class="hint center" data-t="viaBrowserHint"></p>
+    <button type="button" class="link center" id="byMail" data-t="viaMail"></button>
+    <div id="mail" hidden>
+      <p id="soon" class="hint" data-t="linkSoon" hidden></p>
+      <label><span data-t="email"></span><input name="email" type="email" autocomplete="username" required></label>
+      <label><span data-t="password"></span><input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="main wide" id="mailGo"></button>
+    </div>
+    <p class="links"><button type="button" class="link" data-do="forgot" data-t="forgot"></button><button type="button" class="link" data-do="register" data-t="register"></button></p>
+    <button type="button" class="link quietlink" data-do="privacy" data-t="privacy"></button>
+  </form>
+
+  <section id="link" hidden>
+    <p class="ask" data-t="linkTitle"></p>
+    <p id="linkCode" class="code"></p>
+    <p class="hint" data-t="linkHint"></p>
+    <div class="shuttle" aria-hidden="true"><i></i></div>
+    <p id="linkWait" class="hint" role="status"></p>
+    <div class="row"><button type="button" class="main" data-do="linkAgain"><svg class="i"><use href="#i-out"/></svg><span data-t="linkAgain"></span></button><button type="button" class="ghost" data-do="linkCancel" data-t="cancel"></button></div>
+  </section>
+
+  <form id="code" hidden>
+    <p class="ask" data-t="twoStep"></p>
+    <p class="hint" data-t="twoStepHint"></p>
+    <label><span data-t="code"></span><input name="code" class="otp" autocomplete="one-time-code" maxlength="20" spellcheck="false" required></label>
+    <div class="row"><button class="main" data-t="confirm"></button><button type="button" class="ghost" data-do="loginBack" data-t="back"></button></div>
+  </form>
+
+  <section id="now" hidden>
+    <div class="who">
+      <div><p id="client"></p><h1 id="title"></h1></div>
+      <button type="button" class="quiet" id="change"><svg class="i"><use href="#i-swap"/></svg><span data-t="change"></span></button>
+    </div>
+    <p id="clock" role="timer"></p>
+    <div id="thread" role="img"><i></i><b></b></div>
+    <p id="spent"><span id="spentText"></span><span id="paused"></span></p>
+    <button type="button" class="link" id="more" data-do="more" data-t="needMore" hidden></button>
+    <div id="controls" class="row"><button type="button" class="main" id="toggle"><svg class="i"><use id="toggleIcon" href="#i-pause"/></svg><span id="toggleText"></span></button><button type="button" class="ghost" data-do="stop"><svg class="i"><use href="#i-stop"/></svg><span data-t="stop"></span></button></div>
+  </section>
+
+  <section id="after" aria-live="polite" hidden>
+    <p id="afterText" class="ask"></p>
+    <p id="afterHint" class="hint"></p>
+    <div class="row"><button type="button" class="main" data-do="afterResume" data-t="resume"></button><button type="button" class="ghost" data-do="afterDone" data-t="gotIt"></button></div>
+  </section>
+
+  <section id="away" aria-live="polite" hidden>
+    <p id="awayText" class="ask"></p>
+    <p data-t="awayHint" class="hint"></p>
+    <div class="row"><button type="button" class="main" data-do="keep" data-t="keep"></button><button type="button" class="ghost" data-do="drop" data-t="drop"></button></div>
+  </section>
+
+  <form id="note" hidden>
+    <label><span data-t="whatDone"></span><input name="note" maxlength="500" required></label>
+    <div id="quick" class="quick"></div>
+    <p id="noteHint" class="hint"></p>
+    <div class="row"><button class="main" data-t="save"></button><button type="button" class="ghost" data-do="cancel" data-t="cancel"></button></div>
+  </form>
+
+  <section id="matters" hidden>
+    <div class="rule" aria-hidden="true"><i></i></div>
+    <h2 id="listTitle"></h2>
+    <label class="search" id="findBox" hidden><svg class="i"><use href="#i-find"/></svg><input id="find" type="search" autocomplete="off" spellcheck="false"></label>
+    <ul id="list"></ul>
+    <p id="nothing" class="hint" data-t="nothingFound" hidden></p>
+    <button type="button" class="link" id="web" data-do="web" data-t="open"></button>
+  </section>
+
+  <p id="today" class="hint" role="status" hidden></p>
+</main>
+<script src="../strings.js"></script>
+<script src="renderer.js"></script>
+</body>
+</html>

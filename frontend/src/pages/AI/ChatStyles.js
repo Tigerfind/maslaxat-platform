@@ -60,7 +60,7 @@ const ChatStyles = () => (
 @media(prefers-reduced-motion:reduce){.ai-found li{animation:none}}
 .ai-fresh .ai-sheet>:nth-child(2){animation-delay:.25s}.ai-fresh .ai-sheet>:nth-child(3){animation-delay:.5s}.ai-fresh .ai-sheet>:nth-child(4){animation-delay:.75s}.ai-fresh .ai-sheet>:nth-child(5){animation-delay:1s}.ai-fresh .ai-sheet>:nth-child(n+6){animation-delay:1.25s}
 .ai-files{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.ai-files li{display:flex;align-items:center;gap:8px;max-width:100%;min-height:36px;padding:0 4px 0 10px;border:1px solid var(--border-strong);border-radius:8px;font-size:13px;color:var(--text);animation:aiIn .3s ease both}
+.ai-files li{display:flex;align-items:center;gap:8px;max-width:100%;min-height:36px;padding:0 4px 0 10px;border:1px solid var(--border-strong);border-radius:8px;font-size:13px;color:var(--text)}
 .ai-files b{font-size:10.5px;font-weight:700;color:var(--accent-dark)}
 .ai-files span{min-width:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ai-files small{color:var(--text3);white-space:nowrap}
@@ -173,7 +173,7 @@ const ChatStyles = () => (
 .ai-answer em{color:var(--text2)}
 textarea.ai-input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.ai-pins{top:-14px;margin:-14px -10px 0;padding:6px 10px}.ai-thinking{max-width:100%}}
-@media(prefers-reduced-motion:reduce){.ai-clarify,.ai-trace-steps>li,.ai-trace-steps>li.now::before,.ai-files li,.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-alldone,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
+@media(prefers-reduced-motion:reduce){.ai-clarify,.ai-trace-steps>li,.ai-trace-steps>li.now::before,.ai-knot .logo-lawyer path,.ai-caret,.ai-thinking p b,.ai-thinking .thread-stages>.now,.ai-actions,.ai-guide,.ai-msg .law-src,.ai-sheet>*,.ai-alldone,.ai-answer ol.ai-steps>li,.ai-steps>li::before,.ai-risk::before,.ai-deadline>i,.ai-examples li{animation:none}.ai-examples button{transition:none}}
 /* пока написан один вывод — ромб в конце строки: текст ещё идёт */
 .ai-draft .ai-verdict:only-child::after{content:'';display:inline-block;width:7px;height:7px;margin-left:6px;background:var(--accent);transform:rotate(45deg);animation:pulse 1s infinite}@media(prefers-reduced-motion:reduce){.ai-draft .ai-verdict:only-child::after{animation:none}}
 .ai-next{display:inline-flex;align-items:center;gap:10px;max-width:100%;min-height:44px;margin:16px 0 2px;padding:9px 16px;font:inherit;font-size:15px;font-weight:600;line-height:1.35;text-align:left;color:var(--accent-dark);background:var(--nav-active);border:0;border-radius:14px;cursor:pointer}.ai-next>span{min-width:0;overflow-wrap:anywhere}.ai-next svg{flex:none;transition:transform .2s}.ai-next:hover svg{transform:translateX(3px)}.ai-next:focus-visible{outline:2px solid var(--accent);outline-offset:2px}@media(prefers-reduced-motion:reduce){.ai-next svg{transition:none}}

@@ -45,6 +45,9 @@ app.use(cors({
   credentials: true,
 }));
 
+// Язык ответа — до лимитов: их отказ человек тоже читает
+app.use('/api/', require('./i18n/serverText').uiLang);
+
 // Rate limiting
 const isDev = process.env.NODE_ENV === 'development';
 

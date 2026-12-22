@@ -148,7 +148,16 @@ const vision = async (image) => {
 
 const MAX_SCAN_PAGES = 8;
 
-/** Текст фото или скана PDF через модель зрения на Studio. Не прочиталось — пустая строка. */
+/** Страница: сначала модель зрения на Studio; её нет или она не ответила — Tesseract на этом сервере. */
+const pageText = async (image) => {
+  if (aiReady()) {
+    const text = await vision(image).catch((err) => { logger.warn('Vision failed, using local OCR', { message: err.message }); return ''; });
+    if (text) return text;
+  }
+  return require('./ocr').readImage(image);
+};
+
+/** Текст фото или скана PDF. Не прочиталось — пустая строка. */
 const readScan = async (filePath, name) => {
   const { size, mtimeMs } = fs.statSync(filePath);
   const key = `${filePath}|${size}|${mtimeMs}`;
@@ -165,7 +174,7 @@ const readScan = async (filePath, name) => {
     }
   } else pages = [fs.readFileSync(filePath)];
   const texts = [];
-  for (const page of pages) texts.push(await vision(page));
+  for (const page of pages) texts.push(await pageText(page));
   const text = texts.map((t, i) => (t && pages.length > 1 ? `[стр. ${i + 1}]\n${t}` : t)).filter(Boolean).join('\n\n');
   if (text) read.set(key, text);
   if (read.size > 100) read.delete(read.keys().next().value);
