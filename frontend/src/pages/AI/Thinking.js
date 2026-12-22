@@ -3,6 +3,7 @@ import Logo from '../../components/Brand/Logo';
 import { useTranslation } from '../../i18n';
 import { LawBody } from '../../components/LawSources';
 import { langOf } from './aiFormat';
+import Camel from './Camel';
 import './thinking.css';
 
 const STAGES = ['read', 'search', 'write', 'check'];
@@ -111,7 +112,7 @@ const Fold = ({ open, id, children }) => (
  * stage и log приходят с сервера (utils/aiStream); пока сервер этапы не сообщает, шаги показаны без «текущего».
  */
 // lang — язык хода (сервер шлёт его первой строкой): ход работы на языке человека, а не интерфейса
-export default function Thinking({ stage, found, files, log, sources, compact, writing = compact, understood, onWrong, lang: as }) {
+export default function Thinking({ stage, found, files, log, sources, compact, writing = compact, understood, onWrong, lang: as, camel }) {
   const { t: tr, language } = useTranslation();
   const lang = as || language;
   const t = (key, params, x) => tr(key, params, x || lang);
@@ -144,6 +145,7 @@ export default function Thinking({ stage, found, files, log, sources, compact, w
         <Steps live lang={lang} rows={rows} found={found} sources={sources} ahead={named ? [] : labels.slice(rows.length ? rows[rows.length - 1].i + 1 : 0)} />
       </Fold>
       {!writing && sec >= 5 && <small>{sec >= 90 ? t('ai.longer') : t(files ? 'ai.usualFiles' : 'ai.usual')}</small>}
+      {camel && !writing && <Camel pose="read" />}
     </div>
   );
 }

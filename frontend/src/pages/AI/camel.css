@@ -1,0 +1,22 @@
+/* Верблюжонок: кадры сняты с утверждённой 3D-модели. Фоном, а не <img>: грузится только картинка своей темы и своего движения */
+.camel { display: block; flex: none; background: center bottom / contain no-repeat; pointer-events: none; }
+.camel-sit { width: 58px; height: 88px; margin: 0 26px -7px auto; position: relative; z-index: 1; background-image: url('./camel/sit.webp'); }
+.camel-read { width: 78px; height: 72px; background-image: url('./camel/read.webp'); }
+[data-theme="dark"] .camel-sit { background-image: url('./camel/sit-dark.webp'); }
+[data-theme="dark"] .camel-read { background-image: url('./camel/read-dark.webp'); }
+@media (prefers-reduced-motion: reduce) {
+  .camel-sit { background-image: url('./camel/sit-still.webp'); }
+  .camel-read { background-image: url('./camel/read-still.webp'); }
+  [data-theme="dark"] .camel-sit { background-image: url('./camel/sit-dark-still.webp'); }
+  [data-theme="dark"] .camel-read { background-image: url('./camel/read-dark-still.webp'); }
+}
+/* печатают — полю и тексту нужнее место; на низком экране он бы закрыл примеры */
+[data-keyboard] .camel-sit { display: none; }
+@media (max-height: 640px) { .camel-sit { display: none; } }
+/* широкий экран: сидит справа от хода, шаги его обтекают; на телефоне — под строкой хода */
+.ai-thinking > .camel { margin: 8px 0 0 32px; }
+@media (min-width: 601px) {
+  .ai-thinking { position: relative; }
+  .ai-thinking:has(> .camel) { min-height: 76px; padding-right: 100px; }
+  .ai-thinking > .camel { position: absolute; top: 0; right: 0; margin: 0; }
+}
