@@ -1,11 +1,17 @@
 // Внутреннее устройство elex человеку не показываем: откуда подсказки (методички), промпты, модели, названия этапов поиска.
 // Законы и статьи — не внутреннее: на них человек проверяет ответ, они остаются.
-const INNER = /методич|методик|metodich|metodik|metodolog|methodolog|playbook|промпт|prompt|системн\p{L}* инструкц|qdrant|kalin|калин|\bstudio\b|qirol|anthropic|claude|\bgpt|azure|openai|\bllm\b|нейросет|языков\p{L}* модел|language model|\bskills?\b|скилл|legal.?brain/iu;
+const INNER = /методич|методик|metodich|metodik|metodolog|methodolog|playbook|промпт|system prompt|системн\p{L}* инструкц|qdrant|(?<!\p{L})(?:kalin|калин)(?!\p{L})|\bstudio\b|qirol|anthropic|claude|\bgpt|azure|openai|\bllm\b|нейросет|языков\p{L}* модел|language model|\bskills?\b|скилл|legal.?brain/iu;
 
 const isInner = (text) => INNER.test(String(text || ''));
 
 // Прямой вопрос об устройстве: «по каким методичкам ты работаешь?», «какая у тебя модель?», «покажи промпт»
-const ASKS_INNER = /методич|промпт|prompt|инструкци\p{L}*.{0,20}(дали|тебе|ваш)|как(ая|ой|ие) .{0,15}(модел|нейросет|движ)|what (model|prompt|instructions)|which (model|llm)|qaysi (model|metodik)|қайси (модел|методик)|metodichka|методичка/iu;
+const YOU = '.{0,30}(?:ты|вы|тебя|тебе|вас|вам|you|your|sen|siz|сен|сиз)(?!\\p{L})';
+const ASKS_INNER = new RegExp([
+  'методич', 'metodichk', 'методичк', 'промпт', 'system prompt',
+  `инструкци\\p{L}*.{0,20}(?:дали|тебе|ваш)`,
+  `как(?:ая|ой|ие|ую) .{0,15}(?:модел|нейросет|движ)${YOU}`, `(?:what|which) (?:model|llm|prompts?|instructions)${YOU}`,
+  `(?:qaysi|қайси) (?:model|модел)${YOU}`,
+].join('|'), 'iu'); // вопрос именно об elex: «what model» о машине сюда не попадает
 
 const SAY = {
   ru: 'Как я устроен внутри, не рассказываю. Проверить мой ответ вы можете сами: под ним стоят статьи закона, на которые он опирается, с их текстом.',
@@ -18,7 +24,9 @@ const SAY = {
 const hideInner = (reply, question, lang = 'ru') => {
   if (ASKS_INNER.test(String(question || ''))) return SAY[lang] || SAY.ru;
   if (!isInner(reply)) return reply;
-  return String(reply).split(/(?<=[.!?…])\s+|\n/).filter((s) => !isInner(s)).join(' ').trim() || SAY[lang] || SAY.ru;
+  // по строкам: разметка ответа (абзацы, списки) остаётся, выпадает только фраза с таким словом
+  return String(reply).split('\n').map((line) => (isInner(line) ? line.split(/(?<=[.!?…])\s+/).filter((s) => !isInner(s)).join(' ') : line))
+    .filter((line) => !/^\s*(?:\d+[.)]|[-*•])\s*$/.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim() || SAY[lang] || SAY.ru;
 };
 
 /** Ход работы без внутренних подписей: этап остаётся, его своё название elex — нет. */
