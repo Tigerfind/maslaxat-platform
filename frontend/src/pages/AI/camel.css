@@ -11,7 +11,7 @@
   [data-theme="dark"] .camel-read { background-image: url('./camel/read-dark-still.webp'); }
 }
 /* печатают — полю и тексту нужнее место; на низком экране он бы закрыл примеры */
-[data-keyboard] .camel-sit { display: none; }
+[data-keyboard] .camel { display: none; }
 @media (max-height: 640px) { .camel-sit { display: none; } }
 /* широкий экран: сидит справа от хода, шаги его обтекают; на телефоне — под строкой хода */
 .ai-thinking > .camel { margin: 8px 0 0 32px; }
