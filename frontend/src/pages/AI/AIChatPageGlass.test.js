@@ -13,6 +13,7 @@ vi.mock('../../services/clientService', () => ({ default: {
   aiChat: { getConversations: vi.fn(), getChatHistory: vi.fn(), sendMessage: vi.fn(), getCapabilities: vi.fn() },
   lawyers: { searchLawyers: vi.fn(() => Promise.resolve([])) },
   cabinet: { getCases: vi.fn(() => Promise.resolve([])) },
+  memory: { get: vi.fn(() => Promise.resolve({ on: false, facts: [] })), turn: vi.fn(), forget: vi.fn(), forgetAll: vi.fn() },
 } }));
 vi.mock('../../components/GlassKit/GlassShell', () => ({ default: ({ children }) => <main>{children}</main> }));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: {} })), post: vi.fn(() => Promise.resolve({ data: {} })) } }));
