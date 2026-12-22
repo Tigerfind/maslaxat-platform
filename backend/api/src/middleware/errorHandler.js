@@ -23,6 +23,13 @@ const errorHandler = (err, req, res, next) => {
     return res.status(409).json({ error: 'Такая запись уже существует' });
   }
 
+  if (err.name === 'MulterError') {
+    const tooBig = err.code === 'LIMIT_FILE_SIZE';
+    return res.status(tooBig ? 413 : 400).json({
+      error: tooBig ? 'Файл слишком большой' : /COUNT|UNEXPECTED/.test(err.code) ? 'Слишком много файлов' : 'Файл не принят. Попробуйте загрузить его ещё раз.', code: err.code,
+    });
+  }
+
   // В продакшне не отдаём stack trace клиенту
   const isProd = process.env.NODE_ENV === 'production';
   res.status(status).json({

@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const { Notification } = require('../models');
 const { authenticate } = require('../middleware/auth');
+const { sayNote } = require('../i18n/serverText');
 
 // GET /api/notifications — get user notifications
 router.get('/', authenticate, async (req, res, next) => {
@@ -20,7 +21,7 @@ router.get('/', authenticate, async (req, res, next) => {
     });
 
     res.json({
-      notifications: rows,
+      notifications: rows.map((n) => sayNote(n, req.uiLang)),
       total: count,
       unreadCount,
       page: parseInt(page),

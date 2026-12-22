@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { Notification, User, Matter } = require('../models');
 const logger = require('../config/logger');
+const { sayNote } = require('../i18n/serverText');
 const { emitToUser } = require('../socket/io');
 const pushService = require('./pushService');
 const telegramBot = require('./telegramBot');
@@ -27,7 +28,8 @@ async function createNotification(userId, type, title, message, metadata = {}, o
   try {
     const notification = await Notification.create({ userId, type, title, message, metadata });
     // Мгновенный пуш через socket (если пользователь онлайн) — без ожидания опроса
-    emitToUser(userId, 'notification:new', notification.toJSON());
+    // язык экрана сервер в сокете не знает: отдаём все, экран возьмёт свой
+    emitToUser(userId, 'notification:new', { ...notification.toJSON(), says: Object.fromEntries(['uz', 'uzl', 'en'].map((lang) => [lang, sayNote({ title, message }, lang)])) });
     // Web-push на устройства (работает и когда вкладка закрыта). Fire-and-forget,
     // no-op если VAPID не настроен. Ошибки не должны ломать создание уведомления.
     // Выключатель «Push-уведомления» из настроек. Звонок идёт мимо этого места (signaling.js) и звонит всегда.

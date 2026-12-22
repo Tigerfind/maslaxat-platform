@@ -55,7 +55,7 @@ router.get('/consultation/:id', async (req, res, next) => {
     });
 
     if (!consultation) {
-      return res.status(404).json({ error: 'Consultation not found' });
+      return res.status(404).json({ error: 'Консультация не найдена' });
     }
     const callPolicy = requireSupportedCall(consultation);
 
@@ -65,7 +65,7 @@ router.get('/consultation/:id', async (req, res, next) => {
       consultation.lawyerId === req.userId;
 
     if (!isParticipant) {
-      return res.status(403).json({ error: 'Access denied' });
+      return res.status(403).json({ error: 'Нет доступа к этой консультации' });
     }
     const access = consultationPolicy.policyDto(consultation, req.userRole, new Date());
     const canUseVideo = access.canJoin;
@@ -111,7 +111,7 @@ router.post('/consultation/:id/start', async (req, res, next) => {
       include: [{ model: Payment, as: 'payments', separate: true, attributes: ['status', 'refundStatus'] }],
     });
     if (!consultation) {
-      return res.status(404).json({ error: 'Consultation not found' });
+      return res.status(404).json({ error: 'Консультация не найдена' });
     }
     requireSupportedCall(consultation);
 
@@ -120,7 +120,7 @@ router.post('/consultation/:id/start', async (req, res, next) => {
       consultation.lawyerId === req.userId;
 
     if (!isParticipant) {
-      return res.status(403).json({ error: 'Access denied' });
+      return res.status(403).json({ error: 'Нет доступа к этой консультации' });
     }
     if (!['accepted', 'in_progress'].includes(consultation.status)) {
       return res.status(400).json({ error: 'Консультация ещё не подтверждена юристом' });
@@ -153,7 +153,7 @@ router.post('/consultation/:id/end', async (req, res, next) => {
   try {
     const consultation = await Consultation.findByPk(req.params.id);
     if (!consultation) {
-      return res.status(404).json({ error: 'Consultation not found' });
+      return res.status(404).json({ error: 'Консультация не найдена' });
     }
     requireSupportedCall(consultation);
 
@@ -162,7 +162,7 @@ router.post('/consultation/:id/end', async (req, res, next) => {
       consultation.lawyerId === req.userId;
 
     if (!isParticipant) {
-      return res.status(403).json({ error: 'Access denied' });
+      return res.status(403).json({ error: 'Нет доступа к этой консультации' });
     }
 
     if (consultation.status === 'completed') {
@@ -184,7 +184,7 @@ router.post('/consultation/:id/end', async (req, res, next) => {
     if (consultation.clientId === req.userId) {
       const outcome = await completeConsultation(consultation.id, undefined, undefined, {
         precondition: async (locked, transaction) => {
-          if (locked.clientId !== req.userId) throw Object.assign(new Error('Access denied'), { status: 403 });
+          if (locked.clientId !== req.userId) throw Object.assign(new Error('Нет доступа к этой консультации'), { status: 403 });
           if (!locked.scheduledStartAt || !locked.scheduledEndAt || new Date(locked.scheduledEndAt) <= new Date(locked.scheduledStartAt)) {
             throw Object.assign(new Error('Расписание консультации не подтверждено'), { status: 409, code: 'CONSULTATION_NOT_SCHEDULED' });
           }
@@ -217,11 +217,11 @@ router.post('/consultation/:id/extend', async (req, res, next) => {
     const consultation = await Consultation.findByPk(req.params.id, {
       include: [{ model: User, as: 'lawyer', include: [{ model: LawyerProfile, as: 'profile', attributes: ['price'] }] }],
     });
-    if (!consultation) return res.status(404).json({ error: 'Consultation not found' });
+    if (!consultation) return res.status(404).json({ error: 'Консультация не найдена' });
     requireSupportedCall(consultation);
 
     const isParticipant = consultation.clientId === req.userId || consultation.lawyerId === req.userId;
-    if (!isParticipant) return res.status(403).json({ error: 'Access denied' });
+    if (!isParticipant) return res.status(403).json({ error: 'Нет доступа к этой консультации' });
     if (consultation.status !== 'in_progress') {
       return res.status(400).json({ error: 'Продлить можно только идущую консультацию' });
     }

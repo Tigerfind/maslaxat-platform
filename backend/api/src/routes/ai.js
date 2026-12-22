@@ -12,6 +12,7 @@ const aiEngine = require('../services/aiEngine');
 const logger = require('../config/logger');
 const { carrySources, withCarried } = require('../services/carrySources');
 const lawBase = require('../services/lawBase');
+const { sayBody } = require('../i18n/serverText');
 const { cleanTrace } = require('../services/innerWords');
 const chatLang = require('../services/chatLang');
 const chatMemory = require('../services/chatMemory');
@@ -63,7 +64,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
   const send = (status, body) => {
     if (!live) return res.status(status).json(body);
     if (status >= 400 && req.refundAI) req.refundAI();
-    line({ done: true, status, body });
+    line({ done: true, status, body: sayBody(body, req.uiLang, status) });
     return res.end();
   };
   // Человек нажал «Стоп» или закрыл страницу до ответа: слот лимита возвращаем, обмен в беседу не пишем
@@ -238,7 +239,7 @@ router.post('/guest', async (req, res, next) => {
     if (!await take(ipKey, 1)) { await refund(); return res.status(429).json({ error: 'Бесплатный разбор без регистрации — один в день. Зарегистрируйтесь, чтобы продолжить.', code: 'GUEST_LIMIT' }); }
     if (!await take(allKey, GUEST_CAP)) { await refund(); return res.status(503).json({ error: 'ИИ сейчас недоступен. Запишитесь к юристу.', code: 'GUEST_CAP' }); }
     if (live) res.status(200).set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
-    const send = (status, body) => { if (!live) return res.status(status).json(body); line({ done: true, status, body }); return res.end(); };
+    const send = (status, body) => { if (!live) return res.status(status).json(body); line({ done: true, status, body: sayBody(body, req.uiLang, status) }); return res.end(); };
     // Гость оборвал соединение: вопрос уже ушёл в ИИ, поэтому попытку НЕ возвращаем — иначе обрывами можно жечь бюджет мимо лимита
     res.on('close', () => { if (!res.writableEnded) { gone = true; stop.abort(); } });
     if (live) line({ stage: 'read' });

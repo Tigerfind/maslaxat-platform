@@ -16,7 +16,7 @@ import api from '../../services/api';
 import matterService from '../../services/matterService';
 import { notificationTarget } from '../../utils/notificationTarget';
 import { useTranslation } from '../../i18n';
-import { serverText } from '../../utils/uzLatin';
+import { serverText, uiLang } from '../../utils/uzLatin';
 import { tellNews } from '../../utils/news';
 
 // socket.io на корне хоста; VITE_API_URL в проде содержит /api — срезаем.
@@ -46,8 +46,9 @@ const NotificationCenter = ({ sx = {} }) => {
     if (!token) return undefined;
     const socket = io(API_URL, { auth: { token }, transports: ['websocket', 'polling'] });
 
-    socket.on('notification:new', (notif) => {
-      if (!notif || !notif.id) return;
+    socket.on('notification:new', (raw) => {
+      if (!raw || !raw.id) return;
+      const notif = { ...raw, ...raw.says?.[uiLang()] };
       tellNews(notif); // открытая страница и меню обновляются сами
       setNotifications((prev) => {
         if (prev.some((n) => n.id === notif.id)) return prev;
