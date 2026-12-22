@@ -211,7 +211,7 @@ const PLAN_SCHEMA = {
   },
 };
 
-const LANGUAGES = { uz: 'узбекский язык, латиница', uzc: 'узбекский язык, кириллица', en: 'английский язык' };
+const LANGUAGES = { uz: 'узбекский язык, латиница', uzc: 'узбекский язык, кириллица', en: 'английский язык', ru: 'русский язык' };
 // Узбекский часто пишут русскими буквами без ў қ ғ ҳ («болсам», «керак»): узнаём по частым словам, двух достаточно
 const UZ_IN_CYRILLIC = /(?<![а-яё])(керак|кере\p{L}*|учун|билан|эмас|нима|нма|кандай|канадй|канча|качон|менга|мени|б[оу]лса\p{L}*|б[оу]лади|килиш|кила[йм]|клай|\p{L}+мокчи|\p{L}+япман|йук|бор ми|борми)(?![а-яё])/giu;
 const langOf = (text) => {
@@ -219,6 +219,18 @@ const langOf = (text) => {
   const latin = (text.match(/[a-z]/gi) || []).length;
   if (latin <= (text.match(/[а-яё]/gi) || []).length) return 'ru';
   return /[og]['‘’ʻ`]|\b(va|bilan|uchun|qanday|nima|men|meni|mening|kerak|emas|bor)\b/i.test(text) ? 'uz' : 'en';
+};
+
+/**
+ * Простой вызов модели без поиска и проверки (перевод, сжатие беседы). Узбекский у нашей модели слабый (выдуманные слова),
+ * поэтому при ключе Claude пишет он; без ключа или при сбое — наша модель.
+ */
+const plainChat = async ({ system, messages, maxTokens = 2300 }) => {
+  const key = process.env.ANTHROPIC_API_KEY;
+  const viaClaude = key && !/CHANGE_ME/.test(key)
+    ? await create({ system, messages, max_tokens: Math.max(maxTokens, 4000) }).then(textOf).catch((err) => { logger.warn('Claude call failed, using Studio', { message: err.message }); return ''; })
+    : '';
+  return viaClaude || studio.chat({ system, messages, maxTokens });
 };
 
 /** Ответ думаем и сверяем по-русски (нормы русские), человеку переводим готовое. Ссылки на статьи не меняются. */
@@ -229,18 +241,13 @@ const translate = async (text, lang) => {
   const request = {
     system: `Переведи юридический ответ на ${LANGUAGES[lang]}, простым живым языком, как говорит узбекский юрист с клиентом. Сохрани разметку, числа и сроки. `
       + 'Метки вида [[1]] — это ссылки на статьи: оставь каждую на своём месте, без окончаний. Только перевод.'
-      + (lang === 'en' ? '' : ' Словарь: трудовой договор — mehnat shartnomasi; приказ об увольнении — ishdan bo\'shatish haqidagi buyruq; восстановление на работе — ishga tiklash; '
+      + (lang === 'en' || lang === 'ru' ? '' : ' Словарь: трудовой договор — mehnat shartnomasi; приказ об увольнении — ishdan bo\'shatish haqidagi buyruq; восстановление на работе — ishga tiklash; '
         + 'заработная плата — ish haqi; истец — da\'vogar; ответчик — javobgar; иск — da\'vo arizasi; суд — sud; расписка — tilxat; долг — qarz; '
         + 'комиссия по трудовым спорам — mehnat nizolari komissiyasi; срок — muddat; доказательства — dalillar.'),
     messages: [{ role: 'user', content: marked }],
   };
-  // Узбекский у нашей модели слабый (выдуманные слова), поэтому при ключе Claude переводит он; без ключа или при сбое — наша модель.
   // Наружу уходит только готовый ответ со ссылками-метками, без вопроса человека и его файлов.
-  const key = process.env.ANTHROPIC_API_KEY;
-  const viaClaude = key && !/CHANGE_ME/.test(key)
-    ? await create({ ...request, max_tokens: 4000 }).then(textOf).catch((err) => { logger.warn('Claude translation failed, using Studio', { message: err.message }); return ''; })
-    : '';
-  const done = viaClaude || await studio.chat({ ...request, maxTokens: 2300 });
+  const done = await plainChat({ ...request, maxTokens: 2300 });
   if (kept.some((_, i) => !done.includes(`[[${i + 1}]]`))) logger.warn('Translation lost a reference', { lang });
   return done.replace(/\[\[(\d+)\]\]/g, (_, i) => kept[i - 1] || '');
 };
@@ -610,8 +617,10 @@ const ask = async ({ question, history = [], files = [], caseBlocks = [], onStag
   if (thread) {
     if (unproven.length) reply += `\n\n«${unproven.join('», «')}» в статьях не подтвердилось: уточните у юриста.`;
     // Перевод не удался — отдаём проверенный русский ответ, а не ошибку
-    if (langOf(question) !== 'ru') onStage('translate');
-    reply = await translate(reply, langOf(question)).catch((err) => { logger.warn('Translation skipped', { message: err.message }); return reply; });
+    if (langOf(question) !== 'ru') {
+      onStage('translate');
+      reply = await translate(reply, langOf(question)).catch((err) => { logger.warn('Translation skipped', { message: err.message }); return reply; });
+    }
     if (clarify && langOf(question) !== 'ru') {
       // вопрос и варианты переводим отдельно, строка на строку; не сошлось — ячейки нет, ответ цел
       const lines = [clarify.question, ...clarify.options];
@@ -779,5 +788,5 @@ const draftDocument = async ({ name, hint, content }) => {
 };
 
 module.exports = {
-  AiUnavailableError, analyzeCase, analyzeDocument, documentNote, NOTE_PURPOSES, ask, currentBrv, draftDocument, filesToBlocks, langOf, provenFixes, withSums,
+  AiUnavailableError, analyzeCase, translate, plainChat, analyzeDocument, documentNote, NOTE_PURPOSES, ask, currentBrv, draftDocument, filesToBlocks, langOf, provenFixes, withSums,
 };

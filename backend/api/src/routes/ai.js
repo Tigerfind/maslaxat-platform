@@ -12,6 +12,9 @@ const aiEngine = require('../services/aiEngine');
 const logger = require('../config/logger');
 const { carrySources, withCarried } = require('../services/carrySources');
 const lawBase = require('../services/lawBase');
+const { cleanTrace } = require('../services/innerWords');
+const chatLang = require('../services/chatLang');
+const chatMemory = require('../services/chatMemory');
 const { caseBlocks } = require('../services/caseAnalysisService');
 const { decodeUploadFilename } = require('../utils/uploadFilename');
 const { AI_ATTACHMENT_EXTENSIONS, fileFilterFor, validateUploadSignatures } = require('../services/uploadSecurity');
@@ -27,12 +30,9 @@ const upload = multer({
   fileFilter: fileFilterFor(AI_ATTACHMENT_EXTENSIONS),
 });
 
-// Прошлые реплики для модели: последние 20, начиная с вопроса человека.
-const historyOf = async (conversationId) => {
-  const messages = (await AIMessage.findAll({ where: { conversationId }, order: [['createdAt', 'DESC']], limit: 20 })).reverse();
-  const first = messages.findIndex((m) => m.isUser);
-  return first < 0 ? [] : messages.slice(first).map((m) => ({ role: m.isUser ? 'user' : 'assistant', content: m.text }));
-};
+// Прошлые реплики для модели: сжатая память парой и последние после неё (services/chatMemory.js)
+const messagesOf = (conversationId) => AIMessage.findAll({ where: { conversationId }, order: [['createdAt', 'ASC']], attributes: ['text', 'isUser', 'createdAt'] });
+const historyOf = async (conversation) => chatMemory.historyFor(conversation, await messagesOf(conversation.id));
 
 // ─── POST /api/ai/chat/message — send message (with optional files) ───
 router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files', 5), validateUploadSignatures(AI_ATTACHMENT_EXTENSIONS), async (req, res, next) => {
@@ -79,6 +79,9 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       try { brief = await require('../services/matterService').aiBrief({ id: req.userId }, String(matterId)); } catch (e) { if (e.status === 404) return send(404, { error: e.message }); throw e; }
     }
     const attachments = uploaded.map((f) => ({ path: f.path, name: decodeUploadFilename(f.originalname) }));
+    // Язык хода: всё в этом ответе идёт на языке последнего сообщения человека; нажатый вариант и слабое сообщение («ok», имя) язык не меняют
+    const prevAnswer = conversation && await AIMessage.findOne({ where: { conversationId: conversation.id, isUser: false }, order: [['createdAt', 'DESC']] });
+    const lang = chatLang.turnLang({ text: message, prev: prevAnswer?.blocks?.lang, ui: req.body.ui, picked: String(req.body.picked) === 'true' });
     const legalCase = conversation && await ClientCase.findOne({ where: { conversationId: conversation.id, clientId: req.userId } });
     // Ход работы хранится вместе с ответом: когда начался каждый этап (мс от начала) и сколько статей найдено
     const run = { t0: Date.now(), log: [{ stage: 'read', t: 0 }] };
@@ -95,8 +98,9 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
         if (live) line({ stage, ...data });
       },
       question: message,
+      lang,
       // Юрист выбрал дело: сводка дела первой парой беседы; в базу идёт только сам вопрос
-      history: [...(brief ? [{ role: 'user', content: brief.text }, { role: 'assistant', content: 'Понял, отвечаю по этому делу.' }] : []), ...(conversation ? await historyOf(conversation.id) : [])],
+      history: [...(brief ? [{ role: 'user', content: brief.text }, { role: 'assistant', content: 'Понял, отвечаю по этому делу.' }] : []), ...(conversation ? await historyOf(conversation) : [])],
       files: attachments,
       caseBlocks: legalCase ? await caseBlocks(legalCase) : [],
     });
@@ -124,7 +128,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       isUser: false,
       category: aiResponse.category,
       sources: aiResponse.sources,
-      blocks: { ...aiResponse.blocks, trace: { t0: 0, end: Date.now() - run.t0, log: run.log, ...(run.found != null ? { found: run.found } : {}) } },
+      blocks: { ...aiResponse.blocks, lang, trace: { t0: 0, end: Date.now() - run.t0, log: run.log, ...(run.found != null ? { found: run.found } : {}) } },
     });
 
     // Беседа по делу: приложенные файлы остаются в досье, чтобы их видели ИИ в следующих ответах и юрист
@@ -156,8 +160,9 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       category: aiResponse.category,
       conversationId: conversation.id,
       sources: aiResponse.sources,
-      blocks: aiResponse.blocks,
-      engine: aiResponse.engine,
+      blocks: { ...aiResponse.blocks, lang },
+      // беседа выросла за окно, которое читает ИИ: экран предложит сжать её
+      context: chatMemory.pressure(conversation, await messagesOf(conversation.id)),
       savedFiles,
       ...(brief && { matter: { id: brief.id, title: brief.title, client: brief.client } }),
     });
@@ -217,7 +222,7 @@ router.post('/guest', async (req, res, next) => {
     if (live) line({ stage: 'read' });
     let aiResponse;
     try {
-      aiResponse = await aiEngine.ask({ signal: stop.signal, role: 'guest', question: message, history: [], files: [], caseBlocks: [], onStage: (stage, data) => { if (live) line({ stage, ...data }); } });
+      aiResponse = await aiEngine.ask({ signal: stop.signal, role: 'guest', question: message, lang: chatLang.turnLang({ text: message, ui: req.body.ui }), history: [], files: [], caseBlocks: [], onStage: (stage, data) => { if (live) line({ stage, ...data }); } });
     } catch (err) {
       if (gone) return undefined;
       await refund();
@@ -229,7 +234,7 @@ router.post('/guest', async (req, res, next) => {
     const redis = getRedis();
     let claim = redis ? crypto.randomBytes(24).toString('hex') : null;
     if (claim) await redis.set(guestKey(claim), JSON.stringify({ question: message, reply: aiResponse.reply, category: aiResponse.category, sources: aiResponse.sources, blocks: aiResponse.blocks }), { EX: CLAIM_TTL }).catch(() => { claim = null; }); // не сохранилось — ключ не выдаём
-    return send(200, { message: aiResponse.reply, category: aiResponse.category, sources: aiResponse.sources, blocks: aiResponse.blocks, engine: aiResponse.engine, claim });
+    return send(200, { message: aiResponse.reply, category: aiResponse.category, sources: aiResponse.sources, blocks: aiResponse.blocks, claim });
   } catch (err) {
     await refund();
     if (gone || res.headersSent) return res.end();
@@ -343,7 +348,29 @@ router.get('/chat/history/:conversationId', authenticate, async (req, res, next)
       where: { conversationId: req.params.conversationId },
       order: [['createdAt', 'ASC']],
     });
-    res.json(withCarried(messages.map((m) => m.toJSON()))); // и переводам, сохранённым раньше без статей
+    // старые ответы хранят подписи этапов elex с внутренними названиями — отдаём без них
+    res.json(withCarried(messages.map((m) => m.toJSON()).map((m) => (m.blocks?.trace ? { ...m, blocks: { ...m.blocks, trace: cleanTrace(m.blocks.trace) } } : m))));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/ai/chat/conversations/:conversationId/compact — сжать беседу в память по кнопке: переписка остаётся, ИИ дальше видит память и последние реплики
+router.post('/chat/conversations/:conversationId/compact', authenticate, async (req, res, next) => {
+  try {
+    const conversation = await AIConversation.findByPk(req.params.conversationId);
+    if (!conversation || conversation.userId !== req.userId) return res.status(404).json({ error: 'Диалог не найден' });
+    const messages = await messagesOf(conversation.id);
+    const last = await AIMessage.findOne({ where: { conversationId: conversation.id, isUser: false }, order: [['createdAt', 'DESC']] });
+    const lang = ['ru', 'uz', 'uzl', 'en'].includes(last?.blocks?.lang) ? last.blocks.lang : chatLang.turnLang({ text: '', ui: req.body?.ui });
+    try {
+      conversation.memory = await chatMemory.compact(conversation, messages, lang);
+    } catch (err) {
+      logger.warn('Chat compact failed', { message: err.message });
+      return res.status(503).json({ error: 'Не удалось сжать разговор. Попробуйте ещё раз.', code: 'COMPACT_FAILED' });
+    }
+    await conversation.save();
+    res.json({ memory: conversation.memory, context: chatMemory.pressure(conversation, messages) });
   } catch (err) {
     next(err);
   }

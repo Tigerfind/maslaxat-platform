@@ -35,7 +35,8 @@ test('mock: ячейки приходят в ответе и остаются в
   process.env.AI_ENGINE = 'mock';
   const full = await ask('Меня уволили');
   expect(full.status).toBe(200);
-  expect(full.body.engine).toBe('mock');
+  expect(full.body.engine).toBeUndefined(); // название движка — внутреннее, наружу не отдаём
+  expect(full.body.blocks.lang).toBe('ru');
   expect(full.body.blocks.deadlines[0].date).toBe('2026-12-30');
   expect((await ask('уточни')).body.blocks.clarify.options).toHaveLength(4);
   const history = await request(app).get(`/api/ai/chat/history/${full.body.conversationId}`).set('Authorization', `Bearer ${tokenFor(client)}`);
@@ -94,6 +95,9 @@ describe('elex', () => {
       await elex.ask({ question: 'Вопрос', role });
       expect(seen.body.elex?.reader).toBe(reader);
     }
+    // язык хода уходит в elex его кодами
+    await elex.ask({ question: 'What u mean ?', role: 'client', lang: 'en' });
+    expect(seen.body.elex).toEqual({ reader: 'citizen', lang: 'en' });
     expect(out).toEqual({ reply: 'Ответ.', category: null, blocks: { clarify }, sources: [{ ref: 'ст. 1 ТК РУз', title: 'Т', text: 'Текст', url: 'https://lex.uz/', active: false }] });
   });
 
