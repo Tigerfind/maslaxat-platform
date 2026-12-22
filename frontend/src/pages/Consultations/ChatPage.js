@@ -6,9 +6,9 @@ import {
   Typography,
   TextField,
   IconButton,
-  CircularProgress, Button,
+  CircularProgress, Button, Menu, MenuItem,
 } from '@mui/material';
-import { ArrowBackOutlined, SendOutlined, FolderOpenOutlined } from '../../components/UI/iconSet';
+import { ArrowBackOutlined, SendOutlined, FolderOpenOutlined, MoreVertOutlined } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import io from 'socket.io-client';
 import api from '../../services/api';
@@ -20,10 +20,17 @@ import { createClientMessageId, firstReply, isConsultationWritable, mergeChatMes
 import { localeForLanguage } from '../../utils/consultationLocale';
 import { meetLogo } from '../../components/Brand/Logo';
 import QuickReplies from '../../components/Chat/QuickReplies';
+import ReportDialog from '../../components/Chat/ReportDialog';
 import './talk.css';
 
 // socket.io на корне хоста; VITE_API_URL в проде содержит /api — срезаем.
 const API_URL = (import.meta.env.VITE_API_URL || `${window.location.origin}/api`).replace(/\/api\/?$/, '');
+
+// Заблокированные собеседники (App Store 1.2). Пока сервер не умеет блокировать, список живёт на телефоне,
+// уходит в настройки аккаунта (blockedUsers; сервер примет после ветки server/chat-block) и админу обращением.
+// shortcut: блок только на этом устройстве и только скрывает сообщения, пока server/chat-block не выложен.
+const BLOCKED_KEY = 'blockedUsers';
+const readBlocked = () => { try { return JSON.parse(localStorage.getItem(BLOCKED_KEY)) || []; } catch (e) { return []; } };
 
 const ChatPage = () => {
   const { consultationId } = useParams();
@@ -41,6 +48,9 @@ const ChatPage = () => {
   const [typingUser, setTypingUser] = useState(null);
   const [consultation, setConsultation] = useState(null);
   const [docsOpen, setDocsOpen] = useState(false);
+  const [menuAt, setMenuAt] = useState(null);
+  const [reporting, setReporting] = useState(false);
+  const [blockedIds, setBlockedIds] = useState(readBlocked);
   const [offline, setOffline] = useState(!navigator.onLine);
   const [nextCursor, setNextCursor] = useState(null);
   const [hasMore, setHasMore] = useState(false);
@@ -285,6 +295,21 @@ const ChatPage = () => {
   }
 
   const partnerName = getPartnerName();
+  const partnerId = user?.role === 'client' ? (consultation?.lawyer?.id || consultation?.lawyerId) : (consultation?.client?.id || consultation?.clientId);
+  const blocked = Boolean(partnerId) && blockedIds.includes(partnerId);
+  const fromPartner = (msg) => !(msg.senderId === user?.id || msg.sender?.id === user?.id);
+  const visible = blocked ? messages.filter((msg) => !fromPartner(msg)) : messages;
+  const setBlock = (on) => {
+    if (!partnerId || (on && !window.confirm(t('report.blockAsk', { name: partnerName })))) return;
+    const list = on ? [...new Set([...readBlocked(), partnerId])] : readBlocked().filter((id) => id !== partnerId);
+    localStorage.setItem(BLOCKED_KEY, JSON.stringify(list));
+    setBlockedIds(list);
+    api.put('/users/settings', { blockedUsers: list }).catch(() => {});
+    if (on) api.post('/support', { subject: 'Блокировка собеседника', message: `Консультация ${consultationId}: ${user?.role === 'client' ? 'клиент' : 'юрист'} ${user?.id} заблокировал ${partnerName} (${partnerId}).` }).catch(() => {});
+  };
+  // В жалобу — последние сообщения собеседника: админ видит, о чём речь, не открывая переписку
+  const reportContext = `Консультация ${consultationId}, собеседник ${partnerName} (${partnerId || '—'}).\n`
+    + messages.filter(fromPartner).slice(-10).map((msg) => `[${msg.createdAt}] ${msg.text}`).join('\n');
   // Завершённая/отменённая консультация — чат только для чтения (история переписки)
   const isReadOnly = !isConsultationWritable(consultation);
   const locale = localeForLanguage(language);
@@ -301,8 +326,15 @@ const ChatPage = () => {
         </div>
         {/* Документы по делу — общая папка юриста и клиента */}
         <button type="button" className="aip-round" aria-label={t('caseDocs.title')} title={t('caseDocs.title')} onClick={() => setDocsOpen(true)}><FolderOpenOutlined /></button>
+        <button type="button" className="aip-round" aria-label={t('report.actions')} title={t('report.actions')} aria-haspopup="menu" onClick={(e) => setMenuAt(e.currentTarget)}><MoreVertOutlined /></button>
+        <Menu anchorEl={menuAt} open={Boolean(menuAt)} onClose={() => setMenuAt(null)}>
+          <MenuItem onClick={() => { setMenuAt(null); setReporting(true); }}>{t('report.chat')}</MenuItem>
+          <MenuItem onClick={() => { setMenuAt(null); setBlock(!blocked); }}>{t(blocked ? 'report.unblock' : 'report.block')}</MenuItem>
+        </Menu>
         {offline && <p role="status">{t('chat.offline')}</p>}
       </header>
+
+      <ReportDialog open={reporting} onClose={() => setReporting(false)} subject="Жалоба на переписку с юристом" context={reportContext} />
 
       <CaseDocuments
         consultationId={consultationId}
@@ -318,12 +350,12 @@ const ChatPage = () => {
             <Button size="small" onClick={loadEarlier} disabled={earlierLoading}>{earlierLoading ? t('chat.loadingEarlier') : earlierError ? t('chat.retryEarlier') : t('chat.loadEarlier')}</Button>
             {earlierError && <Typography role="alert" sx={{ color: '#B07070', fontSize: 12 }}>{t('chat.loadEarlierError')}</Typography>}
           </Box>}
-          {messages.length === 0 ? (
+          {visible.length === 0 ? (
             <div className="duo-empty"><h2>{t('chat.startTitle')}</h2><p>{t('chat.startSub')}</p></div>
           ) : (
-            messages.map((msg, i) => {
+            visible.map((msg, i) => {
               const isOwn = msg.senderId === user?.id || msg.sender?.id === user?.id;
-              const next = messages[i + 1]; // время одно на подряд идущие сообщения, а не под каждым
+              const next = visible[i + 1]; // время одно на подряд идущие сообщения, а не под каждым
               const last = !next || next.senderId !== msg.senderId || new Date(next.createdAt) - new Date(msg.createdAt) > 300000;
               return (
                 <div key={msg.id} className={isOwn ? 'duo-line mine' : 'duo-line'}>
@@ -336,8 +368,8 @@ const ChatPage = () => {
           <div ref={messagesEndRef} />
       </div>
 
-      {!isReadOnly && user?.role === 'lawyer' && <QuickReplies userId={user.id} draft={newMessage} onPick={(reply) => setNewMessage((cur) => (cur.trim() ? `${cur.trimEnd()} ${reply}` : reply))} />}
-      {isReadOnly ? <p role="status" className="duo-do duo-closed">{t('chat.readOnly')}</p> : (
+      {!isReadOnly && !blocked && user?.role === 'lawyer' && <QuickReplies userId={user.id} draft={newMessage} onPick={(reply) => setNewMessage((cur) => (cur.trim() ? `${cur.trimEnd()} ${reply}` : reply))} />}
+      {blocked ? <p role="status" className="duo-do duo-closed">{t('report.blocked')} <Button size="small" onClick={() => setBlock(false)}>{t('report.unblock')}</Button></p> : isReadOnly ? <p role="status" className="duo-do duo-closed">{t('chat.readOnly')}</p> : (
         <div className="duo-do">
           <TextField
             fullWidth

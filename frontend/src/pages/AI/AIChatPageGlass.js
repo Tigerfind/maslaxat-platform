@@ -36,6 +36,7 @@ import Thinking, { Found, Trace, growLog } from './Thinking';
 import ClarifyForm from './ClarifyForm';
 import LiveText from './LiveText';
 import { PhoneTop, PhoneMenu, PhoneSheet, PhoneActions, useVisibleArea } from '../../components/GlassKit/PhoneChrome';
+import ReportDialog from '../../components/Chat/ReportDialog';
 import './desk.css';
 import '../../components/UI/glassIn.css';
 import MatterPick from '../../components/AI/MatterPick';
@@ -109,6 +110,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const photoRef = useRef(null);
   const pageRef = useRef(null);
   const [sheet, setSheet] = useState(null); // лист снизу на телефоне: 'add', 'chat' или номер ответа
+  const [reported, setReported] = useState(null); // номер ответа, на который жалуются
   const [finding, setFinding] = useState(false);
   const [offerOff, setOfferOff] = useState(null); // беседа, в которой человек отказался от предложенного шага
   const [atEnd, setAtEnd] = useState(true);
@@ -1103,6 +1105,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       <div>
                         <button onClick={() => printOne(index)} className="ai-act">{tl('ai.printOne')}</button>
                         {currentConversationId && <button type="button" className="ai-act" aria-pressed={Boolean(m.pinned)} onClick={() => rate(m, !m.pinned, 'pinned')}>{t(m.pinned ? 'ai.pinned' : 'ai.pin')}</button>}
+                        <button type="button" className="ai-act" onClick={() => setReported(index)}>{t('report.answer')}</button>
                       </div>
                     </details>
                     {currentConversationId && (
@@ -1370,6 +1373,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           currentConversationId && { icon: 'pin', label: t(about.pinned ? 'ai.pinned' : 'ai.pin'), on: Boolean(about.pinned), onClick: () => rate(about, !about.pinned, 'pinned') },
           !lawyerMode && { icon: 'save', label: t('ai.saveToPortfolio'), onClick: saveToCase },
           { icon: 'print', label: t('ai.printOne'), onClick: () => setTimeout(() => printOne(sheet), 300) },
+          { icon: 'warning', label: t('report.answer'), onClick: () => setReported(sheet) },
         ] : []} />
     </>
   );
@@ -1381,6 +1385,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {isDesktop ? sidePanel : <Drawer anchor="right" open={Boolean(tab)} onClose={() => setPanel(null)} PaperProps={{ className: 'ai-drawer' }}>{sidePanel}</Drawer>}
       </div>
       {isPhone && phoneLayer}
+      <ReportDialog open={reported !== null} onClose={() => setReported(null)} subject="Жалоба на ответ elex"
+        context={reported === null ? '' : `Беседа ${currentConversationId || '—'}\nВопрос: ${(messages[reported - 1]?.isUser && messages[reported - 1].text) || '—'}\n\nОтвет elex:\n${messages[reported]?.text || ''}`} />
       <AILimitUpsell
         open={showLimitUpsell}
         onClose={() => setShowLimitUpsell(false)}
