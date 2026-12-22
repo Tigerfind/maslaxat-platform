@@ -627,8 +627,8 @@ const SettingsPageGlass = () => {
           onClose={() => setErase(false)}
           onConfirm={async (why) => {
             try {
-              await api.post('/support', { subject: 'Удаление аккаунта', message: `Прошу удалить аккаунт ${user?.email || user?.phone || `#${user?.id}`} и мои данные.${why ? `\nПричина: ${why}` : ''}` });
-              toast.success(t('erase.sent'));
+              const { data } = await api.post('/support/delete-account', { reason: why || '' });
+              toast.success(t(data?.mailed ? 'erase.sentMail' : 'erase.sent'));
             } catch { toast.error(t('erase.fail')); }
             setErase(false);
           }}

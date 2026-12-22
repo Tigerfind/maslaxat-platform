@@ -91,6 +91,7 @@ const VerifyEmailPage = page(() => import('./pages/Auth/VerifyEmailPage'));
 const TelegramPage = page(() => import('./pages/Auth/TelegramPage'));
 const HomePage = lazy(() => import('./pages/Home/HomePage'));
 const LegalPage = lazy(() => import('./pages/Legal/LegalPage'));
+const DeleteAccountPage = lazy(() => import('./pages/Legal/DeleteAccountPage'));
 const DesktopPage = lazy(() => import('./pages/Desktop/DesktopPage'));
 const DesktopLinkPage = page(() => import('./pages/Desktop/DesktopLinkPage'));
 const MyLawyersPage = page(() => import('./pages/Client/MyLawyersPage'));
@@ -197,6 +198,7 @@ const AppContent = () => {
         <Route path="/terms" element={<LegalPage documentType="terms" />} />
         <Route path="/privacy" element={<LegalPage documentType="privacy" />} />
         <Route path="/refund-policy" element={<LegalPage documentType="refund" />} />
+        <Route path="/delete-account" element={<DeleteAccountPage />} />
         <Route path="/desktop" element={<DesktopPage />} />
         <Route path="/desktop/link" element={<ProtectedRoute allowedRoles={['client', 'lawyer']}><DesktopLinkPage /></ProtectedRoute>} />
 
