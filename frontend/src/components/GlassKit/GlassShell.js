@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Icon from '../UI/Icon';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { useMediaQuery } from '@mui/material';
 import {
   GridViewOutlined, GavelOutlined, CalendarMonthOutlined, DescriptionOutlined, ReceiptLongOutlined, ForumOutlined, SettingsOutlined, HelpOutlineOutlined, LogoutOutlined, AccountBalanceWalletOutlined, PeopleAltOutlined, StarBorderOutlined, WorkspacePremiumOutlined,
 } from '../UI/iconSet';
-import { logout } from '../../store/slices/authSlice';
+import useSignOut from '../../hooks/useSignOut';
 import { useTranslation } from '../../i18n';
 import LanguageSwitcher from '../LanguageSwitcher';
 import NotificationCenter from '../UI/NotificationCenter';
@@ -136,7 +136,7 @@ export const menuFor = (role, stage = {}, activeKey) => {
 const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus = false, bare = false, views = [], dock, side, children }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const dispatch = useDispatch();
+  const signOut = useSignOut();
   const { user, role: authRole } = useSelector((s) => s.auth);
   const { t } = useTranslation();
   const isDesktop = useMediaQuery('(min-width:1024px)');
@@ -229,7 +229,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
       </button>
     );
   };
-  const handleLogout = () => { dispatch(logout()); navigate('/login'); };
+  const handleLogout = () => { signOut(); navigate('/login'); };
 
   const sidebar = (
     <aside

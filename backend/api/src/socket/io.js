@@ -28,4 +28,9 @@ function disconnectUserSockets(userId) {
   ioInstance.in(`user:${userId}`).disconnectSockets(true);
 }
 
-module.exports = { setIO, getIO, emitToUser, disconnectUserSockets };
+// Выход на одном устройстве: рвём только его соединения
+function disconnectSession(tokenHash) {
+  ioInstance?.in(`session:${tokenHash}`).disconnectSockets(true);
+}
+
+module.exports = { setIO, getIO, emitToUser, disconnectUserSockets, disconnectSession };

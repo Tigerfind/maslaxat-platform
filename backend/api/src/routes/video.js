@@ -57,7 +57,6 @@ router.get('/consultation/:id', async (req, res, next) => {
     if (!consultation) {
       return res.status(404).json({ error: 'Консультация не найдена' });
     }
-    const callPolicy = requireSupportedCall(consultation);
 
     // Only participants can access
     const isParticipant =
@@ -67,6 +66,7 @@ router.get('/consultation/:id', async (req, res, next) => {
     if (!isParticipant) {
       return res.status(403).json({ error: 'Нет доступа к этой консультации' });
     }
+    const callPolicy = requireSupportedCall(consultation);
     const access = consultationPolicy.policyDto(consultation, req.userRole, new Date());
     const canUseVideo = access.canJoin;
 
@@ -113,7 +113,6 @@ router.post('/consultation/:id/start', async (req, res, next) => {
     if (!consultation) {
       return res.status(404).json({ error: 'Консультация не найдена' });
     }
-    requireSupportedCall(consultation);
 
     const isParticipant =
       consultation.clientId === req.userId ||
@@ -122,6 +121,7 @@ router.post('/consultation/:id/start', async (req, res, next) => {
     if (!isParticipant) {
       return res.status(403).json({ error: 'Нет доступа к этой консультации' });
     }
+    requireSupportedCall(consultation);
     if (!['accepted', 'in_progress'].includes(consultation.status)) {
       return res.status(400).json({ error: 'Консультация ещё не подтверждена юристом' });
     }
@@ -155,7 +155,6 @@ router.post('/consultation/:id/end', async (req, res, next) => {
     if (!consultation) {
       return res.status(404).json({ error: 'Консультация не найдена' });
     }
-    requireSupportedCall(consultation);
 
     const isParticipant =
       consultation.clientId === req.userId ||
@@ -164,6 +163,7 @@ router.post('/consultation/:id/end', async (req, res, next) => {
     if (!isParticipant) {
       return res.status(403).json({ error: 'Нет доступа к этой консультации' });
     }
+    requireSupportedCall(consultation);
 
     if (consultation.status === 'completed') {
       if (!consultation.callStartedAt || !await hasBilateralPeerEvidence(consultation.id)) {
@@ -218,10 +218,10 @@ router.post('/consultation/:id/extend', async (req, res, next) => {
       include: [{ model: User, as: 'lawyer', include: [{ model: LawyerProfile, as: 'profile', attributes: ['price'] }] }],
     });
     if (!consultation) return res.status(404).json({ error: 'Консультация не найдена' });
-    requireSupportedCall(consultation);
 
     const isParticipant = consultation.clientId === req.userId || consultation.lawyerId === req.userId;
     if (!isParticipant) return res.status(403).json({ error: 'Нет доступа к этой консультации' });
+    requireSupportedCall(consultation);
     if (consultation.status !== 'in_progress') {
       return res.status(400).json({ error: 'Продлить можно только идущую консультацию' });
     }

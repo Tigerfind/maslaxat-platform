@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { User } = require('../models');
+const { isRevoked } = require('../services/accessToken');
 
 const authenticate = async (req, res, next) => {
   try {
@@ -16,6 +17,10 @@ const authenticate = async (req, res, next) => {
     // второй шаг входа (/auth/login/2fa). Иначе 2FA полностью обходится.
     if (decoded.twofa) {
       return res.status(401).json({ error: 'Требуется подтверждение 2FA' });
+    }
+
+    if (await isRevoked(token)) {
+      return res.status(401).json({ error: 'Вы вышли из аккаунта, войдите заново' });
     }
 
     const user = await User.findByPk(decoded.id);

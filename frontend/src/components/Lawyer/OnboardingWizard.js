@@ -1,9 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@mui/material';
 import { toast } from 'react-toastify';
-import { useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { logout } from '../../store/slices/authSlice';
+import useSignOut from '../../hooks/useSignOut';
 import api from '../../services/api';
 import lawyerService from '../../services/lawyerService';
 import { useTranslation } from '../../i18n';
@@ -76,7 +75,7 @@ const OnboardingWizard = ({ onComplete }) => {
   const [problem, setProblem] = useState('');
   const [missing, setMissing] = useState(null);
   const navigate = useNavigate();
-  const dispatch = useDispatch();
+  const signOut = useSignOut();
   const [docs, setDocs] = useState([]);
   const [docType, setDocType] = useState('license');
   const hydrated = useRef(false);
@@ -239,7 +238,7 @@ const OnboardingWizard = ({ onComplete }) => {
       <div style={{ maxWidth: 900, minWidth: 0, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
           <h1 id="lawyer-onboarding-title" style={{ fontWeight: 400 }}>{t('onboarding.title')}</h1>
-          <button type="button" onClick={() => { dispatch(logout()); navigate('/login'); }} style={{ ...btnGhost, border: 'none', flex: 'none' }}>{t('nav.logout')}</button>
+          <button type="button" onClick={() => { signOut(); navigate('/login'); }} style={{ ...btnGhost, border: 'none', flex: 'none' }}>{t('nav.logout')}</button>
         </div>
         <StageLine steps={steps} step={step} missing={missing} onStep={setStep} filled={[true, true, data.experiences.length > 0, data.educations.length > 0, data.certificates.length > 0 || docs.length > 0, true]} />
 

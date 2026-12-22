@@ -6,6 +6,7 @@ const { Op } = require('sequelize');
 const { sequelize, User, LawyerProfile, LawyerOAuthAccount } = require('../models');
 const { authenticate, authorize } = require('../middleware/auth');
 const linkedin = require('../services/linkedinOidcService');
+const { signAccessToken } = require('../services/accessToken');
 const store = require('../services/oauthTransactionStore');
 const logger = require('../config/logger');
 
@@ -50,10 +51,9 @@ const issueFor = (user) => {
       tempToken: jwt.sign({ id: user.id, twofa: 'pending' }, process.env.JWT_SECRET, { expiresIn: '5m' }),
     };
   }
-  const sv = user.passwordChangedAt ? new Date(user.passwordChangedAt).getTime() : undefined;
   return {
     user: user.toJSON(),
-    token: jwt.sign({ id: user.id, role: user.role, ...(sv ? { sv } : {}) }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }),
+    token: signAccessToken(user),
     role: user.role,
   };
 };

@@ -1,41 +1,33 @@
 const router = require('express').Router();
-const jwt = require('jsonwebtoken');
 const { authenticate } = require('../middleware/auth');
 const { User } = require('../models');
 const twoFactor = require('../services/twoFactorService');
+const { signAccessToken } = require('../services/accessToken');
+const { distributedRateLimit } = require('../middleware/distributedRateLimit');
 const { disconnectUserSockets } = require('../socket/io');
 
+// Старые входы на других устройствах заканчиваются, этот продолжается с новым токеном
 function rotateAccessToken(user) {
   user.passwordChangedAt = new Date();
-  const token = jwt.sign(
-    { id: user.id, role: user.role, sv: user.passwordChangedAt.getTime() },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' },
-  );
-  return token;
+  return signAccessToken(user);
 }
 
-// 2FA доступна юристам и админам
-function require2FARole(req, res, next) {
-  if (req.userRole !== 'lawyer' && req.userRole !== 'admin') {
-    return res.status(403).json({ error: '2FA доступна только юристам и администраторам' });
-  }
-  next();
-}
+// Код из 6 цифр перебирается, поэтому попыток на человека — 10 за 15 минут
+const disableLimiter = distributedRateLimit({ prefix: 'twofa-disable', windowSeconds: 15 * 60, max: 10, keyGenerator: (req) => req.userId });
 
 // GET /api/2fa/status — включена ли 2FA у текущего пользователя
 router.get('/status', authenticate, async (req, res, next) => {
   try {
-    const user = await User.findByPk(req.userId, { attributes: ['id', 'twoFactorEnabled', 'role'] });
+    const user = await User.findByPk(req.userId, { attributes: ['id', 'twoFactorEnabled'] });
     if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
-    res.json({ enabled: !!user.twoFactorEnabled, available: user.role === 'lawyer' || user.role === 'admin' });
+    res.json({ enabled: !!user.twoFactorEnabled, available: true });
   } catch (err) {
     next(err);
   }
 });
 
 // POST /api/2fa/setup — сгенерировать секрет и вернуть QR (ещё НЕ включает 2FA)
-router.post('/setup', authenticate, require2FARole, async (req, res, next) => {
+router.post('/setup', authenticate, async (req, res, next) => {
   try {
     const user = await User.findByPk(req.userId);
     if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
@@ -45,7 +37,7 @@ router.post('/setup', authenticate, require2FARole, async (req, res, next) => {
     user.twoFactorSecret = secret; // сохраняем ожидающий секрет, enabled пока false
     await user.save();
 
-    const { otpauthUrl, qrDataUrl } = await twoFactor.buildOtpAuth(user.email, secret);
+    const { otpauthUrl, qrDataUrl } = await twoFactor.buildOtpAuth(/@(phone\.maslaxat\.uz|telegram\.local)$/.test(user.email) ? user.phone || user.name : user.email, secret);
     res.json({ secret, otpauthUrl, qrDataUrl });
   } catch (err) {
     next(err);
@@ -53,7 +45,7 @@ router.post('/setup', authenticate, require2FARole, async (req, res, next) => {
 });
 
 // POST /api/2fa/enable — подтвердить кодом и включить 2FA; вернуть резервные коды (один раз)
-router.post('/enable', authenticate, require2FARole, async (req, res, next) => {
+router.post('/enable', authenticate, async (req, res, next) => {
   try {
     const { token } = req.body || {};
     const user = await User.findByPk(req.userId);
@@ -79,7 +71,7 @@ router.post('/enable', authenticate, require2FARole, async (req, res, next) => {
 });
 
 // POST /api/2fa/disable — выключить 2FA (нужен действующий код или резервный код)
-router.post('/disable', authenticate, async (req, res, next) => {
+router.post('/disable', authenticate, disableLimiter, async (req, res, next) => {
   try {
     const { token } = req.body || {};
     const user = await User.findByPk(req.userId);

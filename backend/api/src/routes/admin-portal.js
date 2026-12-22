@@ -106,7 +106,7 @@ router.get('/users', async (req, res, next) => {
     const [{ count, rows }, all, clients, lawyers, blocked] = await Promise.all([
       User.findAndCountAll({
         where,
-        attributes: ['id', 'name', 'email', 'role', 'isActive', 'isVerified', 'createdAt'],
+        attributes: ['id', 'name', 'email', 'role', 'isActive', 'isVerified', 'twoFactorEnabled', 'createdAt'],
         order: [['createdAt', 'DESC']],
         limit: parseInt(limit),
         offset,
@@ -161,6 +161,27 @@ router.post('/users/:id/reset-link', async (req, res, next) => {
     await notifications.createNotification(user.id, 'password_reset_link', 'Ссылка для смены пароля',
       'Администратор выдал ссылку для смены пароля. Если вы её не просили, напишите в поддержку.', {});
     res.json({ url: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${token}`, expiresAt });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /users/:id/reset-2fa — человек потерял и телефон, и резервные коды. Пароль остаётся, прежние входы заканчиваются.
+// Риск: вместе со ссылкой смены пароля это полный доступ к аккаунту. Поэтому журнал, уведомление человеку, и не для админов.
+router.post('/users/:id/reset-2fa', async (req, res, next) => {
+  try {
+    const user = await User.findByPk(req.params.id);
+    if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
+    if (user.role === 'admin') return res.status(403).json({ error: 'Администратору двухэтапный вход не сбрасываем' });
+    if (!user.twoFactorEnabled) return res.status(409).json({ error: 'Двухэтапный вход уже выключен' });
+    await sequelize.transaction(async (transaction) => {
+      await user.update({ twoFactorEnabled: false, twoFactorSecret: null, twoFactorBackupCodes: [], passwordChangedAt: new Date() }, { transaction });
+      await AdminEvent.create({ adminId: req.userId, action: 'user.reset2fa', targetType: 'user', targetId: user.id }, { transaction });
+    });
+    disconnectUserSockets(user.id);
+    await notifications.createNotification(user.id, 'two_factor_reset', 'Двухэтапный вход выключен',
+      'Его выключил администратор. Если вы не просили, смените пароль и напишите в поддержку. Включить снова можно в настройках.', {});
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }

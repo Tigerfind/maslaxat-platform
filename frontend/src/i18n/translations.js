@@ -150,7 +150,7 @@ const translations = {
       // Сообщения
       loginSuccess: 'Вход выполнен успешно',
       loginError: 'Ошибка входа',
-      twoFA: { title: 'Двухфакторная аутентификация', subtitle: 'Введите 6-значный код из приложения-аутентификатора или резервный код', codeLabel: 'Код подтверждения', submit: 'Подтвердить', checking: 'Проверка…', back: 'Назад ко входу', error: 'Неверный код' },
+      twoFA: { title: 'Двухфакторная аутентификация', subtitle: 'Введите 6-значный код из приложения-аутентификатора или резервный код', codeLabel: 'Код подтверждения', submit: 'Подтвердить', checking: 'Проверка…', back: 'Назад ко входу', error: 'Неверный код', lost: 'Нет ни телефона, ни резервных кодов? Напишите нам:' },
       social: { google: 'Продолжить с Google', telegram: 'Продолжить с Telegram', apple: 'Продолжить с Apple', title: 'Вход и регистрация', byEmail: 'Войти по email', acceptLine: 'Продолжая, вы принимаете', telegramHave: 'Уже есть аккаунт на сайте? Войдите по email и подключите Telegram в настройках, иначе создастся новый.', appleFailed: 'Войти через Apple не получилось. Проверьте Аккаунт Apple в настройках телефона или войдите по email.', windowFailed: 'Окно входа не открылось. Разрешите всплывающие окна и попробуйте ещё раз.', or: 'или войти через', acceptLegal: 'Принимаю', terms: 'условия', privacy: 'конфиденциальность', linkedin: 'Продолжить с LinkedIn', linkedinCompleting: 'Завершаем вход через LinkedIn…', linkedinErrorTitle: 'Не удалось войти через LinkedIn', linkedinFailed: 'LinkedIn авторизация не завершена', linkedinAccountExists: 'Аккаунт с таким email уже существует. Войдите и привяжите LinkedIn в настройках.', linkedinTwoFactor: 'Для существующего аккаунта завершите вход с 2FA.' },
       invalidCredentials: 'Неверный email или пароль',
 
@@ -202,7 +202,7 @@ const translations = {
       // Сообщения
       loginSuccess: 'Кириш муваффақиятли бажарилди',
       loginError: 'Кириш хатоси',
-      twoFA: { title: 'Икки босқичли аутентификация', subtitle: 'Аутентификатор иловасидан 6 рақамли код ёки заҳира кодини киритинг', codeLabel: 'Тасдиқлаш коди', submit: 'Тасдиқлаш', checking: 'Текширилмоқда…', back: 'Кириш саҳифасига', error: 'Нотўғри код' },
+      twoFA: { title: 'Икки босқичли аутентификация', subtitle: 'Аутентификатор иловасидан 6 рақамли код ёки заҳира кодини киритинг', codeLabel: 'Тасдиқлаш коди', submit: 'Тасдиқлаш', checking: 'Текширилмоқда…', back: 'Кириш саҳифасига', error: 'Нотўғри код', lost: 'Телефон ҳам, заҳира кодлари ҳам йўқми? Бизга ёзинг:' },
       social: { google: 'Google орқали давом этиш', telegram: 'Telegram орқали давом этиш', apple: 'Apple орқали давом этиш', title: 'Кириш ва рўйхатдан ўтиш', byEmail: 'Email орқали кириш', acceptLine: 'Давом этиш билан қуйидагиларни қабул қиласиз:', telegramHave: 'Сайтда аккаунтингиз борми? Email орқали кириб, созламаларда Telegram ни уланг, акс ҳолда янги аккаунт очилади.', appleFailed: 'Apple орқали кириб бўлмади. Телефон созламаларида Apple аккаунтини текширинг ёки email орқали киринг.', windowFailed: 'Кириш ойнаси очилмади. Қалқиб чиқувчи ойналарга рухсат беринг ва қайта уриниб кўринг.', or: 'ёки орқали киринг', acceptLegal: 'Қабул қиламан', terms: 'шартлар', privacy: 'махфийлик', linkedin: 'LinkedIn орқали давом этиш', linkedinCompleting: 'LinkedIn орқали кириш якунланмоқда…', linkedinErrorTitle: 'LinkedIn орқали кириб бўлмади', linkedinFailed: 'LinkedIn авторизацияси якунланмади', linkedinAccountExists: 'Бу email билан аккаунт мавжуд. Кириб, созламаларда LinkedIn ни боғланг.', linkedinTwoFactor: 'Мавжуд аккаунт учун 2FA киришини якунланг.' },
       invalidCredentials: 'Нотўғри email ёки парол',
 
@@ -254,7 +254,7 @@ const translations = {
       // Сообщения
       loginSuccess: 'Login successful',
       loginError: 'Login error',
-      twoFA: { title: 'Two-factor authentication', subtitle: 'Enter the 6-digit code from your authenticator app or a backup code', codeLabel: 'Verification code', submit: 'Verify', checking: 'Checking…', back: 'Back to login', error: 'Invalid code' },
+      twoFA: { title: 'Two-factor authentication', subtitle: 'Enter the 6-digit code from your authenticator app or a backup code', codeLabel: 'Verification code', submit: 'Verify', checking: 'Checking…', back: 'Back to login', error: 'Invalid code', lost: 'Lost both your phone and backup codes? Write to us:' },
       social: { google: 'Continue with Google', telegram: 'Continue with Telegram', apple: 'Continue with Apple', title: 'Sign in or sign up', byEmail: 'Sign in with email', acceptLine: 'By continuing you accept the', telegramHave: 'Already have an account on the website? Sign in with email and connect Telegram in Settings, otherwise a new one is created.', appleFailed: 'Could not sign in with Apple. Check your Apple Account in the phone settings or sign in with email.', windowFailed: 'The sign-in window did not open. Allow pop-ups and try again.', or: 'or continue with', acceptLegal: 'I accept', terms: 'terms', privacy: 'privacy', linkedin: 'Continue with LinkedIn', linkedinCompleting: 'Completing LinkedIn sign-in…', linkedinErrorTitle: 'LinkedIn sign-in failed', linkedinFailed: 'LinkedIn authorization was not completed', linkedinAccountExists: 'An account with this email exists. Sign in and link LinkedIn in Settings.', linkedinTwoFactor: 'Complete 2FA sign-in for the existing account.' },
       invalidCredentials: 'Invalid email or password',
 
@@ -1172,7 +1172,7 @@ const translations = {
   },
 
   adminManage: {
-    ru: {
+    ru: { twofaReset: 'Сбросить двухэтапный вход', twofaTitle: 'Сбросить двухэтапный вход?', twofaNote: 'войдёт по одному паролю, прежние входы закроются, придёт уведомление. Сначала убедитесь, что просит сам владелец аккаунта.', twofaDone: 'Двухэтапный вход сброшен',
       back: 'Назад',
       lawyersTitle: 'Управление юристами', lawyersSub: 'Модерация и проверка юристов',
       usersTitle: 'Управление пользователями', usersSub: 'Все пользователи платформы',
@@ -1190,7 +1190,7 @@ const translations = {
       noLawyers: 'Юристов пока нет', noUsers: 'Пользователей пока нет', noSpec: 'Не указана',
       loadError: 'Ошибка загрузки', approved: 'Юрист одобрен', rejected: 'Юрист отклонён', blocked: 'Пользователь заблокирован', unblocked: 'Пользователь разблокирован', actionError: 'Ошибка выполнения действия',
       },
-    uz: {
+    uz: { twofaReset: 'Икки босқичли киришни бекор қилиш', twofaTitle: 'Икки босқичли кириш бекор қилинсинми?', twofaNote: 'фақат парол билан киради, олдинги киришлар ёпилади, билдиришнома боради. Аввал буни аккаунт эгаси сўраётганига ишонч ҳосил қилинг.', twofaDone: 'Икки босқичли кириш бекор қилинди',
       back: 'Орқага',
       lawyersTitle: 'Юристларни бошқариш', lawyersSub: 'Юристларни модерация ва текшириш',
       usersTitle: 'Фойдаланувчиларни бошқариш', usersSub: 'Платформанинг барча фойдаланувчилари',
@@ -1208,7 +1208,7 @@ const translations = {
       noLawyers: 'Ҳали юристлар йўқ', noUsers: 'Ҳали фойдаланувчилар йўқ', noSpec: 'Кўрсатилмаган',
       loadError: 'Юклашда хатолик', approved: 'Юрист тасдиқланди', rejected: 'Юрист рад этилди', blocked: 'Фойдаланувчи блокланди', unblocked: 'Фойдаланувчи блокдан чиқарилди', actionError: 'Амални бажаришда хатолик',
       },
-    en: {
+    en: { twofaReset: 'Reset two-step sign-in', twofaTitle: 'Reset two-step sign-in?', twofaNote: 'will sign in with the password only, earlier sessions will close and a notification will be sent. First make sure the account owner is the one asking.', twofaDone: 'Two-step sign-in reset',
       back: 'Back',
       lawyersTitle: 'Manage lawyers', lawyersSub: 'Moderate and verify lawyers',
       usersTitle: 'Manage users', usersSub: 'All platform users',
@@ -2230,7 +2230,7 @@ const translations = {
       setupStep2: 'Введите 6-значный код из приложения:', manualKey: 'Ключ вручную', confirmEnable: 'Подтвердить и включить',
       checking: 'Проверка…', enabledTitle: '2FA включена', backupIntro: 'Сохраните резервные коды в надёжном месте. Каждый работает один раз, если нет доступа к приложению.',
       copyCodes: 'Скопировать коды', done: 'Готово', disableTitle: 'Отключить 2FA', disableIntro: 'Введите код из приложения или резервный код для подтверждения.',
-      cancel: 'Отмена', copied: 'Коды скопированы', disabled: '2FA отключена', errGeneric: 'Не удалось выполнить операцию', errCode: 'Неверный код',
+      cancel: 'Отмена', copied: 'Коды скопированы', disabled: '2FA отключена', errGeneric: 'Не удалось выполнить операцию', errCode: 'Неверный код', loadError: 'Не удалось узнать, включён ли двухэтапный вход', retry: 'Повторить',
     },
     uz: {
       title: 'Икки босқичли аутентификация', subtitle: 'Кириш учун иловадан код орқали қўшимча ҳимоя',
@@ -2239,7 +2239,7 @@ const translations = {
       setupStep2: 'Иловадаги 6 рақамли кодни киритинг:', manualKey: 'Қўлда калит', confirmEnable: 'Тасдиқлаш ва ёқиш',
       checking: 'Текширилмоқда…', enabledTitle: '2FA ёқилди', backupIntro: 'Заҳира кодларни хавфсиз жойда сақланг. Ҳар бири бир марта ишлайди.',
       copyCodes: 'Кодларни нусхалаш', done: 'Тайёр', disableTitle: '2FA ни ўчириш', disableIntro: 'Тасдиқлаш учун иловадаги ёки заҳира кодини киритинг.',
-      cancel: 'Бекор қилиш', copied: 'Кодлар нусхаланди', disabled: '2FA ўчирилди', errGeneric: 'Амални бажариб бўлмади', errCode: 'Нотўғри код',
+      cancel: 'Бекор қилиш', copied: 'Кодлар нусхаланди', disabled: '2FA ўчирилди', errGeneric: 'Амални бажариб бўлмади', errCode: 'Нотўғри код', loadError: 'Икки босқичли кириш ёқилганини билиб бўлмади', retry: 'Қайта уриниш',
     },
     en: {
       title: 'Two-factor authentication', subtitle: 'Extra login protection with a code from your app',
@@ -2248,7 +2248,7 @@ const translations = {
       setupStep2: 'Enter the 6-digit code from the app:', manualKey: 'Manual key', confirmEnable: 'Confirm and enable',
       checking: 'Checking…', enabledTitle: '2FA enabled', backupIntro: 'Store backup codes somewhere safe. Each works once if you lose access to the app.',
       copyCodes: 'Copy codes', done: 'Done', disableTitle: 'Disable 2FA', disableIntro: 'Enter a code from the app or a backup code to confirm.',
-      cancel: 'Cancel', copied: 'Codes copied', disabled: '2FA disabled', errGeneric: 'Operation failed', errCode: 'Invalid code',
+      cancel: 'Cancel', copied: 'Codes copied', disabled: '2FA disabled', errGeneric: 'Operation failed', errCode: 'Invalid code', loadError: 'Could not check whether two-step sign-in is on', retry: 'Try again',
     },
   },
 
@@ -3348,7 +3348,7 @@ const translations = {
     en: { wait: 'A few seconds — checking LinkedIn’s answer.', cancelledTitle: 'LinkedIn sign-in cancelled', cancelled: 'Nothing was saved. Try again or sign in with email.', byEmail: 'Sign in with email', failed: 'LinkedIn did not confirm the sign-in. Try again in a minute or sign in with email.', toSettings: 'Back to settings' },
   },
   settings: {
-    ru: { nav2fa: 'Двухэтапный вход',
+    ru: { nav2fa: 'Двухэтапный вход', signOutLater: 'Здесь вы вышли, но сервер пока не ответил. Не закрывайте страницу: вход закроется, как только появится связь.',
       title: 'Настройки',
       language: 'Язык',
       theme: 'Тема',
@@ -3371,7 +3371,7 @@ const translations = {
       saved: 'Настройки сохранены', saveErrorLocal: 'Не удалось сохранить на сервере (сохранено локально)', loadErrorCached: 'Серверные настройки недоступны. Показана сохранённая копия.', resetDefaults: 'Настройки сброшены к значениям по умолчанию', loggedOut: 'Вы вышли из аккаунта',
       fontSizePreview: 'Пример текста с выбранным размером шрифта', saveChanges: 'Сохранить изменения', reset: 'Сбросить', unsaved: 'У вас есть несохранённые изменения', logoutDesc: 'Завершить текущий сеанс и вернуться на страницу входа', logoutBtn: 'Выйти', syncNote: 'Настройки сохраняются на сервере и синхронизируются между устройствами.', logoutConfirmTitle: 'Подтверждение выхода', logoutConfirmText: 'Вы уверены, что хотите выйти из аккаунта?', cancel: 'Отмена',
     },
-    uz: { nav2fa: 'Икки босқичли кириш',
+    uz: { nav2fa: 'Икки босқичли кириш', signOutLater: 'Бу ерда чиқдингиз, лекин сервер ҳали жавоб бермади. Саҳифани ёпманг: алоқа тиклангач, кириш ёпилади.',
       title: 'Созламалар',
       language: 'Тил',
       theme: 'Мавзу',
@@ -3394,7 +3394,7 @@ const translations = {
       saved: 'Созламалар сақланди', saveErrorLocal: 'Серверга сақлаб бўлмади (локал сақланди)', loadErrorCached: 'Сервер созламалари мавжуд эмас. Сақланган нусха кўрсатилди.', resetDefaults: 'Созламалар дастлабки ҳолатга қайтарилди', loggedOut: 'Ҳисобдан чиқдингиз',
       fontSizePreview: 'Танланган шрифт ўлчами намунаси', saveChanges: 'Ўзгаришларни сақлаш', reset: 'Тиклаш', unsaved: 'Сақланмаган ўзгаришлар бор', logoutDesc: 'Жорий сеансни якунлаб, кириш саҳифасига қайтиш', logoutBtn: 'Чиқиш', syncNote: 'Созламалар серверда сақланади ва қурилмалар ўртасида синхронланади.', logoutConfirmTitle: 'Чиқишни тасдиқлаш', logoutConfirmText: 'Ҳисобдан чиқмоқчимисиз?', cancel: 'Бекор қилиш',
     },
-    en: { nav2fa: 'Two-step sign-in',
+    en: { nav2fa: 'Two-step sign-in', signOutLater: 'You are signed out here, but the server has not answered yet. Keep this page open: the session will close once the connection is back.',
       title: 'Settings',
       language: 'Language',
       theme: 'Theme',

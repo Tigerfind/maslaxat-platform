@@ -65,6 +65,7 @@ app.use('/api/auth', rateLimit({
   max: parseInt(process.env.AUTH_RATE_LIMIT_MAX) || (isDev ? 100 : 20),
   message: { error: 'Слишком много попыток входа, попробуйте через 15 минут' },
   skipSuccessfulRequests: true,
+  skip: (req) => req.path === '/logout', // чужие неверные пароли с того же адреса не должны мешать выйти
 }));
 
 // Body parsing

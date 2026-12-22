@@ -6,7 +6,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
 import { NotificationsNoneOutlined, LockOutlined, LanguageOutlined, DarkModeOutlined, CheckOutlined, CloseOutlined, PhoneOutlined, DownloadOutlined, LogoutOutlined } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
-import { logout, updateProfile } from '../../store/slices/authSlice';
+import { updateProfile } from '../../store/slices/authSlice';
+import useSignOut from '../../hooks/useSignOut';
 import pushService from '../../services/pushService';
 import { isNative } from '../../utils/native';
 import { isTelegram } from '../../utils/telegram';
@@ -220,6 +221,7 @@ export const TelegramRows = ({ settings, onToggle }) => {
 const SettingsPageGlass = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const signOut = useSignOut();
   const { role, user } = useSelector((s) => s.auth);
   const { t } = useTranslation();
   // вход по лицу или отпечатку — только в приложении и если на телефоне есть блокировка
@@ -367,7 +369,7 @@ const SettingsPageGlass = () => {
   };
 
   const handleLogout = () => {
-    dispatch(logout());
+    signOut();
     toast.success(t('settings.loggedOut'));
     navigate('/login');
   };
@@ -459,7 +461,7 @@ const SettingsPageGlass = () => {
           <Row label={t(`lock.${lockKind}`)} description={t('lock.hint')} control={<Toggle label={t(`lock.${lockKind}`)} on={lock} onClick={async () => { if (lock || await unlockNow(t('lock.reason'))) { setLock(!lock); setLockState(!lock); } }} />} last />
         </Section>}
 
-        {/* ── Двухфакторная аутентификация (юристы/админ) ── */}
+        {/* ── Двухэтапный вход ── */}
         <div className="set-sec" data-nav={t('settings.nav2fa')}><TwoFactorSection /></div>
         <div className="set-sec" data-nav="Zoom"><ZoomConnectionSection /></div>
         <div className="set-sec" data-nav="LinkedIn"><LinkedInConnectionSection /></div>
