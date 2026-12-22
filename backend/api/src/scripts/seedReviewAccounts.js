@@ -22,7 +22,7 @@ function readPasswords() {
 const day = (n) => new Date(Date.now() + n * 86400000);
 
 async function seed(models, passwords) {
-  const { User, LawyerProfile, ClientCase, CaseDeadline, Consultation, Message, Matter, AIConversation, AIMessage } = models;
+  const { User, LawyerProfile, ClientCase, CaseDeadline, Consultation, Message, Matter, TimeEntry, Invoice, AIConversation, AIMessage } = models;
   const person = async (email, fields, password) => {
     const found = await User.findOne({ where: { email } });
     const base = { ...fields, password, isVerified: true, isActive: true, twoFactorEnabled: false, legalAcceptedAt: new Date(), legalVersion: LEGAL_VERSION };
@@ -67,11 +67,18 @@ async function seed(models, passwords) {
     [lawyer, 'Претензию составлю сегодня. Срок отправки — через три дня, он уже в разделе «Сроки».'],
   ];
   for (const [sender, text] of lines) await Message.create({ consultationId: consultation.id, senderId: sender.id, text, isRead: true });
-  await Matter.create({
+  const matter = await Matter.create({
     lawyerId: lawyer.id, clientId: client.id, consultationId: consultation.id, clientCaseId: legalCase.id,
     title: CASE_TITLE, scope: 'Претензия хозяину и, если понадобится, иск о возврате залога', rate: 150000, hoursFrom: 1, hoursTo: 3,
     status: 'active', acceptedAt: day(-2), caseSharedAt: day(-2),
   });
+  // Счёт за час работы: клиент видит его в деле и в платежах
+  const work = await TimeEntry.create({ matterId: matter.id, lawyerId: lawyer.id, startedAt: day(-1), minutes: 60, note: 'Составил претензию хозяину квартиры' });
+  const invoice = await Invoice.create({
+    matterId: matter.id, minutes: 60, rate: 150000, amount: 150000,
+    lines: [{ date: work.startedAt, note: work.note, minutes: 60, manual: false, amount: 150000 }],
+  });
+  await work.update({ invoiceId: invoice.id });
   return { client, lawyer, created: true };
 }
 

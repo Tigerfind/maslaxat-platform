@@ -20,6 +20,7 @@ test('учебные кабинеты: вход почтой и паролем �
   expect(await models.CaseDeadline.count({ where: { clientCaseId: legalCase.id } })).toBe(2);
   expect(await models.Matter.count({ where: { clientCaseId: legalCase.id, status: 'active' } })).toBe(1);
   expect(await models.Message.count()).toBe(4);
+  expect(await models.Invoice.count()).toBe(1);
   const catalog = await request(app).get('/api/lawyers');
   expect(JSON.stringify(catalog.body)).not.toContain('Бахтиёр');
 
