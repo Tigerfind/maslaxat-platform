@@ -98,7 +98,7 @@ describe('elex', () => {
     // язык хода уходит в elex его кодами
     await elex.ask({ question: 'What u mean ?', role: 'client', lang: 'en' });
     expect(seen.body.elex).toEqual({ reader: 'citizen', lang: 'en' });
-    expect(out).toEqual({ reply: 'Ответ.', category: null, blocks: { clarify }, sources: [{ ref: 'ст. 1 ТК РУз', title: 'Т', text: 'Текст', url: 'https://lex.uz/', active: false }] });
+    expect(out).toEqual({ reply: 'Ответ.', category: null, blocks: { clarify }, sources: [{ ref: 'ст. 1 ТК РУз', title: 'Т', text: 'Текст', url: 'https://lex.uz/', active: false, translated: false }] });
   });
 
   test('next и understood: понятое приходит до текста, не сдвигая этап, и остаётся в ответе; без полей всё как раньше', async () => {

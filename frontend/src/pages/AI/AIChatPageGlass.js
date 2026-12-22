@@ -311,6 +311,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     if (answer && !answer.isError && answer.text) return langOf(answer.text);
     return stage?.lang || [...messages.slice(0, i)].reverse().find((x) => x.blocks?.lang)?.blocks.lang || uiLang;
   };
+  // язык разговора сейчас: подписи вокруг поля говорят на нём, а не на языке интерфейса
+  const talkLang = messages.length ? langAt(isLoading ? messages.length : messages.length - 1) : uiLang;
+  const tk = (key, params) => t(key, params, talkLang); // подписи у поля ввода — на языке разговора
   const turn = isLoading || lastMessage?.fresh ? messages.map((m) => m.isUser).lastIndexOf(true) : -1;
   const holdQuestion = (behavior) => document.querySelector(`[data-msg="${turn}"]`)?.scrollIntoView({ block: 'start', behavior });
   const fitTail = () => {
@@ -789,8 +792,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   // пока ответ пишется, на открытой вкладке законов уже стоят найденные статьи
   const lawsLive = panel === 'laws' && isLoading && stage?.sources?.length > 0;
   const lawsShown = lawsLive ? stage.sources : lastLaws;
-  const liveDoc = isLoading && stage?.doc ? stage.doc : null; // документ пишется: лист открыт с первых секунд
-  const tabs = [(docMessage || liveDoc) && ['doc', t('ai.tabDoc')], lawsShown.length > 0 && ['laws', t('ai.lawsCount', { n: lawsShown.length })], !lawyerMode && ['lawyers', t('ai.tabLawyers')]].filter(Boolean);
+  const liveDoc = isLoading && stage?.doc ? { ...stage.doc, label: (talkLang === 'ru' && stage.doc.label) || tk('ai.tabDoc') } : null; // документ пишется: лист открыт с первых секунд; elex называет его по-русски
+  const tabs = [(docMessage || liveDoc) && ['doc', tk('ai.tabDoc')], lawsShown.length > 0 && ['laws', tk('ai.lawsCount', { n: lawsShown.length })], !lawyerMode && ['lawyers', tk('ai.tabLawyers')]].filter(Boolean);
   const tab = tabs.some(([k]) => k === panel) ? panel : null;
   // Ярлык «ст. N» в последнем ответе открывает статью рядом с текстом; на телефоне и в старых ответах — под ответом
   const citeTo = (n, index) => {
@@ -809,9 +812,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         <button type="button" className="ai-icon" aria-label={t('ai.closePanel')} title={t('ai.closePanel')} onClick={hidePanel}><Icon name="close" size={20} /></button>
       </div>
       <div className={`ai-panel-body ai-laws-live`} role="tabpanel">
-        {tab === 'doc' && liveDoc && <DocLive label={liveDoc.label || t('ai.tabDoc')} draft={stage.draft} />}
+        {tab === 'doc' && liveDoc && <DocLive label={liveDoc.label} draft={stage.draft} />}
         {tab === 'doc' && !liveDoc && <DocPaper key={docKey(docAt)} doc={docMessage.blocks.document} text={docMessage.text} storeKey={docKey(docAt)} caseId={dossierOf()?.id} onChange={() => redraw((n) => n + 1)} />}
-        {tab === 'laws' && <Found key={lawsLive ? 'live' : `${messages.length}:${cited?.n}`} sources={lawsShown} lang={lawsLive ? langAt(messages.length) : langAt(messages.length - 1)} openAt={!lawsLive && cited?.of === messages.length ? cited.at : 0} />}
+        {tab === 'laws' && <Found explain={lawsLive ? undefined : clientService.aiChat.explainLaw} key={lawsLive ? 'live' : `${messages.length}:${cited?.n}`} sources={lawsShown} lang={lawsLive ? langAt(messages.length) : langAt(messages.length - 1)} openAt={!lawsLive && cited?.of === messages.length ? cited.at : 0} />}
         {tab === 'lawyers' && (matchedLawyers.length === 0 ? <>
           <p className="ai-panel-empty">{t('ai.lawyersHint')}</p>
           <button type="button" className="console-btn" onClick={() => navigate('/lawyers')}>{t('nav.findLawyer')}</button>
@@ -1006,7 +1009,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 9, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
                         <GavelOutlined sx={{ fontSize: 16, color: 'var(--accent-dark)' }} /> {tl('cases.lawsNear')}
                       </div>
-                      <LawSources sources={sources} />
+                      <LawSources sources={sources} lang={langAt(index)} explain={clientService.aiChat.explainLaw} />
                     </div>
                   ) : isDesktop && index === messages.length - 1 && !sources.some((x) => x.active === false) ? null : (
                     <details className="ai-fold" style={{ marginTop: 14 }} open={sources.some((x) => x.active === false)}>
@@ -1016,7 +1019,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                           {sources.some((x) => x.active === false) && <b style={{ color: 'var(--error)', fontWeight: 600 }}> · {tl('cases.lawInactive')}</b>}
                         </span>
                       </summary>
-                      <LawSources sources={sources} lang={langAt(index)} />
+                      <LawSources sources={sources} lang={langAt(index)} explain={clientService.aiChat.explainLaw} />
                     </details>
                   )
                 )}
@@ -1126,7 +1129,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                   const title = caseTitle ?? caseTitleFrom(asked[asked.length - 1]); // название — из вопроса, на который ответили
                   return (
                     <div className="ai-guide">
-                      <PathLine step={dossier ? 1 : 0} />
+                      <PathLine step={dossier ? 1 : 0} lang={langAt(index)} />
                       {dossier ? <>
                         <p>{tl('path.dossierOn', { title: dossier.title })}</p>
                         <button type="button" className="console-btn primary" onClick={() => navigate(`/cases/${dossier.id}`)}>{tl('path.openDossier')}</button>
@@ -1156,7 +1159,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {/* короткий режим: черновик растёт тем же листом — вывод первым, риски и шаги следом; до сверки он помечен */}
         {liveDoc && (
           <div className="ai-msg" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 800, paddingLeft: 32 }}>
-            <p className="ai-doc-say">{t('ai.docSay', { name: (liveDoc.label || t('ai.tabDoc', {}, langAt(messages.length))).toLowerCase() }, langAt(messages.length))}</p>
+            <p className="ai-doc-say">{t('ai.docSay', { name: liveDoc.label.toLowerCase() }, langAt(messages.length))}</p>
             <DocRow doc={{ filename: liveDoc.label, live: true }} body={sheetBody(stage.draft || '')} open={tab === 'doc'} onOpen={() => setPanel('doc')} />
           </div>
         )}
@@ -1202,17 +1205,17 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           style={{ display: 'none' }}
           onChange={handleFileSelect}
         />
-        {!isPhone && unseen && !atEnd && <button type="button" className="ai-ready" onClick={scrollToBottom}><span role="status">{t('ai.answerReady')}</span><ArrowDownwardRounded sx={{ fontSize: 18 }} /></button>}
+        {!isPhone && unseen && !atEnd && <button type="button" className="ai-ready" onClick={scrollToBottom}><span role="status">{t('ai.answerReady', {}, talkLang)}</span><ArrowDownwardRounded sx={{ fontSize: 18 }} /></button>}
         {isPhone && <>
           <input ref={cameraRef} type="file" accept="image/jpeg,image/png" capture="environment" style={{ display: 'none' }} onChange={handleFileSelect} />
           <input ref={photoRef} type="file" multiple accept="image/jpeg,image/png" style={{ display: 'none' }} onChange={handleFileSelect} />
-          {!atEnd && !asking && messages.length > 0 && <button type="button" className={unseen ? 'aip-end wide' : 'aip-end'} aria-label={unseen ? undefined : t('ai.toEnd')} onClick={() => { holdRef.current = false; scrollToBottom(); }}>
-            {unseen && <span role="status">{t(asks ? 'ai.hasQuestion' : 'ai.answerReady')}</span>}<ArrowDownwardRounded sx={{ fontSize: 20 }} />
+          {!atEnd && !asking && messages.length > 0 && <button type="button" className={unseen ? 'aip-end wide' : 'aip-end'} aria-label={unseen ? undefined : tk('ai.toEnd')} onClick={() => { holdRef.current = false; scrollToBottom(); }}>
+            {unseen && <span role="status">{t(asks ? 'ai.hasQuestion' : 'ai.answerReady', {}, talkLang)}</span>}<ArrowDownwardRounded sx={{ fontSize: 20 }} />
           </button>}
         </>}
 
         {/* Приложенные файлы — ярлыки в ряд: расширение, имя, размер, убрать */}
-        {dropping && <p className="ai-drop" role="status">{t('ai.dropHere')}</p>}
+        {dropping && <p className="ai-drop" role="status">{tk('ai.dropHere')}</p>}
         {attachedFiles.length > 0 && (
           <ul className="ai-files">
             {attachedFiles.map((file, i) => (
@@ -1220,7 +1223,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 <b>{(file.name.split('.').pop() || '').toUpperCase().slice(0, 4)}</b>
                 <span title={file.name}>{file.name}</span>
                 <small>{formatSize(file.size)}</small>
-                <button type="button" aria-label={`${t('ai.removeFile')}: ${file.name}`} onClick={() => removeFile(i)}><CloseOutlined sx={{ fontSize: 15 }} /></button>
+                <button type="button" aria-label={`${tk('ai.removeFile')}: ${file.name}`} onClick={() => removeFile(i)}><CloseOutlined sx={{ fontSize: 15 }} /></button>
               </li>
             ))}
           </ul>
@@ -1239,13 +1242,13 @@ const AIChatPageGlass = ({ role = 'client' }) => {
               ))}
             </div>
             <div style={{ fontSize: 14, color: voiceText ? 'var(--text)' : 'var(--text2)', textAlign: 'center', minHeight: 20, maxWidth: 420, lineHeight: 1.4 }}>
-              {voiceText || `${t('ai.listening')}…`}
+              {voiceText || `${tk('ai.listening')}…`}
             </div>
             <button
               onClick={stopVoice}
               style={{ background: 'var(--accent)', border: 'none', color: 'var(--on-accent)', fontSize: 13, fontWeight: 500, letterSpacing: 0, padding: '11px 26px', borderRadius: 22, cursor: 'pointer', fontFamily: 'inherit' }}
             >
-              {t('ai.stop')}
+              {tk('ai.stop')}
             </button>
           </div>
         )}
@@ -1263,9 +1266,9 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         <div className={isPhone && !isEmpty && !armed && !voiceOn ? 'ai-field slim' : 'ai-field'} style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: 'var(--canvas)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: '5px 6px 5px 8px' }}>
           <button
             onClick={() => (isPhone ? setSheet('add') : fileInputRef.current?.click())}
-            aria-label={t(isPhone ? 'ai.addTitle' : 'ai.attachFile')}
+            aria-label={tk(isPhone ? 'ai.addTitle' : 'ai.attachFile')}
             disabled={capabilities?.ai === false}
-            title={t('ai.attachFile')}
+            title={tk('ai.attachFile')}
             style={{ background: 'transparent', border: 'none', color: 'var(--text3)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, borderRadius: 'var(--radius)' }}
           >
             {isPhone ? <Add sx={{ fontSize: 22 }} /> : <AttachFileOutlined sx={{ fontSize: 20 }} />}
@@ -1277,16 +1280,16 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             // поле растёт вместе с текстом; пока ИИ отвечает, следующий вопрос уже можно набирать
             onChange={(e) => { setInputMessage(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 146)}px`; }}
             onKeyDown={handleKeyDown}
-            placeholder={t(isPhone && !isEmpty ? (isLoading ? 'ai.nextQuestion' : 'ai.writeQuestion') : isLoading ? 'ai.placeholderBusy' : 'ai.placeholder')}
+            placeholder={t(isPhone && !isEmpty ? (isLoading ? 'ai.nextQuestion' : 'ai.writeQuestion') : isLoading ? 'ai.placeholderBusy' : 'ai.placeholder', {}, talkLang)}
             rows={1}
             disabled={capabilities?.ai === false || !online}
             style={{ flex: 1, border: 'none', outline: 'none', resize: 'none', fontFamily: 'inherit', fontSize: 15, color: 'var(--text)', padding: '7px 0', lineHeight: 1.45, maxHeight: 146 }}
           />
           <button
             onClick={toggleVoice}
-            aria-label={t('ai.voiceInput')}
+            aria-label={tk('ai.voiceInput')}
             disabled={capabilities?.ai === false}
-            title={t('ai.voiceInput')}
+            title={tk('ai.voiceInput')}
             style={{
               background: voiceOn ? 'var(--accent)' : 'transparent', border: 'none', width: 36, height: 36, borderRadius: 'var(--radius)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', color: voiceOn ? 'var(--on-accent)' : 'var(--text3)', cursor: 'pointer',
@@ -1296,8 +1299,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           </button>
           <button
             onClick={isLoading ? () => stopRef.current?.abort() : handleSendMessage}
-            aria-label={t(isLoading ? 'ai.stop' : 'ai.send')}
-            title={t(isLoading ? 'ai.stop' : 'ai.send')}
+            aria-label={tk(isLoading ? 'ai.stop' : 'ai.send')}
+            title={tk(isLoading ? 'ai.stop' : 'ai.send')}
             disabled={!isLoading && (!armed || capabilities?.ai === false || !online)}
             className={`send-btn${armed && !isLoading ? ' armed' : ''}${isPhone && !armed && !isLoading ? ' idle' : ''}`}
             style={{
@@ -1313,8 +1316,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {/* Честно о хранении: что остаётся у нас и как это стереть */}
         {/* одна тихая строка; обещание о данных не убрано — раскрывается по нажатию */}
         {!isPhone && <div className="ai-hint">
-          <span>{t('ai.keysHint')} ·</span>
-          <details className="ai-store"><summary>{t('ai.storeHow')}</summary>{t('ai.storeNote')}</details>
+          <span>{tk('ai.keysHint')} ·</span>
+          <details className="ai-store"><summary>{tk('ai.storeHow')}</summary>{tk('ai.storeNote')}</details>
         </div>}
       </div>
     </div>
@@ -1330,14 +1333,14 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       <PhoneMenu open={side === 'chats'} onOpen={() => setSide('chats')} onClose={() => setSide(null)} role={role} active={lawyerMode ? '/lawyer/ai' : '/ai-chat'} search={convSearch} onSearch={setConvSearch}>
         <div onClick={(e) => { if (e.target.closest('.ai-conv button:not(.ai-conv-del)')) setSide(null); }}>{conversationList}</div>
       </PhoneMenu>
-      <PhoneSheet open={sheet === 'add'} onClose={() => setSheet(null)} label={t('ai.addTitle')}
+      <PhoneSheet open={sheet === 'add'} onClose={() => setSheet(null)} label={tk('ai.addTitle')}
         tiles={[
-          { icon: 'camera', label: t('ai.addCamera'), onClick: () => cameraRef.current?.click() },
-          { icon: 'image', label: t('ai.addPhoto'), onClick: () => photoRef.current?.click() },
-          { icon: 'document', label: t('ai.addFile'), onClick: () => fileInputRef.current?.click() },
+          { icon: 'camera', label: tk('ai.addCamera'), onClick: () => cameraRef.current?.click() },
+          { icon: 'image', label: tk('ai.addPhoto'), onClick: () => photoRef.current?.click() },
+          { icon: 'document', label: tk('ai.addFile'), onClick: () => fileInputRef.current?.click() },
         ]}
         rows={[
-          { icon: 'edit', label: t('ai.askDocument'), onClick: () => draft(t('ai.askDocumentDraft')) },
+          { icon: 'edit', label: tk('ai.askDocument'), onClick: () => draft(tk('ai.askDocumentDraft')) },
           !lawyerMode && { icon: 'gavel', label: t('nav.findLawyer'), onClick: () => navigate('/lawyers') },
           { icon: 'calendar', label: t('nav.calc'), onClick: () => navigate(lawyerMode ? '/lawyer/calc' : '/calc') },
         ]} />

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import MarkdownMessage from '../../components/MarkdownMessage';
 import { accent } from './aiFormat';
 import { useTranslation } from '../../i18n';
@@ -59,6 +59,17 @@ export default function AnswerSheet({ blocks: b, md, lang, doneKey, onOption, on
     setTyping(true); own.current?.focus();
     return undefined;
   };
+  // как у Claude: цифра на клавиатуре выбирает вариант, пока человек не пишет в поле
+  useEffect(() => {
+    if (!onOption || !b.clarify?.options?.length || b.clarify.questions) return undefined; // вопросы в карточке над полем — цифры не наши
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('[role="dialog"], dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
+      const o = b.clarify.options[Number(e.key) - 1];
+      if (o) { e.preventDefault(); choose(o); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onOption, b.clarify]); // eslint-disable-line react-hooks/exhaustive-deps
   const ask = b.clarify && (
     <section className="ai-cell">
       <p className="ai-ask">{b.clarify.question}</p>

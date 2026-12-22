@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Logo from '../../components/Brand/Logo';
 import { useTranslation } from '../../i18n';
+import { LawBody } from '../../components/LawSources';
 import { langOf } from './aiFormat';
 import './thinking.css';
 
@@ -28,7 +29,7 @@ export const lexUrl = (url) => (/^https:\/\/(www\.)?lex\.uz\//.test(url || '') ?
  * Найденные статьи. Со статьёй, у которой пришёл текст, строка — кнопка: раскрывает текст на месте, одна за раз, Esc закрывает.
  * Без текста (старый сервер) строка остаётся текстом. На телефоне четыре строки и «ещё N».
  */
-export function Found({ sources, openAt = null, lang = 'ru' }) { // lang — язык ответа: о русском тексте закона говорим прямо
+export function Found({ sources, openAt = null, lang = 'ru', explain }) { // lang — язык ответа: о русском тексте закона говорим прямо
   const { t: tr } = useTranslation();
   const t = (key, params, x) => tr(key, params, x || lang); // подписи у статей — на языке хода; текст закона остаётся как есть
   const [open, setOpen] = useState(openAt); // openAt — статья, на которую сослались в ответе: открыта сразу
@@ -37,14 +38,13 @@ export function Found({ sources, openAt = null, lang = 'ru' }) { // lang — я�
     <ul className={all ? 'ai-found all' : 'ai-found'} onKeyDown={(e) => { if (e.key === 'Escape' && open != null) { e.stopPropagation(); setOpen(null); } }}>
       {sources.map((s, n) => {
         const title = String(s.title || '').replace(`${s.ref} — `, ''); // движок иногда повторяет номер статьи в названии
-        const label = <>{title ? <><b>{s.ref}</b> — {title}</> : s.ref}{s.active === false && <em> ({t('cases.lawInactive')})</em>}</>;
+        const label = <>{s.head ? <b>{s.head}</b> : title ? <><b>{s.ref}</b> — {title}</> : s.ref}{s.active === false && <em> ({t('cases.lawInactive')})</em>}</>;
         return (
           <li key={s.ref + n} style={{ animationDelay: `${n * 0.12}s` }}>
             {s.text ? <button type="button" aria-expanded={open === n} onClick={() => setOpen(open === n ? null : n)}>{label}</button> : label}
             {s.text && open === n && (
               <div className="ai-found-text">
-                {lang !== 'ru' && <small>{t('cases.lawInRussian', {}, lang)}</small>}
-                <p>{s.text}</p>
+                <LawBody s={s} lang={lang} explain={explain} t={t}><p lang={s.original ? 'ru' : undefined}>{s.text}</p></LawBody>
                 {typeof s.edition === 'string' && s.edition && <small>{/^[\d.\-/ ]+$/.test(s.edition) ? t('ai.edition', { date: s.edition }) : s.edition}</small>}
                 {lexUrl(s.url) && <a href={lexUrl(s.url)} target="_blank" rel="noopener noreferrer">{t('cases.openLex')}</a>}
               </div>

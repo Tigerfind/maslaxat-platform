@@ -23,18 +23,17 @@ const SAY = {
   en: 'I don’t share how I work inside. You can check my answer yourself: under it are the articles of law it rests on, with their text.',
 };
 
+/** Текст без фраз с внутренними словами. По строкам: разметка (абзацы, списки) остаётся, выпадает только сама фраза. */
+const withoutInner = (text) => (!isInner(text) ? text : String(text).split('\n')
+  .map((line) => (isInner(line) ? line.split(/(?<=[.!?…])\s+/).filter((s) => !isInner(s)).join(' ') : line))
+  .filter((line) => !/^\s*(?:\d+[.)]|[-*•])\s*$/.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim());
+
 /** Ответ без внутренних слов: на прямой вопрос — честный отказ, иначе выпадает только фраза с таким словом. */
-const hideInner = (reply, question, lang = 'ru') => {
-  if (ASKS_INNER.test(String(question || ''))) return SAY[lang] || SAY.ru;
-  if (!isInner(reply)) return reply;
-  // по строкам: разметка ответа (абзацы, списки) остаётся, выпадает только фраза с таким словом
-  return String(reply).split('\n').map((line) => (isInner(line) ? line.split(/(?<=[.!?…])\s+/).filter((s) => !isInner(s)).join(' ') : line))
-    .filter((line) => !/^\s*(?:\d+[.)]|[-*•])\s*$/.test(line)).join('\n').replace(/\n{3,}/g, '\n\n').trim() || SAY[lang] || SAY.ru;
-};
+const hideInner = (reply, question, lang = 'ru') => (ASKS_INNER.test(String(question || '')) ? SAY[lang] || SAY.ru : withoutInner(reply) || SAY[lang] || SAY.ru);
 
 /** Ход работы без внутренних подписей: этап остаётся, его своё название elex — нет. */
 const cleanTrace = (trace) => (trace && Array.isArray(trace.log)
   ? { ...trace, log: trace.log.map(({ note, ...x }) => (note && !TRACE.test(note) ? { ...x, note } : x)) }
   : trace);
 
-module.exports = { isInner, hideInner, cleanTrace, ASKS_INNER };
+module.exports = { isInner, withoutInner, hideInner, cleanTrace, ASKS_INNER };

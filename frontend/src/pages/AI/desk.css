@@ -194,3 +194,26 @@ body:has(.ai-desk) .support-fab { display: none; } /* закрывала бы л
 .ai-memory summary span + span { color: var(--accent-dark, var(--accent)); text-decoration: underline; text-underline-offset: 3px; }
 .ai-memory p { margin: 10px auto 0; max-width: 680px; white-space: pre-line; font-size: 13.5px; line-height: 1.55; color: var(--text2); }
 @media (prefers-reduced-motion: reduce) { .ai-joint:is(.asking, .crowded) { animation: none; } }
+
+/* Карточка закона: пояснение на языке ответа, ниже — оригинал. Подписи мелкие и серые, текст нормы — главный */
+.law-src-heading{margin:0 0 10px;font-size:13px;color:var(--text2);line-height:1.45}
+.ai-found-text .law-src-heading{margin-bottom:10px}
+.law-src-explain{margin:0 0 14px;padding:10px 12px;border-left:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent);border-radius:0 10px 10px 0}
+.law-src-explain p{margin:4px 0 0;font-size:14px;line-height:1.6;color:var(--text)}
+.law-src-explain small,.law-src-label{display:block;font-size:12px;color:var(--text3);line-height:1.4}
+.law-src-label{margin:0 0 6px}
+.law-src-busy{color:var(--text3) !important}
+.law-src-orig{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--text2);line-height:1.45}
+
+/* Варианты ответа — явные кнопки, как у Claude: строка с номером, рамка, стрелка; цифра на клавиатуре выбирает */
+.ai-page .ai-cell .ai-options{display:flex !important;flex-direction:column;gap:6px;counter-reset:opt}
+.ai-page .ai-cell .ai-options button{counter-increment:opt;display:flex !important;align-items:center;gap:12px;width:100%;box-sizing:border-box;min-height:48px !important;padding:10px 14px !important;border-radius:12px !important;border:1px solid var(--border-strong) !important;background:var(--surface) !important;box-shadow:none !important;color:var(--text) !important;font-weight:500;line-height:1.4;text-align:left;justify-content:flex-start !important;cursor:pointer;transition:background-color .15s,border-color .15s}
+.ai-page .ai-cell .ai-options button::before{content:counter(opt);flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12.5px;font-weight:600;color:var(--text2);background:color-mix(in srgb,var(--text3) 16%,transparent)}
+.ai-page .ai-cell .ai-options button::after{content:"→";margin-left:auto;padding-left:8px;color:var(--text3);opacity:0;transition:opacity .15s}
+.ai-page .ai-cell .ai-options button:hover:not(:disabled),.ai-page .ai-cell .ai-options button:focus-visible{border-color:var(--accent) !important;background:var(--nav-active) !important;outline:none}
+.ai-page .ai-cell .ai-options button:hover:not(:disabled)::after,.ai-page .ai-cell .ai-options button:focus-visible::after{opacity:1}
+.ai-page .ai-cell .ai-options button:active:not(:disabled){background:var(--nav-active) !important;border-color:var(--accent) !important}
+.ai-page .ai-cell .ai-options button:disabled{opacity:.55;cursor:default}
+.ai-page .ai-cell .ai-options button:disabled::before{opacity:.6}
+@media (hover:none){.ai-page .ai-cell .ai-options button:not(:disabled)::after{opacity:.7}}
+@media (prefers-reduced-motion:reduce){.ai-page .ai-cell .ai-options button{transition:none}}
