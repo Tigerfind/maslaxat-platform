@@ -51,7 +51,7 @@ const routes = [
   { path: '/admin/specializations', action: (page) => page.getByRole('button', { name: 'Добавить специализацию' }), data: true },
   { path: '/admin/consultations', action: (page, width) => page.getByRole('button', { name: width < 600 ? 'Открыть диагностику' : 'Открыть' }), data: true },
   { path: '/admin/finance', nav: 'Финансы', action: (page) => page.getByRole('tab', { name: 'Заявки на вывод' }), data: true },
-  { path: '/admin/promos', action: (page) => page.getByRole('button', { name: 'Добавить промокод' }), data: true },
+  { path: '/admin/promos', action: (page) => page.getByRole('button', { name: 'Новый код' }) }, // коды — своим списком, без таблицы/карточек
   { path: '/admin/reviews', action: (page) => page.getByRole('checkbox', { name: /Виден/ }), data: true },
   { path: '/admin/support', action: (page) => page.getByRole('button', { name: /Ответить: Оплата консультации/ }), data: true },
 ];
@@ -88,7 +88,7 @@ test('M4B promo dialog is reachable and mobile safe without mutating data', asyn
   await mockAdminData(page);
   await login(page, 'admin');
   await page.goto('/admin/promos');
-  await page.getByRole('button', { name: 'Добавить промокод' }).click();
+  await page.getByRole('button', { name: 'Новый код' }).click();
 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();

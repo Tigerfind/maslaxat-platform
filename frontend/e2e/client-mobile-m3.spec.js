@@ -51,16 +51,18 @@ test('M3 booking is a keyboard-accessible full-height mobile flow', async ({ pag
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, 'client');
   await page.goto('/lawyers');
-  await page.getByRole('button', { name: 'Фильтры' }).click();
-  await expect(page.getByRole('button', { name: 'Показать результаты' })).toBeVisible();
-  await page.getByRole('button', { name: 'Закрыть фильтры' }).last().click();
+  await page.getByRole('button', { name: /^Фильтры, выбрано/ }).click();
+  // фильтры применяются сразу; кнопка внизу шторки показывает, сколько найдено, и закрывает её
+  const show = page.getByRole('button', { name: /^Показать юристов/ });
+  await expect(show).toBeVisible();
+  await show.click();
   await page.locator('main.screen').getByRole('button', { name: /^Открыть профиль/ }).first().click();
   await expect(page.locator('.lpv2-mobile-book').getByRole('button', { name: 'Записаться' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.getByRole('button', { name: 'Назад' }).click();
   // у профиля есть своя «Записаться»: ждём, пока он уйдёт, иначе нажмём её
-  await expect(page.getByText(/Найдено: \d/)).toBeVisible();
-  const book = page.getByRole('button', { name: /^(Записаться|Другое время)$/ }).first();
+  await expect(page.getByText(/^Найдено \d/)).toBeVisible();
+  const book = page.getByRole('button', { name: 'Выбрать время', exact: true }).first();
   await expect(book).toBeVisible();
   await book.click();
 

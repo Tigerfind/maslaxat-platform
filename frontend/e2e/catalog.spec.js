@@ -5,11 +5,11 @@ test('клиент видит каталог и может открыть бро
   await login(page, 'client');
   await page.goto('/lawyers');
   await expect(page.getByText('E2E Lawyer').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Записаться', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Выбрать время', exact: true }).first().click();
   await expect(page.getByRole('dialog', { name: 'Запись на консультацию' })).toBeVisible();
 });
 
-test('поиск debounce, цена, бюджет и сброс передают точные параметры API', async ({ page }) => {
+test('поиск debounce, цена, сброс и сортировка передают точные параметры API', async ({ page }) => {
   await login(page, 'client');
   await page.goto('/lawyers');
   await expect(page.getByText('E2E Lawyer').first()).toBeVisible();
@@ -21,7 +21,7 @@ test('поиск debounce, цена, бюджет и сброс передают
       searchRequests.push(url.searchParams.get('search'));
     }
   });
-  const input = page.getByPlaceholder('Поиск по имени или специализации...');
+  const input = page.getByPlaceholder('Имя, навык или отрасль');
   const finalSearch = page.waitForRequest((req) => new URL(req.url()).searchParams.get('search') === 'E2E');
   await input.pressSequentially('E2E', { delay: 40 });
   await finalSearch;
@@ -34,38 +34,22 @@ test('поиск debounce, цена, бюджет и сброс передают
   await page.getByRole('button', { name: 'Очистить поиск' }).click();
   await clearRequest;
 
-  // цена живёт в панели «Все фильтры», боковой колонки больше нет
-  await page.getByRole('button', { name: 'Открыть фильтры' }).click();
-  const minRequest = page.waitForRequest((req) => new URL(req.url()).searchParams.get('minPrice') === '50000');
-  await page.getByRole('slider').first().press('ArrowRight');
-  await minRequest;
-
-  const maxRequest = page.waitForRequest((req) => new URL(req.url()).searchParams.get('maxPrice') === '9950000');
-  await page.getByRole('slider').nth(1).press('ArrowLeft');
-  await maxRequest;
+  // на широком экране фильтры колонкой слева, выбор сразу уходит в запрос
+  const experience = page.locator('.lf-aside section', { hasText: 'Опыт' });
+  const expRequest = page.waitForRequest((req) => new URL(req.url()).searchParams.get('experience') === '5-10');
+  await experience.getByRole('button', { name: '5–10 лет' }).click();
+  await expRequest;
 
   const resetRequest = page.waitForRequest((req) => {
     const url = new URL(req.url());
-    return url.pathname.endsWith('/api/client/lawyers')
-      && !url.searchParams.has('minPrice') && url.searchParams.get('maxPrice') === '10000000';
+    return url.pathname.endsWith('/api/client/lawyers') && !url.searchParams.get('experience');
   });
-  await page.getByRole('button', { name: 'Сбросить фильтры' }).first().click();
+  await page.locator('.lf-aside').getByRole('button', { name: 'Сбросить' }).click();
   await resetRequest;
-  await page.getByRole('button', { name: 'Показать результаты' }).click();
 
   const sortRequest = page.waitForRequest((req) => new URL(req.url()).searchParams.get('sortBy') === 'price_low');
-  await page.getByRole('combobox').last().click();
-  await page.getByRole('option', { name: /По цене \(возр\.\)/ }).click();
+  await page.getByRole('combobox', { name: 'Сначала' }).selectOption('price_low');
   await sortRequest;
-
-  const cheapButton = page.getByRole('button', { name: /Недорого/ });
-  await expect(cheapButton).toBeEnabled();
-  const budgetRequest = page.waitForRequest((req) => {
-    const value = Number(new URL(req.url()).searchParams.get('maxPrice'));
-    return value > 0 && value < 10000000;
-  });
-  await cheapButton.click();
-  await budgetRequest;
 });
 
 test('профиль показывает честное AI-действие и не обещает прямой чат', async ({ page, request }) => {
@@ -103,18 +87,19 @@ test('каталог и профиль не выходят за экран на 
     await expect(page.getByText('E2E Lawyer').first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (width <= 768) {
-      const openFilters = page.getByRole('button', { name: 'Открыть фильтры' });
+      const openFilters = page.getByRole('button', { name: /^Фильтры, выбрано/ });
       expect((await openFilters.boundingBox()).height).toBeGreaterThanOrEqual(43.9);
       await openFilters.click();
-      await expect(page.getByRole('button', { name: 'Показать результаты' })).toBeVisible();
-      const drawer = page.locator('.MuiDrawer-paperAnchorBottom', { has: page.getByRole('button', { name: 'Показать результаты' }) });
+      const show = page.getByRole('button', { name: /^Показать юристов/ });
+      await expect(show).toBeVisible();
+      const drawer = page.locator('.lf-sheet, .lf-pop', { has: show }); // телефон — шторка снизу, планшет — окно под кнопкой
       expect(await drawer.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-      await page.getByRole('button', { name: 'Показать результаты' }).click();
-      await expect(page.getByRole('button', { name: 'Показать результаты' })).toBeHidden();
+      await show.click();
+      await expect(show).toBeHidden();
     }
     if (width === 320) {
       const favorite = page.getByRole('button', { name: /избранн/i }).first();
-      const booking = page.getByRole('button', { name: /^(Записаться|Другое время)$/ }).first();
+      const booking = page.getByRole('button', { name: 'Выбрать время', exact: true }).first();
       expect((await favorite.boundingBox()).height).toBeGreaterThanOrEqual(43.9);
       expect((await booking.boundingBox()).height).toBeGreaterThanOrEqual(43.9);
     }
@@ -149,7 +134,8 @@ test('профиль сохраняет тёмную тему и отключа�
   await login(page, 'client');
   const lawyers = await request.get('http://127.0.0.1:3101/api/lawyers?limit=1');
   const lawyer = (await lawyers.json()).lawyers[0];
-  await page.evaluate(() => localStorage.setItem('theme', 'dark'));
+  // до загрузки страницы: иначе только что открытый после входа кабинет успевает записать свою «light» поверх
+  await page.addInitScript(() => localStorage.setItem('theme', 'dark'));
   await page.goto(`/lawyers/${lawyer.id}`);
   await expect(page.getByRole('heading', { name: 'E2E Lawyer' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

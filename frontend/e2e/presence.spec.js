@@ -15,11 +15,11 @@ test('каталог обновляет online по подключению и о
     await login(lawyerPage, 'lawyer');
     await expect(page.getByText('Онлайн', { exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Открыть фильтры' }).click();
-    const onlineFilter = page.getByRole('switch', { name: 'Только онлайн' });
+    // на широком экране фильтры колонкой слева: «Когда → в сети сейчас», вариант погашен, пока в сети никого
+    const onlineFilter = page.locator('.lf-aside section', { hasText: 'Когда' }).getByRole('button', { name: 'в сети сейчас' });
     await expect(onlineFilter).toBeEnabled();
     await onlineFilter.click();
-    await page.getByRole('button', { name: 'Показать результаты' }).click();
+    await expect(onlineFilter).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText('E2E Lawyer').first()).toBeVisible();
 
     await lawyerContext.close();

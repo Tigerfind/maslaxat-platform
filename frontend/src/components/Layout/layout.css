@@ -1,5 +1,6 @@
 .layout-root { min-height: 100vh; min-height: 100dvh; background-color: var(--canvas); }
-/* без fill-mode: после анимации transform снимается и не ломает position: fixed внутри страницы */
+/* только прозрачность: transform даже на время анимации делает обёртку опорой для position: fixed,
+   и нижняя полоса команд на 0,2 с прыгала наверх экрана (настройки, помощь) */
 .page-in { animation: pageIn .22s ease-out; }
-@keyframes pageIn { from { opacity: 0; transform: translateY(12px); } }
+@keyframes pageIn { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .page-in { animation: none; } }
