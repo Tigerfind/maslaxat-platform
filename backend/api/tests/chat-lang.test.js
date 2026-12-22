@@ -41,3 +41,11 @@ test('язык готового ответа: цитаты и ссылки на 
   expect(textLang('You can demand the deposit back within 10 days under ст. 541 ГК РУз «Арендатор вправе требовать возврата»; the landlord must pay.')).toBe('en');
   expect(textLang('Вы можете потребовать вернуть залог, и это нужно сделать письменно, по ст. 541 ГК РУз.')).toBe('ru');
 });
+
+test('промахи живого прогона 22.12', () => {
+  expect(turnLang({ text: 'Как оформить развод через суд?', ui: 'ru' })).toBe('ru');
+  expect(turnLang({ text: 'Тушунмадим, ўзбекча тушунтиринг', prev: 'en' })).toBe('uz');
+  expect(turnLang({ text: 'Explain in Uzbek please', prev: 'uz' })).toBe('uzl');
+  expect(turnLang({ text: 'ўзбекча, лотинда ёзинг', prev: 'ru' })).toBe('uzl');
+  expect(turnLang({ text: '5 000 000', prev: speechLang('Қарзни қайтармаяпти, тилхат бор. Нима қилиш керак?'), ui: 'ru' })).toBe('uz');
+});

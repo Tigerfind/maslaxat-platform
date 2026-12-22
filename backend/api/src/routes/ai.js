@@ -81,7 +81,10 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     const attachments = uploaded.map((f) => ({ path: f.path, name: decodeUploadFilename(f.originalname) }));
     // Язык хода: всё в этом ответе идёт на языке последнего сообщения человека; нажатый вариант и слабое сообщение («ok», имя) язык не меняют
     const prevAnswer = conversation && await AIMessage.findOne({ where: { conversationId: conversation.id, isUser: false }, order: [['createdAt', 'DESC']] });
-    const lang = chatLang.turnLang({ text: message, prev: prevAnswer?.blocks?.lang, ui: req.body.ui, picked: String(req.body.picked) === 'true' });
+    // прошлый ход без ответа (elex не ответил) — его язык берём из слов человека, а не из языка интерфейса
+    const prevSaid = !prevAnswer?.blocks?.lang && conversation && await AIMessage.findOne({ where: { conversationId: conversation.id, isUser: true }, order: [['createdAt', 'DESC']] });
+    const prev = prevAnswer?.blocks?.lang || (prevSaid && chatLang.speechLang(prevSaid.text));
+    const lang = chatLang.turnLang({ text: message, prev, ui: req.body.ui, picked: String(req.body.picked) === 'true' });
     const legalCase = conversation && await ClientCase.findOne({ where: { conversationId: conversation.id, clientId: req.userId } });
     // Ход работы хранится вместе с ответом: когда начался каждый этап (мс от начала) и сколько статей найдено
     const run = { t0: Date.now(), log: [{ stage: 'read', t: 0 }] };
