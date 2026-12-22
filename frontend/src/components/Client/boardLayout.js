@@ -81,7 +81,8 @@ const pathOf = (a, b, all, from, to) => {
   const ca = { x: a.x + W / 2, y: a.y + PIC / 2 };
   const cb = { x: b.x + W / 2, y: b.y + PIC / 2 };
   const way = Math.sign(cb.x - ca.x) || 1;
-  const side = Math.abs(cb.x - ca.x) >= PIC + 30;
+  // лист почти под другим: нить выходит вниз из-под подписи, а не вбок с петлёй
+  const side = Math.abs(cb.x - ca.x) >= PIC + 30 && Math.abs(cb.y - ca.y) < Math.abs(cb.x - ca.x) * 1.8;
   let best;
   for (const o of BOWS) {
     let xs; let ys;

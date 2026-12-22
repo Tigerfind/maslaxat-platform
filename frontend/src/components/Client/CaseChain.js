@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'react-toastify';
+import { ToastContainer, toast } from 'react-toastify';
 import { useTranslation } from '../../i18n';
 import { canLink, fallOf, inWords, kinOf, partiesOf, stepsOf, withBoard } from './chainLinks';
 import { PROOF_COLOR } from './caseUi';
@@ -427,6 +427,7 @@ const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, l
   const canvasOn = shape === 'board';
   return (
     <div ref={root} popover={full && TOP ? 'manual' : undefined} className={`chain-root${full ? ' chain-full' : ''}${fill || full ? ' chain-fill' : ''}`}>
+      {full && TOP && <ToastContainer position="top-center" autoClose={5000} />}{/* общие сообщения остались под верхним слоем */}
       <div className="chain-bar">
         <div>
           {!full && tools}
