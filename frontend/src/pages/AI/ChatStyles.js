@@ -59,7 +59,8 @@ const ChatStyles = () => (
 @media(max-width:600px){.ai-found:not(.all) li:nth-child(n+5):not(.ai-found-more){display:none}.ai-found-more{display:block}}
 @media(prefers-reduced-motion:reduce){.ai-found li{animation:none}}
 .ai-fresh .ai-sheet>:nth-child(2){animation-delay:.25s}.ai-fresh .ai-sheet>:nth-child(3){animation-delay:.5s}.ai-fresh .ai-sheet>:nth-child(4){animation-delay:.75s}.ai-fresh .ai-sheet>:nth-child(5){animation-delay:1s}.ai-fresh .ai-sheet>:nth-child(n+6){animation-delay:1.25s}
-.ai-files{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.ai-files{list-style:none;flex:1 0 100%;box-sizing:border-box;max-height:128px;overflow-y:auto;margin:2px 0;padding:0 2px;display:flex;flex-wrap:wrap;gap:6px}
+.ai-field:has(.ai-files){flex-wrap:wrap}.ai-field:has(.ai-files)>textarea{min-width:0}
 .ai-files li{display:flex;align-items:center;gap:8px;max-width:100%;min-height:36px;padding:0 4px 0 10px;border:1px solid var(--border-strong);border-radius:8px;font-size:13px;color:var(--text)}
 .ai-files b{font-size:10.5px;font-weight:700;color:var(--accent-dark)}
 .ai-files span{min-width:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

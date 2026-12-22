@@ -1,3 +1,5 @@
+import { CALL_RECORD_SHOWN } from '../components/Call/callRecord';
+
 const FIXED = {
   verification_request: '/admin/lawyers', withdrawal: '/lawyer/analytics', support_reply: '/help', support_ticket: '/admin/support',
   verification: '/lawyer/profile/edit', sheet_request: '/draft', client_report: '/documents', client_report_sent: '/lawyer/clients',
@@ -11,7 +13,7 @@ export const notificationTarget = ({ type, metadata }, role) => {
   if (FIXED[type]) return [FIXED[type]];
   if ((type === 'case_document' || type === 'chat_message') && m.consultationId) return [`/consultations/chat/${m.consultationId}`];
   if (type === 'case_document' && m.matterId) return [`/lawyer/matters/${m.matterId}/case`]; // справка клиента в открытых юристу материалах
-  if (type === 'call_transcript') return [`/consultations/${m.consultationId}/transcript`];
+  if (type === 'call_transcript' && CALL_RECORD_SHOWN) return [`/consultations/${m.consultationId}/transcript`];
   if (type === 'case_analyzed') return [`/cases/${m.caseId}`];
   if (type === 'invoice') return [`/invoices/${m.invoiceId}`];
   if (type === 'review_reply' && m.lawyerId) return [`/lawyers/${m.lawyerId}`];

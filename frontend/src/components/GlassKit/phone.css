@@ -70,6 +70,8 @@
 .ai-page.aip .ai-composer { position: absolute !important; z-index: 4 !important; inset: auto 0 0; border: 0 !important; background: none !important; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)) !important; }
 [data-keyboard] .ai-page.aip .ai-composer { padding-bottom: 8px !important; }
 .ai-page.aip .ai-field { display: grid !important; grid-template: "text text text text" auto "add . mic send" 44px / 44px 1fr 44px 44px; gap: 4px 4px !important; padding: 10px 8px 8px !important; border-radius: 28px !important; transition: box-shadow .2s; }
+.ai-page.aip .ai-field:has(.ai-files) { grid-template: "files files files files" auto "text text text text" auto "add . mic send" 44px / 44px 1fr 44px 44px; }
+.ai-page.aip .ai-files { grid-area: files; }
 .ai-page.aip .ai-field:focus-within { box-shadow: var(--aip-lift), inset 0 1px 1px var(--aip-edge), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
 .ai-page.aip .ai-field > textarea { grid-area: text; width: 100%; box-sizing: border-box; padding: 6px 10px !important; font-size: 17px !important; }
 .ai-page.aip .ai-field > button { width: 44px !important; height: 44px !important; border-radius: 50% !important; color: var(--text2); }

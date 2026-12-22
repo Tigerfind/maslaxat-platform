@@ -2,14 +2,12 @@ import { vi } from 'vitest';
 import api from '../services/api';
 import { AI_REQUEST } from './aiConsent';
 
-const sent = vi.fn(async (config) => ({ data: {}, status: 200, statusText: 'OK', headers: {}, config }));
+let me;
+const sent = vi.fn(async (config) => ({ data: config.url === '/auth/me' ? { user: me } : {}, status: 200, statusText: 'OK', headers: {}, config }));
+const asked = () => sent.mock.calls.filter(([c]) => c.url !== '/auth/me').length;
 beforeAll(() => { api.defaults.adapter = sent; });
 afterEach(() => { delete window.Capacitor; localStorage.clear(); sent.mockClear(); });
-const asApp = () => { window.Capacitor = { isNativePlatform: () => true }; };
-const answerWith = (yes) => {
-  const on = (e) => { window.removeEventListener('ai-consent:ask', on); e.detail(yes); };
-  window.addEventListener('ai-consent:ask', on);
-};
+const signedIn = (user) => { localStorage.setItem('token', 't'); localStorage.setItem('user', JSON.stringify(user)); me = user; };
 
 test('в списке — запросы, что несут данные человека к ИИ, а не любые', () => {
   ['/client/ai-chat/message', '/ai/guest', '/client/cases/analyze', '/client/cases/7/analyze', '/matters/3/case/board/ask', '/client/documents/9/ai-check', '/consultations/1/documents/2/ai-analysis', '/drafts', '/lawyer/profile/linkedin-pdf']
@@ -17,24 +15,34 @@ test('в списке — запросы, что несут данные чел�
   ['/ai/guest/claim', '/client/ai-chat/conversations', '/client/documents', '/drafts/docx', '/auth/login'].forEach((url) => expect(AI_REQUEST.test(url)).toBe(false));
 });
 
-test('приложение: «Не сейчас» — запрос к ИИ не уходит; «Согласен» — уходит, и второй раз не спрашиваем', async () => {
-  asApp();
-  answerWith(false);
+test.each([[false], [null]])('ответ %s — к ИИ ничего не уходит, остальное работает', async (aiConsent) => {
+  signedIn({ id: 1, aiConsent });
+  const off = vi.fn();
+  window.addEventListener('ai-consent:off', off);
   await expect(api.post('/client/ai-chat/message', {})).rejects.toMatchObject({ code: 'ERR_CANCELED' });
-  expect(sent).not.toHaveBeenCalled();
-  answerWith(true);
-  await api.post('/client/ai-chat/message', {});
-  await api.post('/ai/guest', {});
-  expect(sent).toHaveBeenCalledTimes(2);
+  window.removeEventListener('ai-consent:off', off);
+  expect(asked()).toBe(0);
+  expect(off).toHaveBeenCalledTimes(1);
+  await api.post('/client/documents', {});
+  expect(asked()).toBe(1);
 });
 
-test('сайт и запросы не к ИИ — без экрана согласия', async () => {
-  const ask = vi.fn();
-  window.addEventListener('ai-consent:ask', ask);
+test('согласен — уходит; включил на другом устройстве — тоже; сервер ещё без поля — как раньше', async () => {
+  signedIn({ id: 1, aiConsent: true });
   await api.post('/client/ai-chat/message', {});
-  asApp();
-  await api.post('/client/documents', {});
-  window.removeEventListener('ai-consent:ask', ask);
-  expect(ask).not.toHaveBeenCalled();
-  expect(sent).toHaveBeenCalledTimes(2);
+  signedIn({ id: 1, aiConsent: false }); me = { id: 1, aiConsent: true };
+  await api.post('/client/ai-chat/message', {});
+  signedIn({ id: 1 });
+  await api.post('/client/ai-chat/message', {});
+  expect(asked()).toBe(3);
+});
+
+test('не узнали ответ — не шлём; гость на сайте спрашивает, в приложении нет', async () => {
+  signedIn({ id: 1 }); me = undefined;
+  await expect(api.post('/client/ai-chat/message', {})).rejects.toMatchObject({ code: 'ERR_CANCELED' });
+  localStorage.clear();
+  await api.post('/ai/guest', {});
+  window.Capacitor = { isNativePlatform: () => true };
+  await expect(api.post('/ai/guest', {})).rejects.toMatchObject({ code: 'ERR_CANCELED' });
+  expect(asked()).toBe(1);
 });

@@ -21,19 +21,19 @@ const turn = (m) => ({ role: m.isUser ? 'user' : 'assistant', content: m.text })
 const after = (memory, messages) => (memory?.upTo ? messages.filter((m) => new Date(m.createdAt) > new Date(memory.upTo)) : messages);
 const fromUser = (list) => list.slice(Math.max(0, list.findIndex((m) => m.role === 'user')));
 
-/** Прошлые реплики для ИИ: без памяти — 20 последних (как раньше), с памятью — память парой и 6 последних после неё. */
-const historyFor = (conversation, messages) => {
+/** Прошлые реплики для ИИ: без памяти — 20 последних (как раньше), с памятью — память парой и 6 последних после неё. about — пара «обо мне» (services/userMemory), она занимает место двух реплик. */
+const historyFor = (conversation, messages, about = []) => {
   const memory = conversation?.memory;
   const rest = after(memory, messages).map(turn);
-  if (!memory?.text) return fromUser(rest.slice(-20));
+  if (!memory?.text) return [...about, ...fromUser(rest.slice(about.length ? -KEEP : -20))];
   const lang = HEAD[memory.lang] ? memory.lang : 'ru';
-  return [{ role: 'user', content: `${HEAD[lang]}\n${memory.text}` }, { role: 'assistant', content: ACK[lang] }, ...fromUser(rest.slice(-KEEP))];
+  return [...about, { role: 'user', content: `${HEAD[lang]}\n${memory.text}` }, { role: 'assistant', content: ACK[lang] }, ...fromUser(rest.slice(about.length - KEEP))];
 };
 
 /** Сколько реплик за памятью и пора ли предложить сжатие. */
-const pressure = (conversation, messages) => {
+const pressure = (conversation, messages, about = []) => {
   const n = after(conversation?.memory, messages).length;
-  return { since: n, full: n >= (conversation?.memory?.text ? KEEP : WINDOW) };
+  return { since: n, full: n >= (conversation?.memory?.text ? KEEP : WINDOW) - about.length };
 };
 
 // Числа (суммы, даты, номера статей) и имена из слов человека, которых нет в сжатом тексте, — дописываем строкой: молча ничего не теряем

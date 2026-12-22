@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { tickAiConsent } from '../../utils/aiConsent';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { returnPath } from '../../utils/returnPath';
 import { useDispatch, useSelector } from 'react-redux';
@@ -29,6 +30,9 @@ const LoginPage = () => {
   const { t } = useTranslation();
 
   const isDev = import.meta.env.DEV;
+
+  // галочка об ИИ относится к регистрации: вошёл готовым аккаунтом — ответит сам
+  useEffect(() => tickAiConsent(false), []);
 
   const [activeTab, setActiveTab] = useState(new URLSearchParams(location.search).get('role') === 'lawyer' ? 1 : 0);
   const [formData, setFormData] = useState({

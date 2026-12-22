@@ -1,3 +1,7 @@
+/* Одна ширина на всё: ответ, ход работы, черновик и поле ввода */
+.ai-page { --ai-col: 960px; }
+@media (min-width: 1024px) { .ai-desk .ai-sheet { font-size: 17px; } .ai-desk .ai-why { font-size: 15.5px; line-height: 1.65; } } /* строка шире — буквы крупнее, иначе глаз теряет начало */
+@media (min-width: 1700px) { .ai-page { --ai-col: 1120px; } .ai-desk .ai-sheet { font-size: 18px; } .ai-desk .ai-why { font-size: 16.5px; } }
 /* Чат ИИ на компьютере: слева меню с беседами, посередине разговор, справа лист. Обе границы двигаются (UI/Splitter). */
 .glass-shell-sheet:has(.ai-desk) > .screen { padding: 0 !important; overflow: hidden !important; }
 body:has(.ai-desk) .support-fab { display: none; } /* закрывала бы лист и поле; «Поддержка» есть в меню */
@@ -50,7 +54,7 @@ body:has(.ai-desk) .support-fab { display: none; } /* закрывала бы л
 @media (max-width: 1023px) { .ai-icon { width: 44px; height: 44px; } }
 
 /* ---------- разговор ---------- */
-.ai-desk .ai-message-region, .ai-desk .ai-composer { padding-inline: max(24px, calc((100% - 820px) / 2)) !important; }
+.ai-desk .ai-message-region, .ai-desk .ai-composer { padding-inline: max(24px, calc((100% - var(--ai-col)) / 2)) !important; }
 .ai-desk .ai-message-region { padding-block: 12px 28px !important; scrollbar-width: thin; }
 .ai-desk .ai-pins { top: -12px; margin: -12px 0 0; padding-inline: 0; }
 .ai-desk .ai-composer { border-top: 0 !important; background: none !important; padding-bottom: 12px !important; }
@@ -145,7 +149,7 @@ body:has(.ai-desk) .support-fab { display: none; } /* закрывала бы л
 .ai-matter-acts > [role="status"]::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 8px 1px 0; background: currentColor; transform: rotate(45deg); }
 
 /* Вопросы elɘx у поля ввода (Questions.js → AskDock): по одному, варианты пронумерованы, выезжают снизу */
-.ask-dock { width: calc(100% - 40px); max-width: 760px; box-sizing: border-box; margin: 0 auto 8px; padding: 14px 16px 10px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); box-shadow: 0 -6px 24px rgba(0,0,0,.05); animation: askUp .22s ease-out; }
+.ask-dock { width: calc(100% - 40px); max-width: var(--ai-col); box-sizing: border-box; margin: 0 auto 8px; padding: 14px 16px 10px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); box-shadow: 0 -6px 24px rgba(0,0,0,.05); animation: askUp .22s ease-out; }
 .ask-dock header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ask-dock header b { font-size: 15.5px; font-weight: 600; color: var(--text); line-height: 1.4; }
 .ask-dock header span { flex: none; font-size: 12.5px; color: var(--text3); font-variant-numeric: tabular-nums; }

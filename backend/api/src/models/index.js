@@ -48,6 +48,11 @@ const User = sequelize.define('User', {
   },
   legalAcceptedAt: { type: DataTypes.DATE },
   legalVersion: { type: DataTypes.STRING },
+  aiConsent: { type: DataTypes.BOOLEAN }, // null — ещё не спрашивали
+  aiConsentAt: { type: DataTypes.DATE },
+  aiConsentVersion: { type: DataTypes.STRING },
+  aiMemory: { type: DataTypes.BOOLEAN }, // память elex о человеке (services/userMemory): null — ещё не предлагали, работает только при true
+  aiMemoryAt: { type: DataTypes.DATE },
   isActive: {
     type: DataTypes.BOOLEAN,
     defaultValue: true,
@@ -423,6 +428,13 @@ const AIConversation = sequelize.define('AIConversation', {
     type: DataTypes.JSONB,
   },
 });
+
+// Факт о человеке из его беседы (services/userMemory): имя, язык или короткая строка
+const AIFact = sequelize.define('AIFact', {
+  id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
+  kind: { type: DataTypes.STRING(10), allowNull: false, validate: { isIn: [['name', 'lang', 'fact']] } },
+  text: { type: DataTypes.STRING(120), allowNull: false },
+}, { tableName: 'ai_facts', updatedAt: false });
 
 const CLIENT_CASE_STATUSES = ['draft', 'collecting_documents', 'lawyer_review', 'consultation_scheduled', 'in_progress', 'waiting_for_client', 'waiting_for_lawyer', 'resolved', 'closed', 'archived'];
 const ClientCase = sequelize.define('ClientCase', {
@@ -1465,6 +1477,12 @@ MeetingEvent.belongsTo(ConsultationMeeting, { foreignKey: 'meetingId', as: 'meet
 User.hasMany(AIConversation, { foreignKey: 'userId', as: 'conversations' });
 AIConversation.belongsTo(User, { foreignKey: 'userId' });
 
+// Факт живёт, пока живы беседа и аккаунт: стирает сама база, каким бы путём их ни удалили
+User.hasMany(AIFact, { foreignKey: { name: 'userId', allowNull: false }, onDelete: 'CASCADE' });
+AIFact.belongsTo(User, { foreignKey: { name: 'userId', allowNull: false }, onDelete: 'CASCADE' });
+AIConversation.hasMany(AIFact, { foreignKey: { name: 'conversationId', allowNull: false }, onDelete: 'CASCADE' });
+AIFact.belongsTo(AIConversation, { foreignKey: { name: 'conversationId', allowNull: false }, onDelete: 'CASCADE', as: 'conversation' });
+
 // AIConversation <-> AIMessage
 AIConversation.hasMany(AIMessage, { foreignKey: 'conversationId', as: 'messages' });
 AIMessage.belongsTo(AIConversation, { foreignKey: 'conversationId' });
@@ -1619,6 +1637,7 @@ module.exports = {
   LawyerProfileStatusHistory,
   Consultation,
   AIConversation,
+  AIFact,
   AIMessage,
   LegalDocument,
   LegalChunk,

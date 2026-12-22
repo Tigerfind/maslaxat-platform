@@ -9,6 +9,7 @@ import SocialLogin, { socialButtons, useSocialConfig } from '../../components/Au
 import Icon from '../../components/UI/Icon';
 import PhoneAuth from '../../components/Auth/PhoneAuth';
 import LegalNote from '../../components/Auth/LegalNote';
+import { AiConsentTick } from '../../components/AiConsent/AiConsent';
 import AuthSide from '../../components/Auth/AuthSide';
 import api from '../../services/api';
 import useCabinetLook from '../../hooks/useCabinetLook';
@@ -120,6 +121,7 @@ const RegisterPage = () => {
           <motion.div key={step} className="login-step" initial={still ? false : { opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={still ? undefined : { opacity: 0, x: -18 }} transition={{ duration: 0.2 }}>
             {step === 'phone' && <>
               <PhoneAuth onSuccess={quickDone} />
+              <AiConsentTick />
               <button type="button" className="login-link" onClick={() => setStep('account')}>{t('register.byEmail')}</button>
             </>}
 
@@ -142,9 +144,10 @@ const RegisterPage = () => {
                     </button>
                   </div>
                 </div>
+                <LegalNote />
+                <AiConsentTick />
                 <button type="submit" className="login-submit" disabled={submitting}>{submitting ? <CircularProgress size={20} sx={{ color: 'inherit' }} /> : t(lawyer ? 'register.next' : 'register.submit')}</button>
               </form>
-              <LegalNote />
             </>}
 
             {step === 'spec' && (
