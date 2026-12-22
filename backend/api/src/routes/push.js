@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const { authenticate } = require('../middleware/auth');
-const { DeviceToken, PushSubscription } = require('../models');
+const { DeviceToken, PushSubscription, User } = require('../models');
 const pushService = require('../services/pushService');
 const phoneService = require('../services/phoneService');
 
@@ -52,6 +52,12 @@ router.post('/device', authenticate, async (req, res, next) => {
     }
     const [device, created] = await DeviceToken.findOrCreate({ where: { token }, defaults: { userId: req.userId, kind } });
     if (!created) await device.update({ userId: req.userId, kind });
+    // язык пушей-напоминаний: какой стоит в приложении на этом телефоне
+    const lang = req.body?.lang;
+    if (['ru', 'uz', 'uzl', 'en'].includes(lang)) {
+      const user = await User.findByPk(req.userId, { attributes: ['id', 'settings'] });
+      if (user && user.settings?.pushLang !== lang) await user.update({ settings: { ...(user.settings || {}), pushLang: lang } });
+    }
     res.json({ success: true });
   } catch (err) {
     next(err);

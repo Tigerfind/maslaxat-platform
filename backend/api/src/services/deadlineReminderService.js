@@ -5,6 +5,7 @@ const { createNotification } = require('./notificationService');
 const { sendMail, isEmailConfigured } = require('./emailService');
 const pushService = require('./pushService');
 const smsService = require('./smsService');
+const phoneService = require('./phoneService');
 const logger = require('../config/logger');
 
 const LEASE_MS = 5 * 60 * 1000;
@@ -13,6 +14,21 @@ const MAX_ATTEMPTS = 5;
 function messageFor(deadline) {
   const when = new Date(deadline.dueAt).toLocaleString('ru-RU', { timeZone: deadline.timezone });
   return `Срок по делу «${deadline.clientCase.title}»: ${deadline.title}. До ${when} (${deadline.timezone}).`;
+}
+
+// Пуш на экран телефона: без названия дела и даты — их видно и на заблокированном экране. Язык — тот, что стоял в приложении при входе
+const PHONE_TEXT = {
+  ru: ['Напоминание о сроке', 'Скоро срок по делу. Откройте приложение, чтобы посмотреть.'],
+  uz: ['Муддат ҳақида эслатма', 'Иш бўйича муддат яқинлашмоқда. Батафсил — иловада.'],
+  uzl: ['Muddat haqida eslatma', 'Ish boʻyicha muddat yaqinlashmoqda. Batafsil — ilovada.'],
+  en: ['Deadline reminder', 'A deadline in your case is coming up. Open the app to see it.'],
+};
+
+async function phonePush(userId, url) {
+  const who = await User.findByPk(userId, { attributes: ['settings'] });
+  if (!who || who.settings?.pushNotifications === false) return;
+  const [title, body] = PHONE_TEXT[who.settings?.pushLang] || PHONE_TEXT.ru;
+  await phoneService.notify(userId, { title, body, metadata: { url } }).catch((err) => logger.warn('[DeadlineReminder] phone push failed', { message: err.message }));
 }
 
 async function deliver(reminder) {
@@ -28,6 +44,7 @@ async function deliver(reminder) {
       if (existing) continue;
       const created = await createNotification(userId, 'case_deadline', 'Напоминание о сроке', body, metadata, { push: false });
       if (!created && userId === user.id) throw new Error('IN_APP_DELIVERY_FAILED');
+      if (created) await phonePush(userId, userId === user.id ? `/cases/${deadline.clientCaseId}` : '/lawyer/deadlines');
     }
     return;
   }

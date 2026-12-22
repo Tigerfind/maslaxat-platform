@@ -43,7 +43,7 @@ export const startPhone = (authToken, { onAnswer, onRinging, onOpen }) => {
     take();
     const { data } = await api.get('/push/vapid-public-key');
     if (stopped || !push || !data.phones?.[platform]) return; // ключей нет — разрешения не спрашиваем
-    const save = (kind, token) => { if (stopped) return; mine[kind] = token; api.post('/push/device', { kind, token }).catch(() => {}); };
+    const save = (kind, token) => { if (stopped) return; mine[kind] = token; api.post('/push/device', { kind, token, lang: localStorage.getItem('language') || (/^uz/i.test(navigator.language || '') ? 'uzl' : 'ru') }).catch(() => {}); };
     on(PhoneCall, 'voipToken', ({ token }) => save('ios_voip', token));
     on(PushNotifications, 'registration', ({ value }) => save(platform, value)); // слушатели — до register(), иначе ответ потеряется
     on(PushNotifications, 'registrationError', () => {});
