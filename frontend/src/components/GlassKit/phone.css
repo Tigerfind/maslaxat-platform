@@ -168,14 +168,11 @@
 .aip-end.wide { left: 0; right: 0; width: max-content; margin-inline: auto; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px 0 18px; border-radius: 22px; font-size: 14.5px; font-weight: 600; }
 
 /* ---------- пустое поле в беседе — одна строка; нажали — раскрылось ---------- */
-.ai-page.aip .ai-field.slim:not(:has(textarea:focus)) { grid-template: "add text mic" 44px / 44px 1fr 44px; padding: 6px !important; align-items: center !important; }
+.ai-page.aip .ai-field.slim:not(:has(textarea:focus)) { grid-template: "add text mic send" 44px / 44px 1fr 44px 44px; padding: 6px !important; align-items: center !important; }
 .ai-page.aip .ai-field.slim:not(:has(textarea:focus)) > textarea { padding: 0 6px !important; }
-/* пока писать нечего, серая кнопка отправки не нужна: на её месте микрофон */
-.ai-page.aip .ai-field > .send-btn.idle { display: none !important; }
-.ai-page.aip .ai-field:has(.send-btn.idle) > button:nth-of-type(2) { background: var(--accent) !important; color: var(--on-accent, #fff) !important; }
-:root[data-theme="dark"] .ai-page.aip .ai-field:has(.send-btn.idle) > button:nth-of-type(2) { color: #171614 !important; }
-.ai-page.aip .ai-field:not(.slim):has(.send-btn.idle), .ai-page.aip .ai-field.slim:has(textarea:focus):has(.send-btn.idle) { grid-template: "text text text" auto "add . mic" 44px / 44px 1fr 44px; }
-.ai-page.aip .ai-field.slim:not(:has(textarea:focus)):not(:has(.idle)) { grid-template: "add text mic send" 44px / 44px 1fr 44px 44px; }
+/* кнопка отправки видна всегда: пока писать нечего, она бледная и не нажимается (opacity в AIChatPageGlass) */
+/* в приложении микрофона нет — его колонка не занимает места */
+.ai-page.aip .ai-field.ai-field.ai-field:not(:has(.mic-btn)) { grid-template-columns: 44px 1fr 0 44px; } /* сильнее правила .slim:not(:has(textarea:focus)) */
 @media (prefers-reduced-motion: reduce) { .ai-page.aip .ai-thinking-now b > span { animation: none; } }
 
 /* ---------- остальные страницы кабинета: тот же лист под стеклом ---------- */

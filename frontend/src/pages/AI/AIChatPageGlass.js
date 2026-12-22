@@ -1319,6 +1319,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             style={{ flex: 1, border: 'none', outline: 'none', resize: 'none', fontFamily: 'inherit', fontSize: 15, color: 'var(--text)', padding: '7px 0', lineHeight: 1.45, maxHeight: 146 }}
           />
           {callsAllowed() && <button
+            className="mic-btn"
             onClick={toggleVoice}
             aria-label={tk('ai.voiceInput')}
             disabled={capabilities?.ai === false}

@@ -85,6 +85,7 @@
 .lf-empty h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--text); }
 .lf-empty p { margin: 0 0 18px; font-size: 14px; color: var(--text3); }
 .lf-empty .lf-chips { justify-content: center; margin-bottom: 18px; }
+.lf-soon p { max-width: 34em; margin-inline: auto; line-height: 1.55; }
 
 /* панель «Фильтры»: на компьютере выпадает под кнопкой, на телефоне шторкой снизу */
 .lf-pop { width: 440px; max-height: min(72vh, 640px); margin-top: 6px; border: 1px solid var(--border-strong); border-radius: 12px !important; background: var(--surface) !important; color: var(--text) !important; box-shadow: 0 14px 36px rgba(30, 24, 16, .16) !important; }

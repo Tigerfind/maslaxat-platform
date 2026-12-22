@@ -343,6 +343,8 @@ const LawyersPageGlass = () => {
     if (filters.location) chips.push({ key: 'loc', label: fmt('fltLocation', filters.location), clear: () => handleFilterChange('location', '') });
     return chips;
   })();
+  // ни фильтров, ни поиска, а выдача пуста — в каталоге ещё нет ни одного проверенного юриста
+  const noneYet = !loading && !loadError && totalFound === 0 && activeChips.length === 0 && !debouncedSearch.trim() && !filters.onlineOnly;
 
   // Строки панели «Фильтры». count === 0 — вариант гасим: он гарантированно даст пустой список.
   const one = (field, value, on) => () => handleFilterChange(field, on ? '' : value);
@@ -415,11 +417,11 @@ const LawyersPageGlass = () => {
   return (
     <GlassShell active="/lawyers" title={c('title')} dock={null}>
       <div className={`lf-page${wide ? ' lf-wide' : ''}`}>
-        {wide && filtersAside}
+        {wide && !noneYet && filtersAside}
         <div className="lf-body">
-        {firstFree && <p className="lf-free">{c('firstFree')}</p>}
+        {firstFree && !noneYet && <p className="lf-free">{c('firstFree')}</p>}
 
-        <div className="lf-bar">
+        {!noneYet && <div className="lf-bar">
           <label className="lf-search">
             <Icon name="search" size={18} />
             <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={c('search')} aria-label={c('search')} enterKeyHint="search" />
@@ -437,7 +439,7 @@ const LawyersPageGlass = () => {
               <Icon name="down" size={14} />
             </label>
           )}
-        </div>
+        </div>}
 
         {activeChips.length > 0 && (
           <div className="lf-chips">
@@ -490,6 +492,13 @@ const LawyersPageGlass = () => {
               </div>
             )}
           </>
+        ) : noneYet ? (
+          // каталог ещё пуст совсем: фильтры тут ни при чём, честно говорим и ведём к elɘx
+          <div className="lf-empty lf-soon">
+            <h2>{t('lawyers.soonTitle')}</h2>
+            <p>{t('lawyers.soonSub')}</p>
+            <button type="button" className="lf-show" onClick={() => navigate('/ai-chat')}>{t('lawyers.soonAsk')}</button>
+          </div>
         ) : (
           <div className="lf-empty">
             <h2>{t('lawyers.emptyTitle')}</h2>
