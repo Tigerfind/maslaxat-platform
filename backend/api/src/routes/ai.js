@@ -85,7 +85,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     const legalCase = conversation && await ClientCase.findOne({ where: { conversationId: conversation.id, clientId: req.userId } });
     // Ход работы хранится вместе с ответом: когда начался каждый этап (мс от начала) и сколько статей найдено
     const run = { t0: Date.now(), log: [{ stage: 'read', t: 0 }] };
-    if (live) line({ stage: 'read' }); // первый байт сразу: шлюз не рвёт долгий ответ
+    if (live) line({ stage: 'read', lang }); // первый байт сразу; язык хода — чтобы ход работы шёл на языке человека: шлюз не рвёт долгий ответ
     const aiResponse = await aiEngine.ask({
       signal: stop.signal,
       role: req.userRole,

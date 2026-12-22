@@ -29,7 +29,8 @@ export const lexUrl = (url) => (/^https:\/\/(www\.)?lex\.uz\//.test(url || '') ?
  * Без текста (старый сервер) строка остаётся текстом. На телефоне четыре строки и «ещё N».
  */
 export function Found({ sources, openAt = null, lang = 'ru' }) { // lang — язык ответа: о русском тексте закона говорим прямо
-  const { t } = useTranslation();
+  const { t: tr } = useTranslation();
+  const t = (key, params, x) => tr(key, params, x || lang); // подписи у статей — на языке хода; текст закона остаётся как есть
   const [open, setOpen] = useState(openAt); // openAt — статья, на которую сослались в ответе: открыта сразу
   const [all, setAll] = useState(false);
   return (
@@ -82,8 +83,9 @@ const rowsOf = (log, end, labels, lang) => {
 };
 
 /** Нить работы: сделанное — залитый ромб и время, текущее — живой ромб; впереди ничего не обещаем, если действия названы. */
-function Steps({ rows, live, found, ahead = [], sources }) {
-  const { t } = useTranslation();
+function Steps({ rows, live, found, ahead = [], sources, lang }) {
+  const { t: tr } = useTranslation();
+  const t = (key, params) => tr(key, params, lang);
   const lastSearch = rows.reduce((at, r, n) => (r.i === 1 ? n : at), -1);
   return (
     <ol className="ai-trace-steps">
@@ -91,7 +93,7 @@ function Steps({ rows, live, found, ahead = [], sources }) {
         <li key={n} className={live && n === rows.length - 1 ? 'now' : 'done'}>
           <span>{r.label}{n === lastSearch && found > 0 && ` · ${t('ai.foundLaws', { n: found })}`}</span>
           {!(live && n === rows.length - 1) && r.sec != null && <time>{clock(r.sec)}</time>}
-          {n === lastSearch && sources?.length > 0 && <Found sources={sources} />}
+          {n === lastSearch && sources?.length > 0 && <Found sources={sources} lang={lang} />}
         </li>
       ))}
       {ahead.map((label) => <li key={label}><span>{label}</span></li>)}
@@ -108,8 +110,11 @@ const Fold = ({ open, id, children }) => (
  * Пока ИИ работает: сверху одна строка — что он делает прямо сейчас, под ней нить сделанного. Строка сворачивает и разворачивает нить.
  * stage и log приходят с сервера (utils/aiStream); пока сервер этапы не сообщает, шаги показаны без «текущего».
  */
-export default function Thinking({ stage, found, files, log, sources, compact, writing = compact, understood, onWrong }) {
-  const { t, language } = useTranslation();
+// lang — язык хода (сервер шлёт его первой строкой): ход работы на языке человека, а не интерфейса
+export default function Thinking({ stage, found, files, log, sources, compact, writing = compact, understood, onWrong, lang: as }) {
+  const { t: tr, language } = useTranslation();
+  const lang = as || language;
+  const t = (key, params, x) => tr(key, params, x || lang);
   const [sec, setSec] = useState(0);
   const [open, setOpen] = useState(!compact);
   const chosen = useRef(false); // человек сам свернул или развернул — дальше не вмешиваемся
@@ -119,9 +124,9 @@ export default function Thinking({ stage, found, files, log, sources, compact, w
   // Если человек в этот момент читает раскрытую статью, блок остаётся развёрнутым: текст из-под глаз не убираем.
   useEffect(() => { if (!chosen.current) setOpen(!compact || Boolean(box.current?.querySelector('.ai-found-text'))); }, [compact]);
   const labels = t('ai.steps');
-  const rows = rowsOf(log, Date.now(), labels, language);
+  const rows = rowsOf(log, Date.now(), labels, lang);
   const now = rows[rows.length - 1]?.label || labels[indexOf(stage)] || t('ai.working');
-  const named = language === 'ru' && log?.some((x) => x.note);
+  const named = lang === 'ru' && log?.some((x) => x.note);
   return (
     <div ref={box} className="ai-thinking">
       <button type="button" className="ai-thinking-now" aria-expanded={open} aria-controls="ai-work" onClick={() => { chosen.current = true; setOpen(!open); }}>
@@ -136,7 +141,7 @@ export default function Thinking({ stage, found, files, log, sources, compact, w
         </p>
       )}
       <Fold open={open} id="ai-work">
-        <Steps live rows={rows} found={found} sources={sources} ahead={named ? [] : labels.slice(rows.length ? rows[rows.length - 1].i + 1 : 0)} />
+        <Steps live lang={lang} rows={rows} found={found} sources={sources} ahead={named ? [] : labels.slice(rows.length ? rows[rows.length - 1].i + 1 : 0)} />
       </Fold>
       {!writing && sec >= 5 && <small>{sec >= 90 ? t('ai.longer') : t(files ? 'ai.usualFiles' : 'ai.usual')}</small>}
     </div>
@@ -144,15 +149,17 @@ export default function Thinking({ stage, found, files, log, sources, compact, w
 }
 
 /** Над готовым ответом: одна строка «Ход работы · 0:42», по нажатию — та же нить с временем каждого действия. */
-export function Trace({ trace }) {
-  const { t, language } = useTranslation();
+export function Trace({ trace, lang: as }) {
+  const { t: tr, language } = useTranslation();
+  const lang = as || language;
+  const t = (key, params) => tr(key, params, lang);
   const [open, setOpen] = useState(false);
-  const rows = rowsOf(trace.log, trace.end, t('ai.steps'), language);
+  const rows = rowsOf(trace.log, trace.end, t('ai.steps'), lang);
   if (!rows.length) return null;
   return (
     <div className="ai-trace">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{t('ai.traceDone', { time: clock(Math.max(1, Math.round((trace.end - trace.t0) / 1000))) })}</button>
-      <Fold open={open}><Steps rows={rows} found={trace.found} /></Fold>
+      <Fold open={open}><Steps rows={rows} found={trace.found} lang={lang} /></Fold>
     </div>
   );
 }

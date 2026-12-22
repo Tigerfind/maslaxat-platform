@@ -15,7 +15,8 @@ export const lastStage = (text) => {
   // «пишу документ» приходит один раз до черновика: с этого момента черновик — текст документа, его место на листе
   const doc = stages.find((x) => x.doc)?.doc;
   const understood = stages.filter((x) => x.understood).pop()?.understood; // как ИИ понял вопрос — видно до конца ответа
-  return { ...stages[stages.length - 1], ...(notes.length && { notes }), ...(found != null && { found }), ...(sources && { sources }), ...(doc && { doc }), ...(understood && { understood }) };
+  const lang = stages.find((x) => x.lang)?.lang; // язык хода приходит первой строкой
+  return { ...stages[stages.length - 1], ...(lang && { lang }), ...(notes.length && { notes }), ...(found != null && { found }), ...(sources && { sources }), ...(doc && { doc }), ...(understood && { understood }) };
 };
 
 // Черновик ответа: порции {delta} подряд; {reset} — модель начала ответ заново, накопленное стираем.

@@ -389,7 +389,7 @@ export const clientDocumentService = {
 export const clientAIChatService = {
   // Send message to AI (supports file attachments)
   // onStage получает этапы работы ИИ ({ stage, found }), если сервер отдаёт ответ потоком (utils/aiStream)
-  sendMessage: async (message, conversationId = null, files = [], onStage, signal, matterId) => {
+  sendMessage: async (message, conversationId = null, files = [], onStage, signal, matterId, { picked, ui } = {}) => {
     try {
       const formData = new FormData();
       formData.append('message', message);
@@ -400,6 +400,8 @@ export const clientAIChatService = {
         formData.append('files', file);
       }
       if (matterId) formData.append('matterId', matterId); // юрист спрашивает по своему делу
+      if (picked) formData.append('picked', 'true'); // нажатый вариант язык разговора не меняет
+      if (ui) formData.append('ui', ui); // язык интерфейса — для первого слабого сообщения («ok»)
       const response = await api.post('/client/ai-chat/message', formData, {
         timeout: 300000, // ИИ ищет статьи и сверяет ответ
         signal,
