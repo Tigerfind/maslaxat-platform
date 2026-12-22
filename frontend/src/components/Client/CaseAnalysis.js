@@ -10,6 +10,7 @@ import { SkeletonLine } from '../UI/Skeleton';
 import Rule45 from '../UI/Rule45';
 import clientService from '../../services/clientService';
 import { useTranslation } from '../../i18n';
+import AnalysisProgress from './AnalysisProgress';
 import CostForecast from '../Matters/CostForecast';
 import CaseChain from './CaseChain';
 import CaseInput from './CaseInput';
@@ -119,10 +120,7 @@ const CaseAnalysis = ({ caseId, description = '', documents = [], onChanged }) =
     <>
       <section style={{ ...card, padding: 'clamp(18px, 3vw, 28px)', marginBottom: 16 }}>
         {analyzing && (
-          <div role="status">
-            <p style={{ ...text2, color: 'var(--text)', marginBottom: 14 }}>{t('cases.analyzing')}</p>
-            <SkeletonLine /><SkeletonLine width="85%" style={{ marginTop: 10 }} /><SkeletonLine width="65%" style={{ marginTop: 10 }} />
-          </div>
+          <AnalysisProgress startedAt={item.startedAt} progress={item.progress} />
         )}
         {!analyzing && item.status === 'failed' && (
           <div role="alert">

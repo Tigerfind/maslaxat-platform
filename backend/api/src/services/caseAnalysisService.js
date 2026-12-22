@@ -25,6 +25,9 @@ const caseBlocks = async (clientCase) => {
   ];
 };
 
+// shortcut: ход разбора в памяти процесса — на Railway одна копия сервера; станет несколько — перенести в Redis
+const progress = new Map();
+
 /** Состояние разбора для страницы дела. */
 const analysisView = (clientCase) => {
   const stuck = clientCase.analysisStatus === 'analyzing' && Date.now() - new Date(clientCase.analysisStartedAt) > STALE_MS;
@@ -34,6 +37,8 @@ const analysisView = (clientCase) => {
     status: stuck ? 'failed' : clientCase.analysisStatus,
     error: stuck ? 'Разбор прервался. Запустите его ещё раз.' : clientCase.analysisError,
     startedAt: clientCase.analysisStartedAt,
+    // этап разбора: read → search (found — сколько статей) → write (part — какая часть) → check
+    progress: clientCase.analysisStatus === 'analyzing' ? progress.get(clientCase.id) || null : null,
     analysis: clientCase.analysis,
     doneSteps: clientCase.doneSteps,
     board: clientCase.board || {},
@@ -57,8 +62,14 @@ const runAnalysis = async (clientCase, refund = () => {}) => {
   // Дело без своего названия получает название от ИИ; введённое человеком не трогаем.
   const autoTitle = clientCase.title === titleFrom(clientCase.description);
   try {
+    const onStage = (stage, data = {}) => {
+      const was = progress.get(clientCase.id) || {};
+      progress.set(clientCase.id, {
+        stage, at: Date.now(), found: data.found ?? was.found ?? null, part: data.part ?? (stage === 'write' ? was.part : null) ?? null,
+      });
+    };
     const { title, ...analysis } = await legalAi.analyzeCase({
-      description: clientCase.description, files: await filesOf(clientCase),
+      description: clientCase.description, files: await filesOf(clientCase), onStage,
     });
     await clientCase.update({
       analysisStatus: 'ready', analysisError: null, analysis, doneSteps: [], ...(autoTitle ? { title: title.slice(0, 200) } : {}),
@@ -75,6 +86,8 @@ const runAnalysis = async (clientCase, refund = () => {}) => {
       analysisStatus: 'failed', analysis,
       analysisError: err.status ? err.message.slice(0, 255) : 'Разбор не получился. Попробуйте ещё раз.',
     }, { where: { id: clientCase.id } });
+  } finally {
+    progress.delete(clientCase.id);
   }
 };
 

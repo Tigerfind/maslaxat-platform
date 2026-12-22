@@ -360,6 +360,7 @@ const converseStudio = async ({ brief, instructions, messages, schema, steps, ab
     // Большую схему просим частями: так модель не путается и не упирается в длину ответа
     let data = {};
     for (const keys of steps || [Object.keys(schema.properties)]) {
+      onStage('write', { part: keys[0] }); // разбор пишется частями: экран показывает, какая идёт
       const part = { type: 'object', properties: Object.fromEntries(keys.map((k) => [k, schema.properties[k]])) };
       data = { ...data, ...await studio.json({ ...thread, schema: part, maxTokens }) };
     }
@@ -668,9 +669,11 @@ const withoutPhantoms = async (result, schema, thread) => {
 };
 
 /** Разбор по схеме: те же поиск, сверка и перевод БРВ, но ответ — структура. */
-const analyze = async ({ instructions, schema, steps, files, content }) => {
+const analyze = async ({ instructions, schema, steps, files, content, onStage = () => {} }) => {
+  onStage('read');
   const attached = await filesToBlocks(files);
   const { text, data, norms, methods, thread } = await converse({
+    onStage,
     forStudio: {
       instructions: `${instructions}\nКаждый риск и шаг — только о том, что есть в этом деле. Если статья действует при условии («если срок не установлен»), сначала проверь, есть ли оно здесь.`,
       schema, steps, priority: 'background', maxTokens: 3500,
@@ -680,6 +683,7 @@ const analyze = async ({ instructions, schema, steps, files, content }) => {
     messages: [{ role: 'user', content: [...attached, { type: 'text', text: content }] }],
   });
   let result = data || JSON.parse(text);
+  onStage('check');
   if (thread && result.steps) {
     result = await withoutPhantoms(result, schema, thread);
     const material = blocksText(thread.messages[thread.messages.length - 1].content);
@@ -695,7 +699,8 @@ const analyze = async ({ instructions, schema, steps, files, content }) => {
   return { ...mapStrings(result, (s) => withSums(s, brv)), sources: sourcesOf(refs), methods };
 };
 
-const analyzeCase = async ({ description, files }) => caseChain.prove(await analyze({
+const analyzeCase = async ({ description, files, onStage }) => caseChain.prove(await analyze({
+  onStage,
   instructions: CASE_FORMAT,
   schema: CASE_SCHEMA,
   steps: [['title', 'category', 'summary', 'position', 'positionReason', 'risks', 'steps', 'missing', 'questions'], ['chain', 'parties'], ['effort']],

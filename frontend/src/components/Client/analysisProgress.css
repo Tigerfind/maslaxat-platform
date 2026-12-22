@@ -1,0 +1,14 @@
+/* Ход разбора дела (AnalysisProgress.js): знак eMaslaXat вертится, полоса этапа ползёт */
+.ap { display: flex; gap: 16px; align-items: center; }
+.ap-mark { width: 48px; height: 48px; flex: none; }
+.ap-mark path { stroke-width: 14; transform-origin: 128px 128px; }
+.ap-mark .ours { stroke: var(--text); animation: ap-turn 2.4s cubic-bezier(.65, 0, .35, 1) infinite reverse; }
+.ap-mark .theirs { stroke: var(--accent); animation: ap-turn 2.4s cubic-bezier(.65, 0, .35, 1) infinite; }
+@keyframes ap-turn { to { transform: rotate(360deg); } }
+.ap-body { flex: 1; min-width: 0; }
+.ap-now { margin: 0 0 10px; color: var(--text); font-size: 15px; font-weight: 500; }
+.ap-bar { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.ap-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width 1s linear; }
+.ap-meta { margin: 8px 0 0; color: var(--text2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ap-long { margin: 8px 0 0; color: var(--text2); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .ap-mark path { animation: none; } .ap-bar i { transition: none; } }
