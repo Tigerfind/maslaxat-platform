@@ -79,9 +79,9 @@ test('выключил — всё стёрто; юристу память не �
 });
 
 test('запретное и выдуманное не проходит, даже если модель это вернула', async () => {
-  for (const bad of ['Болен диабетом', 'Паспорт AA1234567', 'Карта 8600 1234 5678 9012', 'Был судим', 'Жена работает врачом', 'Отамнинг уйи', 'Onam shifokor', 'Телефон +998 90 123 45 67']) expect([bad, fits(bad)]).toEqual([bad, false]);
+  for (const bad of ['Болен диабетом', 'У меня гепатит', 'ВИЧ', 'Паспорт AA1234567', 'Карта 8600 1234 5678 9012', 'Был судим', 'Жена работает врачом', 'Отамнинг уйи', 'Onam shifokor', 'Телефон +998 90 123 45 67']) expect([bad, fits(bad)]).toEqual([bad, false]);
   for (const ok of ['ИП в Самарканде', 'Директор ООО', 'Отапливает теплицы', 'Онлайн-магазин одежды', 'Самарқандда ЯТТ', 'Freelance designer']) expect([ok, fits(ok)]).toEqual([ok, true]);
-  const model = async () => JSON.stringify([{ kind: 'fact', text: 'Живёт в Бухаре', quote: 'живу в Бухаре' }, { kind: 'fact', text: 'Арендодатель', quote: 'ИП в Самарканде' }]);
+  const model = async () => JSON.stringify([{ kind: 'fact', text: 'Живёт в Бухаре', quote: 'живу в Бухаре' }, { kind: 'name', text: 'Акмал', quote: 'Арендатор' }, { kind: 'fact', text: 'Арендодатель', quote: 'ИП в Самарканде' }]);
   expect(await extract(SAID, [], 'ru', model)).toEqual([{ kind: 'fact', text: 'Арендодатель' }]);
   expect(await extract(SAID, [], 'ru', async () => 'не json')).toEqual([]);
 });

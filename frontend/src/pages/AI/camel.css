@@ -25,6 +25,13 @@
 .ai-thinking:has(> .camel-way) { position: relative; }
 .ai-thinking > .camel-way { position: absolute; inset: 4px 0 auto; margin: 0; }
 
+/* Широкий экран: справа от колонки ещё пустое поле. Без среза у невидимой линии — выходит за колонку и растворяется на ходу */
+@media (min-width: 1360px) {
+  .ai-page:not(.aip) .camel-way > span { width: 200px; right: -88px; -webkit-mask: none; mask: none; }
+  .ai-page:not(.aip) .camel-way .camel-leave { animation: camelLeave 3s steps(72, jump-none) both, camelGo 3s linear both, camelFade 3s linear both; }
+}
+@keyframes camelFade { 0%, 78% { opacity: 1; } to { opacity: 0; } }
+
 /* Уход: 72 кадра одной лентой, шаг ног совпадает со сдвигом. Лента подгружается, пока он ещё читает */
 .camel-way .camel-leave { left: 13px; width: 72px; height: 74px; background: url('./camel/leave.webp') 0 0 / 7200% 100% no-repeat; animation: camelLeave 3s steps(72, jump-none) both, camelGo 3s linear both; }
 [data-theme="dark"] .camel-way .camel-leave { background-image: url('./camel/leave-dark.webp'); }
