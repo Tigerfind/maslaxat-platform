@@ -13,11 +13,11 @@ const b64 = (value) => btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/
 
 afterEach(() => { delete window.Capacitor; window.history.replaceState(null, '', '/'); vi.clearAllMocks(); });
 
-test('в приложении Google и Telegram, LinkedIn только на сайте', () => {
+test('в приложении Google, Telegram и LinkedIn', () => {
   expect(socialButtons(config, 'client')).toEqual(['google', 'telegram', 'apple', 'linkedin']);
   asApp();
-  expect(socialButtons(config, 'client')).toEqual(['google', 'telegram']);
-  expect(socialButtons(config, 'lawyer')).toEqual(['google', 'telegram']);
+  expect(socialButtons(config, 'client')).toEqual(['google', 'telegram', 'linkedin']);
+  expect(socialButtons(config, 'lawyer')).toEqual(['google', 'telegram', 'linkedin']);
 });
 
 test('Google в приложении: системный браузер получает только sha256 секрета, код из ссылки входит вместе с секретом', async () => {
@@ -51,7 +51,7 @@ test('Google в приложении: системный браузер полу
 test('на iPhone в приложении есть Apple: системное окно, sha256 nonce в окне, сам nonce — серверу', async () => {
   const signIn = vi.fn(() => Promise.resolve({ idToken: 'id.tok', givenName: 'Анна', familyName: 'К' }));
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { AppleLogin: { signIn } } };
-  expect(socialButtons(config, 'client')).toEqual(['apple', 'google', 'telegram']);
+  expect(socialButtons(config, 'client')).toEqual(['apple', 'google', 'telegram', 'linkedin']);
   api.post.mockResolvedValue({ data: { token: 't' } });
   const onSuccess = vi.fn();
   const { findByText } = render(<LanguageProvider><SocialLogin config={config} role="client" onSuccess={onSuccess} onError={vi.fn()} /></LanguageProvider>);
@@ -62,7 +62,7 @@ test('на iPhone в приложении есть Apple: системное о�
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body.nonce)))].map((b) => b.toString(16).padStart(2, '0')).join('');
   expect(signIn).toHaveBeenCalledWith({ nonce: hash });
   window.Capacitor.getPlatform = () => 'android';
-  expect(socialButtons(config, 'client')).toEqual(['google', 'telegram']);
+  expect(socialButtons(config, 'client')).toEqual(['google', 'telegram', 'linkedin']);
 });
 
 test('окно Telegram открывается от имени сайта и возвращает на страницу возврата с ролью', () => {

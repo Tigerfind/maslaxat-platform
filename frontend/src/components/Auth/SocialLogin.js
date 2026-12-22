@@ -174,8 +174,8 @@ export const useSocialConfig = () => {
 };
 
 /** Кнопки для роли. Внутри Telegram окна Google и Apple не открываются. В приложении Google нет, Apple — только на iPhone, своим окном (App Store 4.8); Telegram идёт через браузер телефона. */
-// В приложении LinkedIn пока скрыт: на бою он отвечает invalid_client (22.12.2026), проверяющий магазина не должен попасть на ошибку. На сайте он есть.
-export const socialButtons = (config, role) => (isTelegram() ? ['telegram'] : isNative() ? [...(nativeApple() ? ['apple'] : []), 'google', 'telegram'] : ['google', 'telegram', 'apple', 'linkedin'])
+// LinkedIn в приложении — через браузер телефона и страницу сайта linkedin-app.html; секрет на бою проверен 22.12.2026
+export const socialButtons = (config, role) => (isTelegram() ? ['telegram'] : isNative() ? [...(nativeApple() ? ['apple'] : []), 'google', 'telegram', 'linkedin'] : ['google', 'telegram', 'apple', 'linkedin'])
   .filter((name) => config?.[name]?.enabled && (name !== 'telegram' || config.telegram.botId));
 
 /** onError получает готовый текст, '' — убрать прошлую ошибку. bare: без строки о согласии, её показывает сама страница. */
