@@ -487,10 +487,10 @@ router.post('/webhook', verifyPayme, async (req, res) => {
         });
 
         const stateMap = { pending: 1, paid: 2, failed: -1, refunded: -2 };
-        const inRange = payments.filter((payment) => {
-          const createTime = Number(payment.providerResponse?.createTime || payment.createdAt.getTime());
-          return createTime >= from && createTime <= to;
-        });
+        const timeOf = (payment) => Number(payment.providerResponse?.createTime || payment.createdAt.getTime());
+        // порядок — по времени Payme: строки, записанные в одну миллисекунду, иначе шли бы вразнобой
+        const inRange = payments.filter((payment) => timeOf(payment) >= from && timeOf(payment) <= to)
+          .sort((a, b) => timeOf(a) - timeOf(b));
         return reply({
           transactions: inRange.map((p) => ({
             id: p.transactionId,
