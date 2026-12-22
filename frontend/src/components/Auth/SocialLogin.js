@@ -103,7 +103,7 @@ const PROVIDERS = {
       if (nativeApple()) {
         return window.Capacitor.Plugins.AppleLogin.signIn({ nonce: used.hash }).then(
           (r) => ['/auth/apple', { idToken: r.idToken, nonce: used.raw, user: { name: { firstName: r.givenName, lastName: r.familyName } } }],
-          (e) => { if (e?.code === 'CANCELLED') return CANCELLED; throw new Error(e?.message); },
+          (e) => { if (e?.code === 'CANCELLED') return CANCELLED; throw Object.assign(new Error(e?.message), { key: 'login.social.appleFailed' }); }, // нет Аккаунта Apple и т.п.: «всплывающие окна» тут ни при чём
         );
       }
       window.AppleID.auth.init({ clientId: serviceId, scope: 'name email', redirectURI: 'https://emaslaxat.com/oauth/apple', nonce: used.hash, usePopup: true });
@@ -196,7 +196,7 @@ const SocialLogin = ({ config, onSuccess, onError, role = 'client', bare = false
       const { data } = await api.post(answer[0], { ...answer[1], ...LEGAL, role });
       onSuccess(data);
     } catch (e) {
-      onError(e.response?.data?.error || t(e.response ? 'login.loginError' : 'login.social.windowFailed'));
+      onError(e.response?.data?.error || t(e.response ? 'login.loginError' : e.key || 'login.social.windowFailed'));
     } finally {
       sending.current = false;
       setBusy((now) => (now === name ? '' : now)); // пока это окно висело, могли нажать другую кнопку
