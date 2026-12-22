@@ -4,6 +4,7 @@ const os = require('os');
 const path = require('path');
 const request = require('supertest');
 const app = require('../src/server');
+const { initSignaling } = require('../src/socket/signaling');
 const { resetDb, models, tokenFor, makeClient, makeLawyer } = require('./helpers');
 
 // Посторонний клиент и посторонний юрист знают настоящие id чужого дела и стучатся по каждому пути.
@@ -120,7 +121,7 @@ test('изменение: посторонние получают отказ, д
       const res = await call(who[stranger], method, url(), body);
       // напоминание об оплате ищет счета у самого юриста: у постороннего их нет — 409; без ключей Zoom отвечает 503 всем
       const closed = [403, 404].includes(res.status) || (res.status === 409 && url().endsWith('/remind-payment')) || res.body.code === 'ZOOM_SDK_UNAVAILABLE';
-      if (!closed || text(res).includes(SECRET)) bad.push(`${stranger} ${method} ${url()} → ${res.status} ${text(res).slice(0, 90)}`);
+      if (!closed || /Endpoint not found/.test(text(res)) || text(res).includes(SECRET)) bad.push(`${stranger} ${method} ${url()} → ${res.status} ${text(res).slice(0, 90)}`);
     }
   }
   expect(bad).toEqual([]);
@@ -135,6 +136,35 @@ test('списки постороннего не содержат чужого',
       expect([url, res.status, res.text.includes(SECRET)]).toEqual([url, 200, false]);
     }
   }
+});
+
+test('файл дела не открывается по прямой ссылке /uploads, даже названный как аватар', async () => {
+  for (const [url, model, name] of [['/api/documents/upload', M.Document, 'avatar-1.txt'], [`/api/consultations/${id.cons}/documents`, M.CaseDocument, 'avatar-2.txt']]) {
+    const up = await request(app).post(url).set('Authorization', `Bearer ${tokenFor(who.client)}`).attach('file', Buffer.from(SECRET), { filename: name, contentType: 'text/plain' });
+    expect([url, up.status]).toEqual([url, 201]);
+    const { path: file } = await model.findOne({ where: { name } });
+    expect(fs.readFileSync(file, 'utf8')).toBe(SECRET); // файл на месте: отказ ниже — не «нет такого файла»
+    const link = `/uploads/${path.basename(file)}`;
+    for (const l of [link, link.replace('/uploads/', '/uploads/./'), link.replace('/uploads/', '/uploads//')]) {
+      const res = await request(app).get(l);
+      expect([l, res.status, text(res).includes(SECRET)]).toEqual([l, 403, false]);
+    }
+    fs.unlinkSync(file);
+  }
+});
+
+test('сокет: посторонний не входит в комнату чужого чата, участник входит', async () => {
+  let connect;
+  initSignaling({ use() {}, on: (_, fn) => { connect = fn; }, emit() {}, to: () => ({ emit() {} }), in: () => ({ emit() {}, fetchSockets: async () => [] }) });
+  const enter = async (user) => {
+    const on = {}; const rooms = []; const errors = [];
+    connect({ id: user.id, userId: user.id, userName: user.name, userRole: user.role, data: { userId: user.id, role: user.role }, handshake: { headers: {} },
+      join: (r) => rooms.push(r), leave() {}, on: (e, fn) => { on[e] = fn; }, emit: (e, d) => { if (e === 'error') errors.push(d.message); }, to: () => ({ emit() {} }) });
+    await on['join-chat']({ consultationId: id.cons });
+    return { chat: rooms.includes(`chat:${id.cons}`), errors };
+  };
+  expect(await enter(who.client)).toEqual({ chat: true, errors: [] });
+  for (const stranger of [who.otherClient, who.otherLawyer]) expect(await enter(stranger)).toEqual({ chat: false, errors: ['Access denied'] });
 });
 
 test('юрист после закрытия дела не забирает свежий разбор клиента на свою доску', async () => {
