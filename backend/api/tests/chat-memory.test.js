@@ -45,3 +45,11 @@ test('внутреннее устройство не раскрываем', () =
   expect(cleanTrace({ log: [{ stage: 'search', t: 1, note: 'Сверяю с методичкой: аренда' }, { stage: 'read', t: 0, note: 'Читаю страницу lex.uz' }] }).log)
     .toEqual([{ stage: 'search', t: 1 }, { stage: 'read', t: 0, note: 'Читаю страницу lex.uz' }]);
 });
+
+test('короткий ответ не на том алфавите тоже переводится', async () => {
+  const { fitLang } = require('../src/services/aiEngine/fitLang');
+  const out = await fitLang({ reply: 'Понял.', blocks: null }, 'en', async () => 'Got it.');
+  expect(out.reply).toBe('Got it.');
+  const same = await fitLang({ reply: 'Got it.', blocks: null }, 'en', async () => { throw new Error('не должен звать'); });
+  expect(same.reply).toBe('Got it.');
+});

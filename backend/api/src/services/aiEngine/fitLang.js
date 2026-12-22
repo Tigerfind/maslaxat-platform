@@ -9,8 +9,18 @@ const TO = { ru: 'ru', uz: 'uzc', uzl: 'uz', en: 'en' };
  * переводим текст и вопросы-карточки. Ячейки, собранные из прежнего текста, убираем — экран покажет переведённый текст.
  * Перевод не удался — отдаём ответ как есть: лучше чужой язык, чем ошибка.
  */
+// Короткий ответ («Понял.») словами не распознать — хватает алфавита: кириллица в английском или узбекском латиницей ходе чужая
+const scriptLang = (text, lang) => {
+  const letters = String(text || '').match(/\p{L}/gu) || [];
+  const cyr = letters.filter((c) => /[а-яёўқғҳ]/i.test(c)).length / (letters.length || 1);
+  if (letters.length < 2) return null;
+  if (['en', 'uzl'].includes(lang) && cyr > 0.6) return 'ru';
+  if (['ru', 'uz'].includes(lang) && cyr < 0.2) return 'en';
+  return null;
+};
+
 const fitLang = async (out, lang, translate = require('../legalAi').translate) => {
-  const said = textLang(out.reply);
+  const said = textLang(out.reply) || scriptLang(out.reply, lang);
   if (!TO[lang] || !said || said === lang) return out;
   try {
     const reply = await translate(out.reply, TO[lang]);
