@@ -58,3 +58,14 @@ test('сокет: открытое соединение рвётся, с зак�
   expect(cut.mock.calls).toEqual([[`session:${hashOf(token)}`]]);
   expect((await connect()).message).toBe('Session expired');
 });
+
+// последним: закрывает вход с этого адреса до конца файла
+test('чужие неверные пароли с того же адреса не мешают выйти', async () => {
+  const token = await login();
+  const wrong = () => request(app).post('/api/auth/login').send({ email: 'nobody@test.uz', password: 'wrong' });
+  let last;
+  for (let i = 0; i < 21; i += 1) last = (await wrong()).status;
+  expect(last).toBe(429);
+  expect((await out(token)).status).toBe(200);
+  expect(await RevokedToken.findByPk(hashOf(token))).not.toBeNull();
+});

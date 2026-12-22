@@ -1,7 +1,8 @@
+process.env.AUTH_RATE_LIMIT_MAX = '100000'; // общий лимит с одного адреса; лимиты на человека ниже остаются настоящими
 const request = require('supertest');
 const { authenticator } = require('otplib');
 const app = require('../src/server');
-const { resetDb, models, tokenFor, makeLawyer, makeClient } = require('./helpers');
+const { resetDb, models, tokenFor, makeLawyer, makeClient, makeAdmin } = require('./helpers');
 
 const { User, PhoneOtp } = models;
 const socialAuth = require('../src/services/socialAuthService');
@@ -174,6 +175,36 @@ describe('2FA (TOTP)', () => {
     const { tempToken } = (await loginAs(email)).body;
     await user.update({ isActive: false });
     expect((await second(tempToken, authenticator.generate(secret))).status).toBe(403);
+  });
+
+  test('админ сбрасывает 2FA потерявшему телефон: вход по паролю, прежние входы закрыты, есть журнал и уведомление', async () => {
+    const email = 'twofa-lost@test.uz';
+    const user = await makeClient(email);
+    const admin = await makeAdmin('twofa-reset-admin@test.uz');
+    const reset = (who, id) => request(app).post(`/api/admin/users/${id}/reset-2fa`).set('Authorization', `Bearer ${tokenFor(who)}`);
+    const { token, secret } = await turnOn(user);
+    const { tempToken } = (await loginAs(email)).body;
+    const list = await request(app).get('/api/admin/users?search=twofa-lost').set('Authorization', `Bearer ${tokenFor(admin)}`);
+    expect(list.body.users[0].twoFactorEnabled).toBe(true);
+    expect(list.text).not.toContain(secret);
+
+    const stranger = await makeClient('twofa-reset-stranger@test.uz');
+    expect((await reset(stranger, user.id)).status).toBe(403);
+    expect((await User.findByPk(user.id)).twoFactorEnabled).toBe(true);
+    expect((await reset(admin, user.id)).status).toBe(200);
+
+    const after = await User.findByPk(user.id);
+    expect([after.twoFactorEnabled, after.twoFactorSecret, after.twoFactorBackupCodes]).toEqual([false, null, []]);
+    expect((await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`)).status).toBe(401);
+    expect((await second(tempToken, authenticator.generate(secret))).status).toBe(401);
+    expect((await loginAs(email)).body.token).toBeTruthy();
+    expect(await models.AdminEvent.count({ where: { adminId: admin.id, action: 'user.reset2fa', targetId: user.id } })).toBe(1);
+    expect(await models.Notification.count({ where: { userId: user.id, type: 'two_factor_reset' } })).toBe(1);
+    expect((await reset(admin, user.id)).status).toBe(409);
+    const other = await makeAdmin('twofa-reset-admin2@test.uz');
+    await turnOn(other);
+    expect((await reset(admin, other.id)).status).toBe(403);
+    expect((await User.findByPk(other.id)).twoFactorEnabled).toBe(true);
   });
 
   test('вход по телефону не обходит включённую 2FA', async () => {

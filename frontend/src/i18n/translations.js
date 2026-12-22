@@ -150,7 +150,7 @@ const translations = {
       // Сообщения
       loginSuccess: 'Вход выполнен успешно',
       loginError: 'Ошибка входа',
-      twoFA: { title: 'Двухфакторная аутентификация', subtitle: 'Введите 6-значный код из приложения-аутентификатора или резервный код', codeLabel: 'Код подтверждения', submit: 'Подтвердить', checking: 'Проверка…', back: 'Назад ко входу', error: 'Неверный код' },
+      twoFA: { title: 'Двухфакторная аутентификация', subtitle: 'Введите 6-значный код из приложения-аутентификатора или резервный код', codeLabel: 'Код подтверждения', submit: 'Подтвердить', checking: 'Проверка…', back: 'Назад ко входу', error: 'Неверный код', lost: 'Нет ни телефона, ни резервных кодов? Напишите нам:' },
       social: { google: 'Продолжить с Google', telegram: 'Продолжить с Telegram', apple: 'Продолжить с Apple', title: 'Вход и регистрация', byEmail: 'Войти по email', acceptLine: 'Продолжая, вы принимаете', telegramHave: 'Уже есть аккаунт на сайте? Войдите по email и подключите Telegram в настройках, иначе создастся новый.', windowFailed: 'Окно входа не открылось. Разрешите всплывающие окна и попробуйте ещё раз.', or: 'или войти через', acceptLegal: 'Принимаю', terms: 'условия', privacy: 'конфиденциальность', linkedin: 'Продолжить с LinkedIn', linkedinCompleting: 'Завершаем вход через LinkedIn…', linkedinErrorTitle: 'Не удалось войти через LinkedIn', linkedinFailed: 'LinkedIn авторизация не завершена', linkedinAccountExists: 'Аккаунт с таким email уже существует. Войдите и привяжите LinkedIn в настройках.', linkedinTwoFactor: 'Для существующего аккаунта завершите вход с 2FA.' },
       invalidCredentials: 'Неверный email или пароль',
 
@@ -202,7 +202,7 @@ const translations = {
       // Сообщения
       loginSuccess: 'Кириш муваффақиятли бажарилди',
       loginError: 'Кириш хатоси',
-      twoFA: { title: 'Икки босқичли аутентификация', subtitle: 'Аутентификатор иловасидан 6 рақамли код ёки заҳира кодини киритинг', codeLabel: 'Тасдиқлаш коди', submit: 'Тасдиқлаш', checking: 'Текширилмоқда…', back: 'Кириш саҳифасига', error: 'Нотўғри код' },
+      twoFA: { title: 'Икки босқичли аутентификация', subtitle: 'Аутентификатор иловасидан 6 рақамли код ёки заҳира кодини киритинг', codeLabel: 'Тасдиқлаш коди', submit: 'Тасдиқлаш', checking: 'Текширилмоқда…', back: 'Кириш саҳифасига', error: 'Нотўғри код', lost: 'Телефон ҳам, заҳира кодлари ҳам йўқми? Бизга ёзинг:' },
       social: { google: 'Google орқали давом этиш', telegram: 'Telegram орқали давом этиш', apple: 'Apple орқали давом этиш', title: 'Кириш ва рўйхатдан ўтиш', byEmail: 'Email орқали кириш', acceptLine: 'Давом этиш билан қуйидагиларни қабул қиласиз:', telegramHave: 'Сайтда аккаунтингиз борми? Email орқали кириб, созламаларда Telegram ни уланг, акс ҳолда янги аккаунт очилади.', windowFailed: 'Кириш ойнаси очилмади. Қалқиб чиқувчи ойналарга рухсат беринг ва қайта уриниб кўринг.', or: 'ёки орқали киринг', acceptLegal: 'Қабул қиламан', terms: 'шартлар', privacy: 'махфийлик', linkedin: 'LinkedIn орқали давом этиш', linkedinCompleting: 'LinkedIn орқали кириш якунланмоқда…', linkedinErrorTitle: 'LinkedIn орқали кириб бўлмади', linkedinFailed: 'LinkedIn авторизацияси якунланмади', linkedinAccountExists: 'Бу email билан аккаунт мавжуд. Кириб, созламаларда LinkedIn ни боғланг.', linkedinTwoFactor: 'Мавжуд аккаунт учун 2FA киришини якунланг.' },
       invalidCredentials: 'Нотўғри email ёки парол',
 
@@ -254,7 +254,7 @@ const translations = {
       // Сообщения
       loginSuccess: 'Login successful',
       loginError: 'Login error',
-      twoFA: { title: 'Two-factor authentication', subtitle: 'Enter the 6-digit code from your authenticator app or a backup code', codeLabel: 'Verification code', submit: 'Verify', checking: 'Checking…', back: 'Back to login', error: 'Invalid code' },
+      twoFA: { title: 'Two-factor authentication', subtitle: 'Enter the 6-digit code from your authenticator app or a backup code', codeLabel: 'Verification code', submit: 'Verify', checking: 'Checking…', back: 'Back to login', error: 'Invalid code', lost: 'Lost both your phone and backup codes? Write to us:' },
       social: { google: 'Continue with Google', telegram: 'Continue with Telegram', apple: 'Continue with Apple', title: 'Sign in or sign up', byEmail: 'Sign in with email', acceptLine: 'By continuing you accept the', telegramHave: 'Already have an account on the website? Sign in with email and connect Telegram in Settings, otherwise a new one is created.', windowFailed: 'The sign-in window did not open. Allow pop-ups and try again.', or: 'or continue with', acceptLegal: 'I accept', terms: 'terms', privacy: 'privacy', linkedin: 'Continue with LinkedIn', linkedinCompleting: 'Completing LinkedIn sign-in…', linkedinErrorTitle: 'LinkedIn sign-in failed', linkedinFailed: 'LinkedIn authorization was not completed', linkedinAccountExists: 'An account with this email exists. Sign in and link LinkedIn in Settings.', linkedinTwoFactor: 'Complete 2FA sign-in for the existing account.' },
       invalidCredentials: 'Invalid email or password',
 
@@ -1153,7 +1153,7 @@ const translations = {
   },
 
   adminManage: {
-    ru: {
+    ru: { twofaReset: 'Сбросить двухэтапный вход', twofaTitle: 'Сбросить двухэтапный вход?', twofaNote: 'войдёт по одному паролю, прежние входы закроются, придёт уведомление. Сначала убедитесь, что просит сам владелец аккаунта.', twofaDone: 'Двухэтапный вход сброшен',
       back: 'Назад',
       lawyersTitle: 'Управление юристами', lawyersSub: 'Модерация и проверка юристов',
       usersTitle: 'Управление пользователями', usersSub: 'Все пользователи платформы',
@@ -1171,7 +1171,7 @@ const translations = {
       noLawyers: 'Юристов пока нет', noUsers: 'Пользователей пока нет', noSpec: 'Не указана',
       loadError: 'Ошибка загрузки', approved: 'Юрист одобрен', rejected: 'Юрист отклонён', blocked: 'Пользователь заблокирован', unblocked: 'Пользователь разблокирован', actionError: 'Ошибка выполнения действия',
       },
-    uz: {
+    uz: { twofaReset: 'Икки босқичли киришни бекор қилиш', twofaTitle: 'Икки босқичли кириш бекор қилинсинми?', twofaNote: 'фақат парол билан киради, олдинги киришлар ёпилади, билдиришнома боради. Аввал буни аккаунт эгаси сўраётганига ишонч ҳосил қилинг.', twofaDone: 'Икки босқичли кириш бекор қилинди',
       back: 'Орқага',
       lawyersTitle: 'Юристларни бошқариш', lawyersSub: 'Юристларни модерация ва текшириш',
       usersTitle: 'Фойдаланувчиларни бошқариш', usersSub: 'Платформанинг барча фойдаланувчилари',
@@ -1189,7 +1189,7 @@ const translations = {
       noLawyers: 'Ҳали юристлар йўқ', noUsers: 'Ҳали фойдаланувчилар йўқ', noSpec: 'Кўрсатилмаган',
       loadError: 'Юклашда хатолик', approved: 'Юрист тасдиқланди', rejected: 'Юрист рад этилди', blocked: 'Фойдаланувчи блокланди', unblocked: 'Фойдаланувчи блокдан чиқарилди', actionError: 'Амални бажаришда хатолик',
       },
-    en: {
+    en: { twofaReset: 'Reset two-step sign-in', twofaTitle: 'Reset two-step sign-in?', twofaNote: 'will sign in with the password only, earlier sessions will close and a notification will be sent. First make sure the account owner is the one asking.', twofaDone: 'Two-step sign-in reset',
       back: 'Back',
       lawyersTitle: 'Manage lawyers', lawyersSub: 'Moderate and verify lawyers',
       usersTitle: 'Manage users', usersSub: 'All platform users',

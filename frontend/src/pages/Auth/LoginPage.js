@@ -186,6 +186,7 @@ const LoginPage = () => {
             </label>
             <button type="submit" className="login-submit" disabled={twoFA.loading || !twoFA.code.trim()}>{twoFA.loading ? t('login.twoFA.checking') : t('login.twoFA.submit')}</button>
             <button type="button" className="login-link" onClick={cancel2FA}>{t('login.twoFA.back')}</button>
+            <p className="login-hint">{t('login.twoFA.lost')} <a href="mailto:support@maslaxat.uz">support@maslaxat.uz</a></p>
           </form>
         )}
 

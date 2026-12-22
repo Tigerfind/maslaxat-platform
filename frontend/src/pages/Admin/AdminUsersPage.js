@@ -38,6 +38,7 @@ const AdminUsersPage = () => {
   // Ссылка смены пароля: сначала подтверждение (старая ссылка перестанет работать, человек получит уведомление), потом сама ссылка
   const [resetFor, setResetFor] = useState(null);
   const [resetUrl, setResetUrl] = useState('');
+  const [twofaFor, setTwofaFor] = useState(null);
 
   // Дебаунс-поиск по имени/email (бэкенд GET /admin/users?search=… уже поддерживает).
   // Первый прогон (search='') на монтировании грузит всех. Новый поиск сбрасывает
@@ -93,6 +94,20 @@ const AdminUsersPage = () => {
     try { await navigator.clipboard.writeText(resetUrl); toast.success(t('adminKpi.resetCopied')); } catch { /* поле выделено — скопирует руками */ }
   };
   const closeReset = () => { setResetFor(null); setResetUrl(''); };
+
+  const reset2fa = async () => {
+    setActing(twofaFor.id);
+    try {
+      await adminUserService.reset2fa(twofaFor.id);
+      toast.success(t('adminManage.twofaDone'));
+      setTwofaFor(null);
+      await load(search, page);
+    } catch (e) {
+      toast.error(e.response?.data?.error || t('adminManage.actionError'));
+    } finally {
+      setActing(null);
+    }
+  };
 
   const goToPage = (p) => { setPage(p); load(search, p); };
 
@@ -210,6 +225,11 @@ const AdminUsersPage = () => {
                       {u.isActive ? t('adminManage.block') : t('adminManage.unblock')}
                     </Button>
                   )}
+                  {u.role !== 'admin' && u.twoFactorEnabled && (
+                    <Button fullWidth disabled={acting === u.id} onClick={() => setTwofaFor(u)} sx={{ textTransform: 'none', color: axelionColors.textSecondary, minHeight: 44 }}>
+                      {t('adminManage.twofaReset')}
+                    </Button>
+                  )}
                   {u.role !== 'admin' && (
                     <Button fullWidth disabled={acting === u.id} onClick={() => setResetFor(u)} sx={{ textTransform: 'none', color: axelionColors.textSecondary, minHeight: 44 }}>
                       {t('adminKpi.resetLink')}
@@ -271,6 +291,11 @@ const AdminUsersPage = () => {
                             {u.isActive ? t('adminManage.block') : t('adminManage.unblock')}
                           </Button>
                         )}
+                        {u.role !== 'admin' && u.twoFactorEnabled && (
+                          <Button size="small" disabled={acting === u.id} onClick={() => setTwofaFor(u)} sx={{ ml: 1, textTransform: 'none', color: axelionColors.textSecondary }}>
+                            {t('adminManage.twofaReset')}
+                          </Button>
+                        )}
                         {u.role !== 'admin' && (
                           <Button size="small" disabled={acting === u.id} onClick={() => setResetFor(u)} sx={{ ml: 1, textTransform: 'none', color: axelionColors.textSecondary }}>
                             {t('adminKpi.resetLink')}
@@ -317,6 +342,17 @@ const AdminUsersPage = () => {
         busy={acting === confirmToggle?.id}
         onConfirm={toggleStatus}
         onClose={() => setConfirmToggle(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(twofaFor)}
+        title={t('adminManage.twofaTitle')}
+        message={`${twofaFor?.name || ''} — ${t('adminManage.twofaNote')}`}
+        confirmLabel={t('adminManage.twofaReset')}
+        danger
+        busy={acting === twofaFor?.id}
+        onConfirm={reset2fa}
+        onClose={() => setTwofaFor(null)}
       />
 
       <ConfirmDialog
