@@ -5,6 +5,7 @@ const logger = require('../config/logger');
 // что следующий вопрос вытолкнет из окна самое раннее.
 const WINDOW = 8;
 const KEEP = 6;
+const ROOM = 1990; // elex: AGENT_HISTORY_MAX_CHARS / system_assistant.py:3000 — 2000 знаков на реплику
 
 const HEAD = {
   ru: 'Что уже известно из нашего разговора (сжато по моей просьбе; не переспрашивай это):',
@@ -55,16 +56,29 @@ const compact = async (conversation, messages, lang, chat = require('./legalAi')
     system: `Сожми переписку человека с юристом в память для продолжения разговора. Сохрани всё, что понадобится дальше: факты, имена, даты, суммы, `
       + 'адреса, документы (приложенные и составленные), статьи закона, на которые ссылались, ответы человека на уточняющие вопросы, принятые решения '
       + `и открытые вопросы. Ничего не придумывай, советов не давай. Короткие строки списком, начинай каждую с «- ». Пиши на ${LANGS[lang] || LANGS.ru} языке, `
-      + 'имена, названия и цитаты оставь как в переписке. Не больше 1800 знаков.',
+      + 'имена, названия и цитаты оставь как в переписке. Не больше 1300 знаков.',
     messages: [{ role: 'user', content: transcript }],
     maxTokens: 1200,
   })).trim();
   if (!text) throw new Error('empty summary');
-  const lost = missing(text, after(conversation.memory, messages));
+  // elex читает реплику до 2000 знаков, остальное отрезает молча: память с подписью обязана влезть целиком
+  const room = ROOM - (HEAD[lang] || HEAD.ru).length - 1;
+  let short = text;
+  if (short.length > room - 200) {
+    short = String(await chat({
+      system: `Сократи память до ${room - 400} знаков: убери повторы и пояснения, имена, числа, даты, суммы и статьи оставь все. Тот же язык, строки с «- ».`,
+      messages: [{ role: 'user', content: text }],
+      maxTokens: 900,
+    }).catch(() => text)).trim() || text;
+  }
+  const lost = missing(short, after(conversation.memory, messages));
   if (lost.length) logger.info('Chat memory: kept mentions the summary dropped', { count: lost.length });
+  // потерянное моделью — первой строкой: при обрезке уходит хвост сводки, а не то, что мы дописали сами
+  const lines = [...(lost.length ? [`- ${ALSO[lang] || ALSO.ru}: ${lost.join(', ')}`] : []), ...short.split('\n')];
+  while (lines.join('\n').length > room && lines.length > 1) lines.pop();
   const last = messages[messages.length - 1];
   return {
-    text: lost.length ? `${text}\n- ${ALSO[lang] || ALSO.ru}: ${lost.join(', ')}` : text,
+    text: lines.join('\n').slice(0, room),
     upTo: last ? new Date(last.createdAt).toISOString() : new Date().toISOString(),
     n: (conversation.memory?.n || 0) + after(conversation.memory, messages).length,
     lang,
@@ -72,4 +86,4 @@ const compact = async (conversation, messages, lang, chat = require('./legalAi')
   };
 };
 
-module.exports = { WINDOW, KEEP, historyFor, pressure, compact, missing };
+module.exports = { ROOM, HEAD, WINDOW, KEEP, historyFor, pressure, compact, missing };

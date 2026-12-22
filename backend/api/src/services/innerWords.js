@@ -1,6 +1,9 @@
 // Внутреннее устройство elex человеку не показываем: откуда подсказки (методички), промпты, модели, названия этапов поиска.
 // Законы и статьи — не внутреннее: на них человек проверяет ответ, они остаются.
-const INNER = /методич|методик|metodich|metodik|metodolog|methodolog|playbook|промпт|system prompt|системн\p{L}* инструкц|qdrant|(?<!\p{L})(?:kalin|калин)(?!\p{L})|\bstudio\b|qirol|anthropic|claude|\bgpt|azure|openai|\bllm\b|нейросет|языков\p{L}* модел|language model|\bskills?\b|скилл|legal.?brain/iu;
+// Широкий набор — для подписей хода работы (там обычных фраз нет); для текста ответа — узкий: «studio apartment»,
+// «insufficient skills», «a prompt reply» — обычная речь юриста, такую фразу выбрасывать нельзя
+const TRACE = /методич|методик|metodich|metodik|metodolog|methodolog|playbook|промпт|system prompt|системн\p{L}* инструкц|qdrant|(?<!\p{L})(?:kalin|калин)(?!\p{L})|\bstudio\b|qirol|anthropic|claude|\bgpt|azure|openai|\bllm\b|нейросет|языков\p{L}* модел|language model|\bskills?\b|скилл|legal.?brain/iu;
+const INNER = /методич|metodich|methodolog|metodolog|playbook|промпт|system prompt|системн\p{L}* инструкц|qdrant|qirol|anthropic|claude|\bgpt-?\d|openai|\bllm\b|нейросет|языков\p{L}* модел|language model|скилл|legal.?brain/iu;
 
 const isInner = (text) => INNER.test(String(text || ''));
 
@@ -31,7 +34,7 @@ const hideInner = (reply, question, lang = 'ru') => {
 
 /** Ход работы без внутренних подписей: этап остаётся, его своё название elex — нет. */
 const cleanTrace = (trace) => (trace && Array.isArray(trace.log)
-  ? { ...trace, log: trace.log.map(({ note, ...x }) => (note && !isInner(note) ? { ...x, note } : x)) }
+  ? { ...trace, log: trace.log.map(({ note, ...x }) => (note && !TRACE.test(note) ? { ...x, note } : x)) }
   : trace);
 
 module.exports = { isInner, hideInner, cleanTrace, ASKS_INNER };

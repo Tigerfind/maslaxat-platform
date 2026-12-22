@@ -82,3 +82,20 @@ test('карточка не пропадает, если перевод вопр
   const q = out.blocks.clarify.questions[0];
   expect([q.question, q.options, q.hints, q.recommended, out.blocks.clarify.skip]).toEqual(['Is there a contract?', ['Yes', 'No'], ['Best', ''], 'Yes', 'Skip']);
 });
+
+test('обычные фразы юриста не выпадают из ответа', () => {
+  const { hideInner } = require('../src/services/innerWords');
+  const text = 'A studio apartment is still a dwelling. Dismissal for insufficient skills needs an attestation.';
+  expect(hideInner(text, 'Can they evict me?', 'en')).toBe(text);
+});
+
+test('память с подписью влезает в 2000 знаков elex, потерянное — первой строкой', async () => {
+  const { compact, HEAD, ROOM } = require('../src/services/chatMemory');
+  const long = Array.from({ length: 60 }, (_, i) => `- Факт номер ${i} о деле, довольно длинная строка`).join('\n');
+  const messages = [{ isUser: true, text: 'Хозяин Рустам Каримов, залог 6 000 000 сум', createdAt: '2026-12-22T10:00:00Z' }];
+  const calls = [];
+  const memory = await compact({}, messages, 'ru', async (x) => { calls.push(x); return long; });
+  expect(calls.length).toBe(2); // длинная сводка — вторая просьба сократить
+  expect(`${HEAD.ru}\n${memory.text}`.length).toBeLessThanOrEqual(ROOM);
+  expect(memory.text.split('\n')[0]).toMatch(/^- Также упоминались: .*6 000 000.*Каримов|^- Также упоминались: .*Каримов/);
+});
