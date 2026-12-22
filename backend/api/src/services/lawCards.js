@@ -107,6 +107,9 @@ const headOf = (s, p, lang, name) => {
   // «51-модда Инвестициялар … тўғрисида» — в том же виде, что и остальные шапки: название, затем статья
   const uzbek = own && act.match(/^\d[\d.-]*-(?:модда|modda|банд|band)\S*\s+(.{4,})$/iu);
   if (uzbek) return { head: `«${uzbek[1].replace(STATE, '').replace(/[«»"“”]/g, '').trim()}», ${at}`, heading };
+  // «Paragraph 23. On the Practice…», «Article 5 of the Law “On…”» — так же: название, затем статья
+  const english = own && lang === 'en' && act.match(/^(?:article|clause|paragraph)\s+\d[\d.-]*\s+(?:of\s+)?(?:the\s+)?(?:law\b\s*)?(.{4,})$/iu);
+  if (english) return { head: `“${english[1].replace(STATE, '').replace(/[«»"“”]/g, '').trim()}”, ${at}`, heading };
   if (own && lang !== 'ru') return { head: act.replace(STATE, '').replace(/\s{2,}/g, ' ').trim(), heading };
   const quoted = lang === 'en' ? `“${name || p.law}”` : `«${name || p.law}»`;
   return { head: `${lang === 'ru' && p.kind === 'ст' && /^об?\s/i.test(p.law) ? 'Закон ' : ''}${quoted}, ${at}`, heading };

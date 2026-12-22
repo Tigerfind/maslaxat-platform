@@ -54,7 +54,7 @@ describe('шапка карточки', () => {
   });
   test('закон: английское название elex без «Республики Узбекистан», название статьи отдельно', () => {
     const h = headOf(AO, parseRef(AO.ref), 'en');
-    expect(h.head).toBe('Article 14 of the Law “On Joint-Stock Companies”');
+    expect(h.head).toBe('“On Joint-Stock Companies”, Article 14');
     expect(h.heading).toBe('State Registration');
   });
   test('узбекское название elex — название, затем статья', () => {
