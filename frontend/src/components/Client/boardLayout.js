@@ -8,8 +8,10 @@ const COL = 244;
 const GAP = 34;
 const HEAD = 40; // место под название раздела над столбцом
 
-/** Высота листа по тексту: имя не длиннее трёх строк, каждая мелкая строка — ещё 16. */
-export const heightOf = ({ name = '', subs = 0 }) => PIC + 20 + Math.max(1, Math.min(3, Math.ceil((name.length * 7.7) / W))) * 20 + subs * 16;
+/** Сколько строк займёт имя: переносится по словам, больше трёх не показываем. */
+const rowsOf = (name) => { let rows = 1; let line = 0; name.split(' ').forEach((w) => { const wide = w.length * 7.7; if (line && line + 4 + wide > W - 8) { rows += 1; line = wide; } else line += (line ? 4 : 0) + wide; }); return Math.min(3, rows); };
+/** Высота листа по тексту — как на экране: вид, строки имени и мелкие строки. */
+export const heightOf = ({ name = '', subs = 0 }) => PIC + 28 + (rowsOf(name) + subs) * 20;
 
 const hit = (a, b, gap = 0) => a.l < b.r + gap && a.r > b.l - gap && a.t < b.b + gap && a.b > b.t - gap;
 const frame = (b) => ({ l: b.x, r: b.x + W, t: b.y, b: b.y + b.h });
@@ -101,7 +103,7 @@ const pathOf = (a, b, all, from, to) => {
   return best;
 };
 
-const LETTER = 7; // ширина буквы подписи 12px с запасом
+const LETTER = 7.3; // ширина буквы подписи 12px с запасом
 const LINE = 15;
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 /** Длинную подпись делим пополам по словам: две короткие строки помещаются между листами, где одна не влезает. */
