@@ -161,7 +161,7 @@ const CaseDocuments = ({ consultationId, open, onClose, currentUserId, readOnly 
     setAnalysisError('');
     const requestedConsultationId = consultationId;
     try {
-      const response = await api.post(`/consultations/${consultationId}/documents/${doc.id}/ai-analysis`);
+      const response = await api.post(`/consultations/${consultationId}/documents/${doc.id}/ai-analysis`, null, { timeout: 300000 });
       const nextAnalysis = response.data.analysis;
       if (consultationRef.current !== requestedConsultationId) return;
       setDocs((previous) => previous.map((item) => (item.id === doc.id ? { ...item, analysis: nextAnalysis } : item)));
