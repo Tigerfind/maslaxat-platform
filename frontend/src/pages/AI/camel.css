@@ -13,10 +13,35 @@
 /* печатают — полю и тексту нужнее место; на низком экране он бы закрыл примеры */
 [data-keyboard] .camel { display: none; }
 @media (max-height: 640px) { .camel-sit { display: none; } }
-/* широкий экран: сидит справа от хода, шаги его обтекают; на телефоне — под строкой хода */
-.ai-thinking > .camel { margin: 8px 0 0 32px; }
-@media (min-width: 601px) {
-  .ai-thinking { position: relative; }
-  .ai-thinking:has(> .camel) { min-height: 76px; padding-right: 100px; }
-  .ai-thinking > .camel { position: absolute; top: 0; right: 0; margin: 0; }
+/* Рядом с ходом работы, на любой ширине в одном ряду: слева крутится логотип, справа сидит он.
+   Рамка кончается у края ленты (на телефоне — у края экрана), за ним он и скрывается */
+.camel-way { position: relative; align-self: stretch; height: 0; margin-bottom: -18px; pointer-events: none; } /* 18px — промежуток ленты: место не занимает */
+.camel-way > span { position: absolute; z-index: 1; top: -4px; right: 0; width: 112px; height: 80px; overflow: hidden; -webkit-mask: linear-gradient(90deg, #000 86%, transparent); mask: linear-gradient(90deg, #000 86%, transparent); }
+.camel-way .camel { position: absolute; left: 14px; bottom: 0; }
+.ai-page.aip .camel-way { margin-bottom: -22px; }
+.ai-page.aip .camel-way > span { right: -18px; }
+.camel-way ~ .ai-thinking, .ai-thinking:has(> .camel-way) { min-height: 80px; padding-right: 108px; box-sizing: border-box; }
+.ai-page.aip .camel-way ~ .ai-thinking { padding-right: 92px; }
+.ai-thinking:has(> .camel-way) { position: relative; }
+.ai-thinking > .camel-way { position: absolute; inset: 4px 0 auto; margin: 0; }
+
+/* Уход: 72 кадра одной лентой, шаг ног совпадает со сдвигом. Лента подгружается, пока он ещё читает */
+.camel-way .camel-leave { left: 13px; width: 72px; height: 74px; background: url('./camel/leave.webp') 0 0 / 7200% 100% no-repeat; animation: camelLeave 3s steps(72, jump-none) both, camelGo 3s linear both; }
+[data-theme="dark"] .camel-way .camel-leave { background-image: url('./camel/leave-dark.webp'); }
+.camel-off { opacity: 0; transition: opacity .12s; }
+@keyframes camelLeave { to { background-position-x: 100%; } }
+@keyframes camelGo { 0%, 38% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .9, .7); } 53% { transform: translateX(14px); } to { transform: translateX(106px); } }
+@media (prefers-reduced-motion: reduce) { .ai-trace { transition: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .camel-way .camel-read::after { content: ''; position: absolute; width: 1px; height: 1px; opacity: .01; background: url('./camel/leave.webp'); }
+  [data-theme="dark"] .camel-way .camel-read::after { background-image: url('./camel/leave-dark.webp'); }
 }
+
+/* Ответ встал на место хода работы, пока он уходит: строка над текстом держит его рост и потом мягко отдаёт место */
+.ai-trace { transition: padding-bottom .4s ease; }
+.camel-way ~ .ai-msg .ai-trace { padding-bottom: 26px; }
+
+/* Пока он на экране, рядом уже крутится логотип: у ответов elɘx вместо второго такого же — его буква */
+.ai-av > b { display: none; width: 22px; height: 22px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 50%; font: 700 16px/1 Inter, sans-serif; color: var(--accent-dark); box-sizing: border-box; padding-bottom: 1px; }
+.ai-chat:has(.camel-way) .ai-av > b { display: grid; }
+.ai-chat:has(.camel-way) .ai-av > :not(b) { display: none !important; }

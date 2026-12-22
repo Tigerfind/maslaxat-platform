@@ -3,7 +3,7 @@ import Logo from '../../components/Brand/Logo';
 import { useTranslation } from '../../i18n';
 import { LawBody } from '../../components/LawSources';
 import { langOf } from './aiFormat';
-import Camel from './Camel';
+import { CamelSeat } from './Camel';
 import './thinking.css';
 
 const STAGES = ['read', 'search', 'write', 'check'];
@@ -145,7 +145,7 @@ export default function Thinking({ stage, found, files, log, sources, compact, w
         <Steps live lang={lang} rows={rows} found={found} sources={sources} ahead={named ? [] : labels.slice(rows.length ? rows[rows.length - 1].i + 1 : 0)} />
       </Fold>
       {!writing && sec >= 5 && <small>{sec >= 90 ? t('ai.longer') : t(files ? 'ai.usualFiles' : 'ai.usual')}</small>}
-      {camel && !writing && <Camel pose="read" />}
+      {camel && <CamelSeat show={!writing} keep />}
     </div>
   );
 }

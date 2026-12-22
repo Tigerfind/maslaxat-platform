@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../../services/api';
 
 const url = (id, path = '') => `/consultations/${id}/transcript${path}`;
+/** Расшифровка звонков убрана из интерфейса 22.12.2026; сервер и сохранённые записи не тронуты. true — вернуть всё сразу. */
+export const CALL_RECORD_SHOWN = false;
+
 export const transcriptApi = {
   get: async (id) => (await api.get(url(id))).data,
   act: async (id, action, body) => (await api.post(url(id, `/${action}`), body)).data,

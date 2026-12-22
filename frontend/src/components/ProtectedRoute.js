@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { AiConsentGate } from './AiConsent/AiConsent';
 import { forgetPath, rememberPath } from '../utils/returnPath';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -29,7 +30,9 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
     }
   }
 
-  return children;
+  // На звонок и у админа вопрос об ИИ не задаём: первый опоздает, второй ИИ не спрашивает
+  if ((role || user?.role) === 'admin' || pathname.startsWith('/consultations/video')) return children;
+  return <AiConsentGate>{children}</AiConsentGate>;
 };
 
 export default ProtectedRoute;

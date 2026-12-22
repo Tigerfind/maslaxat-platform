@@ -18,6 +18,7 @@ import { useTranslation } from '../../i18n';
 import GlassShell, { storedDark, themeKey } from '../../components/GlassKit/GlassShell';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import api from '../../services/api';
+import { useAiConsent } from '../../components/AiConsent/AiConsent';
 import ConfirmDialog from '../../components/UI/ConfirmDialog';
 import clientService from '../../services/clientService';
 import { getInstallEnvironment, requestInstallPrompt } from '../../utils/pwaInstall';
@@ -222,6 +223,7 @@ const SettingsPageGlass = () => {
   const dispatch = useDispatch();
   const { role, user } = useSelector((s) => s.auth);
   const { t } = useTranslation();
+  const [setConsent, consentBusy] = useAiConsent();
   // вход по лицу или отпечатку — только в приложении и если на телефоне есть блокировка
   const [lockKind, setLockKind] = useState('none');
   const [lock, setLockState] = useState(lockOn);
@@ -506,6 +508,11 @@ const SettingsPageGlass = () => {
         </Section>
 
         {/* ── Приватность ── */}
+        {typeof user?.aiConsent === 'boolean' && (
+          <Section title="elɘx">
+            <Row label={t('aiConsent.setting')} description={t(user.aiConsent ? 'aiConsent.who' : 'aiConsent.off')} last control={<Toggle label={t('aiConsent.setting')} on={user.aiConsent} onClick={() => !consentBusy && setConsent(!user.aiConsent)} />} />
+          </Section>
+        )}
         {(role || 'client') === 'client' && <Section
           icon={<LockOutlined sx={{ fontSize: 20 }} />}
           title={t('settings.privacy')}

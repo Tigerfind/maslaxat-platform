@@ -37,6 +37,8 @@
 .home-eg { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin-top: 8px !important; font-size: 14px; color: var(--text3); }
 .home-eg button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text2); text-align: left; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 4px; }
 .home-eg button:hover { color: var(--accent-dark); text-decoration-color: currentColor; }
+#home-note:empty { display: none; }
+.home-ai a { color: inherit; }
 .home-note { max-width: 560px; font-size: 14px; color: var(--text2); }
 
 /* прошитое дело: бумага остаётся бумагой и в тёмной теме */

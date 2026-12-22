@@ -31,7 +31,8 @@ import Logo, { meetLogo } from '../../components/Brand/Logo';
 import SwipeRow from '../../components/UI/SwipeRow';
 import { useNews } from '../../utils/news';
 import { notGone, removeChat } from '../../utils/goneChats';
-import Camel from './Camel';
+import { AiConsentOff } from '../../components/AiConsent/AiConsent';
+import Camel, { CamelSeat } from './Camel';
 import Thinking, { Found, Trace, growLog } from './Thinking';
 import ClarifyForm from './ClarifyForm';
 import LiveText from './LiveText';
@@ -738,7 +739,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const wide = isDesktop && wideChat;
   const containerStyle = isDesktop
     ? undefined
-    : { display: 'flex', flexDirection: 'column', height: '100%', maxWidth: 760, margin: '0 auto' };
+    : { display: 'flex', flexDirection: 'column', height: '100%', maxWidth: 'var(--ai-col)', margin: '0 auto' };
   const chatStyle = isDesktop ? undefined : { ...glassPanel, minHeight: 0, height: '100%', flex: '1 1 auto' };
 
   // ── Список бесед: в панели на компьютере и в меню на телефоне ──
@@ -801,6 +802,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const lawsLive = panel === 'laws' && isLoading && stage?.sources?.length > 0;
   const lawsShown = lawsLive ? stage.sources : lastLaws;
   const liveDoc = isLoading && stage?.doc ? { ...stage.doc, label: (talkLang === 'ru' && stage.doc.label) || tk('ai.tabDoc') } : null; // документ пишется: лист открыт с первых секунд; elex называет его по-русски
+  // верблюжонок сидит у последнего вопроса, а не внутри хода работы: ход исчезает с готовым ответом, а он ещё уходит
+  const lastAsked = lawyerMode || isLoadingHistory || messages[messages.length - 1]?.isError ? -1 : messages.map((m) => Boolean(m.isUser)).lastIndexOf(true);
   const tabs = [(docMessage || liveDoc) && ['doc', tk('ai.tabDoc')], lawsShown.length > 0 && ['laws', tk('ai.lawsCount', { n: lawsShown.length })], !lawyerMode && ['lawyers', tk('ai.tabLawyers')]].filter(Boolean);
   const tab = tabs.some(([k]) => k === panel) ? panel : null;
   // Ярлык «ст. N» в последнем ответе открывает статью рядом с текстом; на телефоне и в старых ответах — под ответом
@@ -944,8 +947,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
               </div>
             </div>
           ) : (
-            <div key={index} data-msg={index} className={qs(m) ? 'ai-msg ai-asking' : 'ai-msg'} style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 800, display: 'flex', gap: 10, opacity: found(m) ? 1 : 0.3 }}>
-              <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /></span>
+            <div key={index} data-msg={index} className={qs(m) ? 'ai-msg ai-asking' : 'ai-msg'} style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 'var(--ai-col)', display: 'flex', gap: 10, opacity: found(m) ? 1 : 0.3 }}>
+              <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /><b>ɘ</b></span>
               <div
                 className="ai-reveal"
                 style={{
@@ -1158,15 +1161,15 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             </div>
           )
           );
-        })(m, index)}</React.Fragment>)}
+        })(m, index)}{index === lastAsked && <CamelSeat show={isLoading && !stage?.draft && !liveDoc} keep={isLoading} />}</React.Fragment>)}
         {memory && memoryAt < 0 && <MemoryFold memory={memory} lang={langAt(messages.length - 1)} />}
 
         {/* индикатор один и тот же (счётчик времени не сбрасывается): до черновика — список этапов, с черновиком — строка над ним */}
-        {isLoading && <Thinking camel={!lawyerMode && !liveDoc} lang={langAt(messages.length)} compact={isPhone || Boolean(stage?.draft) || Boolean(liveDoc)} writing={Boolean(stage?.draft)} stage={stage?.stage} found={stage?.found} sources={lawsLive ? undefined : stage?.sources} log={stage?.log} understood={stage?.understood} onWrong={() => stopRef.current?.abort()} files={messages[messages.length - 1]?.files?.length > 0} />}
+        {isLoading && <Thinking lang={langAt(messages.length)} compact={isPhone || Boolean(stage?.draft) || Boolean(liveDoc)} writing={Boolean(stage?.draft)} stage={stage?.stage} found={stage?.found} sources={lawsLive ? undefined : stage?.sources} log={stage?.log} understood={stage?.understood} onWrong={() => stopRef.current?.abort()} files={messages[messages.length - 1]?.files?.length > 0} />}
 
         {/* короткий режим: черновик растёт тем же листом — вывод первым, риски и шаги следом; до сверки он помечен */}
         {liveDoc && (
-          <div className="ai-msg" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 800, paddingLeft: 32 }}>
+          <div className="ai-msg" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 'var(--ai-col)', paddingLeft: 32 }}>
             <p className="ai-doc-say">{t('ai.docSay', { name: liveDoc.label.toLowerCase() }, langAt(messages.length))}</p>
             <DocRow doc={{ filename: liveDoc.label, live: true }} body={sheetBody(stage.draft || '')} open={tab === 'doc'} onOpen={() => setPanel('doc')} />
           </div>
@@ -1179,8 +1182,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           const shaped = shapeAnswer(written.replace(/[\p{L}\p{N}]+$/u, ''), []);
           const blocks = blocksOf(shaped);
           return (
-            <div className="ai-msg ai-draft" aria-live="off" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 800, display: 'flex', gap: 10 }}>
-              <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /></span>
+            <div className="ai-msg ai-draft" aria-live="off" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 'var(--ai-col)', display: 'flex', gap: 10 }}>
+              <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /><b>ɘ</b></span>
               <div style={{ flex: 1, minWidth: 0, padding: '12px 0 0' }}>
                 <div className="ai-answer" style={{ fontSize: 16, lineHeight: 1.6, color: 'var(--text)', wordBreak: 'break-word' }}>
                   {blocks.verdict ? <AnswerSheet blocks={blocks} md={{ cites: [] }} lang={langAt(messages.length)} /> : <MarkdownMessage text={shaped} cites={[]} />}
@@ -1213,6 +1216,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           style={{ display: 'none' }}
           onChange={handleFileSelect}
         />
+        <AiConsentOff />
         {!isPhone && unseen && !atEnd && <button type="button" className="ai-ready" onClick={scrollToBottom}><span role="status">{t('ai.answerReady', {}, talkLang)}</span><ArrowDownwardRounded sx={{ fontSize: 18 }} /></button>}
         {isPhone && <>
           <input ref={cameraRef} type="file" accept="image/jpeg,image/png" capture="environment" style={{ display: 'none' }} onChange={handleFileSelect} />
@@ -1222,20 +1226,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           </button>}
         </>}
 
-        {/* Приложенные файлы — ярлыки в ряд: расширение, имя, размер, убрать */}
         {dropping && <p className="ai-drop" role="status">{tk('ai.dropHere')}</p>}
-        {attachedFiles.length > 0 && (
-          <ul className="ai-files">
-            {attachedFiles.map((file, i) => (
-              <li key={`${file.name}-${i}`} className="glass-in">
-                <b>{(file.name.split('.').pop() || '').toUpperCase().slice(0, 4)}</b>
-                <span title={file.name}>{file.name}</span>
-                <small>{formatSize(file.size)}</small>
-                <button type="button" aria-label={`${tk('ai.removeFile')}: ${file.name}`} onClick={() => removeFile(i)}><CloseOutlined sx={{ fontSize: 15 }} /></button>
-              </li>
-            ))}
-          </ul>
-        )}
 
         {/* Voice input panel */}
         {voiceOn && (
@@ -1273,6 +1264,19 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           </div>
         )}
         <div className={isPhone && !isEmpty && !armed && !voiceOn ? 'ai-field slim' : 'ai-field'} style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: 'var(--canvas)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: '5px 6px 5px 8px' }}>
+          {/* Приложенные файлы лежат в самом поле, над текстом: расширение, имя, размер, убрать */}
+          {attachedFiles.length > 0 && (
+            <ul className="ai-files">
+              {attachedFiles.map((file, i) => (
+                <li key={`${file.name}-${i}`} className="glass-in">
+                  <b>{(file.name.split('.').pop() || '').toUpperCase().slice(0, 4)}</b>
+                  <span title={file.name}>{file.name}</span>
+                  <small>{formatSize(file.size)}</small>
+                  <button type="button" aria-label={`${tk('ai.removeFile')}: ${file.name}`} onClick={() => removeFile(i)}><CloseOutlined sx={{ fontSize: 15 }} /></button>
+                </li>
+              ))}
+            </ul>
+          )}
           <button
             onClick={() => (isPhone ? setSheet('add') : fileInputRef.current?.click())}
             aria-label={tk(isPhone ? 'ai.addTitle' : 'ai.attachFile')}

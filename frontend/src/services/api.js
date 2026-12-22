@@ -1,6 +1,6 @@
 import { rememberPath } from '../utils/returnPath';
 import axios from 'axios';
-import { AI_REQUEST, askAiConsent } from '../utils/aiConsent';
+import { AI_REQUEST, mayAskAi } from '../utils/aiConsent';
 import { uiLang } from '../utils/uzLatin';
 
 export const AI_DECLINED = 'ai-consent-declined';
@@ -37,8 +37,9 @@ const api = axios.create({
 // Request interceptor for adding auth token
 api.interceptors.request.use(
   async (config) => {
-    // Приложение: к ИИ — только после согласия человека (экран <AiConsent />)
-    if (config.method === 'post' && AI_REQUEST.test(config.url || '') && !(await askAiConsent())) {
+    // К ИИ — только с согласия человека; сам вопрос задан при входе (<AiConsentGate />)
+    if (config.method === 'post' && AI_REQUEST.test(config.url || '') && !(await mayAskAi(api))) {
+      window.dispatchEvent(new Event('ai-consent:off'));
       throw new axios.CanceledError(AI_DECLINED);
     }
     config.headers['X-UI-Lang'] = uiLang(); // ошибки и ответы сервера — на языке экрана

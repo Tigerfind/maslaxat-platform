@@ -1,5 +1,5 @@
 /* Ход работы ИИ (Thinking.js): строка «что делаю сейчас» и нить сделанного под ней */
-.ai-thinking { align-self: flex-start; width: min(660px, 100%); padding: 4px 0; }
+.ai-thinking { align-self: flex-start; width: min(var(--ai-col, 660px), 100%); padding: 4px 0; }
 .ai-thinking small { display: block; margin: 2px 0 0 36px; font-size: 12px; color: var(--text3); }
 .ai-thinking-now { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 15px; color: var(--text); text-align: left; cursor: pointer; }
 .ai-thinking-now b { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; }

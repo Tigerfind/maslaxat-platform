@@ -143,6 +143,7 @@ const HomePage = () => {
               <button type="submit" className="home-go" disabled={state.loading}>{state.loading ? t('cases.askLoading') : off ? x.ask : x.find} <Icon name="forward" /></button>
             </form>
             <p className="home-eg">{x.eg}{x.examples.map((ex) => <button key={ex[0]} type="button" onClick={() => example(ex)}>{ex[0]}</button>)}</p>
+            <p className="home-note home-ai">{t('aiConsent.guest')} {t('aiConsent.note')} <Link to="/privacy">{t('aiConsent.policy')}</Link></p>
             <p id="home-note" className="home-note" role="status">{state.note}</p>
             <ScriptHint text={text} />
           </div>

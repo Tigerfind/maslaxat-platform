@@ -48,6 +48,9 @@ const User = sequelize.define('User', {
   },
   legalAcceptedAt: { type: DataTypes.DATE },
   legalVersion: { type: DataTypes.STRING },
+  aiConsent: { type: DataTypes.BOOLEAN }, // null — ещё не спрашивали
+  aiConsentAt: { type: DataTypes.DATE },
+  aiConsentVersion: { type: DataTypes.STRING },
   isActive: {
     type: DataTypes.BOOLEAN,
     defaultValue: true,

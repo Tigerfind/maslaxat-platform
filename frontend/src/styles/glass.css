@@ -987,6 +987,11 @@ span.social-btn { opacity: .5; }
 .login-or::before, .login-or::after { content: ""; flex: 1; height: 1px; background: var(--border-strong); }
 .login-legal { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text2); }
 .login-legal a { color: inherit; text-underline-offset: 3px; }
+.ai-tick { display: flex; gap: 10px; min-height: 44px; cursor: pointer; }
+.ai-tick input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.ai-gate-line { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text); }
+.ai-off { margin: 0 auto 10px; font-size: 14px; line-height: 1.5; color: var(--text2); }
+.ai-off :is(button, a) { min-height: 44px; margin-right: 12px; padding: 0; border: 0; background: none; font: inherit; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .login-code input { font-size: 24px; font-variant-numeric: tabular-nums; letter-spacing: .2em; }
 .login-specs { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .login-specs button { position: relative; min-height: 44px; padding: 0 0 0 20px; border: 0; background: none; font: inherit; font-size: 15px; color: var(--text2); cursor: pointer; }

@@ -13,6 +13,8 @@ const { distributedRateLimit } = require('../middleware/distributedRateLimit');
 const smsService = require('../services/smsService');
 const { createVerificationCode } = require('../services/emailVerificationService');
 
+const AI_CONSENT_VERSION = '2026-12-22'; // меняется вместе с текстом согласия
+
 const emailChangeLimiter = distributedRateLimit({
   prefix: 'email-change-user', windowSeconds: 60 * 60,
   max: process.env.NODE_ENV === 'production' ? 5 : 1000,
@@ -205,6 +207,19 @@ router.put('/doc-facts', authenticate, async (req, res, next) => {
     await User.update({ docFacts: empty ? null : secretBox.encrypt(JSON.stringify(facts), `doc-facts:${req.userId}`) }, { where: { id: req.userId } });
     res.json({ available: true, facts });
   } catch (err) { next(err); }
+});
+
+// PUT /api/users/ai-consent — { agree, version }: согласие на обработку вопросов и файлов ИИ или отказ. Время ставит сервер.
+router.put('/ai-consent', authenticate, async (req, res, next) => {
+  try {
+    const { agree, version } = req.body;
+    if (typeof agree !== 'boolean' || version !== AI_CONSENT_VERSION) return res.status(400).json({ error: 'Обновите страницу и ответьте ещё раз' });
+    const answer = { aiConsent: agree, aiConsentAt: new Date(), aiConsentVersion: version };
+    await User.update(answer, { where: { id: req.userId } });
+    return res.json(answer);
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // GET /api/users/settings — get user preferences

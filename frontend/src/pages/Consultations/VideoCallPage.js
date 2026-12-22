@@ -16,7 +16,7 @@ import { resolvePublicAssetUrl } from '../../services/clientService';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
 import { useTranslation } from '../../i18n';
-import { useCallRecord } from '../../components/Call/callRecord';
+import { CALL_RECORD_SHOWN, useCallRecord } from '../../components/Call/callRecord';
 import { meetLogo } from '../../components/Brand/Logo';
 import { createClientMessageId, mergeChatMessages, normalizeMessagePage, sendChatMessage } from '../../utils/chatMessages';
 import { callElapsedSeconds, mediaConstraintsForCall, remoteCallEndAction, safeEndError, videoAccessState } from './videoCallLifecycle';
@@ -1445,7 +1445,7 @@ const VideoCallPage = () => {
         {!audioOnly && devices.cameras.length > 1 && <MenuItem onClick={() => { setMoreAnchor(null); switchCamera(); }}>{t('videoCall.switchCamera')}</MenuItem>}
         <MenuItem onClick={() => { setMoreAnchor(null); toggleFullscreen(); }}>{t('videoCall.toggleFullscreen')}</MenuItem>
         {peerConnected && <MenuItem onClick={() => { setMoreAnchor(null); togglePiP(); }}>{t('videoCall.pip')}</MenuItem>}
-        {peerConnected && record.available && !['processing', 'ready', 'failed'].includes(record.status) && <MenuItem disabled={record.status === 'asked'} onClick={() => { setMoreAnchor(null); recordDo(record.status === 'recording' ? 'stop' : 'ask', { language }); }}>{t(record.status === 'recording' ? 'record.stop' : 'record.start')}</MenuItem>}
+        {CALL_RECORD_SHOWN && peerConnected && record.available && !['processing', 'ready', 'failed'].includes(record.status) && <MenuItem disabled={record.status === 'asked'} onClick={() => { setMoreAnchor(null); recordDo(record.status === 'recording' ? 'stop' : 'ask', { language }); }}>{t(record.status === 'recording' ? 'record.stop' : 'record.start')}</MenuItem>}
         {extensionAvailable && <MenuItem onClick={() => { setMoreAnchor(null); setExtendOpen(true); }}>{t('videoCall.extend')}</MenuItem>}
         {wideScreen && <MenuItem onClick={() => { setMoreAnchor(null); setShortcutsOpen(true); }}>{t('videoCall.shortcuts')}</MenuItem>}
       </Menu>

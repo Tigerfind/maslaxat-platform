@@ -6,7 +6,7 @@ import { Provider, useDispatch, useSelector } from 'react-redux';
 import { ThemeProvider } from '@mui/material/styles';
 import { CssBaseline, Box } from '@mui/material';
 import { QueryClient, QueryClientProvider } from 'react-query';
-import { ToastContainer } from 'react-toastify';
+import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import './styles/toast.css';
 
@@ -19,7 +19,6 @@ import { LanguageProvider, useTranslation } from './i18n';
 import Layout from './components/Layout/Layout';
 import GlobalCallListener from './components/Call/GlobalCallListener';
 import AppLock from './components/Plan/AppLock';
-import AiConsent from './components/AiConsent/AiConsent';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoadingSpinner from './components/UI/LoadingSpinner';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -29,6 +28,7 @@ import PWAInstallPrompt from './components/PWAInstallPrompt';
 import ConnectivityStatus from './components/ConnectivityStatus';
 import { forgetPerson } from './utils/forgetPerson';
 import { axelionTheme } from './theme/axelionTheme';
+import { CALL_RECORD_SHOWN } from './components/Call/callRecord';
 import { callsAllowed, isNative, setAppIcon } from './utils/native';
 import { isTelegram, showBack } from './utils/telegram';
 
@@ -55,7 +55,7 @@ const AdminDashboard = lazy(() => import('./pages/Admin/AdminDashboardGlass'));
 const AIChatPageGlass = page(() => import('./pages/AI/AIChatPageGlass'));
 const ConsultationsPageGlass = page(() => import('./pages/Consultations/ConsultationsPageGlass'));
 const ConsultationDetailsPage = page(() => import('./pages/Consultations/ConsultationDetailsPage'));
-const TranscriptPage = page(() => import('./pages/Consultations/TranscriptPage'));
+const TranscriptPage = CALL_RECORD_SHOWN && page(() => import('./pages/Consultations/TranscriptPage'));
 const VideoCallPage = lazy(() => import('./pages/Consultations/VideoCallPage'));
 const ZoomMeetingPage = lazy(() => import('./pages/Consultations/ZoomMeetingPage'));
 const ChatPage = page(() => import('./pages/Consultations/ChatPage'));
@@ -162,6 +162,13 @@ const AppContent = () => {
     return () => window.removeEventListener('storage', syncToken);
   }, [dispatch]);
 
+  // запрос к ИИ остановлен: человек отказался от обработки
+  useEffect(() => {
+    const say = () => toast.info(t('aiConsent.blocked'), { toastId: 'ai-off' });
+    window.addEventListener('ai-consent:off', say);
+    return () => window.removeEventListener('ai-consent:off', say);
+  }, [t]);
+
   return (
     <Router>
       <a className="skip-link" href="#main-content">{t('pwa.skipToContent')}</a>
@@ -171,7 +178,6 @@ const AppContent = () => {
       <ConnectivityStatus hasBottomNav={isAuthenticated} />
       {isAuthenticated && callsAllowed() && <GlobalCallListener />}
       {isAuthenticated && <AppLock />}
-      <AiConsent />
       {isAuthenticated && <EmailVerificationBanner />}
       <div id="main-content" tabIndex="-1">
       <Suspense fallback={(
@@ -329,7 +335,7 @@ const AppContent = () => {
         } />
         <Route path="/consultations/:consultationId/transcript" element={
           <ProtectedRoute allowedRoles={['client', 'lawyer']}>
-            <TranscriptPage />
+            {CALL_RECORD_SHOWN ? <TranscriptPage /> : <Navigate to={role === 'lawyer' ? '/lawyer/consultations' : '/consultations'} replace />}
           </ProtectedRoute>
         } />
         <Route path="/invoices/:invoiceId" element={

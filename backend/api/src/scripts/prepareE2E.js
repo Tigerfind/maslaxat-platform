@@ -35,12 +35,12 @@ async function main() {
   const client = await User.create({
     email: 'client.e2e@maslaxat.uz', password: 'E2eClient123!', name: 'E2E Client',
     phone: '+998900000001', role: 'client', isVerified: true, isActive: true,
-    legalAcceptedAt: new Date(), legalVersion: '2026-08-13',
+    legalAcceptedAt: new Date(), legalVersion: '2026-08-13', aiConsent: true, aiConsentAt: new Date(), aiConsentVersion: '2026-12-22',
   });
   const lawyer = await User.create({
     email: 'lawyer.e2e@maslaxat.uz', password: 'E2eLawyer123!', name: 'E2E Lawyer',
     phone: '+998900000002', role: 'lawyer', isVerified: true, isActive: true,
-    legalAcceptedAt: new Date(), legalVersion: '2026-08-13',
+    legalAcceptedAt: new Date(), legalVersion: '2026-08-13', aiConsent: true, aiConsentAt: new Date(), aiConsentVersion: '2026-12-22',
   });
   const profile = await LawyerProfile.create({
     userId: lawyer.id, specialization: 'Гражданское право', specializations: ['Гражданское право'],
@@ -61,7 +61,7 @@ async function main() {
   const refundLawyer = await User.create({
     email: 'refund-lawyer.e2e@maslaxat.uz', password: 'E2eRefund123!', name: 'E2E Refund Lawyer',
     role: 'lawyer', isVerified: true, isActive: true,
-    legalAcceptedAt: new Date(), legalVersion: '2026-08-13',
+    legalAcceptedAt: new Date(), legalVersion: '2026-08-13', aiConsent: true, aiConsentAt: new Date(), aiConsentVersion: '2026-12-22',
   });
   await LawyerProfile.create({
     userId: refundLawyer.id, specialization: 'Гражданское право', specializations: ['Гражданское право'],
@@ -78,14 +78,14 @@ async function main() {
       id: '11111111-1111-4111-8111-111111111111',
       clientId: client.id, lawyerId: lawyer.id, type: 'chat', status: 'accepted',
       question: 'E2E text chat', duration: 60, price: 0, isFree: true, billingStatus: 'none',
-      legalAcceptedAt: new Date(), legalVersion: '2026-08-13',
+      legalAcceptedAt: new Date(), legalVersion: '2026-08-13', aiConsent: true, aiConsentAt: new Date(), aiConsentVersion: '2026-12-22',
     },
     {
       id: '44444444-4444-4444-8444-444444444444',
       clientId: client.id, lawyerId: lawyer.id, type: 'video', meetingProvider: 'zoom', status: 'accepted', lifecycleStatus: 'ready',
       question: 'E2E Zoom lobby', duration: 30, price: 0, isFree: true, billingStatus: 'none',
       scheduledStartAt: videoStartsAt, scheduledEndAt: new Date(videoStartsAt.getTime() + 30 * 60 * 1000),
-      scheduleTimezone: 'Asia/Tashkent', legalAcceptedAt: new Date(), legalVersion: '2026-08-13',
+      scheduleTimezone: 'Asia/Tashkent', legalAcceptedAt: new Date(), legalVersion: '2026-08-13', aiConsent: true, aiConsentAt: new Date(), aiConsentVersion: '2026-12-22',
     },
     {
       id: '22222222-2222-4222-8222-222222222222',
@@ -94,25 +94,25 @@ async function main() {
       scheduledStartAt: videoStartsAt,
       scheduledEndAt: new Date(videoStartsAt.getTime() + 60 * 60 * 1000),
       scheduleTimezone: 'Asia/Tashkent',
-      legalAcceptedAt: new Date(), legalVersion: '2026-08-13',
+      legalAcceptedAt: new Date(), legalVersion: '2026-08-13', aiConsent: true, aiConsentAt: new Date(), aiConsentVersion: '2026-12-22',
     },
     {
       id: '33333333-3333-4333-8333-333333333333',
       clientId: client.id, lawyerId: refundLawyer.id, type: 'video', status: 'payment_pending',
       question: 'E2E refund fixture', duration: 60, price: 120000, isFree: false, billingStatus: 'none',
-      legalAcceptedAt: new Date(), legalVersion: '2026-08-13',
+      legalAcceptedAt: new Date(), legalVersion: '2026-08-13', aiConsent: true, aiConsentAt: new Date(), aiConsentVersion: '2026-12-22',
     },
     {
       id: '55555555-5555-4555-8555-555555555555',
       clientId: client.id, lawyerId: lawyer.id, clientCaseId: clientCase.id, type: 'chat', status: 'completed',
       question: 'E2E reviewed consultation', duration: 60, price: 100000, isFree: false, billingStatus: 'released',
-      legalAcceptedAt: new Date(), legalVersion: '2026-08-13',
+      legalAcceptedAt: new Date(), legalVersion: '2026-08-13', aiConsent: true, aiConsentAt: new Date(), aiConsentVersion: '2026-12-22',
     },
     {
       id: '66666666-6666-4666-8666-666666666666',
       clientId: client.id, lawyerId: lawyer.id, type: 'chat', status: 'completed',
       question: 'E2E second reviewed consultation', duration: 60, price: 100000, isFree: false, billingStatus: 'released',
-      legalAcceptedAt: new Date(), legalVersion: '2026-08-13',
+      legalAcceptedAt: new Date(), legalVersion: '2026-08-13', aiConsent: true, aiConsentAt: new Date(), aiConsentVersion: '2026-12-22',
     },
   ]);
   await Review.bulkCreate([
@@ -130,7 +130,7 @@ async function main() {
   await User.create({
     email: 'admin.e2e@maslaxat.uz', password: 'E2eAdmin123!', name: 'E2E Admin',
     role: 'admin', isVerified: true, isActive: true,
-    legalAcceptedAt: new Date(), legalVersion: '2026-08-13',
+    legalAcceptedAt: new Date(), legalVersion: '2026-08-13', aiConsent: true, aiConsentAt: new Date(), aiConsentVersion: '2026-12-22',
   });
 
   await sequelize.close();
