@@ -366,6 +366,8 @@ const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, l
         <p key={x.to} className="chain-why">{x.label ? `${x.label}: ` : `${t('cases.whoTied')} `}<button type="button" className="chain-link" onClick={() => go(x.to)}>{nameOf(x.to)}</button>
           {x.drawn && canDraw && <> · <button type="button" className="chain-link chain-quiet" onClick={() => dropLink(x.from, x.from === p.id ? x.to : p.id)}>{t('cases.boardDropLink')}</button></>}</p>
       ))}
+      {/* откуда участник взят: документы листов, с которыми он связан */}
+      <Facts rows={[['proof', t('cases.factFrom'), [...new Set(p.ties.map((x) => byId[x.to] && placeOf(byId[x.to])).filter(Boolean))].join('; ')]]} />
       {!p.seen && <p className="chain-why chain-unsure">{t('cases.whoCheckLong')}</p>}
       {p.by && <div className="chain-proof"><span>{t(`cases.drawnBy_${p.by}`)}</span></div>}
       {canDraw && (
