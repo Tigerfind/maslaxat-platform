@@ -211,7 +211,7 @@ const PLAN_SCHEMA = {
   },
 };
 
-const LANGUAGES = { uz: 'узбекский язык, латиница', uzc: 'узбекский язык, кириллица', en: 'английский язык' };
+const LANGUAGES = { uz: 'узбекский язык, латиница', uzc: 'узбекский язык, кириллица', en: 'английский язык', ru: 'русский язык' };
 // Узбекский часто пишут русскими буквами без ў қ ғ ҳ («болсам», «керак»): узнаём по частым словам, двух достаточно
 const UZ_IN_CYRILLIC = /(?<![а-яё])(керак|кере\p{L}*|учун|билан|эмас|нима|нма|кандай|канадй|канча|качон|менга|мени|б[оу]лса\p{L}*|б[оу]лади|килиш|кила[йм]|клай|\p{L}+мокчи|\p{L}+япман|йук|бор ми|борми)(?![а-яё])/giu;
 const langOf = (text) => {
@@ -219,6 +219,42 @@ const langOf = (text) => {
   const latin = (text.match(/[a-z]/gi) || []).length;
   if (latin <= (text.match(/[а-яё]/gi) || []).length) return 'ru';
   return /[og]['‘’ʻ`]|\b(va|bilan|uchun|qanday|nima|men|meni|mening|kerak|emas|bor)\b/i.test(text) ? 'uz' : 'en';
+};
+
+/**
+ * Простой вызов модели без поиска и проверки (перевод, сжатие беседы). Узбекский у нашей модели слабый (выдуманные слова),
+ * поэтому при ключе Claude пишет он; без ключа или при сбое — наша модель.
+ */
+// Перевод и сжатие — через тот же шлюз AXELION, куда сервер уже ходит за elex (модель Azure, как в согласии и политике).
+// Шлюз не пустил ключ к модели (403) — 10 минут не стучимся и идём прежней дорогой, через Studio
+const GATE_MODEL = 'gpt-5.6-sol';
+let gateDenied = 0;
+const viaGate = async ({ system, messages, maxTokens }) => {
+  const url = process.env.ELEX_URL;
+  const key = process.env.GATE_CHAT_KEY || process.env.ELEX_KEY;
+  if (!url || !key || /CHANGE_ME/.test(key) || Date.now() - gateDenied < 10 * 60000) return '';
+  const response = await fetch(`${url.trim().replace(/\/+$/, '').replace(/\/v1$/, '')}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    // у этой модели нет temperature, а в лимит входят и её размышления — отсюда запас
+    body: JSON.stringify({ model: process.env.GATE_CHAT_MODEL || GATE_MODEL, max_completion_tokens: Math.max(maxTokens * 3, 4000), messages: [{ role: 'system', content: system }, ...messages] }),
+    signal: AbortSignal.timeout(90000),
+  });
+  if (response.status === 401 || response.status === 403) gateDenied = Date.now();
+  if (!response.ok) throw new Error(`Gate HTTP ${response.status}`);
+  const data = await response.json();
+  if (data.choices?.[0]?.finish_reason === 'length') throw new Error('Gate answer cut');
+  return String(data.choices?.[0]?.message?.content || '').trim();
+};
+
+const plainChat = async ({ system, messages, maxTokens = 2300 }) => {
+  const key = process.env.ANTHROPIC_API_KEY;
+  const viaClaude = key && !/CHANGE_ME/.test(key)
+    ? await create({ system, messages, max_tokens: Math.max(maxTokens, 4000) }).then(textOf).catch((err) => { logger.warn('Claude call failed, using Studio', { message: err.message }); return ''; })
+    : '';
+  if (viaClaude) return viaClaude;
+  const gated = await viaGate({ system, messages, maxTokens }).catch((err) => { logger.warn('Gate chat failed, using Studio', { message: err.message }); return ''; });
+  return gated || studio.chat({ system, messages, maxTokens });
 };
 
 /** Ответ думаем и сверяем по-русски (нормы русские), человеку переводим готовое. Ссылки на статьи не меняются. */
@@ -229,18 +265,13 @@ const translate = async (text, lang) => {
   const request = {
     system: `Переведи юридический ответ на ${LANGUAGES[lang]}, простым живым языком, как говорит узбекский юрист с клиентом. Сохрани разметку, числа и сроки. `
       + 'Метки вида [[1]] — это ссылки на статьи: оставь каждую на своём месте, без окончаний. Только перевод.'
-      + (lang === 'en' ? '' : ' Словарь: трудовой договор — mehnat shartnomasi; приказ об увольнении — ishdan bo\'shatish haqidagi buyruq; восстановление на работе — ishga tiklash; '
+      + (lang === 'en' || lang === 'ru' ? '' : ' Словарь: трудовой договор — mehnat shartnomasi; приказ об увольнении — ishdan bo\'shatish haqidagi buyruq; восстановление на работе — ishga tiklash; '
         + 'заработная плата — ish haqi; истец — da\'vogar; ответчик — javobgar; иск — da\'vo arizasi; суд — sud; расписка — tilxat; долг — qarz; '
         + 'комиссия по трудовым спорам — mehnat nizolari komissiyasi; срок — muddat; доказательства — dalillar.'),
     messages: [{ role: 'user', content: marked }],
   };
-  // Узбекский у нашей модели слабый (выдуманные слова), поэтому при ключе Claude переводит он; без ключа или при сбое — наша модель.
   // Наружу уходит только готовый ответ со ссылками-метками, без вопроса человека и его файлов.
-  const key = process.env.ANTHROPIC_API_KEY;
-  const viaClaude = key && !/CHANGE_ME/.test(key)
-    ? await create({ ...request, max_tokens: 4000 }).then(textOf).catch((err) => { logger.warn('Claude translation failed, using Studio', { message: err.message }); return ''; })
-    : '';
-  const done = viaClaude || await studio.chat({ ...request, maxTokens: 2300 });
+  const done = await plainChat({ ...request, maxTokens: 2300 });
   if (kept.some((_, i) => !done.includes(`[[${i + 1}]]`))) logger.warn('Translation lost a reference', { lang });
   return done.replace(/\[\[(\d+)\]\]/g, (_, i) => kept[i - 1] || '');
 };
@@ -360,6 +391,7 @@ const converseStudio = async ({ brief, instructions, messages, schema, steps, ab
     // Большую схему просим частями: так модель не путается и не упирается в длину ответа
     let data = {};
     for (const keys of steps || [Object.keys(schema.properties)]) {
+      onStage('write', { part: keys[0] }); // разбор пишется частями: экран показывает, какая идёт
       const part = { type: 'object', properties: Object.fromEntries(keys.map((k) => [k, schema.properties[k]])) };
       data = { ...data, ...await studio.json({ ...thread, schema: part, maxTokens }) };
     }
@@ -609,8 +641,10 @@ const ask = async ({ question, history = [], files = [], caseBlocks = [], onStag
   if (thread) {
     if (unproven.length) reply += `\n\n«${unproven.join('», «')}» в статьях не подтвердилось: уточните у юриста.`;
     // Перевод не удался — отдаём проверенный русский ответ, а не ошибку
-    if (langOf(question) !== 'ru') onStage('translate');
-    reply = await translate(reply, langOf(question)).catch((err) => { logger.warn('Translation skipped', { message: err.message }); return reply; });
+    if (langOf(question) !== 'ru') {
+      onStage('translate');
+      reply = await translate(reply, langOf(question)).catch((err) => { logger.warn('Translation skipped', { message: err.message }); return reply; });
+    }
     if (clarify && langOf(question) !== 'ru') {
       // вопрос и варианты переводим отдельно, строка на строку; не сошлось — ячейки нет, ответ цел
       const lines = [clarify.question, ...clarify.options];
@@ -668,9 +702,11 @@ const withoutPhantoms = async (result, schema, thread) => {
 };
 
 /** Разбор по схеме: те же поиск, сверка и перевод БРВ, но ответ — структура. */
-const analyze = async ({ instructions, schema, steps, files, content }) => {
+const analyze = async ({ instructions, schema, steps, files, content, onStage = () => {} }) => {
+  onStage('read');
   const attached = await filesToBlocks(files);
   const { text, data, norms, methods, thread } = await converse({
+    onStage,
     forStudio: {
       instructions: `${instructions}\nКаждый риск и шаг — только о том, что есть в этом деле. Если статья действует при условии («если срок не установлен»), сначала проверь, есть ли оно здесь.`,
       schema, steps, priority: 'background', maxTokens: 3500,
@@ -680,6 +716,7 @@ const analyze = async ({ instructions, schema, steps, files, content }) => {
     messages: [{ role: 'user', content: [...attached, { type: 'text', text: content }] }],
   });
   let result = data || JSON.parse(text);
+  onStage('check');
   if (thread && result.steps) {
     result = await withoutPhantoms(result, schema, thread);
     const material = blocksText(thread.messages[thread.messages.length - 1].content);
@@ -695,7 +732,8 @@ const analyze = async ({ instructions, schema, steps, files, content }) => {
   return { ...mapStrings(result, (s) => withSums(s, brv)), sources: sourcesOf(refs), methods };
 };
 
-const analyzeCase = async ({ description, files }) => caseChain.prove(await analyze({
+const analyzeCase = async ({ description, files, onStage }) => caseChain.prove(await analyze({
+  onStage,
   instructions: CASE_FORMAT,
   schema: CASE_SCHEMA,
   steps: [['title', 'category', 'summary', 'position', 'positionReason', 'risks', 'steps', 'missing', 'questions'], ['chain', 'parties'], ['effort']],
@@ -704,7 +742,8 @@ const analyzeCase = async ({ description, files }) => caseChain.prove(await anal
 }), { files, description });
 
 /** side — кем человек выступает в договоре («арендатор»): риски и правки считаются только с его позиции. */
-const analyzeDocument = async (file, side = '') => analyze({
+const analyzeDocument = async (file, side = '', onStage) => analyze({
+  onStage,
   instructions: (side ? `Человек в этом договоре — ${side}. Оценивай всё только с его стороны: что выгодно другой стороне и опасно ему, каких его прав и гарантий в тексте нет. Условия, которые выгодны ему, рисками не называй. ` : '')
     + 'Проверь документ: чем он опасен для человека и что в нём исправить. Пройди его пункт за пунктом и не пропусти ни одного опасного: каждый риск начинай с номера пункта («п. 3: …»), на каждый дай рекомендацию, как переписать пункт. Риск, для которого в документе нет условия, не пиши. score — юридическое качество от 0 до 100, '
     + 'нечитаемый документ — 0. relevantLaws — ссылки на статьи. risk — общий уровень риска. Отвечай на языке документа.',
@@ -773,5 +812,5 @@ const draftDocument = async ({ name, hint, content }) => {
 };
 
 module.exports = {
-  AiUnavailableError, analyzeCase, analyzeDocument, documentNote, NOTE_PURPOSES, ask, currentBrv, draftDocument, filesToBlocks, langOf, provenFixes, withSums,
+  AiUnavailableError, analyzeCase, translate, plainChat, analyzeDocument, documentNote, NOTE_PURPOSES, ask, currentBrv, draftDocument, filesToBlocks, langOf, provenFixes, withSums,
 };

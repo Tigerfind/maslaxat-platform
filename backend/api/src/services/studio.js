@@ -108,8 +108,10 @@ const fit = (value, s, at = 'ответ') => {
     const text = value == null ? '' : typeof value === 'object' ? Object.values(value).join('. ') : String(value).trim();
     if (!s.enum) return text;
     const hit = s.enum.find((e) => e.toLowerCase() === text.toLowerCase());
-    if (!hit) throw new Error(`${at}: одно из ${s.enum.join(', ')}`);
-    return hit;
+    if (hit !== undefined) return hit; // '' тоже ответ: прежнее `!hit` роняло разрешённое пустое значение
+    // '' в перечне — поле необязательное: непонятное значение («—», «ждёт») стираем, а не роняем весь разбор (сбой 22.12)
+    if (s.enum.includes('')) return '';
+    throw new Error(`${at}: одно из ${s.enum.join(', ')}`);
   }
   const n = typeof value === 'number' ? value : parseFloat(String(value).replace(',', '.'));
   if (!Number.isFinite(n)) throw new Error(`${at}: нужно число`);

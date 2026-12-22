@@ -8,6 +8,8 @@ const logger = require('../../config/logger');
 const QUESTION_CHARS = 30000; // больше Elex не принимает
 // Кто читает ответ: elex строит ответ под читателя (юристу — норма дословно, клиенту — шаги). Админ и прочие — без поля, как раньше
 const READER = { lawyer: 'lawyer', client: 'citizen', guest: 'citizen' };
+// язык хода в кодах elex; elex пока поле не читает и решает язык сам (assistant_canon.answer_language) — поле на будущее, вреда нет
+const LANG = { ru: 'ru', uz: 'uz_cyrl', uzl: 'uz', en: 'en' };
 const WAIT_MS = 150000;
 
 // Статус шлюза пишем в лог: 401/403 — ключ, 404 — адрес или модель, 429 — лимит ключа. Вопросы и ключ не пишем.
@@ -34,7 +36,9 @@ const read = async (response, onStage) => {
       if (line.startsWith('data:') && !line.includes('[DONE]')) {
         const frame = JSON.parse(line.slice(5));
         if (frame.error) throw failed(frame.error.code);
-        if (frame.elex?.phase) onStage(stage = stageOf(frame.elex.phase), { note: String(frame.elex.phase).slice(0, 120) });
+        // свою подпись этапа elex пишет по-русски и с внутренними названиями («Сверяю с методичкой: …»): наружу идёт только наш этап,
+        // экран подписывает его сам на языке хода
+        if (frame.elex?.phase) onStage(stage = stageOf(frame.elex.phase), {});
         // «пишу документ»: после этого кадра черновик — только текст документа, экран открывает лист сразу
         if (frame.elex?.document_start) onStage('search', { doc: { kind: String(frame.elex.document_start.kind || '').slice(0, 40), label: String(frame.elex.document_start.label || '').slice(0, 80) } });
         // как Elex понял вопрос: этап работы при этом прежний; строка нужна и в готовом ответе, чтобы не пропала из-под глаз
@@ -48,7 +52,7 @@ const read = async (response, onStage) => {
 };
 
 const ask = async (input) => {
-  const { question, history = [], files = [], caseBlocks = [], onStage = () => {}, signal, role } = input;
+  const { question, history = [], files = [], caseBlocks = [], onStage = () => {}, signal, role, lang } = input;
   // shortcut: Elex читает только текст до 30 000 знаков; файлы, дела и длинные вопросы ведёт нынешний движок, пока Elex не примет документы
   if (files.length || caseBlocks.length || question.length > QUESTION_CHARS) return { engine: 'current', ...await require('./current').ask(input) };
   const { ELEX_URL, ELEX_KEY } = process.env;
@@ -59,7 +63,7 @@ const ask = async (input) => {
     const response = await fetch(`${ELEX_URL.trim().replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ELEX_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'elex', stream: true, messages: [...history, { role: 'user', content: question }], ...(READER[role] && { elex: { reader: READER[role] } }) }),
+      body: JSON.stringify({ model: 'elex', stream: true, messages: [...history, { role: 'user', content: question }], ...((READER[role] || LANG[lang]) && { elex: { ...(READER[role] && { reader: READER[role] }), ...(LANG[lang] && { lang: LANG[lang] }) } }) }),
       signal: AbortSignal.any([AbortSignal.timeout(WAIT_MS), ...(signal ? [signal] : [])]),
     });
     if (!response.ok) throw failed('http', response.status);

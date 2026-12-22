@@ -43,6 +43,12 @@ test('ответ модели приводится к схеме, чужое з�
   const schema = { type: 'object', properties: { level: { type: 'string', enum: ['high', 'low'] }, refs: { type: 'array', items: { type: 'string' } }, n: { type: 'integer' } } };
   expect(fit({ level: 'HIGH', refs: 'ст. 1 ГК', n: '4,6' }, schema)).toEqual({ level: 'high', refs: ['ст. 1 ГК'], n: 5 });
   expect(() => fit({ level: 'средний', n: 1 }, schema)).toThrow('level');
+  // необязательное поле с перечнем: чужое значение — пусто, разбор не падает
+  const duty = { type: 'object', properties: { state: { type: 'string', enum: ['open', 'done', 'broken', ''] } } };
+  expect(fit({ state: 'ждёт' }, duty)).toEqual({ state: '' });
+  expect(fit({ state: 'DONE' }, duty)).toEqual({ state: 'done' });
+  expect(fit({}, duty)).toEqual({ state: '' });
+  expect(fit({ state: '' }, duty)).toEqual({ state: '' });
 });
 
 test('выдуманный срок: модель переспрашивают, а если остался — человека предупреждают', async () => {

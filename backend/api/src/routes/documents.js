@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const { decodeUploadFilename } = require('../utils/uploadFilename');
 const legalAi = require('../services/legalAi');
+const aiProgress = require('../services/aiProgress');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -268,6 +269,17 @@ router.get('/:id/download', authenticate, async (req, res, next) => {
   }
 });
 
+// GET /api/documents/:id/ai-check/progress — этап идущей проверки: экран опрашивает, пока ждёт ответа POST
+router.get('/:id/ai-check/progress', authenticate, async (req, res, next) => {
+  try {
+    const document = await Document.findOne({ where: { id: req.params.id, userId: req.userId }, attributes: ['id'] });
+    if (!document) return res.status(404).json({ error: 'Документ не найден' });
+    res.json({ progress: aiProgress.get(`doc:${document.id}`) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/documents/:id/ai-check — AI analysis of document via Claude
 router.post('/:id/ai-check', authenticate, aiCheckLimiter, async (req, res, next) => {
   try {
@@ -287,7 +299,9 @@ router.post('/:id/ai-check', authenticate, aiCheckLimiter, async (req, res, next
 
     // Сторона договора — только буквы и пробелы: текст уходит в задание модели
     const side = String(req.body?.side || '').replace(/[^\p{L}\s-]/gu, '').trim().slice(0, 60);
-    const result = await legalAi.analyzeDocument({ path: filePath, name: document.name }, side);
+    const key = `doc:${document.id}`;
+    const result = await legalAi.analyzeDocument({ path: filePath, name: document.name }, side, aiProgress.tracker(key))
+      .finally(() => aiProgress.clear(key));
     if (side) result.side = side;
 
     document.aiAnalysis = { ...result, notes: document.aiAnalysis?.notes }; // справки из бота не затираем

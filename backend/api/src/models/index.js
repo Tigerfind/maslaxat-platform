@@ -418,6 +418,10 @@ const AIConversation = sequelize.define('AIConversation', {
   category: {
     type: DataTypes.STRING,
   },
+  // сжатая память беседы { text, upTo, n, lang } — см. services/chatMemory.js
+  memory: {
+    type: DataTypes.JSONB,
+  },
 });
 
 const CLIENT_CASE_STATUSES = ['draft', 'collecting_documents', 'lawyer_review', 'consultation_scheduled', 'in_progress', 'waiting_for_client', 'waiting_for_lawyer', 'resolved', 'closed', 'archived'];

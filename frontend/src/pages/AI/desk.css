@@ -170,3 +170,27 @@ body:has(.ai-desk) .support-fab { display: none; } /* закрывала бы л
 @keyframes askIn { from { opacity: 0; transform: translateY(4px); } }
 @media (max-width: 600px) { .ask-dock { width: calc(100% - 20px); margin-bottom: 6px; } }
 @media (prefers-reduced-motion: reduce) { .ask-dock, .ask-dock li { animation: none; } }
+
+/* Вопросы elɘx и поле ввода — одна форма, как у Claude: вопрос сверху, поле снизу, общая рамка и то же стекло, что у поля.
+   Карточка живёт внутри .ai-composer, поэтому лента получает отступ на всю её высоту и ничего не ложится сверху */
+.ai-joint:is(.asking, .crowded) { border: 1px solid var(--border-strong); border-radius: 22px; background: var(--surface); box-shadow: 0 8px 26px rgba(40, 28, 16, .08); overflow: hidden; animation: askUp .22s ease-out; }
+:root[data-theme="dark"] .ai-joint:is(.asking, .crowded) { box-shadow: 0 8px 26px rgba(0, 0, 0, .35); }
+.ai-page.aip .ai-joint:is(.asking, .crowded) { border: 1px solid var(--aip-edge); border-radius: 28px; background: var(--aip-glass); box-shadow: var(--aip-lift), inset 0 1px 1px var(--aip-edge); -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%); }
+.ai-joint:is(.asking, .crowded):focus-within { box-shadow: 0 8px 26px rgba(40, 28, 16, .08), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+:root:root .ai-joint:is(.asking, .crowded) .ai-field { border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.ai-joint .ask-dock { width: auto; margin: 0; padding: 14px 16px 6px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; animation: none;
+  /* с клавиатурой видимая высота (--ai-h) мала: карточка прокручивается сама, поле под ней остаётся на месте */
+  max-height: min(52vh, calc(var(--ai-h, 100dvh) - 200px)); overflow-y: auto; overscroll-behavior: contain; }
+.ai-crowded { display: flex; align-items: center; gap: 10px 14px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.ai-crowded p { flex: 1; margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--text2); }
+.ai-crowded .console-btn { flex: none; }
+@media (max-width: 600px) { .ai-crowded { flex-direction: column; align-items: stretch; } }
+
+/* Черта сжатой памяти в ленте: выше — то, что elɘx помнит сжато; раскрывается и показывает текст памяти */
+.ai-memory { align-self: stretch; margin: 4px 0; font-size: 13px; color: var(--text3); }
+.ai-memory summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.ai-memory summary::-webkit-details-marker { display: none; }
+.ai-memory summary::before, .ai-memory summary::after { content: ""; flex: 1; border-top: 1px dashed var(--border-strong); }
+.ai-memory summary span + span { color: var(--accent-dark, var(--accent)); text-decoration: underline; text-underline-offset: 3px; }
+.ai-memory p { margin: 10px auto 0; max-width: 680px; white-space: pre-line; font-size: 13.5px; line-height: 1.55; color: var(--text2); }
+@media (prefers-reduced-motion: reduce) { .ai-joint:is(.asking, .crowded) { animation: none; } }

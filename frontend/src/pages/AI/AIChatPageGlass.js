@@ -76,6 +76,17 @@ const openLaw = (n, index) => {
   el.querySelector('summary')?.focus({ preventScroll: true });
 };
 
+/** Черта в ленте: выше — сжато в память ИИ; по нажатию видно, что именно он помнит. */
+function MemoryFold({ memory, lang }) {
+  const { t } = useTranslation();
+  return (
+    <details className="ai-memory">
+      <summary><span>{t('ai.memoryLine', {}, lang)}</span><span>{t('ai.memoryShow', {}, lang)}</span></summary>
+      <p>{memory.text}</p>
+    </details>
+  );
+}
+
 const AIChatPageGlass = ({ role = 'client' }) => {
   const lawyerMode = role === 'lawyer'; // у юриста тот же ИИ, без записи к юристу и без досье клиента
   const bookingOpen = useBookingOpen();
@@ -83,7 +94,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const autoSentRef = useRef(false);
-  const { t, language } = useTranslation();
+  const { t, language, latin } = useTranslation();
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
   const recognitionRef = useRef(null);
@@ -146,6 +157,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const [docAt, setDocAt] = useState(null); // номер ответа, чей документ на листе
   const [, redraw] = useState(0); // лист изменился — строка документа в беседе пересчитывает пустые места
   const roomy = useMediaQuery('(min-width:1280px)'); // хватает места на меню, разговор и лист сразу
+  const [compacting, setCompacting] = useState(false);
   const [stage, setStage] = useState(null); // этап работы ИИ, если сервер его сообщает
   const inputRef = useRef(null);
   const [find, setFind] = useState(''); // поиск по тексту открытой беседы
@@ -272,6 +284,37 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const holdRef = useRef(false); // держим вопрос сверху, пока человек сам не тронул ленту
   const [unseen, setUnseen] = useState(false); // ответ готов, но до его конца ещё не дочитали
   const lastMessage = messages[messages.length - 1];
+  const uiLang = language === 'uz' && latin ? 'uzl' : language;
+  // язык хода: сервер решает его по сообщению человека и хранит с ответом (blocks.lang); у старых ответов — по их тексту.
+  // Всё у ответа — ход работы, законы, вопросы, кнопки и подсказки — идёт на нём, а не на языке интерфейса
+  // Память беседы: сервер сжимает разговор по кнопке; ИИ дальше видит память и последние реплики, переписка остаётся целиком
+  const memory = conversations.find((c) => c.id === currentConversationId)?.memory || null;
+  const memoryAt = memory ? messages.findIndex((m) => new Date(m.createdAt || m.timestamp).getTime() > new Date(memory.upTo).getTime()) : -1;
+  const since = (memory ? (memoryAt < 0 ? [] : messages.slice(memoryAt)) : messages).filter((m) => !m.isError).length;
+  // столько реплик читает elex (chatMemory.WINDOW и KEEP на сервере): дальше начало разговора выпадает — предлагаем сжать
+  // вопросы elɘx перед документом: карточка в той же стеклянной форме, что и поле ввода, над ним
+  const asking = !isLoading && lastMessage && !lastMessage.isUser && lastMessage.blocks?.clarify?.questions?.length ? lastMessage.blocks.clarify : null;
+  const crowded = Boolean(currentConversationId) && !isLoading && since >= (memory ? 6 : 8);
+  const compactChat = async () => {
+    const id = currentConversationId;
+    setCompacting(true);
+    try {
+      const done = await clientService.aiChat.compact(id, uiLang);
+      setConversations((list) => list.map((c) => (c.id === id ? { ...c, memory: done.memory } : c)));
+      toast.success(t('ai.memoryDone', {}, langAt(messages.length - 1)));
+    } catch {
+      toast.error(t('ai.memoryFail', {}, langAt(messages.length - 1)));
+    } finally {
+      setCompacting(false);
+    }
+  };
+  const langAt = (i) => {
+    const m = messages[i];
+    const answer = m && !m.isUser ? m : messages[i + 1];
+    if (answer?.blocks?.lang) return answer.blocks.lang;
+    if (answer && !answer.isError && answer.text) return langOf(answer.text);
+    return stage?.lang || [...messages.slice(0, i)].reverse().find((x) => x.blocks?.lang)?.blocks.lang || uiLang;
+  };
   const turn = isLoading || lastMessage?.fresh ? messages.map((m) => m.isUser).lastIndexOf(true) : -1;
   const holdQuestion = (behavior) => document.querySelector(`[data-msg="${turn}"]`)?.scrollIntoView({ block: 'start', behavior });
   const fitTail = () => {
@@ -500,7 +543,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
 
   // overrideText — для авто-отправки вопроса с дашборда (QuickAIChat). Существующие
   // вызовы передают event (onClick) или ничего — не строка → берём inputMessage.
-  const handleSendMessage = async (overrideText) => {
+  // picked — текст нажатой кнопки (вариант, подсказка): язык разговора он не меняет
+  const handleSendMessage = async (overrideText, { picked = false } = {}) => {
     const baseText = typeof overrideText === 'string' ? overrideText : inputMessage;
     if ((!baseText.trim() && attachedFiles.length === 0) || isLoading) return;
     // беседа началась: обновление страницы вернёт к ней, а не к чистому чату
@@ -536,7 +580,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       setStage((was) => ({ ...was, ...at, log: [...run.log] }));
     };
     try {
-      const response = await clientService.aiChat.sendMessage(sentMessage, currentConversationId, filesToSend, onStage, stopRef.current.signal, lawyerMode ? pinned?.id : undefined);
+      const response = await clientService.aiChat.sendMessage(sentMessage, currentConversationId, filesToSend, onStage, stopRef.current.signal, lawyerMode ? pinned?.id : undefined, { picked, ui: uiLang });
 
       if (left()) {
         // ответ уже записан в своей беседе: в чужую ленту не кладём, а если человек вернулся — перечитываем
@@ -771,7 +815,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       <div className={`ai-panel-body ai-laws-live`} role="tabpanel">
         {tab === 'doc' && liveDoc && <DocLive label={liveDoc.label || t('ai.tabDoc')} draft={stage.draft} />}
         {tab === 'doc' && !liveDoc && <DocPaper key={docKey(docAt)} doc={docMessage.blocks.document} text={docMessage.text} storeKey={docKey(docAt)} caseId={dossierOf()?.id} onChange={() => redraw((n) => n + 1)} />}
-        {tab === 'laws' && <Found key={lawsLive ? 'live' : `${messages.length}:${cited?.n}`} sources={lawsShown} lang={lawsLive ? 'ru' : langOf([...messages].reverse().find((m) => !m.isUser && !m.isError)?.text)} openAt={!lawsLive && cited?.of === messages.length ? cited.at : 0} />}
+        {tab === 'laws' && <Found key={lawsLive ? 'live' : `${messages.length}:${cited?.n}`} sources={lawsShown} lang={lawsLive ? langAt(messages.length) : langAt(messages.length - 1)} openAt={!lawsLive && cited?.of === messages.length ? cited.at : 0} />}
         {tab === 'lawyers' && (matchedLawyers.length === 0 ? <>
           <p className="ai-panel-empty">{t('ai.lawyersHint')}</p>
           <button type="button" className="console-btn" onClick={() => navigate('/lawyers')}>{t('nav.findLawyer')}</button>
@@ -859,7 +903,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             ))}
           </div>
         )}
-        {messages.map((m, index) => {
+        {messages.map((m, index) => <React.Fragment key={`m${index}`}>{memory && index === memoryAt && <MemoryFold memory={memory} lang={langAt(index - 1)} />}{((m, index) => {
+          const tl = (key, params) => t(key, params, langAt(index)); // подписи у ответа — на языке хода
           const sources = Array.isArray(m.sources) ? m.sources : [];
           // вопросы перед документом: карточка живёт, пока на неё не ответили; ответ в ленте — одна свёрнутая строка
           const qs = (x) => (!x || x.isUser ? null : x.blocks?.clarify?.questions?.length ? x.blocks.clarify : null);
@@ -867,7 +912,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           if (m.isUser && qs(messages[index - 1]) && m.text !== qs(messages[index - 1]).skip) {
             return (
               <details key={index} data-msg={index} className="ai-answered" style={{ opacity: found(m) ? 1 : 0.3 }}>
-                <summary>{t('ai.youAnswered')}: {answersOf(m.text).join(' · ')}</summary>
+                <summary>{tl('ai.youAnswered')}: {answersOf(m.text).join(' · ')}</summary>
                 <p>{m.text}</p>
               </details>
             );
@@ -918,19 +963,19 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                         type="button" className="console-btn" style={{ display: 'flex', marginTop: 12 }}
                         // вопрос не пропал: убираем неудачную пару и отправляем его заново
                         onClick={() => { const q = messages[index - 1].text.split('\n\n📎')[0]; setMessages((list) => list.slice(0, -2)); handleSendMessage(q); }}
-                      >{t('common.retry')}</button>
+                      >{tl('common.retry')}</button>
                     )}
                   </div>
                 ) : (
                   <div className={`ai-answer${m.fresh && !m.drafted ? ' ai-fresh' : ''}${m.drafted ? ' ai-settled' : ''}`} style={{ fontSize: 16, lineHeight: 1.6, color: 'var(--text)', wordBreak: 'break-word' }}>
                     {/* у свежего ответа ход работы свой, у ответа из истории — сохранённый сервером */}
-                    {(m.trace || m.blocks?.trace) && <Trace trace={m.trace || m.blocks.trace} />}
+                    {(m.trace || m.blocks?.trace) && <Trace trace={m.trace || m.blocks.trace} lang={langAt(index)} />}
                     {(() => {
                       const shaped = shapeAnswer(m.text, sources);
-                      const props = { text: accent(radarWords(shaped, t('ai.radar'))), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => citeTo(n, index) };
+                      const props = { text: accent(radarWords(shaped, tl('ai.radar'))), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => citeTo(n, index) };
                       // текст сообщения повторяет те же вопросы — показываем только карточку
                       // последний вопрос elɘx — ответы внизу у поля ввода, в ленте только короткая строка
-                      if (qs(m)) return <p className="ai-ask-note">{qs(m).questions.map((x) => x.question).join(' · ')}<span>{t('ai.askBelow', {}, langOf(m.text))}</span></p>;
+                      if (qs(m)) return null; // те же вопросы стоят в карточке у поля — текстом над ней не повторяем
                       return m.live
                         ? <LiveText {...props} follow={!isPhone} onDone={() => setMessages((list) => list.map((x) => (x === m ? { ...x, live: false } : x)))} />
                         : (() => {
@@ -938,15 +983,15 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                           const blocks = blocksOf(shaped, m.blocks);
                           if (!blocks.verdict) return <MarkdownMessage {...props} />;
                           // пока в документе есть пустые места, это черновик, а не «готово»
-                          if (blocks.document && leftIn(m.text, docKey(index)) > 0) blocks.verdict = blocks.verdict.replace(/^(Готово|Тайёр|Tayyor|Done|Ready)(?=[\s:.,!])/i, t('ai.draftWord', {}, langOf(m.text)));
-                          if (blocks.why) blocks.why = radarWords(blocks.why, t('ai.radar'));
+                          if (blocks.document && leftIn(m.text, docKey(index)) > 0) blocks.verdict = blocks.verdict.replace(/^(Готово|Тайёр|Tayyor|Done|Ready)(?=[\s:.,!])/i, tl('ai.draftWord'));
+                          if (blocks.why) blocks.why = radarWords(blocks.why, tl('ai.radar'));
                           const last = index === messages.length - 1;
                           return <AnswerSheet blocks={blocks}
                             paper={blocks.document && <>
                               <DocRow doc={blocks.document} text={m.text} left={leftIn(m.text, docKey(index))} open={tab === 'doc' && docAt === index} onOpen={() => openDoc(index)} />
                               {docSheet(m.text).notes && <div className="ai-sheet-notes"><MarkdownMessage text={docSheet(m.text).notes} cites={[]} /></div>}
                             </>}
-                            md={{ cites: props.cites, onCite: props.onCite }} lang={langOf(m.text)} onOption={last && !isLoading ? (o) => handleSendMessage(o) : undefined} onBook={noBooking ? undefined : (spec) => (spec || m.category ? handleBookByTopic(spec || m.category) : navigate('/lawyers'))}
+                            md={{ cites: props.cites, onCite: props.onCite }} lang={langAt(index)} onOption={last && !isLoading ? (o) => handleSendMessage(o, { picked: true }) : undefined} onBook={noBooking ? undefined : (spec) => (spec || m.category ? handleBookByTopic(spec || m.category) : navigate('/lawyers'))}
                             key={currentConversationId || 'new'} doneKey={currentConversationId ? `ai-steps:${currentConversationId}:${index}` : undefined}
                             onDraft={lawyerMode ? undefined : (kind) => navigate(`/draft?kind=${kind}`)}
                             onType={() => inputRef.current?.focus()}
@@ -963,7 +1008,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                   m.isError ? (
                     <div style={{ marginTop: 14 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 9, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
-                        <GavelOutlined sx={{ fontSize: 16, color: 'var(--accent-dark)' }} /> {t('cases.lawsNear')}
+                        <GavelOutlined sx={{ fontSize: 16, color: 'var(--accent-dark)' }} /> {tl('cases.lawsNear')}
                       </div>
                       <LawSources sources={sources} />
                     </div>
@@ -971,23 +1016,23 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     <details className="ai-fold" style={{ marginTop: 14 }} open={sources.some((x) => x.active === false)}>
                       <summary>
                         <span>
-                          {t('ai.lawsCount', { n: sources.length }, langOf(m.text))}
-                          {sources.some((x) => x.active === false) && <b style={{ color: 'var(--error)', fontWeight: 600 }}> · {t('cases.lawInactive', {}, langOf(m.text))}</b>}
+                          {tl('ai.lawsCount', { n: sources.length }, langOf(m.text))}
+                          {sources.some((x) => x.active === false) && <b style={{ color: 'var(--error)', fontWeight: 600 }}> · {tl('cases.lawInactive')}</b>}
                         </span>
                       </summary>
-                      <LawSources sources={sources} lang={langOf(m.text)} />
+                      <LawSources sources={sources} lang={langAt(index)} />
                     </details>
                   )
                 )}
 
                 {/* Карточка «Важно» — предупреждение, что AI-ответ не заменяет юриста. */}
-                {!m.live && m.savedFiles > 0 && <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--text2)' }}>{t('ai.filesSaved', { n: m.savedFiles }, langOf(m.text))}</p>}
-                {!m.isError && !m.live && m.category && <p style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.5, color: 'var(--text3)' }}>{t('ai.cautionText', {}, langOf(m.text))}</p>}
+                {!m.live && m.savedFiles > 0 && <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--text2)' }}>{tl('ai.filesSaved', { n: m.savedFiles }, langOf(m.text))}</p>}
+                {!m.isError && !m.live && m.category && <p style={{ margin: '12px 0 0', fontSize: 12.5, lineHeight: 1.5, color: 'var(--text3)' }}>{tl('ai.cautionText')}</p>}
                 {/* ИИ просит уточнить — поля для ответа стоят прямо под его вопросом */}
-                {index === messages.length - 1 && !isLoading && !m.live && askPoints(m.text).length > 0 && <ClarifyForm key={index} points={askPoints(m.text)} onSend={(text) => handleSendMessage(text)} />}
+                {index === messages.length - 1 && !isLoading && !m.live && askPoints(m.text).length > 0 && <ClarifyForm key={index} points={askPoints(m.text)} onSend={(text) => handleSendMessage(text, { picked: true })} />}
                 {/* готовый следующий шаг от ИИ: нажатие отправляет его обычным сообщением в ту же беседу */}
                 {index === messages.length - 1 && !isLoading && !m.live && lastBlocks?.next && (
-                  <button type="button" className="ai-next" onClick={() => handleSendMessage(lastBlocks.next)}><span>{lastBlocks.next}</span><ArrowForwardRounded sx={{ fontSize: 18 }} /></button>
+                  <button type="button" className="ai-next" onClick={() => handleSendMessage(lastBlocks.next, { picked: true })}><span>{lastBlocks.next}</span><ArrowForwardRounded sx={{ fontSize: 18 }} /></button>
                 )}
                 {/* предложение следующего шага: согласие и отказ одной заметности; отказ держим до конца беседы и в ИИ не шлём */}
                 {index === messages.length - 1 && !isLoading && !m.live && lastBlocks?.offer && offerOff !== (currentConversationId || 'new') && !(noBooking && lastBlocks.offer.kind === 'lawyer') && (
@@ -997,10 +1042,10 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       const { kind, label } = lastBlocks.offer;
                       if (kind === 'lawyer') return m.category ? handleBookByTopic(m.category) : navigate('/lawyers');
                       if (kind === 'deadline') return navigate(calcLink({ date: lastBlocks.offer.date }, lawyerMode ? '/lawyer/calc' : '/calc')); // срок ставится в напоминания дела из калькулятора
-                      return handleSendMessage(label);
+                      return handleSendMessage(label, { picked: true });
                     }}><span>{lastBlocks.offer.label}</span><ArrowForwardRounded sx={{ fontSize: 18 }} /></button>
-                    <button type="button" className="ai-next" onClick={() => setOfferOff(currentConversationId || 'new')}><span>{lastBlocks.offer.decline || t('ai.offerDecline')}</span></button>
-                    {lastBlocks.offer.kind === 'deadline' && <small>{t('ai.offerDeadlineNote')}</small>}
+                    <button type="button" className="ai-next" onClick={() => setOfferOff(currentConversationId || 'new')}><span>{lastBlocks.offer.decline || tl('ai.offerDecline')}</span></button>
+                    {lastBlocks.offer.kind === 'deadline' && <small>{tl('ai.offerDeadlineNote')}</small>}
                   </div>
                 )}
                 {/* юрист, беседа о деле: ответ — листом на доску дела или черновиком клиенту */}
@@ -1016,7 +1061,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                         // главное действие на листе одно: если ИИ предложил готовый шаг, запись к юристу стоит тихой ссылкой
                         className={m.blocks?.action || m.blocks?.next ? 'ai-pill' : 'console-btn primary'} style={m.blocks?.action || m.blocks?.next ? undefined : { minHeight: 40 }}
                       >
-                        {bookingLoadingCat === m.category ? t('ai.searching') : t('ai.bookByTopic')}
+                        {bookingLoadingCat === m.category ? tl('ai.searching') : tl('ai.bookByTopic')}
                       </button>
                     )}
                     {decisionHint(messages[index - 1]?.isUser ? messages[index - 1].text : '') && (
@@ -1024,14 +1069,14 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                         onClick={() => navigate(calcLink(decisionHint(messages[index - 1].text)))}
                         className="ai-pill"
                       >
-                        {t('calc.fromCase')}
+                        {tl('calc.fromCase')}
                       </button>
                     )}
                     {index === messages.length - 1 && wantsFiles(m.text) && (
-                      <button className="ai-pill" onClick={() => fileInputRef.current?.click()}>{t('ai.attachAsked')}</button>
+                      <button className="ai-pill" onClick={() => fileInputRef.current?.click()}>{tl('ai.attachAsked')}</button>
                     )}
                     {!isPhone && index === messages.length - 1 && messages[index - 1]?.isUser && (
-                      <button className="ai-pill" onClick={() => draft(messages[index - 1].text.split('\n\n📎')[0])}>{t('ai.askAgain')}</button>
+                      <button className="ai-pill" onClick={() => draft(messages[index - 1].text.split('\n\n📎')[0])}>{tl('ai.askAgain')}</button>
                     )}
                     {isPhone ? <PhoneActions
                       copied={copiedMessageIndex === index} helpful={m.helpful} canRate={Boolean(currentConversationId)}
@@ -1043,39 +1088,39 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       onClick={() => handleCopyMessage(m.text, index)}
                       className="ai-act" style={copiedMessageIndex === index ? { color: 'var(--success)' } : undefined}
                     >
-                      {copiedMessageIndex === index ? t('ai.copied') : t('ai.copy')}
+                      {copiedMessageIndex === index ? tl('ai.copied') : tl('ai.copy')}
                     </button>
-                    {!lawyerMode && <button type="button" disabled={makingCase} onClick={saveToCase} className="ai-act">{t('ai.saveToPortfolio')}</button>}
+                    {!lawyerMode && <button type="button" disabled={makingCase} onClick={saveToCase} className="ai-act">{tl('ai.saveToPortfolio')}</button>}
                     <details className="ai-more">
-                      <summary className="ai-act">{t('ai.more')}</summary>
+                      <summary className="ai-act">{tl('ai.more')}</summary>
                       <div>
-                        <button onClick={() => printOne(index)} className="ai-act">{t('ai.printOne')}</button>
+                        <button onClick={() => printOne(index)} className="ai-act">{tl('ai.printOne')}</button>
                         {currentConversationId && <button type="button" className="ai-act" aria-pressed={Boolean(m.pinned)} onClick={() => rate(m, !m.pinned, 'pinned')}>{t(m.pinned ? 'ai.pinned' : 'ai.pin')}</button>}
                       </div>
                     </details>
                     {currentConversationId && (
                       <span className="ai-rate">
-                        <span>{t('ai.helpedAsk')}</span>
-                        <button type="button" aria-pressed={m.helpful === true} onClick={() => rate(m, true)}>{t('ai.yes')}</button>
+                        <span>{tl('ai.helpedAsk')}</span>
+                        <button type="button" aria-pressed={m.helpful === true} onClick={() => rate(m, true)}>{tl('ai.yes')}</button>
                         <button
                           type="button"
                           aria-pressed={m.helpful === false}
                           // не помогло — сразу возвращаем вопрос в поле, чтобы спросить иначе
                           onClick={() => { rate(m, false); if (index === messages.length - 1 && messages[index - 1]?.isUser) draft(messages[index - 1].text.split('\n\n📎')[0]); }}
-                        >{t('ai.no')}</button>
+                        >{tl('ai.no')}</button>
                       </span>
                     )}
                     </>}
                   </div>
                 )}
                 {/* что обычно спрашивают следом: одно нажатие вместо набора на телефоне */}
-                {isPhone && !m.isError && !m.live && !isLoading && index === messages.length - 1 && !asks && !lastBlocks?.document && !lastBlocks?.next && !lastBlocks?.offer && (
-                  <div className="aip-next">{t('ai.followUps').filter((q) => !messages.some((x) => x.isUser && x.text === q)).map((q) => <button key={q} type="button" onClick={() => handleSendMessage(q)}>{q}<ArrowUpwardRounded sx={{ fontSize: 18 }} /></button>)}</div>
+                {isPhone && !m.isError && !m.live && !isLoading && index === messages.length - 1 && !asks && !asking && !lastBlocks?.document && !lastBlocks?.next && !lastBlocks?.offer && (
+                  <div className="aip-next">{tl('ai.followUps').filter((q) => !messages.some((x) => x.isUser && x.text === q)).map((q) => <button key={q} type="button" onClick={() => handleSendMessage(q, { picked: true })}>{q}<ArrowUpwardRounded sx={{ fontSize: 18 }} /></button>)}</div>
                 )}
                 {m.helpful === false && !lawyerMode && ( // кнопка записи по теме уже стоит выше, когда тема известна
                   <p className="ai-alldone" role="status">
-                    <span>{t('ai.notHelpedOffer')}</span>
-                    {!m.category && !m.blocks?.lawyer && <button type="button" className="ai-pill" onClick={() => navigate('/lawyers')}>{t('nav.findLawyer')}</button>}
+                    <span>{tl('ai.notHelpedOffer')}</span>
+                    {!m.category && !m.blocks?.lawyer && <button type="button" className="ai-pill" onClick={() => navigate('/lawyers')}>{tl('nav.findLawyer')}</button>}
                   </p>
                 )}
                 {!m.isError && !m.live && !lawyerMode && index === messages.length - 1 && currentConversationId && (() => {
@@ -1087,15 +1132,15 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     <div className="ai-guide">
                       <PathLine step={dossier ? 1 : 0} />
                       {dossier ? <>
-                        <p>{t('path.dossierOn', { title: dossier.title })}</p>
-                        <button type="button" className="console-btn primary" onClick={() => navigate(`/cases/${dossier.id}`)}>{t('path.openDossier')}</button>
-                        {!noBooking && <button type="button" className="thread-action" style={{ marginLeft: 20 }} onClick={() => (m.category ? handleBookByTopic(m.category) : navigate('/lawyers'))}>{t('path.hour')}</button>}
+                        <p>{tl('path.dossierOn', { title: dossier.title })}</p>
+                        <button type="button" className="console-btn primary" onClick={() => navigate(`/cases/${dossier.id}`)}>{tl('path.openDossier')}</button>
+                        {!noBooking && <button type="button" className="thread-action" style={{ marginLeft: 20 }} onClick={() => (m.category ? handleBookByTopic(m.category) : navigate('/lawyers'))}>{tl('path.hour')}</button>}
                       </> : (
                         <form onSubmit={(e) => makeDossier(e, title)}>
-                          <p>{t('path.offer')}</p>
+                          <p>{tl('path.offer')}</p>
                           <div className="thread-ask" style={{ marginTop: 10 }}>
-                            <input aria-label={t('path.caseName')} value={title} maxLength={200} onChange={(e) => setCaseTitle(e.target.value)} placeholder={t('path.caseName')} />
-                            <button type="submit" className="console-btn primary" disabled={makingCase || !title.trim()} style={{ minHeight: 40 }}>{t('path.make')}</button>
+                            <input aria-label={tl('path.caseName')} value={title} maxLength={200} onChange={(e) => setCaseTitle(e.target.value)} placeholder={tl('path.caseName')} />
+                            <button type="submit" className="console-btn primary" disabled={makingCase || !title.trim()} style={{ minHeight: 40 }}>{tl('path.make')}</button>
                           </div>
                         </form>
                       )}
@@ -1106,15 +1151,16 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             </div>
           )
           );
-        })}
+        })(m, index)}</React.Fragment>)}
+        {memory && memoryAt < 0 && <MemoryFold memory={memory} lang={langAt(messages.length - 1)} />}
 
         {/* индикатор один и тот же (счётчик времени не сбрасывается): до черновика — список этапов, с черновиком — строка над ним */}
-        {isLoading && <Thinking compact={isPhone || Boolean(stage?.draft) || Boolean(liveDoc)} writing={Boolean(stage?.draft)} stage={stage?.stage} found={stage?.found} sources={lawsLive ? undefined : stage?.sources} log={stage?.log} understood={stage?.understood} onWrong={() => stopRef.current?.abort()} files={messages[messages.length - 1]?.files?.length > 0} />}
+        {isLoading && <Thinking lang={langAt(messages.length)} compact={isPhone || Boolean(stage?.draft) || Boolean(liveDoc)} writing={Boolean(stage?.draft)} stage={stage?.stage} found={stage?.found} sources={lawsLive ? undefined : stage?.sources} log={stage?.log} understood={stage?.understood} onWrong={() => stopRef.current?.abort()} files={messages[messages.length - 1]?.files?.length > 0} />}
 
         {/* короткий режим: черновик растёт тем же листом — вывод первым, риски и шаги следом; до сверки он помечен */}
         {liveDoc && (
           <div className="ai-msg" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 800, paddingLeft: 32 }}>
-            <p className="ai-doc-say">{t('ai.docSay', { name: (liveDoc.label || t('ai.tabDoc')).toLowerCase() })}</p>
+            <p className="ai-doc-say">{t('ai.docSay', { name: (liveDoc.label || t('ai.tabDoc', {}, langAt(messages.length))).toLowerCase() }, langAt(messages.length))}</p>
             <DocRow doc={{ filename: liveDoc.label, live: true }} body={sheetBody(stage.draft || '')} open={tab === 'doc'} onOpen={() => setPanel('doc')} />
           </div>
         )}
@@ -1130,8 +1176,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
               <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /></span>
               <div style={{ flex: 1, minWidth: 0, padding: '12px 0 0' }}>
                 <div className="ai-answer" style={{ fontSize: 16, lineHeight: 1.6, color: 'var(--text)', wordBreak: 'break-word' }}>
-                  {blocks.verdict ? <AnswerSheet blocks={blocks} md={{ cites: [] }} lang={langOf(stage.draft)} /> : <MarkdownMessage text={shaped} cites={[]} />}
-                  {isPhone && <span className="ai-caret" aria-hidden="true" />}<p className="ai-draft-note">{t('ai.draftNote')}</p>
+                  {blocks.verdict ? <AnswerSheet blocks={blocks} md={{ cites: [] }} lang={langAt(messages.length)} /> : <MarkdownMessage text={shaped} cites={[]} />}
+                  {isPhone && <span className="ai-caret" aria-hidden="true" />}<p className="ai-draft-note">{t('ai.draftNote', {}, langAt(messages.length))}</p>
                 </div>
               </div>
             </div>
@@ -1143,10 +1189,6 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {isPhone && <div ref={tailRef} aria-hidden="true" className="aip-tail" />}
       </div>
 
-      {(() => {
-        const clar = !isLoading && lastMessage && !lastMessage.isUser ? lastMessage.blocks?.clarify : null;
-        return clar?.questions?.length ? <AskDock key={messages.length} clarify={clar} lang={langOf(lastMessage.text)} onSend={(text) => handleSendMessage(text)} /> : null;
-      })()}
       {/* Composer */}
       <div
         className={dropping ? 'ai-composer dropping' : 'ai-composer'} style={{ borderTop: '1px solid var(--border)', padding: '10px 20px 8px', background: 'var(--surface)', zIndex: 2 }}
@@ -1168,7 +1210,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {isPhone && <>
           <input ref={cameraRef} type="file" accept="image/jpeg,image/png" capture="environment" style={{ display: 'none' }} onChange={handleFileSelect} />
           <input ref={photoRef} type="file" multiple accept="image/jpeg,image/png" style={{ display: 'none' }} onChange={handleFileSelect} />
-          {!atEnd && messages.length > 0 && <button type="button" className={unseen ? 'aip-end wide' : 'aip-end'} aria-label={unseen ? undefined : t('ai.toEnd')} onClick={() => { holdRef.current = false; scrollToBottom(); }}>
+          {!atEnd && !asking && messages.length > 0 && <button type="button" className={unseen ? 'aip-end wide' : 'aip-end'} aria-label={unseen ? undefined : t('ai.toEnd')} onClick={() => { holdRef.current = false; scrollToBottom(); }}>
             {unseen && <span role="status">{t(asks ? 'ai.hasQuestion' : 'ai.answerReady')}</span>}<ArrowDownwardRounded sx={{ fontSize: 20 }} />
           </button>}
         </>}
@@ -1213,7 +1255,15 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         )}
 
         {lawyerMode && <MatterPick matters={matters} pinned={pinned} onPin={pin} open={isEmpty} disabled={isLoading} />}
-        {/* Input row */}
+        {/* Input row: вопросы elɘx и предложение сжать — в одной форме с полем, сверху; поле не ложится на них */}
+        <div className={asking ? 'ai-joint asking' : crowded ? 'ai-joint crowded' : 'ai-joint'}>
+        {asking && <AskDock key={messages.length} clarify={asking} lang={langAt(messages.length - 1)} onSend={(text) => handleSendMessage(text, { picked: true })} />}
+        {!asking && crowded && (
+          <div className="ai-crowded" role="status">
+            <p>{t('ai.memoryOffer', {}, langAt(messages.length - 1))}</p>
+            <button type="button" className="console-btn" disabled={compacting} onClick={compactChat}>{t(compacting ? 'ai.memoryBusy' : 'ai.memoryButton', {}, langAt(messages.length - 1))}</button>
+          </div>
+        )}
         <div className={isPhone && !isEmpty && !armed && !voiceOn ? 'ai-field slim' : 'ai-field'} style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: 'var(--canvas)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: '5px 6px 5px 8px' }}>
           <button
             onClick={() => (isPhone ? setSheet('add') : fileInputRef.current?.click())}
@@ -1262,6 +1312,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           >
             {isLoading ? <StopOutlined sx={{ fontSize: 20 }} /> : isPhone ? <ArrowUpwardRounded sx={{ fontSize: 22 }} /> : <SendOutlined sx={{ fontSize: 18 }} />}
           </button>
+        </div>
         </div>
         {/* Честно о хранении: что остаётся у нас и как это стереть */}
         {/* одна тихая строка; обещание о данных не убрано — раскрывается по нажатию */}

@@ -362,6 +362,9 @@ export const clientDocumentService = {
   saveFacts: async (payload) => (await api.put('/users/doc-facts', payload)).data,
   fillTemplate: async (id, payload) => (await api.post(`/documents/${id}/template/fill`, payload, { timeout: 30000 })).data,
 
+  // этап идущей проверки: окно опрашивает, пока ждёт ответа checkDocument
+  checkProgress: async (documentId) => (await api.get(`/client/documents/${documentId}/ai-check/progress`)).data.progress,
+
   // AI document check
   checkDocument: async (documentId, side) => {
     try {
@@ -386,7 +389,7 @@ export const clientDocumentService = {
 export const clientAIChatService = {
   // Send message to AI (supports file attachments)
   // onStage получает этапы работы ИИ ({ stage, found }), если сервер отдаёт ответ потоком (utils/aiStream)
-  sendMessage: async (message, conversationId = null, files = [], onStage, signal, matterId) => {
+  sendMessage: async (message, conversationId = null, files = [], onStage, signal, matterId, { picked, ui } = {}) => {
     try {
       const formData = new FormData();
       formData.append('message', message);
@@ -397,6 +400,8 @@ export const clientAIChatService = {
         formData.append('files', file);
       }
       if (matterId) formData.append('matterId', matterId); // юрист спрашивает по своему делу
+      if (picked) formData.append('picked', 'true'); // нажатый вариант язык разговора не меняет
+      if (ui) formData.append('ui', ui); // язык интерфейса — для первого слабого сообщения («ok»)
       const response = await api.post('/client/ai-chat/message', formData, {
         timeout: 300000, // ИИ ищет статьи и сверяет ответ
         signal,
@@ -432,6 +437,8 @@ export const clientAIChatService = {
 
   // оценка ответа ИИ: сервер находит ответ беседы по его тексту
   rate: async (conversationId, text, mark) => (await api.post(`/client/ai-chat/conversations/${conversationId}/feedback`, { text, ...mark })).data, // mark: { helpful } или { pinned }
+  // сжать беседу: память для ИИ, переписка остаётся
+  compact: async (conversationId, ui) => (await api.post(`/client/ai-chat/conversations/${conversationId}/compact`, { ui }, { timeout: 120000 })).data,
   staleCount: async (days) => (await api.get('/client/ai-chat/stale', { params: { days } })).data.count,
   deleteAllConversations: async () => (await api.delete('/client/ai-chat/conversations')).data,
   deleteConversation: async (id) => (await api.delete(`/client/ai-chat/conversations/${id}`)).data,

@@ -24,6 +24,7 @@ import { useTranslation } from '../../i18n';
 import ErrorState from '../../components/UI/ErrorState';
 import { DOCUMENT_ACCEPT, DOCUMENT_FORMAT_LABEL, DOCUMENT_MAX_BYTES, getPreviewKind, isAllowedDocumentFile, normalizeDocumentFile } from '../../utils/documentFiles';
 import { isNative, shareFile } from '../../utils/native';
+import AnalysisProgress from '../../components/Client/AnalysisProgress';
 
 /*
   ─────────────────────────────────────────────────────────────
@@ -117,6 +118,17 @@ const DocumentsPageGlass = () => {
   const [selectedDocument, setSelectedDocument] = useState(null);
   const [aiCheckLoading, setAiCheckLoading] = useState(false);
   const [aiCheckResult, setAiCheckResult] = useState(null);
+  const [aiCheckProgress, setAiCheckProgress] = useState({ at: null, progress: null });
+  // пока идёт проверка, раз в 2 с спрашиваем этап: окно показывает живой ход, а не крутилку
+  useEffect(() => {
+    if (!aiCheckLoading || !selectedDocument) return undefined;
+    setAiCheckProgress({ at: new Date().toISOString(), progress: null });
+    const id = selectedDocument.id;
+    const timer = setInterval(() => {
+      clientService.documents.checkProgress(id).then((progress) => setAiCheckProgress((p) => ({ ...p, progress }))).catch(() => {});
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [aiCheckLoading, selectedDocument]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -813,10 +825,8 @@ const DocumentsPageGlass = () => {
           </div>
 
           {aiCheckLoading ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 0' }}>
-              <CircularProgress sx={{ color: 'var(--accent)', mb: 2 }} size={52} />
-              <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--text)' }}>{t('documents.analyzingDoc')}…</div>
-              <div style={{ fontSize: 13, color: 'var(--text3)', marginTop: 4 }}>{t('documents.analyzingSub')}</div>
+            <div style={{ padding: '36px 4px' }}>
+              <AnalysisProgress kind="doc" startedAt={aiCheckProgress.at} progress={aiCheckProgress.progress} />
             </div>
           ) : aiCheckResult ? (
             <div className="ai-reveal">

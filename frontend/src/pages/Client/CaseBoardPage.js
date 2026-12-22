@@ -13,6 +13,7 @@ import clientService from '../../services/clientService';
 import matterService from '../../services/matterService';
 import { caseTitleFrom } from '../AI/aiFormat';
 import { useTranslation } from '../../i18n';
+import AnalysisProgress from '../../components/Client/AnalysisProgress';
 
 // доске нужна ширина: на экране меньше 1440 меню уходит в выдвижную панель, как у развёрнутого чата
 const useNarrow = () => !useMediaQuery('(min-width:1440px)');
@@ -134,7 +135,7 @@ const CaseBoard = ({ caseId }) => {
             loadPdf={chain.length ? () => clientService.cabinet.caseChainPdf(caseId) : undefined}
             onAttach={() => setAdding(true)}
             lead={<>
-              {analyzing && <div role="status" className="board-drop"><p style={{ ...note, marginTop: 0, color: 'var(--text)' }}>{t('cases.boardBuilding')}</p><SkeletonLine style={{ marginTop: 12 }} /><SkeletonLine width="70%" style={{ marginTop: 10 }} /></div>}
+              {analyzing && <div className="board-drop"><AnalysisProgress startedAt={item.startedAt} progress={item.progress} /></div>}
               {!analyzing && item.status === 'failed' && !chain.length && <p role="alert" style={{ ...note, marginTop: 0, marginBottom: 12, color: 'var(--error)' }}>{item.error}</p>}
               {!analyzing && (!chain.length || adding) && input}
             </>} />

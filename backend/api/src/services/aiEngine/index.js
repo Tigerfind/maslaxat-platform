@@ -90,7 +90,11 @@ const ask = async (input) => {
   // ссылка в вопросе: читаем страницу и отдаём её текст движку; в беседе остаётся вопрос как написал человек
   const question = await require('../linkText').withLinks(input.question, { onNote: (note) => input.onStage?.('read', { note }) });
   const answer = await ENGINES[engine]().ask(question === input.question ? input : { ...input, question });
-  return { engine, ...answer, blocks: cleanBlocks(answer.blocks) };
+  const out = { engine, ...answer, blocks: cleanBlocks(answer.blocks) };
+  // lang — язык хода (chatLang.turnLang): ответ не на нём переводим, чтобы всё в ответе было на одном языке
+  const fitted = input.lang ? await require('./fitLang').fitLang(out, input.lang) : out;
+  const { hideInner } = require('../innerWords');
+  return { ...fitted, reply: hideInner(fitted.reply, input.question, input.lang) };
 };
 
 module.exports = { ask, cleanBlocks, clarifyFromText, engineName };
