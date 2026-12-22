@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { CheckCircleOutline, VideocamOutlined, CallOutlined, ChatBubbleOutline, StarBorderOutlined, PaymentsOutlined, PeopleAltOutlined, SavingsOutlined, StarOutlined, PowerSettingsNewOutlined } from '../../components/UI/iconSet';
 import lawyerService from '../../services/lawyerService';
-import { launchConsultation } from '../../services/meetingLauncher';
+import { canOpenMeeting, launchConsultation } from '../../services/meetingLauncher';
 import OnboardingWizard from '../../components/Lawyer/OnboardingWizard';
 import DashboardExtras from '../../components/Lawyer/DashboardExtras';
 import DayConsole from '../../components/Lawyer/DayConsole';
@@ -297,9 +297,9 @@ const LawyerDashboardGlass = () => {
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, letterSpacing: 0, textTransform: 'none', color: chip.color, background: chip.bg, padding: '6px 12px', borderRadius: 'var(--radius)' }}>
                     {isVideo ? <VideocamOutlined sx={{ fontSize: 15 }} /> : <ChatBubbleOutline sx={{ fontSize: 15 }} />}{chip.label}
                   </span>
-                  <button className="ld-upcoming-action" onClick={() => handleStartConsultation(c)} style={{ minHeight: 44, background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: '10px 20px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  {canOpenMeeting(c) && <button className="ld-upcoming-action" onClick={() => handleStartConsultation(c)} style={{ minHeight: 44, background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', fontSize: 12, fontWeight: 500, letterSpacing: 0, textTransform: 'none', padding: '10px 20px', borderRadius: 'var(--radius)', cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                     {isVideo && <CallOutlined sx={{ fontSize: 15 }} />}{isVideo ? t('call.callBtn') : t('lawyerPanel.start')}
-                  </button>
+                  </button>}
                 </div>
               );
             })

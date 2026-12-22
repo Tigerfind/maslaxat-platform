@@ -141,7 +141,31 @@ test('роль администратора через соц-вход полу�
   expect((await google({ role: 'admin' })).body.role).toBe('client');
 });
 
+test('приложение iPhone входит через Apple токеном с bundle ID вместо Service ID', async () => {
+  const res = await apple(appleToken({}, { audience: 'com.emaslaxat.app' }));
+  expect(res.status).toBe(200);
+  expect(res.body.user.email).toBe('apple@test.uz');
+});
+
 test('неподтверждённая почта Apple не открывает чужой аккаунт', async () => {
   await makeClient('apple@test.uz');
   expect((await apple(appleToken({ email_verified: 'false' }))).status).toBe(400);
+});
+
+test('приложение: код из системного браузера одноразовый, без verifier этой попытки не входит, та же почта — тот же аккаунт', async () => {
+  const site = await google(); // сначала вход на сайте
+  const verifier = crypto.randomBytes(32).toString('hex');
+  const challenge = crypto.createHash('sha256').update(verifier).digest('hex');
+  const getCode = () => request(app).post('/api/auth/google/app-code').send({ accessToken: 'at', challenge });
+  expect((await request(app).post('/api/auth/google/app-code').send({ accessToken: 'at', challenge: 'x' })).status).toBe(400);
+  const { body: { code } } = await getCode();
+  expect(code).toMatch(/^[\w-]{43}$/);
+  const enter = (body) => request(app).post('/api/auth/google').send({ ...LEGAL, ...body });
+  expect((await enter({ appCode: code, verifier: 'чужой' })).status).toBe(400); // перехваченный код без verifier
+  const { body: { code: code2 } } = await getCode();
+  const ok = await enter({ appCode: code2, verifier });
+  expect(ok.status).toBe(200);
+  expect(ok.body.user.id).toBe(site.body.user.id);
+  expect((await enter({ appCode: code2, verifier })).status).toBe(400); // второй раз тот же код не работает
+  expect(await models.User.count()).toBe(1);
 });

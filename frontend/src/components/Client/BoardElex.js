@@ -8,7 +8,6 @@ import MarkdownMessage from '../MarkdownMessage';
 import LawSources from '../LawSources';
 import Icon from '../UI/Icon';
 import ElexMark from '../Brand/ElexMark';
-import Camel from '../../pages/AI/Camel';
 import ChatStyles from '../../pages/AI/ChatStyles';
 import AnswerSheet from '../../pages/AI/AnswerSheet';
 import LiveText from '../../pages/AI/LiveText';
@@ -17,6 +16,9 @@ import { AskDock } from '../../pages/AI/Questions';
 import { blocksOf, splitHeard } from '../../pages/AI/answerBlocks';
 import { accent, langOf, shapeAnswer } from '../../pages/AI/aiFormat';
 import { localAnswers, mentioned } from './chainLinks';
+
+// Верблюжонок выходит отдельной выкладкой: нет файла — панель работает без него
+const Camel = Object.values(import.meta.glob('../../pages/AI/Camel.js', { eager: true, import: 'default' }))[0];
 
 const SHOWN = 12; // последних реплик беседы; вся она — в чате
 const FILES = /\.(jpe?g|png|pdf|docx|txt)$/i;
@@ -118,7 +120,7 @@ const BoardElex = ({ caseId, conversationId: known, go, nameOf, chain, who, poin
       <div className="board-ai-log" ref={box} aria-live="polite">
         {!list.length && !busy && (
           <div className="board-ai-empty">
-            <Camel pose="sit" />
+            {Camel && <Camel pose="sit" />}
             <p>{t('cases.askHello')}</p>
           </div>
         )}

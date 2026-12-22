@@ -19,6 +19,7 @@ import { LanguageProvider, useTranslation } from './i18n';
 import Layout from './components/Layout/Layout';
 import GlobalCallListener from './components/Call/GlobalCallListener';
 import AppLock from './components/Plan/AppLock';
+import AiConsent from './components/AiConsent/AiConsent';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoadingSpinner from './components/UI/LoadingSpinner';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -28,7 +29,7 @@ import PWAInstallPrompt from './components/PWAInstallPrompt';
 import ConnectivityStatus from './components/ConnectivityStatus';
 import { forgetPerson } from './utils/forgetPerson';
 import { axelionTheme } from './theme/axelionTheme';
-import { isNative, setAppIcon } from './utils/native';
+import { callsAllowed, isNative, setAppIcon } from './utils/native';
 import { isTelegram, showBack } from './utils/telegram';
 
 // Pages
@@ -41,6 +42,7 @@ const LoginPage = page(() => import('./pages/Auth/LoginPage'));
 const RegisterPage = page(() => import('./pages/Auth/RegisterPage'));
 const WelcomePage = page(() => import('./pages/Auth/WelcomePage'));
 const LinkedInCallbackPage = page(() => import('./pages/Auth/LinkedInCallbackPage'));
+const GoogleAppPage = page(() => import('./pages/Auth/GoogleAppPage'));
 const StartPage = page(() => import('./pages/Client/StartPage'));
 const DashboardPageGlass = page(() => import('./pages/Dashboard/DashboardPageGlass'));
 const LawyerDashboard = page(() => import('./pages/Lawyer/LawyerDashboardGlass'));
@@ -90,6 +92,7 @@ const VerifyEmailPage = page(() => import('./pages/Auth/VerifyEmailPage'));
 const TelegramPage = page(() => import('./pages/Auth/TelegramPage'));
 const HomePage = lazy(() => import('./pages/Home/HomePage'));
 const LegalPage = lazy(() => import('./pages/Legal/LegalPage'));
+const DeleteAccountPage = lazy(() => import('./pages/Legal/DeleteAccountPage'));
 const DesktopPage = lazy(() => import('./pages/Desktop/DesktopPage'));
 const DesktopLinkPage = page(() => import('./pages/Desktop/DesktopLinkPage'));
 const MyLawyersPage = page(() => import('./pages/Client/MyLawyersPage'));
@@ -166,8 +169,9 @@ const AppContent = () => {
       {isTelegram() && <TelegramBack />}
       <PWAInstallPrompt hasBottomNav={isAuthenticated} />
       <ConnectivityStatus hasBottomNav={isAuthenticated} />
-      {isAuthenticated && <GlobalCallListener />}
+      {isAuthenticated && callsAllowed() && <GlobalCallListener />}
       {isAuthenticated && <AppLock />}
+      <AiConsent />
       {isAuthenticated && <EmailVerificationBanner />}
       <div id="main-content" tabIndex="-1">
       <Suspense fallback={(
@@ -185,6 +189,7 @@ const AppContent = () => {
         <Route path="/welcome" element={isAuthenticated ? <Navigate to="/start" /> : <WelcomePage />} />
         <Route path="/tg" element={<TelegramPage />} />
         <Route path="/oauth/linkedin" element={<LinkedInCallbackPage />} />
+        <Route path="/oauth/google-app" element={<GoogleAppPage />} />
         <Route path="/forgot-password" element={!isAuthenticated ? <ForgotPasswordPage /> : <Navigate to="/start" />} />
         <Route path="/reset-password" element={!isAuthenticated ? <ResetPasswordPage /> : <Navigate to="/start" />} />
         <Route path="/promo/:code" element={<PromoLinkPage />} />
@@ -195,6 +200,7 @@ const AppContent = () => {
         <Route path="/terms" element={<LegalPage documentType="terms" />} />
         <Route path="/privacy" element={<LegalPage documentType="privacy" />} />
         <Route path="/refund-policy" element={<LegalPage documentType="refund" />} />
+        <Route path="/delete-account" element={<DeleteAccountPage />} />
         <Route path="/desktop" element={<DesktopPage />} />
         <Route path="/desktop/link" element={<ProtectedRoute allowedRoles={['client', 'lawyer']}><DesktopLinkPage /></ProtectedRoute>} />
 
@@ -233,12 +239,12 @@ const AppContent = () => {
         {/* Video call — accessible to both client and lawyer, fullscreen (no Layout) */}
         <Route path="/consultations/video/:consultationId" element={
           <ProtectedRoute allowedRoles={['client', 'lawyer']}>
-            <VideoCallPage />
+            {callsAllowed() ? <VideoCallPage /> : <Navigate to="/consultations" replace />}
           </ProtectedRoute>
         } />
         <Route path="/consultations/zoom/:consultationId" element={
           <ProtectedRoute allowedRoles={['client', 'lawyer']}>
-            <ZoomMeetingPage />
+            {callsAllowed() ? <ZoomMeetingPage /> : <Navigate to="/consultations" replace />}
           </ProtectedRoute>
         } />
 

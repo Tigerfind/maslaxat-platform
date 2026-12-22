@@ -9,7 +9,7 @@ import { useSelector } from 'react-redux';
 import { daysAway, nearDate } from '../../utils/nearDate';
 import { formatDateTime, OfflineAlert, PageState, PrimaryButton } from '../../components/Client/CabinetUI';
 import clientService from '../../services/clientService';
-import { launchConsultation } from '../../services/meetingLauncher';
+import { canOpenMeeting, launchConsultation } from '../../services/meetingLauncher';
 import { useTranslation } from '../../i18n';
 import Icon from '../../components/UI/Icon';
 import ScriptHint from '../../components/ScriptHint';
@@ -85,7 +85,7 @@ const DashboardPageGlass = () => {
     next?.access?.canJoin && {
       id: 'next', when: next.status === 'in_progress' ? t('cabinet.threadNow') : [formatDateTime(next.scheduledStartAt || `${next.preferredDate}T${next.preferredTime}`, language), countDown(next.scheduledStartAt, language)].filter(Boolean).join(' · '),
       title: `${t('cabinet.nextConsultation')}: ${next.lawyer?.name || next.lawyerName || ''}`,
-      actions: [...(next.access?.canJoin ? [{ label: t('cabinet.join'), onClick: () => launchConsultation(next, navigate) }] : []), { label: t('cabinet.details'), onClick: () => navigate(`/consultations/${next.id}`) }],
+      actions: [...(next.access?.canJoin && canOpenMeeting(next) ? [{ label: t('cabinet.join'), onClick: () => launchConsultation(next, navigate) }] : []), { label: t('cabinet.details'), onClick: () => navigate(`/consultations/${next.id}`) }],
     },
     ...later.slice(0, 3).map((x) => ({ id: x.id, when: `${t('cabinet.threadDeadline')} · ${day(x.dueAt)} · ${daysAway(x.dueAt, language)}`, title: x.title, note: x.clientCase?.title, actions: [{ label: t('cabinet.threadAllDeadlines'), onClick: () => navigate('/deadlines') }] })),
     todo.length > 0 && { id: 'todo', title: t('cabinet.threadSetup'), count: todo.length, body: <ul style={{ margin: '0 0 6px', paddingLeft: 18, fontSize: 15, lineHeight: 1.6, color: 'var(--text2)' }}>{todo.map(([key]) => <li key={key}>{t(`onboardingStatus.${key}`)}</li>)}</ul>, actions: [{ label: t('nav.settings'), onClick: () => navigate('/settings') }] },

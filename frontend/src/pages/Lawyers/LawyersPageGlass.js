@@ -16,6 +16,7 @@ import LawyerRow from './LawyerRow';
 import Icon from '../../components/UI/Icon';
 import { SkeletonCard } from '../../components/UI/Skeleton';
 import ErrorState from '../../components/UI/ErrorState';
+import { useBookingOpen } from '../../utils/booking';
 
 /*
   Каталог юристов (/lawyers), макет владельца 21.12: одна строка «поиск · Фильтры · Сначала»,
@@ -52,6 +53,7 @@ const LawyersPageGlass = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
+  const booking = useBookingOpen();
   const [selectedLawyer, setSelectedLawyer] = useState(null);
   const [favoriteLawyers, setFavoriteLawyers] = useState(new Set());
   const [favoritePending, setFavoritePending] = useState(new Set());
@@ -478,7 +480,7 @@ const LawyersPageGlass = () => {
           <>
             <div aria-busy={refreshing} className="lf-list" style={{ opacity: refreshing ? 0.72 : 1 }}>
               {visibleLawyers.map((lawyer) => (
-                <LawyerRow key={lawyer.id} lawyer={lawyer} favReady={favoritesReady} fav={favoriteLawyers.has(lawyer.id)} favPending={favoritePending.has(lawyer.id)} onFav={handleToggleFavorite} onOpen={handleViewProfile} onBook={handleBookConsultation} />
+                <LawyerRow key={lawyer.id} lawyer={lawyer} favReady={favoritesReady} fav={favoriteLawyers.has(lawyer.id)} favPending={favoritePending.has(lawyer.id)} onFav={handleToggleFavorite} onOpen={handleViewProfile} onBook={booking ? handleBookConsultation : undefined} />
               ))}
             </div>
             {totalPages > 1 && (

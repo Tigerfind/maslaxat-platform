@@ -14,6 +14,8 @@ const TELEGRAM_BOT_USERNAME = process.env.TELEGRAM_BOT_USERNAME || '';
 // Номер бота — открытая часть токена до двоеточия; сам токен наружу не отдаём
 const TELEGRAM_BOT_ID = /^\d+:/.test(TELEGRAM_BOT_TOKEN) ? TELEGRAM_BOT_TOKEN.split(':')[0] : null;
 const APPLE_SERVICE_ID = process.env.APPLE_SERVICE_ID || '';
+// Приложение iPhone входит через Apple своим bundle ID: у его токена aud — это ID, а не Service ID сайта
+const APPLE_APP_ID = process.env.APPLE_BUNDLE_ID || 'com.emaslaxat.app';
 
 const googleClient = GOOGLE_CLIENT_ID ? new OAuth2Client(GOOGLE_CLIENT_ID) : null;
 
@@ -92,7 +94,7 @@ async function verifyAppleToken(idToken, nonce) {
     const kid = jwt.decode(idToken, { complete: true })?.header?.kid;
     const key = kid && await appleKey(kid);
     if (!key) return null;
-    const p = jwt.verify(idToken, key, { algorithms: ['RS256'], issuer: 'https://appleid.apple.com', audience: APPLE_SERVICE_ID });
+    const p = jwt.verify(idToken, key, { algorithms: ['RS256'], issuer: 'https://appleid.apple.com', audience: [APPLE_SERVICE_ID, APPLE_APP_ID] });
     if (!p.sub || !p.exp || p.nonce !== crypto.createHash('sha256').update(nonce).digest('hex')) return null;
     return { appleId: p.sub, email: p.email && isTrue(p.email_verified) ? String(p.email).toLowerCase() : null };
   } catch (err) {

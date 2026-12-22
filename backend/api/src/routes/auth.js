@@ -480,10 +480,48 @@ async function socialUser(idField, data, body, retry = true) {
 
 const socialError = (err, res, next) => (err.adminLink ? res.status(403).json({ error: 'Войдите по email и паролю' }) : next(err));
 
-// POST /api/auth/google — вход по Google: { accessToken } из своего окна или { credential } (ID-token)
+// Вход через Google из приложения. Google не пускает вход во встроенном окне, поэтому приложение открывает страницу сайта
+// в системном браузере и держит у себя verifier; страница присылает сюда accessToken и sha256(verifier), получает одноразовый код
+// на 2 минуты и отдаёт его приложению ссылкой emaslaxat://. Токен в адрес не попадает, а код без verifier бесполезен.
+const googleApp = require('../services/oauthTransactionStore');
+const isHex64 = (v) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
+
+// POST /api/auth/google/app-code — { accessToken, challenge } → { code }
+router.post('/google/app-code', async (req, res, next) => {
+  try {
+    if (!socialAuth.googleEnabled()) return res.status(503).json({ error: 'Вход через Google недоступен' });
+    if (!isHex64(req.body.challenge)) return res.status(400).json({ error: 'Начните вход в приложении заново' });
+    const data = await socialAuth.verifyGoogleAccessToken(req.body.accessToken);
+    if (!data) return res.status(401).json({ error: 'Не удалось подтвердить аккаунт Google' });
+    const code = crypto.randomBytes(32).toString('base64url');
+    await googleApp.put('google-app', code, { data, challenge: req.body.challenge }, 120);
+    return res.json({ code });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Код из ссылки + verifier этой попытки → данные Google; null — код чужой, истёк или уже использован
+async function googleFromApp({ appCode, verifier }) {
+  if (typeof appCode !== 'string' || typeof verifier !== 'string' || verifier.length > 200) return null;
+  const ticket = await googleApp.consume('google-app', appCode);
+  // challenge проверен при записи (64 hex), hash тоже 64 hex — длины равны
+  return ticket && crypto.timingSafeEqual(Buffer.from(ticket.challenge), Buffer.from(googleApp.hash(verifier))) ? ticket.data : null;
+}
+
+// POST /api/auth/google — вход по Google: { accessToken } из своего окна, { credential } (ID-token) или { appCode, verifier } из приложения
 router.post('/google', async (req, res, next) => {
   try {
     if (!socialAuth.googleEnabled()) return res.status(503).json({ error: 'Вход через Google недоступен' });
+    if (req.body.appCode) {
+      const fromApp = await googleFromApp(req.body);
+      if (!fromApp) return res.status(400).json({ error: 'Вход через Google устарел. Нажмите «Продолжить с Google» ещё раз' });
+      req.body.accessToken = undefined;
+      req.body.credential = undefined;
+      const user = await socialUser('googleId', fromApp, req.body);
+      if (!user) return res.status(400).json({ error: 'Примите условия использования', needLegal: true });
+      return issueFor(user, res);
+    }
     const data = req.body.accessToken
       ? await socialAuth.verifyGoogleAccessToken(req.body.accessToken)
       : await socialAuth.verifyGoogleToken(req.body.credential);

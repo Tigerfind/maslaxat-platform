@@ -1,6 +1,9 @@
 import { rememberPath } from '../utils/returnPath';
 import axios from 'axios';
 import { uiLang } from '../utils/uzLatin';
+import { AI_REQUEST, askAiConsent } from '../utils/aiConsent';
+
+export const AI_DECLINED = 'ai-consent-declined';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 const API_ORIGIN = new URL(API_BASE_URL, window.location.origin).origin;
@@ -33,8 +36,12 @@ const api = axios.create({
 
 // Request interceptor for adding auth token
 api.interceptors.request.use(
-  (config) => {
+  async (config) => {
     config.headers['X-UI-Lang'] = uiLang(); // ошибки и ответы сервера — на языке экрана
+    // Приложение: к ИИ — только после согласия человека (экран <AiConsent />)
+    if (config.method === 'post' && AI_REQUEST.test(config.url || '') && !(await askAiConsent())) {
+      throw new axios.CanceledError(AI_DECLINED);
+    }
     const token = localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;

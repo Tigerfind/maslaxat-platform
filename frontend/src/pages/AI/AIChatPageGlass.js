@@ -14,7 +14,7 @@ import LawSources from '../../components/LawSources';
 import { calcLink, decisionHint } from '../Tools/calcMath';
 import AnswerSheet from './AnswerSheet';
 import ChatStyles from './ChatStyles';
-import Questions, { AskDock, answersOf } from './Questions';
+import Questions, { AskDock, answersOf, introOf } from './Questions';
 import { blocksOf, splitHeard } from './answerBlocks';
 import { docSheet, sheetBody } from './docSheet';
 import DocPaper, { DocLive, DocRow, leftIn } from './DocPaper';
@@ -42,6 +42,8 @@ import MatterPick from '../../components/AI/MatterPick';
 import MatterActions from '../../components/AI/MatterActions';
 import { useMenu } from '../../components/GlassKit/MenuTree';
 import matterService from '../../services/matterService';
+import { useBookingOpen } from '../../utils/booking';
+import { callsAllowed } from '../../utils/native';
 
 /*
   Чат ИИ (/ai-chat, у юриста /lawyer/ai). На компьютере: беседы слева, разговор, справа панель — лист документа, законы, юристы.
@@ -89,6 +91,8 @@ function MemoryFold({ memory, lang }) {
 
 const AIChatPageGlass = ({ role = 'client' }) => {
   const lawyerMode = role === 'lawyer'; // у юриста тот же ИИ, без записи к юристу и без досье клиента
+  const bookingOpen = useBookingOpen();
+  const noBooking = lawyerMode || !bookingOpen; // юристу запись не нужна, клиенту — пока сервер её не открыл
   const navigate = useNavigate();
   const location = useLocation();
   const autoSentRef = useRef(false);
@@ -114,7 +118,12 @@ const AIChatPageGlass = ({ role = 'client' }) => {
     if (!isPhone || !page) return undefined;
     // лента знает высоту поля, поэтому последняя строка не прячется под ним, даже когда поле выросло
     const dock = page.querySelector('.ai-composer');
-    const size = new ResizeObserver(() => page.style.setProperty('--dock', `${dock.offsetHeight}px`));
+    const list = page.querySelector('.ai-message-region');
+    const size = new ResizeObserver(() => {
+      const end = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+      page.style.setProperty('--dock', `${dock.offsetHeight}px`);
+      if (end && !holdRef.current) list.scrollTop = list.scrollHeight; // карточка вопросов выросла — конец ленты остаётся над ней
+    });
     size.observe(dock);
     const end = new IntersectionObserver(([e]) => setAtEnd(e.isIntersecting), { root: page.querySelector('.ai-message-region'), rootMargin: '0px 0px -40px' });
     end.observe(messagesEndRef.current);
@@ -356,14 +365,17 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   }, [messages.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    let alive = true;
+    let on = true;
+    const requestId = historyRequestRef.current;
+    const alive = () => on && requestId === historyRequestRef.current; // пока грузилось, человек мог открыть другую беседу
     (async () => {
       try {
         setLoadError(null);
         const data = await clientService.aiChat.getConversations();
-        if (!alive) return;
+        if (!on) return;
         const list = Array.isArray(data) ? data : [];
         setConversations(list);
+        if (!alive()) return;
         // Из дела приходим в его диалог; вопрос с другой страницы всегда начинает новый
         const { conversationId, autoSend, fresh } = location.state || {};
         const byMatter = lawyerMode && new URLSearchParams(location.search).get('matter'); // «Спросить elex» из дела — новая беседа по нему
@@ -373,7 +385,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           setCurrentConversationId(openId);
           if (lawyerMode) setPinned(pinOf(openId));
           const history = await clientService.aiChat.getChatHistory(openId);
-          if (!alive) return;
+          if (!alive()) return;
           const messagesList = Array.isArray(history) ? history : [];
           setMessages((sent) => [...messagesList, ...sent]); // вопрос, отправленный раньше истории, остаётся
           const lastAi = [...messagesList].reverse().find((m) => !m.isUser && m.category);
@@ -381,12 +393,12 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           setIsLoadingHistory(false);
         }
       } catch (error) {
-        if (alive) { console.error('Error loading conversations:', error); setLoadError(error); }
+        if (on) { console.error('Error loading conversations:', error); setLoadError(error); }
       } finally {
-        if (alive) setIsLoadingHistory(false);
+        if (alive()) setIsLoadingHistory(false);
       }
     })();
-    return () => { alive = false; };
+    return () => { on = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Авто-отправка вопроса, пришедшего с дашборда (QuickAIChat). Один раз за монтирование;
@@ -545,13 +557,13 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   // overrideText — для авто-отправки вопроса с дашборда (QuickAIChat). Существующие
   // вызовы передают event (onClick) или ничего — не строка → берём inputMessage.
   // picked — текст нажатой кнопки (вариант, подсказка): язык разговора он не меняет
-  const handleSendMessage = async (overrideText, { picked = false } = {}) => {
+  const handleSendMessage = async (overrideText, { picked = false, files = attachedFiles } = {}) => {
     const baseText = typeof overrideText === 'string' ? overrideText : inputMessage;
-    if ((!baseText.trim() && attachedFiles.length === 0) || isLoading) return;
+    if ((!baseText.trim() && files.length === 0) || isLoading) return;
     // беседа началась: обновление страницы вернёт к ней, а не к чистому чату
     if (location.state?.fresh) window.history.replaceState({ ...window.history.state, usr: null }, '');
 
-    const fileNames = attachedFiles.map((f) => f.name);
+    const fileNames = files.map((f) => f.name);
     const msgText = baseText.trim() + (fileNames.length > 0 ? `\n\n📎 ${t('ai.attached')}: ${fileNames.join(', ')}` : '');
 
     const userMessage = {
@@ -560,11 +572,16 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       timestamp: new Date().toISOString(),
       files: fileNames,
       sent: true, // ушло сейчас, а не поднято из истории: только оно и движется
+      attached: files, // «Повторить» отправляет их снова
     };
 
-    setMessages((prev) => [...prev, userMessage]);
+    // тот же вопрос после сбоя (кнопкой или из поля) встаёт на место неудачной пары: сервер её не хранит
+    setMessages((prev) => {
+      const [asked, failed] = prev.slice(-2);
+      return [...(failed?.isError && asked.isUser && asked.text.split('\n\n📎')[0] === baseText.trim() ? prev.slice(0, -2) : prev), userMessage];
+    });
     const sentMessage = baseText;
-    const filesToSend = [...attachedFiles];
+    const filesToSend = [...files];
     setInputMessage('');
     setAttachedFiles([]);
     setIsLoading(true);
@@ -861,10 +878,10 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         <p className="print-only" style={{ margin: 0, fontSize: 12 }}>eMaslaXat · {t('ai.title')} · {new Date().toLocaleDateString(document.documentElement.lang || 'ru')} · {t('ai.cautionText')}</p>
         {capabilities?.ai === false && (
           <div role="status" style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(196,163,90,0.14)', color: 'var(--text2)', fontSize: 13 }}>
-            {t(lawyerMode ? 'ai.serviceUnavailableLawyer' : 'ai.serviceUnavailable')}
+            {tk(lawyerMode ? 'ai.serviceUnavailableLawyer' : 'ai.serviceUnavailable')}
           </div>
         )}
-        {!online && <div role="status" style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(176,112,112,0.10)', color: 'var(--error)', fontSize: 13 }}>{t('ai.offline')}</div>}
+        {!online && <div role="status" style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(176,112,112,0.10)', color: 'var(--error)', fontSize: 13 }}>{tk('ai.offline')}</div>}
         {isPhone && <PendingPromo />}
         {isEmpty && isPhone && (
           <div className="aip-hello">
@@ -911,7 +928,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           const sources = Array.isArray(m.sources) ? m.sources : [];
           // вопросы перед документом: карточка живёт, пока на неё не ответили; ответ в ленте — одна свёрнутая строка
           const qs = (x) => (!x || x.isUser ? null : x.blocks?.clarify?.questions?.length ? x.blocks.clarify : null);
-          if (qs(m) && index < messages.length - 1) return null;
+          const intro = qs(m) ? introOf(m.text, qs(m)) : '';
+          if (qs(m) && !intro && index < messages.length - 1) return null;
           if (m.isUser && qs(messages[index - 1]) && m.text !== qs(messages[index - 1]).skip) {
             return (
               <details key={index} data-msg={index} className="ai-answered" style={{ opacity: found(m) ? 1 : 0.3 }}>
@@ -964,8 +982,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                     {index === messages.length - 1 && messages[index - 1]?.isUser && !isLoading && (
                       <button
                         type="button" className="console-btn" style={{ display: 'flex', marginTop: 12 }}
-                        // вопрос не пропал: убираем неудачную пару и отправляем его заново
-                        onClick={() => { const q = messages[index - 1].text.split('\n\n📎')[0]; setMessages((list) => list.slice(0, -2)); handleSendMessage(q); }}
+                        onClick={() => handleSendMessage(messages[index - 1].text.split('\n\n📎')[0], { files: messages[index - 1].attached || [] })}
                       >{tl('common.retry')}</button>
                     )}
                   </div>
@@ -978,7 +995,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       const props = { text: accent(radarWords(shaped, tl('ai.radar'))), cites: sources.filter((x) => !x.missing).map((x) => lawNumber(x.ref)).filter(Boolean), onCite: (n) => citeTo(n, index) };
                       // текст сообщения повторяет те же вопросы — показываем только карточку
                       // последний вопрос elɘx — ответы внизу у поля ввода, в ленте только короткая строка
-                      if (qs(m)) return null; // те же вопросы стоят в карточке у поля — текстом над ней не повторяем
+                      // сами вопросы стоят в карточке у поля — в ленте только вводный текст перед ними
+                      if (qs(m)) return intro ? <MarkdownMessage {...props} text={intro} /> : null;
                       return m.live
                         ? <LiveText {...props} follow={!isPhone} onDone={() => setMessages((list) => list.map((x) => (x === m ? { ...x, live: false } : x)))} />
                         : (() => {
@@ -994,7 +1012,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                               <DocRow doc={blocks.document} text={m.text} left={leftIn(m.text, docKey(index))} open={tab === 'doc' && docAt === index} onOpen={() => openDoc(index)} />
                               {docSheet(m.text).notes && <div className="ai-sheet-notes"><MarkdownMessage text={docSheet(m.text).notes} cites={[]} /></div>}
                             </>}
-                            md={{ cites: props.cites, onCite: props.onCite }} lang={langAt(index)} onOption={last && !isLoading ? (o) => handleSendMessage(o, { picked: true }) : undefined} onBook={lawyerMode ? undefined : (spec) => (spec || m.category ? handleBookByTopic(spec || m.category) : navigate('/lawyers'))}
+                            md={{ cites: props.cites, onCite: props.onCite }} lang={langAt(index)} onOption={last && !isLoading ? (o) => handleSendMessage(o, { picked: true }) : undefined} onBook={noBooking ? undefined : (spec) => (spec || m.category ? handleBookByTopic(spec || m.category) : navigate('/lawyers'))}
                             key={currentConversationId || 'new'} doneKey={currentConversationId ? `ai-steps:${currentConversationId}:${index}` : undefined}
                             onDraft={lawyerMode ? undefined : (kind) => navigate(`/draft?kind=${kind}`)}
                             onType={() => inputRef.current?.focus()}
@@ -1038,7 +1056,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                   <button type="button" className="ai-next" onClick={() => handleSendMessage(lastBlocks.next, { picked: true })}><span>{lastBlocks.next}</span><ArrowForwardRounded sx={{ fontSize: 18 }} /></button>
                 )}
                 {/* предложение следующего шага: согласие и отказ одной заметности; отказ держим до конца беседы и в ИИ не шлём */}
-                {index === messages.length - 1 && !isLoading && !m.live && lastBlocks?.offer && offerOff !== (currentConversationId || 'new') && !(lawyerMode && lastBlocks.offer.kind === 'lawyer') && (
+                {index === messages.length - 1 && !isLoading && !m.live && lastBlocks?.offer && offerOff !== (currentConversationId || 'new') && !(noBooking && lastBlocks.offer.kind === 'lawyer') && (
                   <div className="ai-offer">
                     {lastBlocks.offer.known && <p>{lastBlocks.offer.known}</p>}
                     <button type="button" className="ai-next" onClick={() => {
@@ -1057,7 +1075,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 )}
                 {!m.isError && !m.live && (
                   <div className="ai-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 20px', marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-                    {m.category && !lawyerMode && !m.blocks?.lawyer && ( // причину и кнопку уже показал лист ответа
+                    {m.category && !noBooking && !m.blocks?.lawyer && ( // причину и кнопку уже показал лист ответа
                       <button
                         onClick={() => handleBookByTopic(m.category)}
                         disabled={bookingLoadingCat !== null}
@@ -1137,7 +1155,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       {dossier ? <>
                         <p>{tl('path.dossierOn', { title: dossier.title })}</p>
                         <button type="button" className="console-btn primary" onClick={() => navigate(`/cases/${dossier.id}`)}>{tl('path.openDossier')}</button>
-                        <button type="button" className="thread-action" style={{ marginLeft: 20 }} onClick={() => (m.category ? handleBookByTopic(m.category) : navigate('/lawyers'))}>{tl('path.hour')}</button>
+                        {!noBooking && <button type="button" className="thread-action" style={{ marginLeft: 20 }} onClick={() => (m.category ? handleBookByTopic(m.category) : navigate('/lawyers'))}>{tl('path.hour')}</button>}
                       </> : (
                         <form onSubmit={(e) => makeDossier(e, title)}>
                           <p>{tl('path.offer')}</p>
@@ -1261,7 +1279,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {/* Input row: вопросы elɘx и предложение сжать — в одной форме с полем, сверху; поле не ложится на них */}
         {isEmpty && !lawyerMode && !isLoading && !historyError && <Camel pose="sit" />}
         <div className={asking ? 'ai-joint asking' : crowded ? 'ai-joint crowded' : 'ai-joint'}>
-        {asking && <AskDock key={messages.length} clarify={asking} lang={langAt(messages.length - 1)} onSend={(text) => handleSendMessage(text, { picked: true })} />}
+        {asking && <AskDock key={`${currentConversationId}-${messages.length}`} clarify={asking} lang={langAt(messages.length - 1)} onSend={(text) => handleSendMessage(text, { picked: true })} />}
         {!asking && crowded && (
           <div className="ai-crowded" role="status">
             <p>{t('ai.memoryOffer', {}, langAt(messages.length - 1))}</p>
@@ -1290,7 +1308,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             disabled={capabilities?.ai === false || !online}
             style={{ flex: 1, border: 'none', outline: 'none', resize: 'none', fontFamily: 'inherit', fontSize: 15, color: 'var(--text)', padding: '7px 0', lineHeight: 1.45, maxHeight: 146 }}
           />
-          <button
+          {callsAllowed() && <button
             onClick={toggleVoice}
             aria-label={tk('ai.voiceInput')}
             disabled={capabilities?.ai === false}
@@ -1301,7 +1319,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             }}
           >
             <MicNoneOutlined sx={{ fontSize: 20 }} />
-          </button>
+          </button>} {/* микрофона в приложении 1.0 нет: голосовой ввод вернётся вместе со звонками */}
           <button
             onClick={isLoading ? () => stopRef.current?.abort() : handleSendMessage}
             aria-label={tk(isLoading ? 'ai.stop' : 'ai.send')}

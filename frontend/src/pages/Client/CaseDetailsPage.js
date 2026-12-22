@@ -17,6 +17,7 @@ import { useTranslation } from '../../i18n';
 import { tellNews, useNews } from '../../utils/news';
 import useOnlineStatus from '../../hooks/useOnlineStatus';
 import { CASE_EDITABLE_STATUSES } from './CasesPage';
+import { useBookingOpen } from '../../utils/booking';
 
 const CaseDetailsPage = () => {
   const { caseId } = useParams();
@@ -30,7 +31,8 @@ const CaseDetailsPage = () => {
   const [linkType, setLinkType] = useState(null);
   const [linkId, setLinkId] = useState('');
   const [linkOptions, setLinkOptions] = useState([]);
-  const [booking, setBooking] = useState(null);
+  const [bookingFor, setBooking] = useState(null);
+  const booking = useBookingOpen();
   const [active, setActive] = useState([]); // активные почасовые дела: сообщает список ниже
   const [shown, setShown] = useState(3); // сколько событий истории видно; остальное вытягивается за конец нити
 
@@ -90,7 +92,7 @@ const CaseDetailsPage = () => {
   const nodes = item ? [
     ...(primaryLawyer ? [{ id: 'lawyer', when: t('cabinet.assignedLawyer'), title: primaryLawyer.name, actions: [
       { label: t('cabinet.profile'), onClick: () => navigate(`/lawyers/${primaryLawyer.id}`) },
-      { label: t('cabinet.bookAgain'), onClick: rebook },
+      ...(booking ? [{ label: t('cabinet.bookAgain'), onClick: rebook }] : []),
       ...otherLawyers.map((lawyer) => ({ label: lawyer.name, onClick: () => navigate(`/lawyers/${lawyer.id}`) })),
     ] }] : []),
     ...sections.map(({ key, items, open, unlink: canUnlink, extra, title }) => ({
@@ -119,7 +121,7 @@ const CaseDetailsPage = () => {
         {pathStep < 3 && <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 20px', mt: 1 }}>
           <button type="button" className="console-btn primary" onClick={() => navigate(`/cases/${caseId}/board`)}>{t('cases.openBoard')}</button>
           <button type="button" className="thread-action" onClick={() => navigate('/ai-chat', { state: item.conversationId ? { conversationId: item.conversationId } : undefined })}>{t('path.askAi')}</button>
-          <button type="button" className="thread-action" onClick={() => (primaryLawyer ? rebook() : navigate('/lawyers', { state: { caseId } }))}>{t(primaryLawyer ? 'path.hour' : 'menu.callLawyer')}</button>
+          {booking && <button type="button" className="thread-action" onClick={() => (primaryLawyer ? rebook() : navigate('/lawyers', { state: { caseId } }))}>{t(primaryLawyer ? 'path.hour' : 'menu.callLawyer')}</button>}
         </Box>}
         {active.map((m) => <ShareCase key={m.id} matter={m} />)}
       </Box>}
@@ -129,7 +131,7 @@ const CaseDetailsPage = () => {
     </>}</PageState></Box>
     <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth><DialogTitle>{t('cabinet.editCase')}</DialogTitle><DialogContent sx={{ display: 'grid', gap: 2, pt: '12px !important' }}><TextField required label={t('cabinet.caseTitle')} value={form.title || ''} onChange={(event) => setForm({ ...form, title: event.target.value })} /><TextField multiline minRows={4} label={t('cabinet.description')} value={form.description || ''} onChange={(event) => setForm({ ...form, description: event.target.value })} /><TextField select label={t('cabinet.status')} value={form.status || 'draft'} onChange={(event) => setForm({ ...form, status: event.target.value })}>{CASE_EDITABLE_STATUSES.map((status) => <MenuItem key={status} value={status}>{t(`caseStatus.${status}`)}</MenuItem>)}</TextField></DialogContent><DialogActions><Button onClick={() => setEditOpen(false)}>{t('common.cancel')}</Button><PrimaryButton onClick={save}>{t('common.save')}</PrimaryButton></DialogActions></Dialog>
     <Dialog open={!!linkType} onClose={() => setLinkType(null)} fullWidth maxWidth="xs"><DialogTitle>{t('cabinet.linkExisting')}</DialogTitle><DialogContent><TextField select autoFocus fullWidth label={t('cabinet.linkExisting')} value={linkId} onChange={(event) => setLinkId(event.target.value)} sx={{ mt: 1 }}>{linkOptions.map((option) => <MenuItem key={option.id} value={option.id}>{option.title || option.name || option.question || formatDateTime(option.scheduledStartAt || option.createdAt, language)}</MenuItem>)}</TextField></DialogContent><DialogActions><Button onClick={() => setLinkType(null)}>{t('common.cancel')}</Button><PrimaryButton disabled={!linkId} onClick={link}>{t('cabinet.link')}</PrimaryButton></DialogActions></Dialog>
-    <BookingModal open={!!booking} lawyer={booking?.lawyer || {}} caseId={caseId} initialConsultation={booking?.initialConsultation || null} onClose={() => setBooking(null)} />
+    <BookingModal open={!!bookingFor} lawyer={bookingFor?.lawyer || {}} caseId={caseId} initialConsultation={bookingFor?.initialConsultation || null} onClose={() => setBooking(null)} />
   </GlassShell>;
 };
 

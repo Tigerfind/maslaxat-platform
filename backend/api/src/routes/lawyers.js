@@ -7,7 +7,7 @@ const {
 } = require('../models');
 const { authenticate, authorize } = require('../middleware/auth');
 const notifications = require('../services/notificationService');
-const { paymentsConfigured, testPaymentsAllowed } = require('../services/paymeCheckout');
+const { bookingOpen, paymentsConfigured, testPaymentsAllowed } = require('../services/paymeCheckout');
 const { recomputeLawyerRating } = require('../services/ratingService');
 const tiers = require('../services/lawyerTiers');
 const presenceService = require('../services/presenceService');
@@ -588,6 +588,7 @@ router.get('/:id/reviews', async (req, res, next) => {
 // POST /api/lawyers/:id/book — бронирование консультации
 router.post('/:id/book', authenticate, authorize('client'), async (req, res, next) => {
   try {
+    if (!bookingOpen()) return res.status(503).json({ error: 'Запись к юристу пока закрыта', code: 'BOOKING_CLOSED' });
     if (req.body.acceptedTerms !== true || req.body.legalVersion !== '2026-08-13') {
       return res.status(400).json({ error: 'Примите условия бронирования и возврата' });
     }

@@ -11,6 +11,14 @@ export const answersText = (questions, answers) => questions
 /** Обратно из сообщения: только сами ответы — для свёрнутой строки «Вы ответили: …». */
 export const answersOf = (text) => String(text || '').split('\n').map((line) => line.split(' — ').pop().trim()).filter(Boolean);
 
+/** Текст elɘx до первого вопроса: сами вопросы стоят в карточке, вывод перед ними остаётся в ленте. */
+export const introOf = (text, { question, questions }) => {
+  const said = String(text || '');
+  const at = [question, ...questions.map((q) => q.question)].map((q) => (q ? said.indexOf(q) : -1)).filter((n) => n >= 0);
+  // вместе с вопросом уходит и его метка: «1. », «- », «**»
+  return (at.length ? said.slice(0, Math.min(...at)).replace(/(^|\n)[\s>*#-]*(\d+[.)])?[\s*]*$/, '') : said).trim();
+};
+
 /**
  * Вопросы перед документом: все сразу в одной карточке, ответы остаются внутри неё.
  * Наружу уходит одно сообщение; «без ответов» — обычным текстом.
@@ -113,6 +121,14 @@ export function AskDock({ clarify, lang, onSend }) {
           <form onSubmit={(e) => { e.preventDefault(); next(typed ? { [at]: typed } : {}); }}>
             <i aria-hidden="true">{q.options.length + 1}</i>
             <input ref={own} value={typed} onChange={(e) => setAnswers((was) => ({ ...was, [at]: e.target.value }))}
+              // длинный вопрос + клавиатура: карточка прокручивается сама, своё поле — последняя строка: пока оно в фокусе, держим карточку прокрученной до низа: она сжимается под клавиатуру не сразу
+              onFocus={(e) => {
+                const dock = e.currentTarget.closest('.ask-dock');
+                if (!dock || !window.ResizeObserver) return;
+                const follow = new ResizeObserver(() => { dock.scrollTop = dock.scrollHeight; });
+                follow.observe(dock);
+                e.currentTarget.addEventListener('blur', () => follow.disconnect(), { once: true });
+              }}
               placeholder={t(q.options.length ? 'ai.clarifyOwnField' : 'ai.clarifyAnswerField')} aria-label={`${q.question}: ${t('ai.clarifyOwnField')}`} enterKeyHint={last ? 'send' : 'next'} />
             {typed && <button type="submit" className="console-btn primary">{t(last ? 'ai.clarifySend' : 'ai.askNext')}</button>}
           </form>

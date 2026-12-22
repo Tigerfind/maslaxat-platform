@@ -10,6 +10,7 @@ import clientService from '../../services/clientService';
 import api from '../../services/api';
 import { toast } from 'react-toastify';
 import LawyersPageGlass from './LawyersPageGlass';
+vi.mock('../../utils/booking', () => ({ useBookingOpen: () => true, bookingOpen: () => Promise.resolve(true) })); // запись открыта: здесь проверяется сама запись
 
 vi.mock('../../services/clientService', () => ({
   __esModule: true,

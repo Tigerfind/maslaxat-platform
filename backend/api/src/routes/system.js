@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const studio = require('../services/studio');
-const { paymentsConfigured, testPaymentsAllowed } = require('../services/paymeCheckout');
+const { bookingOpen, paymentsConfigured, testPaymentsAllowed } = require('../services/paymeCheckout');
 const speech = require('../services/speech');
 const lawBase = require('../services/lawBase');
 
@@ -17,6 +17,7 @@ router.get('/capabilities', (req, res) => {
     transcription: speech.configured(),
     email: configured(process.env.SMTP_HOST),
     payments: paymentsConfigured(),
+    booking: bookingOpen(),
     consultationExtensions: testPaymentsAllowed(),
     turn: configured(turnUrl) && configured(turnAuth),
     zoomMeetingSdk: process.env.ZOOM_MEETING_SDK_ENABLED === '1'

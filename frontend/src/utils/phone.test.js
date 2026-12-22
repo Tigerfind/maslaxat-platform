@@ -34,7 +34,7 @@ test('телефон записан, ответ до загрузки стран
   h.onAnswer.mockImplementation(() => { knew = thisPhone(); });
   const stop = startPhone('вход', h); await tick();
   expect(h.onAnswer).toHaveBeenCalledWith('c1');
-  expect(post.mock.calls.map((c) => c[1])).toEqual([{ kind: 'ios_voip', token: 'voip' }, { kind: 'ios', token: 'plain' }]);
+  expect(post.mock.calls.map((c) => c[1])).toEqual([{ kind: 'ios_voip', token: 'voip', lang: 'ru' }, { kind: 'ios', token: 'plain', lang: 'ru' }]);
   on.pushNotificationActionPerformed({ notification: { data: { url: '//чужой.сайт' } } });
   on.pushNotificationActionPerformed({ notification: { data: { url: '/cases/1' } } });
   on.pushNotificationActionPerformed({ notification: { data: { type: 'case_document', meta: '{"consultationId":"7"}' } } }); // без адреса — по виду, как колокольчик

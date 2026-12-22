@@ -1,4 +1,9 @@
 import api from './api';
+import { callsAllowed } from '../utils/native';
+
+/** Звонок (видео, аудио, Zoom), а не переписка: в приложении без звонков такую встречу не открываем */
+export const isCallMeeting = (c) => c?.meetingProvider === 'zoom' || Boolean(c?.type && c.type !== 'chat');
+export const canOpenMeeting = (c) => callsAllowed() || !isCallMeeting(c);
 
 export const launchConsultation = async (consultation, navigate) => {
   const policy = consultation?.policy || consultation?.access;

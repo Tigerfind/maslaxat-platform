@@ -60,14 +60,14 @@ export const LanguageProvider = ({ children }) => {
   const latin = choice === 'uzl';
   // Для всего кода язык остаётся 'uz': даты, запросы и условия по языку не знают о письменности
   const language = latin ? 'uz' : choice;
+  // до отрисовки, а не после: даты берут язык и письмо отсюда, иначе после переключения отстают на шаг
+  document.documentElement.lang = latin ? 'uz-Latn' : language;
 
   // Сохраняем язык в localStorage при изменении
   useLayoutEffect(() => {
     localStorage.setItem('language', choice);
     if (choice === 'uz' || choice === 'uzl') localStorage.setItem('language-script', '1');
-    // Устанавливаем атрибут lang для HTML
-    document.documentElement.lang = latin ? 'uz-Latn' : language;
-  }, [choice, latin, language]);
+  }, [choice]);
 
   /**
    * Функция перевода

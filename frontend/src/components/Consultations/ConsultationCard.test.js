@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { LanguageProvider } from '../../i18n';
 import ConsultationCard from './ConsultationCard';
+vi.mock('../../utils/booking', () => ({ useBookingOpen: () => true, bookingOpen: () => Promise.resolve(true) })); // запись открыта: здесь проверяется сама запись
 
 const renderCard = (consultation, props = {}) => render(
   <LanguageProvider>

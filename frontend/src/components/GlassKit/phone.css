@@ -91,7 +91,7 @@
 .MuiDialog-container > .MuiDialog-paper { transition: opacity .22s, transform .32s cubic-bezier(.2, .9, .25, 1); }
 .MuiDialog-container[style*="opacity: 0"] > .MuiDialog-paper { opacity: 0; transform: translateY(28px); }
 @media (prefers-reduced-motion: reduce) { .MuiDialog-container > .MuiDialog-paper { transition: opacity .01s; transform: none !important; } }
-/* меню лежит под страницей (UI/SlideMenu.js): список идёт на всю высоту и тает под стеклянными кнопками сверху и снизу */
+/* меню лежит под страницей (UI/SlideMenu.js): список прячется целиком под шапкой с логотипом и тает под кнопками снизу */
 .slide-menu-body.aip-menu { position: relative; padding: 0 0 0 env(safe-area-inset-left); }
 .aip-menu-head, .aip-menu-foot { position: absolute; z-index: 2; left: calc(env(safe-area-inset-left) + 16px); right: 12px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
 .aip-menu :is(.aip-menu-head, .aip-menu-foot) > * { pointer-events: auto; }
@@ -101,8 +101,8 @@
 [data-keyboard] .aip-menu-foot { bottom: 8px; }
 .aip-menu-foot > .aip-round { width: 52px; height: 52px; }
 .aip-menu-list { --head: calc(env(safe-area-inset-top) + 68px); --foot: calc(env(safe-area-inset-bottom) + 78px); height: 100%; box-sizing: border-box; padding: calc(var(--head) + 4px) 8px calc(var(--foot) + 8px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-  -webkit-mask: linear-gradient(transparent, rgba(0, 0, 0, .2) calc(var(--head) * .6), #000 calc(var(--head) + 4px), #000 calc(100% - var(--foot)), rgba(0, 0, 0, .25) calc(100% - var(--foot) * .5), transparent);
-  mask: linear-gradient(transparent, rgba(0, 0, 0, .2) calc(var(--head) * .6), #000 calc(var(--head) + 4px), #000 calc(100% - var(--foot)), rgba(0, 0, 0, .25) calc(100% - var(--foot) * .5), transparent); }
+  -webkit-mask: linear-gradient(transparent calc(var(--head) - 8px), #000 calc(var(--head) + 4px), #000 calc(100% - var(--foot)), rgba(0, 0, 0, .25) calc(100% - var(--foot) * .5), transparent);
+  mask: linear-gradient(transparent calc(var(--head) - 8px), #000 calc(var(--head) + 4px), #000 calc(100% - var(--foot)), rgba(0, 0, 0, .25) calc(100% - var(--foot) * .5), transparent); }
 .aip-menu-list::-webkit-scrollbar { display: none; }
 .aip-menu-more { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 8px; }
 .aip-menu-more .aip-row { min-height: 44px; color: var(--text2); }
