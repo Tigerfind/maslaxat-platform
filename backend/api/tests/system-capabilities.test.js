@@ -13,7 +13,7 @@ test('capabilities не раскрывает секреты и честно по
   const response = await request(app).get('/api/system/capabilities');
   expect(response.status).toBe(200);
   expect(response.body).toEqual({
-    ai: false, laws: expect.any(Boolean), email: false, payments: false, transcription: false, turn: false, zoomMeetingSdk: false,
+    ai: false, laws: expect.any(Boolean), email: false, payments: false, booking: expect.any(Boolean), transcription: false, turn: false, zoomMeetingSdk: false,
     consultationExtensions: true,
     support: { tickets: true, email: null, phone: null },
   });

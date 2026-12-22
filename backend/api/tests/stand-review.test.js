@@ -54,11 +54,12 @@ test('переписка по делу не считается консульт�
 test('без подключённой оплаты платная запись отказывает сразу и не занимает время', async () => {
   const env = process.env.NODE_ENV;
   process.env.NODE_ENV = 'production';
+  process.env.BOOKING_ENABLED = '1'; // запись открыта вручную, а Click нет — проверяем, что платная бронь всё равно не проходит
   try {
     const res = await call(client, 'post', `/lawyers/${lawyer.id}/book`, { acceptedTerms: true, legalVersion: '2026-08-13', consultationType: 'chat', problems: [{ text: 'Вопрос' }], duration: 60 });
     expect(res.status).toBe(503);
     expect(res.body.error).toMatch(/Оплата/);
-  } finally { process.env.NODE_ENV = env; }
+  } finally { process.env.NODE_ENV = env; delete process.env.BOOKING_ENABLED; }
   expect(await Consultation.count()).toBe(0);
 });
 
@@ -126,6 +127,7 @@ test('список дел не делает по запросу на каждо�
 test('без подключённой оплаты бесплатная первая и запись по подписке проходят, платная отвечает 503', async () => {
   const env = process.env.NODE_ENV;
   process.env.NODE_ENV = 'production';
+  process.env.BOOKING_ENABLED = '1'; // запись открыта вручную, а Click нет — проверяем, что платная бронь всё равно не проходит
   const book = (how) => call(client, 'post', `/lawyers/${lawyer.id}/book`, { acceptedTerms: true, legalVersion: '2026-08-13', consultationType: 'chat', problems: [{ text: 'Вопрос' }], duration: 60, ...how });
   const free = ({ status, body }) => [status, body.requiresPayment, body.consultation?.isFree, body.consultation?.freeSource];
   try {
@@ -135,6 +137,6 @@ test('без подключённой оплаты бесплатная перв
     expect(free(await book({ useSubscriptionFree: true }))).toEqual([201, false, true, 'subscription']);
     expect((await book({ useSubscriptionFree: true })).status).toBe(503); // в «Базовом» одна в месяц
     expect((await book({})).status).toBe(503);
-  } finally { process.env.NODE_ENV = env; }
+  } finally { process.env.NODE_ENV = env; delete process.env.BOOKING_ENABLED; }
   expect(await Consultation.count()).toBe(2);
 });
