@@ -1,0 +1,152 @@
+/* Токены из frontend/src/styles/glass.css: светлая бумага и тёмный кабинет юриста */
+:root {
+  color-scheme: light dark;
+  --surface: #FFFFFF; --sheet: rgba(247, 245, 241, .72); --sheet-brd: rgba(31, 30, 28, .12); --glint: rgba(255, 255, 255, .7);
+  --accent: #8A623C; --accent-hover: #7A5532; --on-accent: #FFFFFF; --hover: rgba(138, 98, 60, .10); --press: rgba(138, 98, 60, .18);
+  --text: #1F1E1C; --text2: #5D5851; --border: #D7D0C5; --field: rgba(255, 255, 255, .7); --error: #974B4B;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #16181B; --sheet: rgba(22, 24, 27, .70); --sheet-brd: rgba(255, 255, 255, .10); --glint: rgba(255, 255, 255, .08);
+    --accent: #E0A458; --accent-hover: #EBB472; --on-accent: #0E0F11; --hover: rgba(224, 164, 88, .12); --press: rgba(224, 164, 88, .22);
+    --text: #ECEDEE; --text2: #A9AFB6; --border: rgba(255, 255, 255, .20); --field: rgba(0, 0, 0, .22); --error: #E49A9A;
+  }
+}
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--surface); }
+html.mac, html.mac body { background: transparent; }
+body { color: var(--text); font: 14px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; user-select: none; cursor: default; }
+p, h1, h2, ul { margin: 0; padding: 0; }
+/* кромка стекла; само размытие рисует система под окном */
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--sheet); border: 1px solid var(--sheet-brd); border-radius: 12px; box-shadow: inset 0 1px 0 var(--glint); }
+html:not(.mac) body::before { border-radius: 0; background: var(--surface); box-shadow: none; }
+
+#root { width: 300px; padding: 10px 16px 16px; -webkit-app-region: drag; }
+button, input, ul { -webkit-app-region: no-drag; }
+header { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin-bottom: 8px; }
+.mark { width: 24px; height: 24px; flex: none; }
+.mark-text { stroke: var(--text); } .mark-accent { stroke: var(--accent); }
+
+button { font: inherit; color: inherit; border: 1px solid transparent; border-radius: 8px; background: none; padding: 7px 14px; cursor: pointer; transition: background-color .15s, color .15s, transform .1s, opacity .15s; }
+.main, .ghost, .quiet { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; }
+.quiet { min-height: 26px; gap: 5px; }
+button:active:not(:disabled) { transform: scale(.97); }
+.ghost:active:not(:disabled), .quiet:active, li button:active:not(:disabled) { background: var(--press); }
+.main:hover:not(:disabled) { background: var(--accent-hover); }
+.sprite { display: none; }
+.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.i use[href="#i-play"] { fill: currentColor; }
+/* ожидание ответа сервера: кольцо на нажатой кнопке, остальные погашены */
+.wait { position: relative; color: transparent !important; opacity: 1 !important; }
+.wait::after { content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid var(--on-accent); border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+.ghost.wait::after, .link.wait::after, .quiet.wait::after { border-color: var(--text2); border-right-color: transparent; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* шаги появляются, а не прыгают */
+section:not([hidden]), form:not([hidden]) { animation: rise .2s ease-out both; }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.main { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+/* вторая кнопка — подпись без рамки: владелец не любит белые кнопки в рамках */
+.ghost { color: var(--text2); }
+.ghost:hover:not(:disabled), .quiet:hover { background: var(--hover); color: var(--text); }
+.quiet { padding: 3px 8px; margin-right: -8px; font-size: 13px; color: var(--text2); }
+#collapse { margin: 0 0 0 auto; }
+#close { width: 26px; padding: 0; }
+.collapsed #close { margin: 0 0 0 auto; }
+.link { padding: 4px 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.row { display: flex; gap: 8px; margin-top: 14px; }
+.row > button { flex: 1; white-space: nowrap; }
+
+h1 { font-size: 15px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hint, .lead { font-size: 13px; color: var(--text2); }
+#clock { margin: 6px 0 2px -2px; font-size: 46px; font-weight: 300; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.still #clock { color: var(--text2); }
+
+/* Нить: ромб едет по ней, пока время заполняет согласованные часы */
+#thread { --at: 0; position: relative; height: 14px; margin: 4px 6px 4px; }
+#thread::before, #thread i { content: ''; position: absolute; left: -6px; right: -6px; top: 6px; height: 2px; background: var(--border); }
+#thread i { right: auto; width: calc(6px + 100% * var(--at)); background: var(--accent); transition: width .7s cubic-bezier(.22, 1, .36, 1); }
+#thread b { position: absolute; left: calc(100% * var(--at)); top: 2px; width: 10px; height: 10px; margin-left: -5px; background: var(--accent); transform: rotate(45deg); transition: left .7s cubic-bezier(.22, 1, .36, 1); }
+.still #thread b { background: var(--surface); border: 2px solid var(--accent); }
+#thread.over i, #thread.over b { background: var(--error); }
+#spent { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums; }
+#spent.over { color: var(--error); }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition: none !important; } .wait::after { animation: spin 2s linear infinite !important; } }
+
+/* Разделитель с выемкой под 45° из знака */
+.rule { display: flex; height: 8px; margin: 16px 0 8px; color: var(--border); }
+.rule::before, .rule::after { content: ''; flex: 1; border-top: 1px solid currentColor; }
+.rule > i { width: 16px; height: 8px; background: currentColor; clip-path: polygon(0 0, 2px 0, 8px 6px, 14px 0, 16px 0, 16px 1px, 15px 1px, 8px 8px, 1px 1px, 0 1px); }
+h2 { font-size: 13px; font-weight: 500; color: var(--text2); }
+ul { list-style: none; max-height: 300px; margin: 4px -10px 0; padding: 2px; overflow-y: auto; }
+li button { display: block; width: 100%; padding: 7px 8px; text-align: left; }
+li button:hover:not(:disabled) { background: var(--hover); }
+li b { display: -webkit-box; font-weight: 500; line-height: 1.35; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } /* две строки: «пуск» справа не съедает название */
+li button > span { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+li i { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+label { display: block; margin-top: 12px; }
+label > span { display: block; margin-bottom: 5px; font-size: 13px; color: var(--text2); }
+input { width: 100%; padding: 8px 10px; font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
+input::placeholder { color: var(--text2); opacity: .8; }
+.wide { width: 100%; margin-top: 16px; }
+.center { text-align: center; }
+#login .ask + .hint { margin-top: 4px; }
+#browser + .hint { margin-top: 6px; font-size: 12.5px; }
+#byMail { display: block; margin: 12px auto 0; font-size: 13px; }
+.links { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.links .link { font-size: 12.5px; text-align: left; } .links .link + .link { text-align: right; }
+/* вход через сайт: код крупно, ромб ходит по нити, пока ждём */
+.code { margin: 12px 0 6px; font: 500 26px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .08em; user-select: text; }
+.shuttle { position: relative; height: 10px; margin: 14px 6px 4px; }
+.shuttle::before { content: ''; position: absolute; left: 0; right: 0; top: 4px; height: 2px; background: var(--border); }
+.shuttle i { position: absolute; top: 1px; left: 0; width: 8px; height: 8px; background: var(--accent); transform: rotate(45deg); animation: shuttle 1.4s ease-in-out infinite alternate; }
+@keyframes shuttle { to { left: calc(100% - 8px); } }
+/* на кого идёт время: клиент первым, дело под ним, «Сменить» рядом */
+.who { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.who > div { min-width: 0; }
+#client { font-size: 15px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who h1 { font-size: 13px; font-weight: 400; color: var(--text2); }
+#change { flex: none; margin: -2px -8px 0 0; }
+/* поиск и клиенты строкой над своими делами */
+.search { display: flex; align-items: center; gap: 6px; margin: 8px 0 2px; padding: 0 10px; background: var(--field); border: 1px solid var(--border); border-radius: 8px; color: var(--text2); }
+.search input { border: 0; background: none; padding: 7px 0; }
+.search input:focus { outline: none; } .search:focus-within { border-color: var(--accent); }
+li.group { padding: 10px 8px 2px; font-size: 12px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+li.group:first-child { padding-top: 4px; }
+#nothing { margin: 6px 0; }
+.otp { font: 500 20px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .18em; text-align: center; }
+#code .ask + .hint { margin-top: 4px; }
+.quick { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 8px; }
+.chip { padding: 3px 9px; font-size: 12.5px; color: var(--text2); border: 1px solid var(--border); border-radius: 999px; }
+.chip:hover { background: var(--hover); color: var(--text); } .chip:active { background: var(--press); }
+#error { margin: 10px 0 0; }
+/* у дела в списке: нажатие запускает таймер — треугольник «пуск» при наведении */
+li button { position: relative; padding-right: 30px; }
+li button::after { content: ''; position: absolute; right: 10px; top: 50%; width: 10px; height: 12px; margin-top: -6px; background: var(--accent); clip-path: polygon(0 0, 100% 50%, 0 100%); opacity: 0; transition: opacity .15s; }
+li button:hover::after, li button:focus-visible::after { opacity: 1; }
+#today { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+#link .row { flex-direction: column; gap: 4px; }
+#soon { margin: 12px 0 0; }
+.quietlink { display: block; margin: 8px auto 0; font-size: 12px; color: var(--text2); }
+.hint { margin-top: 8px; }
+#now + #away, #now ~ #note { margin-top: 14px; }
+#ringName + .hint { margin-top: 0; }
+#now[hidden] ~ #matters .rule { display: none; } /* без таймера линии нечего отделять */
+#more { margin-top: 2px; font-size: 13px; color: var(--error); }
+.ask { font-size: 15px; font-weight: 500; line-height: 1.4; }
+#offline, #error { margin-bottom: 10px; font-size: 13px; }
+#offline { color: var(--text2); } #error { color: var(--error); user-select: text; overflow-wrap: anywhere; }
+
+.collapsed #root { width: 244px; height: 44px; padding: 7px 6px 7px 12px; overflow: hidden; }
+.collapsed header { margin: 0; min-height: 30px; }
+#pill { display: flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 176px; padding: 2px 8px; font-size: 18px; font-weight: 500; line-height: 24px; font-variant-numeric: tabular-nums; }
+#pillWho { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 400; color: var(--text2); }
+#pillWho:empty, #pillPaused:empty { display: none; }
+/* звонят: остальное в окне отходит на второй план */
+.ringing .who, .ringing #clock, .ringing #thread, .ringing #spent, .ringing #today { opacity: .45; transition: opacity .2s; } /* кнопки таймера не гасим: они работают */
+#pill:hover { background: var(--hover); }
+#pill small { font-size: 12px; font-weight: 400; color: var(--text2); }
+.still #pillClock { color: var(--text2); }
