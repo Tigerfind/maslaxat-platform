@@ -19,6 +19,7 @@ import { LanguageProvider, useTranslation } from './i18n';
 import Layout from './components/Layout/Layout';
 import GlobalCallListener from './components/Call/GlobalCallListener';
 import AppLock from './components/Plan/AppLock';
+import AiConsent from './components/AiConsent/AiConsent';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoadingSpinner from './components/UI/LoadingSpinner';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -168,6 +169,7 @@ const AppContent = () => {
       <ConnectivityStatus hasBottomNav={isAuthenticated} />
       {isAuthenticated && <GlobalCallListener />}
       {isAuthenticated && <AppLock />}
+      <AiConsent />
       {isAuthenticated && <EmailVerificationBanner />}
       <div id="main-content" tabIndex="-1">
       <Suspense fallback={(

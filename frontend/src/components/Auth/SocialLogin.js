@@ -34,6 +34,9 @@ const newNonce = async () => {
   nonce = { raw, hash: [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, '0')).join('') };
 };
 
+// Приложение iPhone входит через Apple системным окном (плагин AppleLogin), без скрипта Apple
+const nativeApple = () => isNative() && window.Capacitor?.getPlatform?.() === 'ios';
+
 const LEGAL = { acceptedTerms: true, legalVersion: LEGAL_VERSION };
 
 // Telegram пускает окно входа только со своего домена бота — поэтому origin и страница возврата берутся с сайта, а не из приложения
@@ -90,13 +93,19 @@ const PROVIDERS = {
     },
   },
   apple: {
-    src: 'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js',
+    get src() { return nativeApple() ? null : 'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js'; },
     prepare: newNonce,
-    ready: () => Boolean(window.AppleID?.auth && nonce),
+    ready: () => Boolean((nativeApple() || window.AppleID?.auth) && nonce),
     open: ({ serviceId }) => {
       const used = nonce;
       nonce = null; // на каждую попытку своя строка
       newNonce();
+      if (nativeApple()) {
+        return window.Capacitor.Plugins.AppleLogin.signIn({ nonce: used.hash }).then(
+          (r) => ['/auth/apple', { idToken: r.idToken, nonce: used.raw, user: { name: { firstName: r.givenName, lastName: r.familyName } } }],
+          (e) => { if (e?.code === 'CANCELLED') return CANCELLED; throw new Error(e?.message); },
+        );
+      }
       window.AppleID.auth.init({ clientId: serviceId, scope: 'name email', redirectURI: 'https://emaslaxat.com/oauth/apple', nonce: used.hash, usePopup: true });
       return window.AppleID.auth.signIn().then(
         (r) => ['/auth/apple', { idToken: r.authorization.id_token, nonce: used.raw, user: r.user }],
@@ -106,7 +115,7 @@ const PROVIDERS = {
   },
 };
 
-const prepare = ({ src, ready, prepare: extra }) => (ready() ? Promise.resolve() : Promise.all([loadScript(src), extra?.()]));
+const prepare = ({ src, ready, prepare: extra }) => (ready() ? Promise.resolve() : Promise.all([src && loadScript(src), extra?.()]));
 
 /** Привязка Telegram внутри мини-приложения; вернёт обновлённого человека. На сайте привязывает бот (POST /telegram/link). */
 export const linkTelegram = async (config) => {
@@ -135,8 +144,8 @@ export const useSocialConfig = () => {
   return config;
 };
 
-/** Кнопки для роли. Внутри приложения и внутри Telegram окна Google и Apple не открываются, поэтому там их нет; Telegram в приложении идёт через браузер телефона. */
-export const socialButtons = (config, role) => (isTelegram() ? ['telegram'] : [...(isNative() ? ['telegram'] : ['google', 'telegram', 'apple']), 'linkedin'])
+/** Кнопки для роли. Внутри Telegram окна Google и Apple не открываются. В приложении Google нет, Apple — только на iPhone, своим окном (App Store 4.8); Telegram идёт через браузер телефона. */
+export const socialButtons = (config, role) => (isTelegram() ? ['telegram'] : [...(isNative() ? ['telegram', ...(nativeApple() ? ['apple'] : [])] : ['google', 'telegram', 'apple']), 'linkedin'])
   .filter((name) => config?.[name]?.enabled && (name !== 'telegram' || config.telegram.botId));
 
 /** onError получает готовый текст, '' — убрать прошлую ошибку. bare: без строки о согласии, её показывает сама страница. */

@@ -141,6 +141,12 @@ test('роль администратора через соц-вход полу�
   expect((await google({ role: 'admin' })).body.role).toBe('client');
 });
 
+test('приложение iPhone входит через Apple токеном с bundle ID вместо Service ID', async () => {
+  const res = await apple(appleToken({}, { audience: 'com.emaslaxat.app' }));
+  expect(res.status).toBe(200);
+  expect(res.body.user.email).toBe('apple@test.uz');
+});
+
 test('неподтверждённая почта Apple не открывает чужой аккаунт', async () => {
   await makeClient('apple@test.uz');
   expect((await apple(appleToken({ email_verified: 'false' }))).status).toBe(400);

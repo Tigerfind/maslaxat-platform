@@ -20,6 +20,23 @@ test('в приложении из входов через соцсети ост
   expect(socialButtons(config, 'lawyer')).toEqual(['telegram', 'linkedin']);
 });
 
+test('на iPhone в приложении есть Apple: системное окно, sha256 nonce в окне, сам nonce — серверу', async () => {
+  const signIn = vi.fn(() => Promise.resolve({ idToken: 'id.tok', givenName: 'Анна', familyName: 'К' }));
+  window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { AppleLogin: { signIn } } };
+  expect(socialButtons(config, 'client')).toEqual(['telegram', 'apple', 'linkedin']);
+  api.post.mockResolvedValue({ data: { token: 't' } });
+  const onSuccess = vi.fn();
+  const { findByText } = render(<LanguageProvider><SocialLogin config={config} role="client" onSuccess={onSuccess} onError={vi.fn()} /></LanguageProvider>);
+  (await findByText(/Apple/)).click();
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledWith({ token: 't' }));
+  const [, body] = api.post.mock.calls.find(([url]) => url === '/auth/apple');
+  expect(body).toMatchObject({ idToken: 'id.tok', user: { name: { firstName: 'Анна', lastName: 'К' } } });
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body.nonce)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  expect(signIn).toHaveBeenCalledWith({ nonce: hash });
+  window.Capacitor.getPlatform = () => 'android';
+  expect(socialButtons(config, 'client')).toEqual(['telegram', 'linkedin']);
+});
+
 test('окно Telegram открывается от имени сайта и возвращает на страницу возврата с ролью', () => {
   const url = new URL(telegramAuthUrl('42', 'lawyer'));
   expect(url.origin + url.pathname).toBe('https://oauth.telegram.org/auth');
