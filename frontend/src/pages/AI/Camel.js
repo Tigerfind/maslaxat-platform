@@ -31,3 +31,10 @@ export function CamelSeat({ show, keep = false }) {
     </span>
   );
 }
+
+/** Значок elɘx, пока рядом верблюжонок: лист ответа с ромбом вместо логотипа. Когда показать, решает camel.css. */
+export const SheetMark = () => (
+  <svg className="ai-sheet" viewBox="0 0 22 22" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round">
+    <path d="M5 2.5h8.5l4 4v13H5z M13.5 2.5v4h4" /><path d="M11.2 9.2l2.9 2.9-2.9 2.9-2.9-2.9z" fill="currentColor" stroke="none" />
+  </svg>
+);

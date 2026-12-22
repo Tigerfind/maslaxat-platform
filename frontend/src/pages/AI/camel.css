@@ -41,7 +41,7 @@
 .ai-trace { transition: padding-bottom .4s ease; }
 .camel-way ~ .ai-msg .ai-trace { padding-bottom: 26px; }
 
-/* Пока он на экране, рядом уже крутится логотип: у ответов elɘx вместо второго такого же — его буква */
-.ai-av > b { display: none; width: 22px; height: 22px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 50%; font: 700 16px/1 Inter, sans-serif; color: var(--accent-dark); box-sizing: border-box; padding-bottom: 1px; }
-.ai-chat:has(.camel-way) .ai-av > b { display: grid; }
-.ai-chat:has(.camel-way) .ai-av > :not(b) { display: none !important; }
+/* Пока он на экране, рядом уже крутится логотип: у ответов elɘx вместо второго такого же лист с ромбом */
+.ai-av > .ai-sheet { display: none; color: var(--accent-dark); }
+.ai-chat:has(.camel-way) .ai-av > .ai-sheet { display: block; }
+.ai-chat:has(.camel-way) .ai-av > :not(.ai-sheet) { display: none !important; }

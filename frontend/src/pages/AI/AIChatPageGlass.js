@@ -33,7 +33,7 @@ import { useNews } from '../../utils/news';
 import { notGone, removeChat } from '../../utils/goneChats';
 import { MemoryOffer, Remembered } from '../../components/AI/Memory';
 import { AiConsentOff } from '../../components/AiConsent/AiConsent';
-import Camel, { CamelSeat } from './Camel';
+import Camel, { CamelSeat, SheetMark } from './Camel';
 import Thinking, { Found, Trace, growLog } from './Thinking';
 import ClarifyForm from './ClarifyForm';
 import LiveText from './LiveText';
@@ -950,7 +950,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             </div>
           ) : (
             <div key={index} data-msg={index} className={qs(m) ? 'ai-msg ai-asking' : 'ai-msg'} style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 'var(--ai-col)', display: 'flex', gap: 10, opacity: found(m) ? 1 : 0.3 }}>
-              <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /><b>ɘ</b></span>
+              <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /><SheetMark /></span>
               <div
                 className="ai-reveal"
                 style={{
@@ -1186,7 +1186,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           const blocks = blocksOf(shaped);
           return (
             <div className="ai-msg ai-draft" aria-live="off" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 'var(--ai-col)', display: 'flex', gap: 10 }}>
-              <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /><b>ɘ</b></span>
+              <span className="ai-av" aria-hidden="true" style={{ flexShrink: 0, marginTop: 14 }}><Logo markOnly height={22} /><SheetMark /></span>
               <div style={{ flex: 1, minWidth: 0, padding: '12px 0 0' }}>
                 <div className="ai-answer" style={{ fontSize: 16, lineHeight: 1.6, color: 'var(--text)', wordBreak: 'break-word' }}>
                   {blocks.verdict ? <AnswerSheet blocks={blocks} md={{ cites: [] }} lang={langAt(messages.length)} /> : <MarkdownMessage text={shaped} cites={[]} />}
