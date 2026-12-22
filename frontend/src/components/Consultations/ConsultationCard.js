@@ -18,6 +18,7 @@ import { formatConsultationDateTime, localeForLanguage } from '../../utils/consu
 import { matterFormat } from '../Matters/matterUi';
 import { specLabel } from '../../utils/specLabel';
 import { useBookingOpen } from '../../utils/booking';
+import { canOpenMeeting } from '../../services/meetingLauncher';
 
 const glassCard = {
   background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0, overflow: 'hidden',
@@ -82,6 +83,7 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
   if (!booking) for (const paid of ['pay', 'rebook']) { const i = actions.indexOf(paid); if (i >= 0) actions.splice(i, 1); } // запись закрыта сервером: к оплате не ведём
   const join = getJoinState(consultation, now, serverOffset);
   if (join.visible && !ended && !actions.includes('join')) actions.unshift('join');
+  if (!canOpenMeeting(consultation) && actions.includes('join')) actions.splice(actions.indexOf('join'), 1); // в приложении без звонков в звонок не зовём
   const FormatIcon = FORMAT_ICONS[format.icon] || ChatBubbleOutline;
   const lawyer = consultation.lawyer || {};
   const profile = lawyer.profile || {};

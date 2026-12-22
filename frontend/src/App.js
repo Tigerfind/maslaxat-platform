@@ -29,7 +29,7 @@ import PWAInstallPrompt from './components/PWAInstallPrompt';
 import ConnectivityStatus from './components/ConnectivityStatus';
 import { forgetPerson } from './utils/forgetPerson';
 import { axelionTheme } from './theme/axelionTheme';
-import { isNative, setAppIcon } from './utils/native';
+import { callsAllowed, isNative, setAppIcon } from './utils/native';
 import { isTelegram, showBack } from './utils/telegram';
 
 // Pages
@@ -168,7 +168,7 @@ const AppContent = () => {
       {isTelegram() && <TelegramBack />}
       <PWAInstallPrompt hasBottomNav={isAuthenticated} />
       <ConnectivityStatus hasBottomNav={isAuthenticated} />
-      {isAuthenticated && <GlobalCallListener />}
+      {isAuthenticated && callsAllowed() && <GlobalCallListener />}
       {isAuthenticated && <AppLock />}
       <AiConsent />
       {isAuthenticated && <EmailVerificationBanner />}
@@ -237,12 +237,12 @@ const AppContent = () => {
         {/* Video call — accessible to both client and lawyer, fullscreen (no Layout) */}
         <Route path="/consultations/video/:consultationId" element={
           <ProtectedRoute allowedRoles={['client', 'lawyer']}>
-            <VideoCallPage />
+            {callsAllowed() ? <VideoCallPage /> : <Navigate to="/consultations" replace />}
           </ProtectedRoute>
         } />
         <Route path="/consultations/zoom/:consultationId" element={
           <ProtectedRoute allowedRoles={['client', 'lawyer']}>
-            <ZoomMeetingPage />
+            {callsAllowed() ? <ZoomMeetingPage /> : <Navigate to="/consultations" replace />}
           </ProtectedRoute>
         } />
 

@@ -5,7 +5,7 @@ import { CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions, Te
 import { CheckOutlined, CloseOutlined, SearchOutlined, PersonOutline } from '../../components/UI/iconSet';
 import { toast } from 'react-toastify';
 import api from '../../services/api';
-import { launchConsultation } from '../../services/meetingLauncher';
+import { canOpenMeeting, launchConsultation } from '../../services/meetingLauncher';
 import lawyerService from '../../services/lawyerService';
 import GlassShell from '../../components/GlassKit/GlassShell';
 import CaseDocuments from '../../components/Consultations/CaseDocuments';
@@ -241,7 +241,7 @@ const LawyerConsultationsPage = () => {
                       <button type="button" className="console-btn primary" disabled={busy} onClick={() => openAccept(c)}>{t('lawyerPanel.accept')}</button>
                       <button type="button" className="thread-action" disabled={busy} onClick={() => openReject(c)}>{t('lawyerPanel.reject')}</button>
                     </>}
-                    {['accepted', 'in_progress'].includes(c.status) && !c.lawyerEndedAt && (
+                    {['accepted', 'in_progress'].includes(c.status) && !c.lawyerEndedAt && canOpenMeeting(c) && (
                       <button type="button" className="console-btn primary" disabled={busy} onClick={() => start(c)}>{t(isVideo ? 'trip.enter' : 'lawyerConsult.openChat')}</button>
                     )}
                     {c.status === 'in_progress' && !c.lawyerEndedAt && <button type="button" className="thread-action" disabled={busy} onClick={() => { setFinishFor(c); setFinishSummary(''); }}>{t('lawyerConsult.finish')}</button>}

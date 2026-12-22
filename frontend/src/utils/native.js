@@ -5,6 +5,11 @@ import '../styles/inApp.css';
 const plugins = () => window.Capacitor?.Plugins || {};
 export const isNative = () => Boolean(window.Capacitor?.isNativePlatform?.());
 
+// Приложение 1.0 выходит без звонков и микрофона: в сборке нет VoIP, CallKit, экрана звонка и разрешения на микрофон.
+// Вернуть: true здесь + EMCalls в Info.plist iPhone и calls_enabled на Android (см. app-shell/README.md)
+export const CALLS_IN_APP = false;
+export const callsAllowed = () => !isNative() || CALLS_IN_APP;
+
 /** Адрес сайта для ссылок, которые человек отправит другому: внутри приложения location — capacitor://localhost. */
 export const publicOrigin = () => import.meta.env.VITE_PUBLIC_URL || window.location.origin;
 

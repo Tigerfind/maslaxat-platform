@@ -41,6 +41,7 @@ import MatterActions from '../../components/AI/MatterActions';
 import { useMenu } from '../../components/GlassKit/MenuTree';
 import matterService from '../../services/matterService';
 import { useBookingOpen } from '../../utils/booking';
+import { callsAllowed } from '../../utils/native';
 
 /*
   Чат ИИ (/ai-chat, у юриста /lawyer/ai). На компьютере: беседы слева, разговор, справа панель — лист документа, законы, юристы.
@@ -1235,7 +1236,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             disabled={capabilities?.ai === false || !online}
             style={{ flex: 1, border: 'none', outline: 'none', resize: 'none', fontFamily: 'inherit', fontSize: 15, color: 'var(--text)', padding: '7px 0', lineHeight: 1.45, maxHeight: 146 }}
           />
-          <button
+          {callsAllowed() && <button
             onClick={toggleVoice}
             aria-label={t('ai.voiceInput')}
             disabled={capabilities?.ai === false}
@@ -1246,7 +1247,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             }}
           >
             <MicNoneOutlined sx={{ fontSize: 20 }} />
-          </button>
+          </button>} {/* микрофона в приложении 1.0 нет: голосовой ввод вернётся вместе со звонками */}
           <button
             onClick={isLoading ? () => stopRef.current?.abort() : handleSendMessage}
             aria-label={t(isLoading ? 'ai.stop' : 'ai.send')}
