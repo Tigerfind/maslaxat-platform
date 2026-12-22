@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { LanguageProvider } from '../../i18n';
 import clientService from '../../services/clientService';
 import LawyerProfilePage from './LawyerProfilePage';
+vi.mock('../../utils/booking', () => ({ useBookingOpen: () => true, bookingOpen: () => Promise.resolve(true) })); // запись открыта: здесь проверяется сама запись
 
 vi.mock('../../services/clientService', () => ({
   __esModule: true,

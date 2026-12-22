@@ -17,6 +17,7 @@ import { nearDate } from '../../utils/nearDate';
 import { formatConsultationDateTime, localeForLanguage } from '../../utils/consultationLocale';
 import { matterFormat } from '../Matters/matterUi';
 import { specLabel } from '../../utils/specLabel';
+import { useBookingOpen } from '../../utils/booking';
 
 const glassCard = {
   background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0, overflow: 'hidden',
@@ -62,6 +63,7 @@ const joinReason = (consultation, join, locale, t) => {
 const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, loadingAction, disabledActions = [], onAction, showTimeline = true, detail = false, from, fold = false, defaultOpen = false }) => {
   const [open, setOpen] = useState(defaultOpen);
   const { t, language } = useTranslation();
+  const booking = useBookingOpen();
   const [avatarFailed, setAvatarFailed] = useState(false);
   const locale = localeForLanguage(language);
   const status = getConsultationStatus(consultation);
@@ -77,6 +79,7 @@ const ConsultationCard = ({ consultation, now = Date.now(), serverOffset = 0, lo
     const rescheduleAction = actions.indexOf('reschedule');
     if (rescheduleAction >= 0) actions.splice(rescheduleAction, 1);
   }
+  if (!booking) for (const paid of ['pay', 'rebook']) { const i = actions.indexOf(paid); if (i >= 0) actions.splice(i, 1); } // запись закрыта сервером: к оплате не ведём
   const join = getJoinState(consultation, now, serverOffset);
   if (join.visible && !ended && !actions.includes('join')) actions.unshift('join');
   const FormatIcon = FORMAT_ICONS[format.icon] || ChatBubbleOutline;

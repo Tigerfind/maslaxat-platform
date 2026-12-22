@@ -11,9 +11,11 @@ import MoneyPath from '../../components/Matters/MoneyPath';
 import matterService from '../../services/matterService';
 import { useTranslation } from '../../i18n';
 import { useBack } from '../../utils/useBack';
+import { useBookingOpen } from '../../utils/booking';
 
 const InvoicePage = () => {
   const { t, language } = useTranslation();
+  const payOpen = useBookingOpen(); // тот же выключатель, что у записи: нет оплаты — нет кнопки
   const { invoiceId } = useParams();
   const navigate = useNavigate();
   const cache = useQueryClient();
@@ -84,7 +86,7 @@ const InvoicePage = () => {
             {client && waiting(i) && <p role="status" style={{ ...text2, marginBottom: 10 }}>{t('money.checking')}</p>}
             {client && reason === null && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                <button type="button" disabled={busy} onClick={() => act({ action: 'pay' })} style={goldBtn}>{t('matters.pay', { sum: f.money(i.amount) })}</button>
+                {payOpen ? <button type="button" disabled={busy} onClick={() => act({ action: 'pay' })} style={goldBtn}>{t('matters.pay', { sum: f.money(i.amount) })}</button> : <p style={{ ...text2, margin: 0, flexBasis: '100%' }}>{t('matters.payLater')}</p>}
                 {i.status === 'sent' && <button type="button" onClick={() => setReason('')} style={ghostBtn}>{t('matters.disputeBtn')}</button>}
               </div>
             )}

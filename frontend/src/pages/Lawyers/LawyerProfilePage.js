@@ -13,6 +13,7 @@ import { specLabel } from '../../utils/specLabel';
 import { useBack } from '../../utils/useBack';
 import Rule45 from '../../components/UI/Rule45';
 import './LawyerProfilePage.css';
+import { useBookingOpen } from '../../utils/booking';
 import ElexText from '../../components/Brand/ElexText';
 
 const REVIEW_PAGE_SIZE = 6;
@@ -100,6 +101,7 @@ const LawyerProfilePage = () => {
   const back = useBack('/lawyers');
   const location = useLocation(); // state.caseId — дело, для которого ищут юриста
   const { t, language } = useTranslation();
+  const booking = useBookingOpen();
   const [lawyer, setLawyer] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -328,10 +330,10 @@ const LawyerProfilePage = () => {
               {lawyer.outcomes && <span className="lpv2-stat"><strong>{lawyer.outcomes.total}</strong> {t('lawyerProfileV2.outcomes')}: {['won', 'partly', 'settled', 'lost', 'stopped'].filter((o) => lawyer.outcomes[o]).map((o) => `${t(`matters.outcome_${o}`).toLowerCase()} ${lawyer.outcomes[o]}`).join(', ')}</span>}
               {lawyer.medianResponseMinutes != null && <span className="lpv2-stat"><AccessTimeOutlined /><strong>~{Math.max(1, Math.ceil(lawyer.medianResponseMinutes / 60))}</strong> {t('lawyerProfileV2.hoursToReply')}</span>}
             </div>
-            {canBook && <FreeTime day={slots.day} waiting={slots.loading} name={lawyer.name} onPick={(s) => openBooking({ ...s, duration: slots.day.duration })} />}
+            {booking && canBook && <FreeTime day={slots.day} waiting={slots.loading} name={lawyer.name} onPick={(s) => openBooking({ ...s, duration: slots.day.duration })} />}
             <div className="lpv2-actions">
-              <button type="button" className="lpv2-btn lpv2-btn-primary" disabled={!canBook} onClick={openBooking}>{canBook ? t('lawyerProfile.book') : t('lawyerProfile.unavailable')}</button>
-              <button type="button" className="lpv2-btn lpv2-btn-secondary" disabled={!canBook} onClick={openBooking}><CalendarMonthOutlined />{t('lawyerProfileV2.viewTimes')}</button>
+              {booking && <button type="button" className="lpv2-btn lpv2-btn-primary" disabled={!canBook} onClick={openBooking}>{canBook ? t('lawyerProfile.book') : t('lawyerProfile.unavailable')}</button>}
+              {booking && <button type="button" className="lpv2-btn lpv2-btn-secondary" disabled={!canBook} onClick={openBooking}><CalendarMonthOutlined />{t('lawyerProfileV2.viewTimes')}</button>}
               <button type="button" className={`lpv2-icon-btn ${favorite.value ? 'is-active' : ''}`} disabled={favorite.pending || (!favorite.ready && !favorite.error)} onClick={toggleFavorite} aria-pressed={favorite.value} aria-label={favorite.error ? t('lawyerProfileV2.retryFavorite') : t(favorite.value ? 'lawyers.removeFavoriteAria' : 'lawyers.addFavoriteAria').replace('{name}', lawyer.name)} title={favorite.error ? t('lawyerProfileV2.retryFavorite') : ''}>
                 {favorite.pending ? <CircularProgress size={20} color="inherit" /> : favorite.value ? <Favorite /> : <FavoriteBorder />}
               </button>
@@ -389,12 +391,12 @@ const LawyerProfilePage = () => {
             {lawyer.consultationDurations.length > 0 && <div><h3>{t('lawyerProfileV2.duration')}</h3><div className="lpv2-duration-list">{lawyer.consultationDurations.map((duration) => <span key={duration}><strong>{duration} {t('lawyerProfileV2.min')}</strong>{lawyer.priceFrom > 0 && <small>{Math.round(lawyer.priceFrom * duration / 60).toLocaleString(LOCALES[language])} {t('lawyerProfile.sum')}</small>}</span>)}</div></div>}
             {lawyer.consultationFormats.length > 0 && <div><h3>{t('lawyerProfileV2.formats')}</h3><div className="lpv2-format-list">{lawyer.consultationFormats.map((format) => { const Icon = FORMAT_ICONS[format] || ChatBubbleOutline; return <span key={format}><Icon />{formatName(format)}</span>; })}</div></div>}
             <div className="lpv2-next-slot"><CalendarMonthOutlined /><div><span>{t('lawyerProfileV2.nearestSlot')}</span>{slots.loading ? <SkeletonLine width={150} height={14} style={{ marginTop: 6 }} /> : slots.error ? <button type="button" onClick={() => setSlotsRetry((value) => value + 1)}>{t('lawyerProfileV2.retry')}</button> : <strong>{nearestLabel || t('lawyerProfileV2.noSlots')}</strong>}</div></div>
-            <button type="button" className="lpv2-btn lpv2-btn-primary" disabled={!canBook} onClick={openBooking}>{canBook ? t('lawyerProfile.book') : t('lawyerProfile.unavailable')}</button>
+            {booking && <button type="button" className="lpv2-btn lpv2-btn-primary" disabled={!canBook} onClick={openBooking}>{canBook ? t('lawyerProfile.book') : t('lawyerProfile.unavailable')}</button>}
             {trustedDocumentTypes.length > 0 && <p className="lpv2-trust-note"><CheckCircleOutline />{t('lawyerProfile.verifiedDocuments').replace('{documents}', trustedDocumentTypes.map((type) => t(`lawyerProfile.doc_${type}`)).join(', '))}</p>}
           </aside>
         </div>
 
-        <div className="lpv2-mobile-book" aria-label={t('lawyerProfileV2.bookingCard')}><div><span>{t('lawyerProfileV2.rate60')}</span><strong>{lawyer.priceFrom.toLocaleString(LOCALES[language])} {t('lawyerProfile.sum')}</strong></div><button type="button" disabled={!canBook} onClick={openBooking}>{canBook ? t('lawyerProfileV2.bookShort') : t('lawyerProfile.unavailable')}</button></div>
+        {booking && <div className="lpv2-mobile-book" aria-label={t('lawyerProfileV2.bookingCard')}><div><span>{t('lawyerProfileV2.rate60')}</span><strong>{lawyer.priceFrom.toLocaleString(LOCALES[language])} {t('lawyerProfile.sum')}</strong></div><button type="button" disabled={!canBook} onClick={openBooking}>{canBook ? t('lawyerProfileV2.bookShort') : t('lawyerProfile.unavailable')}</button></div>}
       </div>
       <BookingModal open={bookingOpen} onClose={() => setBookingOpen(false)} lawyer={lawyer} caseId={location.state?.caseId} initialSlot={slot} />
     </GlassShell>

@@ -10,6 +10,8 @@ const paymentProvider = () => (paymeConfigured() && !clickConfigured() ? 'payme'
 const paymentsConfigured = () => paymeConfigured() || clickConfigured();
 
 // Без ключей оплату можно провести только вне прода: в проде это были бы бесплатные услуги
+// Запись к юристу: BOOKING_ENABLED=1/0 на сервере решает сам, без него — открыта, когда есть чем платить. Приложение читает это из /system/capabilities, новая сборка не нужна
+const bookingOpen = () => (process.env.BOOKING_ENABLED ? process.env.BOOKING_ENABLED === '1' : paymentsConfigured() || testPaymentsAllowed());
 const testPaymentsAllowed = () => process.env.NODE_ENV !== 'production' && !process.env.PAYME_KEY && !process.env.CLICK_SECRET_KEY;
 
 /** Ссылка на страницу оплаты. back — куда вернуть человека после Click. */
@@ -33,4 +35,4 @@ const clickSigned = (b) => {
   return clickConfigured() && String(b.service_id) === given('CLICK_SERVICE_ID') && got.length === want.length && crypto.timingSafeEqual(got, want);
 };
 
-module.exports = { checkoutUrl, clickConfigured, clickSigned, paymeConfigured, paymentProvider, paymentsConfigured, testPaymentsAllowed };
+module.exports = { bookingOpen, checkoutUrl, clickConfigured, clickSigned, paymeConfigured, paymentProvider, paymentsConfigured, testPaymentsAllowed };

@@ -40,6 +40,7 @@ import MatterPick from '../../components/AI/MatterPick';
 import MatterActions from '../../components/AI/MatterActions';
 import { useMenu } from '../../components/GlassKit/MenuTree';
 import matterService from '../../services/matterService';
+import { useBookingOpen } from '../../utils/booking';
 
 /*
   Чат ИИ (/ai-chat, у юриста /lawyer/ai). На компьютере: беседы слева, разговор, справа панель — лист документа, законы, юристы.
@@ -76,6 +77,8 @@ const openLaw = (n, index) => {
 
 const AIChatPageGlass = ({ role = 'client' }) => {
   const lawyerMode = role === 'lawyer'; // у юриста тот же ИИ, без записи к юристу и без досье клиента
+  const bookingOpen = useBookingOpen();
+  const noBooking = lawyerMode || !bookingOpen; // юристу запись не нужна, клиенту — пока сервер её не открыл
   const navigate = useNavigate();
   const location = useLocation();
   const autoSentRef = useRef(false);
@@ -942,7 +945,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                               <DocRow doc={blocks.document} text={m.text} left={leftIn(m.text, docKey(index))} open={tab === 'doc' && docAt === index} onOpen={() => openDoc(index)} />
                               {docSheet(m.text).notes && <div className="ai-sheet-notes"><MarkdownMessage text={docSheet(m.text).notes} cites={[]} /></div>}
                             </>}
-                            md={{ cites: props.cites, onCite: props.onCite }} lang={langOf(m.text)} onOption={last && !isLoading ? (o) => handleSendMessage(o) : undefined} onBook={lawyerMode ? undefined : (spec) => (spec || m.category ? handleBookByTopic(spec || m.category) : navigate('/lawyers'))}
+                            md={{ cites: props.cites, onCite: props.onCite }} lang={langOf(m.text)} onOption={last && !isLoading ? (o) => handleSendMessage(o) : undefined} onBook={noBooking ? undefined : (spec) => (spec || m.category ? handleBookByTopic(spec || m.category) : navigate('/lawyers'))}
                             key={currentConversationId || 'new'} doneKey={currentConversationId ? `ai-steps:${currentConversationId}:${index}` : undefined}
                             onDraft={lawyerMode ? undefined : (kind) => navigate(`/draft?kind=${kind}`)}
                             onType={() => inputRef.current?.focus()}
@@ -986,7 +989,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                   <button type="button" className="ai-next" onClick={() => handleSendMessage(lastBlocks.next)}><span>{lastBlocks.next}</span><ArrowForwardRounded sx={{ fontSize: 18 }} /></button>
                 )}
                 {/* предложение следующего шага: согласие и отказ одной заметности; отказ держим до конца беседы и в ИИ не шлём */}
-                {index === messages.length - 1 && !isLoading && !m.live && lastBlocks?.offer && offerOff !== (currentConversationId || 'new') && !(lawyerMode && lastBlocks.offer.kind === 'lawyer') && (
+                {index === messages.length - 1 && !isLoading && !m.live && lastBlocks?.offer && offerOff !== (currentConversationId || 'new') && !(noBooking && lastBlocks.offer.kind === 'lawyer') && (
                   <div className="ai-offer">
                     {lastBlocks.offer.known && <p>{lastBlocks.offer.known}</p>}
                     <button type="button" className="ai-next" onClick={() => {
@@ -1005,7 +1008,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                 )}
                 {!m.isError && !m.live && (
                   <div className="ai-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 20px', marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-                    {m.category && !lawyerMode && !m.blocks?.lawyer && ( // причину и кнопку уже показал лист ответа
+                    {m.category && !noBooking && !m.blocks?.lawyer && ( // причину и кнопку уже показал лист ответа
                       <button
                         onClick={() => handleBookByTopic(m.category)}
                         disabled={bookingLoadingCat !== null}
@@ -1085,7 +1088,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                       {dossier ? <>
                         <p>{t('path.dossierOn', { title: dossier.title })}</p>
                         <button type="button" className="console-btn primary" onClick={() => navigate(`/cases/${dossier.id}`)}>{t('path.openDossier')}</button>
-                        <button type="button" className="thread-action" style={{ marginLeft: 20 }} onClick={() => (m.category ? handleBookByTopic(m.category) : navigate('/lawyers'))}>{t('path.hour')}</button>
+                        {!noBooking && <button type="button" className="thread-action" style={{ marginLeft: 20 }} onClick={() => (m.category ? handleBookByTopic(m.category) : navigate('/lawyers'))}>{t('path.hour')}</button>}
                       </> : (
                         <form onSubmit={(e) => makeDossier(e, title)}>
                           <p>{t('path.offer')}</p>

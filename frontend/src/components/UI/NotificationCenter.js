@@ -18,6 +18,7 @@ import { notificationTarget } from '../../utils/notificationTarget';
 import { useTranslation } from '../../i18n';
 import { serverText } from '../../utils/uzLatin';
 import { tellNews } from '../../utils/news';
+import { useBookingOpen } from '../../utils/booking';
 
 // socket.io на корне хоста; VITE_API_URL в проде содержит /api — срезаем.
 const API_URL = (import.meta.env.VITE_API_URL || `${window.location.origin}/api`).replace(/\/api\/?$/, '');
@@ -121,6 +122,7 @@ const NotificationCenter = ({ sx = {} }) => {
     } catch (err) { toast.info(err.response?.data?.error || t('common.error')); } finally { setPaying(null); }
   };
   // Оплата прямо из уведомления: тот же вызов, что кнопка на странице счёта
+  const payOpen = useBookingOpen();
   const payFrom = async (notif) => {
     setPaying(notif.id);
     try {
@@ -247,7 +249,7 @@ const NotificationCenter = ({ sx = {} }) => {
                               <span className="notif-when">{formatTimeAgo(notif.createdAt)}</span>
                             </button>
                             </SwipeRow>
-                            {role === 'client' && notif.type === 'invoice' && notif.metadata?.pay > 0 && (
+                            {role === 'client' && payOpen && notif.type === 'invoice' && notif.metadata?.pay > 0 && (
                               <div className="notif-extra">
                                 <button type="button" className="console-btn primary" disabled={paying === notif.id} onClick={() => payFrom(notif)} style={{ minHeight: 40, fontSize: 13 }}>
                                   {t('notif.pay', { sum: Number(notif.metadata.pay).toLocaleString('ru-RU') })}

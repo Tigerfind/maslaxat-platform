@@ -108,8 +108,8 @@ const LawyerRow = ({ lawyer, favReady, fav, favPending, onFav, onOpen, onBook })
         <aside className="law-side">
           {price > 0 && <p className="law-price"><b>{price.toLocaleString('ru-RU')}</b> {t('lawyerCatalog.per', { n: duration })}</p>}
           {formats && <p>{formats}</p>}
-          <FreeTime day={day} waiting={waiting} name={lawyer.name} onPick={(slot) => onBook(lawyer, { ...slot, duration })} />
-          <button type="button" className="law-book" disabled={!lawyer.isAvailable} onClick={() => onBook(lawyer)}>{t(lawyer.isAvailable ? 'lawyerCatalog.pickTime' : 'lawyers.unavailable')}</button>
+          {onBook && <FreeTime day={day} waiting={waiting} name={lawyer.name} onPick={(slot) => onBook(lawyer, { ...slot, duration })} />}
+          {onBook && <button type="button" className="law-book" disabled={!lawyer.isAvailable} onClick={() => onBook(lawyer)}>{t(lawyer.isAvailable ? 'lawyerCatalog.pickTime' : 'lawyers.unavailable')}</button>}
         </aside>
       </article>
     </SwipeRow>

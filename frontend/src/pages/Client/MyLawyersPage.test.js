@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '../../i18n';
 import clientService from '../../services/clientService';
 import MyLawyersPage from './MyLawyersPage';
+vi.mock('../../utils/booking', () => ({ useBookingOpen: () => true, bookingOpen: () => Promise.resolve(true) })); // запись открыта: здесь проверяется сама запись
 
 vi.mock('../../services/clientService', () => ({ default: { favorites: { getFavorites: vi.fn(), removeFavorite: vi.fn() }, cabinet: { getLawyerHistory: vi.fn() }, lawyers: { getBookableLawyerDetails: vi.fn() } } }));
 vi.mock('../../components/GlassKit/GlassShell', () => ({ default: ({ children }) => <main>{children}</main> }));

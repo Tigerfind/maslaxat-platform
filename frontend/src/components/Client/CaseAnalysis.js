@@ -14,6 +14,7 @@ import CostForecast from '../Matters/CostForecast';
 import CaseChain from './CaseChain';
 import CaseInput from './CaseInput';
 import { POSITION_COLOR, RISK_COLOR, card, ghostBtn, goldBtn } from './caseUi';
+import { useBookingOpen } from '../../utils/booking';
 
 export const LEVELS = ['high', 'medium', 'low'];
 const text2 = { margin: 0, fontSize: 15, lineHeight: 1.65, color: 'var(--text2)', overflowWrap: 'anywhere' };
@@ -81,6 +82,7 @@ const CaseAnalysis = ({ caseId, description = '', documents = [], onChanged }) =
     onError: (err, _, previous) => { save(previous); fail(err); },
   });
   const chat = useMutation(() => clientService.cabinet.openCaseChat(caseId), { onSuccess: (conversationId) => navigate('/ai-chat', { state: { conversationId } }), onError: fail });
+  const booking = useBookingOpen();
   const findLawyer = useMutation(() => clientService.lawyers.bestFor(item.analysis?.category), {
     onSuccess: (found) => (found ? setLawyer(found) : navigate('/lawyers')), onError: () => navigate('/lawyers'),
   });
@@ -140,7 +142,7 @@ const CaseAnalysis = ({ caseId, description = '', documents = [], onChanged }) =
         {!analyzing && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 22 }}>
             {a.summary && <button type="button" disabled={chat.isLoading} onClick={() => chat.mutate()} style={goldBtn}><ForumOutlined sx={{ fontSize: 18 }} /> {t('cases.askAi')}</button>}
-            <button type="button" disabled={findLawyer.isLoading} onClick={() => findLawyer.mutate()} style={ghostBtn}><PersonSearchOutlined sx={{ fontSize: 18 }} /> {t('cases.toLawyer')}</button>
+            {booking && <button type="button" disabled={findLawyer.isLoading} onClick={() => findLawyer.mutate()} style={ghostBtn}><PersonSearchOutlined sx={{ fontSize: 18 }} /> {t('cases.toLawyer')}</button>}
           </div>
         )}
       </section>

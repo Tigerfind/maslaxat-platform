@@ -10,6 +10,7 @@ import clientService from '../../services/clientService';
 import { useTranslation } from '../../i18n';
 import { specLabel } from '../../utils/specLabel';
 import useOnlineStatus from '../../hooks/useOnlineStatus';
+import { useBookingOpen } from '../../utils/booking';
 
 const lawyerOf = (entry) => entry.lawyer || entry.Lawyer || entry;
 
@@ -31,19 +32,19 @@ const LawyerCard = ({ entry, favorite, onRemove, onProfile, onBook, t, language 
       langs.map((code) => langNames[code] || code).join(', '),
     ].filter(Boolean).join(' · ')}</Typography>
     {(entry.latestConsultation || entry.lastConsultationAt) && <Typography variant="caption" color="var(--text2)">{t('cabinet.latestConsultation')}: {formatDateTime(entry.latestConsultation?.scheduledStartAt || entry.latestConsultation?.createdAt || entry.lastConsultationAt, language)}</Typography>}
-    <Box sx={{ display: 'flex', gap: 1, mt: 'auto' }}><Button variant="outlined" onClick={() => onProfile(lawyer.id)}>{t('cabinet.profile')}</Button><Button variant="contained" disabled={profile.isAvailable === false || lawyer.isAvailable === false} onClick={() => onBook(lawyer.id, entry.latestConsultation)}>{t('cabinet.bookAgain')}</Button></Box>
+    <Box sx={{ display: 'flex', gap: 1, mt: 'auto' }}><Button variant="outlined" onClick={() => onProfile(lawyer.id)}>{t('cabinet.profile')}</Button>{onBook && <Button variant="contained" disabled={profile.isAvailable === false || lawyer.isAvailable === false} onClick={() => onBook(lawyer.id, entry.latestConsultation)}>{t('cabinet.bookAgain')}</Button>}</Box>
   </Box>;
 };
 
 const MyLawyersPage = () => {
   const { t, language } = useTranslation(); const navigate = useNavigate(); const online = useOnlineStatus();
   const [page, setPage] = useState(1); const [data, setData] = useState({ favorites: [], lawyers: [], totalPages: 1 });
-  const [loading, setLoading] = useState(true); const [error, setError] = useState(null); const [booking, setBooking] = useState(null); const [bookingBusy, setBookingBusy] = useState(false);
+  const [loading, setLoading] = useState(true); const [error, setError] = useState(null); const [booking, setBooking] = useState(null); const [bookingBusy, setBookingBusy] = useState(false); const bookingOpen = useBookingOpen();
   const load = async () => { setLoading(true); setError(null); try { const [favoritesRaw, history] = await Promise.all([clientService.favorites.getFavorites(), clientService.cabinet.getLawyerHistory({ page, limit: 12 })]); setData({ favorites: Array.isArray(favoritesRaw) ? favoritesRaw : favoritesRaw.favorites || [], lawyers: history.lawyers, totalPages: history.totalPages || 1 }); } catch (e) { setError(e); } finally { setLoading(false); } };
   useEffect(() => { load(); }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
   const remove = async (id) => { const old = data.favorites; setData((s) => ({ ...s, favorites: s.favorites.filter((x) => lawyerOf(x).id !== id) })); try { await clientService.favorites.removeFavorite(id); } catch { setData((s) => ({ ...s, favorites: old })); toast.error(t('favorites.removeError')); } };
   const book = async (id, initialConsultation = null) => { setBookingBusy(true); try { const current = await clientService.lawyers.getBookableLawyerDetails(id); if (!current) throw new Error('not-bookable'); setBooking({ lawyer: current, initialConsultation }); } catch { toast.error(t('cabinet.bookingUnavailable')); } finally { setBookingBusy(false); } };
-  const renderGrid = (items, favorite) => <Box className="on-thread">{items.map((x) => <LawyerCard key={lawyerOf(x).id} entry={x} favorite={favorite} onRemove={remove} onProfile={(id) => navigate(`/lawyers/${id}`)} onBook={book} t={t} language={language} />)}</Box>;
+  const renderGrid = (items, favorite) => <Box className="on-thread">{items.map((x) => <LawyerCard key={lawyerOf(x).id} entry={x} favorite={favorite} onRemove={remove} onProfile={(id) => navigate(`/lawyers/${id}`)} onBook={bookingOpen ? book : undefined} t={t} language={language} />)}</Box>;
   return <GlassShell active="/my-lawyers" title={t('cabinet.myLawyers')} subtitle={t('cabinet.myLawyersSubtitle')}><Box sx={{ maxWidth: 1180, mx: 'auto' }}><OfflineAlert online={online} text={t('cabinet.offline')} /><PageState loading={loading} error={error} onRetry={load} empty={!data.favorites.length && !data.lawyers.length} emptyIcon={<Gavel />} emptyTitle={t('cabinet.noLawyers')} emptySubtitle={t('cabinet.noLawyersHint')}>
     {!!data.favorites.length && <Box component="section" sx={{ mb: 4 }}><Typography variant="h5" sx={{ mb: 2 }}>{t('cabinet.favorites')}</Typography>{renderGrid(data.favorites, true)}</Box>}
     {!!data.lawyers.length && <Box component="section"><Typography variant="h5" sx={{ mb: 2 }}>{t('cabinet.consultedLawyers')}</Typography>{renderGrid(data.lawyers, false)}<PagePagination page={page} totalPages={data.totalPages} onChange={setPage} label={t('cabinet.pagination')} /></Box>}

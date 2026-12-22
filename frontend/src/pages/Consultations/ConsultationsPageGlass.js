@@ -28,6 +28,7 @@ import { consultationQueryKey, parseConsultationQuery, serializeConsultationQuer
 import { consultationDialogPaperSx, localeForLanguage } from '../../utils/consultationLocale';
 import { isAuthoritativeUnavailableLawyerError, joinPolicyRefreshKey, nextJoinPolicyRefreshDelay } from '../../utils/consultationRefresh';
 import { useNews } from '../../utils/news';
+import { useBookingOpen } from '../../utils/booking';
 
 const glassCard = {
   background: 'transparent', borderTop: '1px solid var(--border)', borderRadius: 0,
@@ -60,6 +61,7 @@ const ConsultationsPageGlass = () => {
   const [cancelReason, setCancelReason] = useState('');
   const [ratingFor, setRatingFor] = useState(null);
   const [rebookLawyer, setRebookLawyer] = useState(null);
+  const booking = useBookingOpen();
   const [docsFor, setDocsFor] = useState(null);
   const [rescheduleFor, setRescheduleFor] = useState(null);
   const [slotsState, setSlotsState] = useState({ loading: false, error: '', dates: [], timezone: '' });
@@ -394,7 +396,7 @@ const ConsultationsPageGlass = () => {
           <div ref={tabsRef} role="tablist" aria-label={t('consultations.tabsLabel')} className="consultation-tabs" style={{ display: 'flex', gap: 4, maxWidth: '100%', overflowX: 'auto' }}>
             {tabs.map(([key, label], index) => <button type="button" role="tab" id={`consultation-tab-${key}`} aria-controls="consultation-panel" aria-selected={currentTab === key} tabIndex={currentTab === key ? 0 : -1} key={key} onClick={(event) => selectTab(key, event.currentTarget)} onKeyDown={(event) => handleTabKeyDown(event, index)} className={currentTab === key ? 'consultation-tab active' : 'consultation-tab'}>{t(`consultations.${label}`)} ({counts[key] || 0})</button>)}
           </div>
-          <Button variant="contained" startIcon={<AddOutlined />} onClick={() => navigate('/lawyers')}>{t('consultations.book')}</Button>
+          {booking && <Button variant="contained" startIcon={<AddOutlined />} onClick={() => navigate('/lawyers')}>{t('consultations.book')}</Button>}
         </div>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
           <TextField size="small" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('consultations.searchPlaceholder')} inputProps={{ 'aria-label': t('consultations.searchPlaceholder') }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchOutlined /></InputAdornment> }} sx={{ flex: '1 1 260px', '& .MuiOutlinedInput-root': { background: 'var(--surface)', color: 'var(--text)' }, '& .MuiSvgIcon-root': { color: 'var(--text3)' } }} />
