@@ -84,6 +84,7 @@ test('M4A onboarding is a keyboard-accessible full-height mobile dialog', async 
   await page.getByLabel('Email').fill(email);
   await page.getByLabel(/Пароль/i).fill(password);
   await page.locator('form').getByRole('button', { name: /^Войти$/i }).click();
+  await page.getByRole('button', { name: 'Согласен, продолжить' }).click(); // новый вход: вопрос о согласии на ИИ (AiConsentGate)
 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();

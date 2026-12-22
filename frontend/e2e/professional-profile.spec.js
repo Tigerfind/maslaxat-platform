@@ -19,6 +19,7 @@ test('черновик профессионального профиля пер�
   await page.getByLabel('Email').fill(email);
   await page.getByLabel(/Пароль/i).fill(password);
   await page.locator('form').getByRole('button', { name: /^Войти$/i }).click();
+  await page.getByRole('button', { name: 'Согласен, продолжить' }).click(); // новый вход: вопрос о согласии на ИИ (AiConsentGate)
   await expect(page).toHaveURL(/\/lawyer\/dashboard$/);
   await expect(page.getByRole('heading', { name: 'Заполните профессиональный профиль' })).toBeVisible();
 
