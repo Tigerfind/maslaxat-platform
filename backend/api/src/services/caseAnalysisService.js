@@ -2,6 +2,7 @@ const fs = require('fs');
 const { ClientCase, Document } = require('../models');
 const logger = require('../config/logger');
 const legalAi = require('./legalAi');
+const aiProgress = require('./aiProgress');
 const lawBase = require('./lawBase');
 const { costNote } = require('./costForecast');
 const { createNotification } = require('./notificationService');
@@ -25,9 +26,6 @@ const caseBlocks = async (clientCase) => {
   ];
 };
 
-// shortcut: ход разбора в памяти процесса — на Railway одна копия сервера; станет несколько — перенести в Redis
-const progress = new Map();
-
 /** Состояние разбора для страницы дела. */
 const analysisView = (clientCase) => {
   const stuck = clientCase.analysisStatus === 'analyzing' && Date.now() - new Date(clientCase.analysisStartedAt) > STALE_MS;
@@ -38,7 +36,7 @@ const analysisView = (clientCase) => {
     error: stuck ? 'Разбор прервался. Запустите его ещё раз.' : clientCase.analysisError,
     startedAt: clientCase.analysisStartedAt,
     // этап разбора: read → search (found — сколько статей) → write (part — какая часть) → check
-    progress: clientCase.analysisStatus === 'analyzing' ? progress.get(clientCase.id) || null : null,
+    progress: clientCase.analysisStatus === 'analyzing' ? aiProgress.get(clientCase.id) : null,
     analysis: clientCase.analysis,
     doneSteps: clientCase.doneSteps,
     board: clientCase.board || {},
@@ -62,12 +60,7 @@ const runAnalysis = async (clientCase, refund = () => {}) => {
   // Дело без своего названия получает название от ИИ; введённое человеком не трогаем.
   const autoTitle = clientCase.title === titleFrom(clientCase.description);
   try {
-    const onStage = (stage, data = {}) => {
-      const was = progress.get(clientCase.id) || {};
-      progress.set(clientCase.id, {
-        stage, at: Date.now(), found: data.found ?? was.found ?? null, part: data.part ?? (stage === 'write' ? was.part : null) ?? null,
-      });
-    };
+    const onStage = aiProgress.tracker(clientCase.id);
     const { title, ...analysis } = await legalAi.analyzeCase({
       description: clientCase.description, files: await filesOf(clientCase), onStage,
     });
@@ -87,7 +80,7 @@ const runAnalysis = async (clientCase, refund = () => {}) => {
       analysisError: err.status ? err.message.slice(0, 255) : 'Разбор не получился. Попробуйте ещё раз.',
     }, { where: { id: clientCase.id } });
   } finally {
-    progress.delete(clientCase.id);
+    aiProgress.clear(clientCase.id);
   }
 };
 

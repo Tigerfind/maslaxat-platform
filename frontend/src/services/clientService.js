@@ -362,6 +362,9 @@ export const clientDocumentService = {
   saveFacts: async (payload) => (await api.put('/users/doc-facts', payload)).data,
   fillTemplate: async (id, payload) => (await api.post(`/documents/${id}/template/fill`, payload, { timeout: 30000 })).data,
 
+  // этап идущей проверки: окно опрашивает, пока ждёт ответа checkDocument
+  checkProgress: async (documentId) => (await api.get(`/client/documents/${documentId}/ai-check/progress`)).data.progress,
+
   // AI document check
   checkDocument: async (documentId, side) => {
     try {

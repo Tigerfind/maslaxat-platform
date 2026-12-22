@@ -10,5 +10,7 @@
 .ap-bar { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
 .ap-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width 1s linear; }
 .ap-meta { margin: 8px 0 0; color: var(--text2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ap-refs { margin: 6px 0 0; color: var(--accent-dark, var(--accent)); font-size: 12.5px; animation: ap-in .4s ease-out; }
+@keyframes ap-in { from { opacity: 0; } }
 .ap-long { margin: 8px 0 0; color: var(--text2); font-size: 13px; }
-@media (prefers-reduced-motion: reduce) { .ap-mark path { animation: none; } .ap-bar i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ap-mark path { animation: none; } .ap-bar i { transition: none; } .ap-refs { animation: none; } }

@@ -27,3 +27,10 @@ test('дольше шести минут — честная строка вме�
   expect(screen.getByText('analysisProgress.long')).toBeInTheDocument();
   expect(screen.queryByText(/analysisProgress\.usual/)).not.toBeInTheDocument();
 });
+
+test('документ: четыре шага без цепи, найденные статьи строкой', () => {
+  render(<AnalysisProgress kind="doc" startedAt={now} progress={{ stage: 'write', part: 'documentType', found: 3, refs: ['ст. 161 ТК РУз', 'ст. 100 ТК РУз'] }} />);
+  expect(screen.getByText('analysisProgress.writeDoc')).toBeInTheDocument();
+  expect(screen.getByText(/analysisProgress\.step:3\/4/)).toBeInTheDocument();
+  expect(screen.getByText(/ст\. 161 ТК РУз · ст\. 100 ТК РУз/)).toBeInTheDocument();
+});
