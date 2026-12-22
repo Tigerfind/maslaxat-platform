@@ -74,7 +74,7 @@ const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, l
   const [full, setFull] = useState(false);
   const root = useRef(null);
   // Верхний слой браузера: доска встаёт поверх меню и шапки, а беседа с elɘx справа не пересоздаётся
-  useLayoutEffect(() => { if (full && TOP) root.current.showPopover(); }, [full]);
+  useLayoutEffect(() => { if (full && TOP) root.current.showPopover(); }, [full]); // role=dialog ниже: «Назад» на Android (utils/native closeTop) сворачивает доску, а не уходит со страницы
   // Согласие на ИИ спрашивает окно приложения — оно ниже верхнего слоя, поэтому доску сворачиваем
   useEffect(() => { const out = () => setFull(false); window.addEventListener('ai-consent:ask', out); return () => window.removeEventListener('ai-consent:ask', out); }, []);
   const shape = roomy ? picked : full ? 'board' : 'thread';
@@ -430,7 +430,7 @@ const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, l
   const closePanel = () => { if (draft) setDraft(null); else if (thread) setLine(null); else if (open) setOpen(null); else setCheck(false); setWhat(null); };
   const canvasOn = shape === 'board';
   return (
-    <div ref={root} popover={full && TOP ? 'manual' : undefined} className={`chain-root${full ? ' chain-full' : ''}${fill || full ? ' chain-fill' : ''}`}>
+    <div ref={root} popover={full && TOP ? 'manual' : undefined} role={full ? 'dialog' : undefined} aria-label={full ? t('cases.chain') : undefined} className={`chain-root${full ? ' chain-full' : ''}${fill || full ? ' chain-fill' : ''}`}>
       {full && TOP && <ToastContainer position="top-center" autoClose={5000} />}{/* общие сообщения остались под верхним слоем */}
       <div className="chain-bar">
         <div>
