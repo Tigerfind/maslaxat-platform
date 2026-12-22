@@ -19,6 +19,15 @@ function readPasswords() {
   return { client, lawyer };
 }
 
+// Статьи для ярлыков в ответе elex берём из базы законов, а не пишем от руки; базы нет — ответ без ярлыков
+const lawSources = async (refs) => {
+  try {
+    const { getArticle } = require('../services/lawBase');
+    const found = await Promise.all(refs.map(([code, num]) => getArticle({ code, num }).catch(() => null)));
+    return found.filter(Boolean).map(({ ref, title, text, url, active, edition }) => ({ ref, title, text, url, active, edition }));
+  } catch { return []; }
+};
+
 const day = (n) => new Date(Date.now() + n * 86400000);
 
 async function seed(models, passwords) {
@@ -45,7 +54,7 @@ async function seed(models, passwords) {
   const talk = await AIConversation.create({ userId: client.id, title: 'Хозяин не возвращает залог' });
   await AIMessage.bulkCreate([
     { conversationId: talk.id, isUser: true, text: 'Я съехала из съёмной квартиры месяц назад, а хозяин не возвращает залог 3 000 000 сум. Что делать?' },
-    { conversationId: talk.id, isUser: false, text: 'Соберите договор найма, расписку или перевод залога и акт передачи квартиры. Направьте хозяину письменную претензию с суммой и сроком возврата. Если он не ответит, можно обратиться в суд по месту его жительства. Точный порядок и сроки лучше проверить с юристом по вашему договору.' },
+    { conversationId: talk.id, isUser: false, sources: await lawSources([['ГК', '1023'], ['ГК', '603']]), text: 'Если найм закончился, а хозяин держит залог без оснований, его можно требовать как неосновательное обогащение: по ст. 1023 ГК РУз полученное нужно вернуть, если основание отпало.\n\nДоговор найма жилья заключается письменно (ст. 603 ГК РУз). Найдите его, расписку или перевод залога и акт передачи квартиры.\n\nНаправьте хозяину письменную претензию с суммой и сроком возврата. Если он не ответит, можно обратиться в суд. Точный порядок лучше проверить с юристом по вашему договору.' },
   ]);
   const legalCase = await ClientCase.create({
     clientId: client.id, title: CASE_TITLE, status: 'in_progress', conversationId: talk.id,
