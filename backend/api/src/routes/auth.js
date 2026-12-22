@@ -6,11 +6,13 @@ const Joi = require('joi');
 const { Op, UniqueConstraintError } = require('sequelize');
 const { authenticate } = require('../middleware/auth');
 const rateLimit = require('express-rate-limit');
-const { sequelize, User, LawyerProfile, PhoneOtp, DesktopLink } = require('../models');
+const { sequelize, User, LawyerProfile, PhoneOtp, DesktopLink, DeviceToken } = require('../models');
 const { isEmailConfigured, sendPasswordResetEmail, sendVerificationEmail } = require('../services/emailService');
 const smsService = require('../services/smsService');
 const { distributedRateLimit } = require('../middleware/distributedRateLimit');
-const { disconnectUserSockets } = require('../socket/io');
+const { disconnectUserSockets, disconnectSession } = require('../socket/io');
+const { hashOf, revoke, signAccessToken } = require('../services/accessToken');
+const twoFactor = require('../services/twoFactorService');
 const {
   OTP_MAX_ATTEMPTS,
   OTP_RESEND_COOLDOWN_MS,
@@ -29,14 +31,16 @@ const resetTokenLimiter = distributedRateLimit({ prefix: 'reset-token', windowSe
 const resetCheckLimiter = distributedRateLimit({ prefix: 'reset-check-ip', windowSeconds: 60 * 60, max: productionMax(30), keyGenerator: (req) => req.ip });
 const resendUserLimiter = distributedRateLimit({ prefix: 'resend-user', windowSeconds: 60 * 60, max: productionMax(5), keyGenerator: (req) => req.userId || req.ip });
 const emailVerifyLimiter = distributedRateLimit({ prefix: 'email-verify-user', windowSeconds: 15 * 60, max: productionMax(10), keyGenerator: (req) => req.userId || req.ip });
-const twoFactorChallengeLimiter = distributedRateLimit({ prefix: 'twofa-challenge', windowSeconds: 15 * 60, max: productionMax(10), keyGenerator: (req) => req.body?.tempToken || req.ip });
+// Счёт по человеку, а не по tempToken: повторный ввод пароля даёт новый tempToken и обнулял бы попытки
+const twoFactorAccountLimiter = distributedRateLimit({ prefix: 'twofa-login', windowSeconds: 15 * 60, max: 10, keyGenerator: (req) => req.challenge.id });
 router.use('/linkedin', require('./linkedin-auth'));
 
 // Выделенный строгий лимит на ввод 2FA-кода — защита от перебора TOTP
-// (считаем все попытки, не только неудачные).
+// (по адресу считаем только неудачные: за одним адресом мобильной сети много людей).
 const twoFactorLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: process.env.NODE_ENV === 'production' ? 10 : 100,
+  skipSuccessfulRequests: true,
   message: { error: 'Слишком много попыток кода, попробуйте позже' },
 });
 
@@ -48,15 +52,6 @@ const emailLimiter = rateLimit({
   max: process.env.NODE_ENV === 'production' ? 15 : 200,
   message: { error: 'Слишком много запросов, попробуйте позже' },
 });
-
-const signToken = (user) => {
-  const sessionVersion = user.passwordChangedAt ? new Date(user.passwordChangedAt).getTime() : undefined;
-  return jwt.sign(
-    { id: user.id, role: user.role, ...(sessionVersion ? { sv: sessionVersion } : {}) },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
-  );
-};
 
 // Короткоживущий токен-вызов между «пароль верный» и «код 2FA верный»
 const signTwoFactorChallenge = (user) => {
@@ -178,7 +173,7 @@ router.post('/register', emailLimiter, async (req, res, next) => {
       }, { where: { id: user.created.id, verificationToken: user.created.verificationToken } });
     }
 
-    const token = signToken(user.created);
+    const token = signAccessToken(user.created);
 
     res.status(201).json({
       user: user.created.toJSON(),
@@ -359,50 +354,58 @@ router.post('/desktop/poll', desktopPollLimiter, async (req, res, next) => {
     if (!user || user.role !== 'lawyer') return res.status(403).json({ error: 'Программа для компьютера — для юристов', code: 'NOT_LAWYER' });
     if (!user.isActive) return res.status(403).json({ error: 'Аккаунт заблокирован' });
     // второй шаг (2FA) юрист уже прошёл на сайте, когда входил туда
-    return res.json({ user: user.toJSON(), token: signToken(user), role: user.role });
+    return res.json({ user: user.toJSON(), token: signAccessToken(user), role: user.role });
   } catch (err) { return next(err); }
 });
 
 // POST /api/auth/login/2fa — второй шаг входа: проверка кода TOTP или резервного
-router.post('/login/2fa', twoFactorLimiter, twoFactorChallengeLimiter, async (req, res, next) => {
+const readChallenge = (req, res, next) => {
+  const { tempToken, code } = req.body || {};
+  if (!tempToken || !code) return res.status(400).json({ error: 'Требуется код' });
   try {
-    const { tempToken, code } = req.body || {};
-    if (!tempToken || !code) {
-      return res.status(400).json({ error: 'Требуется код' });
-    }
+    req.challenge = jwt.verify(tempToken, process.env.JWT_SECRET);
+  } catch (e) {
+    return res.status(401).json({ error: 'Сессия входа истекла, войдите заново' });
+  }
+  if (req.challenge.twofa !== 'pending') return res.status(401).json({ error: 'Недействительный токен' });
+  return next();
+};
+router.post('/login/2fa', twoFactorLimiter, readChallenge, twoFactorAccountLimiter, async (req, res, next) => {
+  try {
+    const { code } = req.body;
+    // Под блокировкой: один резервный код в двух одновременных запросах даёт один вход
+    const { user, error, status } = await sequelize.transaction(async (transaction) => {
+      const found = await User.findByPk(req.challenge.id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!found || !found.twoFactorEnabled) return { status: 401, error: 'Недействительный токен' };
+      if (!found.isActive) return { status: 403, error: 'Аккаунт заблокирован' };
+      if (twoFactor.verifyToken(found.twoFactorSecret, code)) return { user: found };
+      const remaining = twoFactor.consumeBackupCode(found.twoFactorBackupCodes, code);
+      if (!remaining) return { status: 400, error: 'Неверный код' };
+      await found.update({ twoFactorBackupCodes: remaining }, { transaction });
+      return { user: found };
+    });
+    if (error) return res.status(status).json({ error });
 
-    let payload;
-    try {
-      payload = jwt.verify(tempToken, process.env.JWT_SECRET);
-    } catch (e) {
-      return res.status(401).json({ error: 'Сессия входа истекла, войдите заново' });
-    }
-    if (payload.twofa !== 'pending') {
-      return res.status(401).json({ error: 'Недействительный токен' });
-    }
-
-    const user = await User.findByPk(payload.id);
-    if (!user || !user.twoFactorEnabled) {
-      return res.status(401).json({ error: 'Недействительный токен' });
-    }
-
-    const twoFactor = require('../services/twoFactorService');
-    const okTotp = twoFactor.verifyToken(user.twoFactorSecret, code);
-    const remaining = twoFactor.consumeBackupCode(user.twoFactorBackupCodes, code);
-    if (!okTotp && !remaining) {
-      return res.status(400).json({ error: 'Неверный код' });
-    }
-    // Резервный код одноразовый — списываем
-    if (!okTotp && remaining) {
-      user.twoFactorBackupCodes = remaining;
-      await user.save();
-    }
-
-    const token = signToken(user);
+    const token = signAccessToken(user);
     res.json({ user: user.toJSON(), token, role: user.role });
   } catch (err) {
     next(err);
   }
+});
+
+// POST /api/auth/logout — завершить этот вход. Повтор и уже недействительный токен — тоже успех: человек вышел
+router.post('/logout', async (req, res, next) => {
+  try {
+    const token = String(req.headers.authorization || '').replace(/^Bearer /, '');
+    let decoded;
+    try { decoded = jwt.verify(token, process.env.JWT_SECRET); } catch { return res.json({ success: true }); }
+    // Телефон перестаёт звонить этому человеку в том же запросе: после выхода прав на это уже нет
+    const tokens = (Array.isArray(req.body?.devices) ? req.body.devices : []).filter((t) => typeof t === 'string').slice(0, 5);
+    if (tokens.length && !decoded.twofa) await DeviceToken.destroy({ where: { token: tokens, userId: decoded.id } });
+    await revoke(token, decoded.exp);
+    disconnectSession(hashOf(token));
+    return res.json({ success: true });
+  } catch (err) { return next(err); }
 });
 
 // ─── СОЦ-ВХОД (fail-safe: без ключей провайдеры отключены) ───
@@ -426,7 +429,7 @@ function issueFor(user, res, status = 200, extra = {}) {
       ...extra,
     });
   }
-  const token = signToken(user);
+  const token = signAccessToken(user);
   return res.status(status).json({ user: user.toJSON(), token, role: user.role, ...extra });
 }
 

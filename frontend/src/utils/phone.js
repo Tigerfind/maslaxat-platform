@@ -54,10 +54,12 @@ export const startPhone = (authToken, { onAnswer, onRinging, onOpen }) => {
   return () => { stopped = true; handles.forEach((h) => Promise.resolve(h).then((x) => x?.remove?.())); };
 };
 
+/** «Выйти»: токены этого телефона уходят вместе с выходом — сервер снимает звонки и закрывает вход одним запросом. */
+export const takePhoneTokens = () => { const tokens = Object.values(mine); mine = {}; return tokens; };
+
 /** Вышел из аккаунта — телефон больше не звонит этому человеку. Вход уже стёрт, поэтому помним его здесь. */
 export const leavePhone = () => {
-  const tokens = Object.values(mine), old = login;
-  mine = {};
+  const tokens = takePhoneTokens(), old = login;
   // shortcut: вышел без сети и сразу закрыл приложение — телефон звонит ещё до следующего входа; хранить старый вход на диске ради этого не стоит
   const send = () => api.delete('/push/device', { data: { tokens }, headers: { Authorization: `Bearer ${old}` } })
     .catch((err) => { if (!err.response) window.addEventListener('online', send, { once: true }); });

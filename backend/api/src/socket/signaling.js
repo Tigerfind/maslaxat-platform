@@ -11,6 +11,7 @@ const { callProviderPolicy } = require('../services/callProviderPolicy');
 const { createCallRings } = require('./callRings');
 const phoneService = require('../services/phoneService');
 const { recordPeerConnected } = require('../services/webrtcEvidenceService');
+const { hashOf, isRevoked } = require('../services/accessToken');
 const { callStarted, callEnded } = require('../services/matterService');
 
 const socketUserId = (candidate) => candidate?.data?.userId;
@@ -76,6 +77,7 @@ function initSignaling(io) {
 
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       if (decoded.twofa) return next(new Error('2FA confirmation required'));
+      if (await isRevoked(token)) return next(new Error('Session expired'));
       const user = await User.findByPk(decoded.id, {
         attributes: ['id', 'name', 'role', 'avatar', 'isActive', 'passwordChangedAt'],
         include: [{
@@ -98,6 +100,7 @@ function initSignaling(io) {
       socket.data.role = user.role;
       socket.data.publicPresence = user.role === 'lawyer' && user.profile?.verificationStatus === 'approved';
       socket.data.desktop = socket.handshake.auth?.app === 'desktop'; // программа для компьютера: сама звонит только без вкладки
+      socket.sessionHash = hashOf(token);
       socket.userId = user.id;
       socket.userName = user.name;
       socket.userRole = user.role;
@@ -113,6 +116,7 @@ function initSignaling(io) {
 
     // Персональная комната для realtime-уведомлений этого пользователя
     if (socket.userId) socket.join(`user:${socket.userId}`);
+    if (socket.sessionHash) socket.join(`session:${socket.sessionHash}`); // «Выйти» рвёт соединения только этого входа
     const becameLocallyOnline = socket.data.publicPresence && presenceService.registerSocket(socket);
     if (becameLocallyOnline) {
       const onlineUpdate = {

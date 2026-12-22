@@ -7,7 +7,7 @@ import api from '../../services/api';
 import { updateToken } from '../../store/slices/authSlice';
 import { useTranslation } from '../../i18n';
 
-// Управление двухфакторной аутентификацией (TOTP) для юристов/админов.
+// Двухэтапный вход (TOTP): клиент, юрист, админ.
 // Самодостаточный блок: статус + мастер включения (QR → код → резервные коды) + отключение.
 
 const card = {
@@ -26,7 +26,7 @@ const outlineBtn = {
 const TwoFactorSection = () => {
   const { t } = useTranslation();
   const dispatch = useDispatch();
-  const [status, setStatus] = useState({ enabled: false, available: false, loading: true });
+  const [status, setStatus] = useState({ enabled: false, loading: true, failed: false });
   const [dialog, setDialog] = useState(null); // 'setup' | 'backup' | 'disable' | null
   const [setupData, setSetupData] = useState(null); // { qrDataUrl, secret }
   const [code, setCode] = useState('');
@@ -36,9 +36,9 @@ const TwoFactorSection = () => {
   const loadStatus = async () => {
     try {
       const { data } = await api.get('/2fa/status');
-      setStatus({ enabled: !!data.enabled, available: !!data.available, loading: false });
+      setStatus({ enabled: !!data.enabled, loading: false, failed: false });
     } catch (e) {
-      setStatus({ enabled: false, available: false, loading: false });
+      setStatus({ enabled: false, loading: false, failed: true });
     }
   };
   useEffect(() => { loadStatus(); }, []);
@@ -98,7 +98,7 @@ const TwoFactorSection = () => {
     );
   };
 
-  if (status.loading || !status.available) return null;
+  if (status.loading) return null;
 
   const inputStyle = {
     width: '100%', padding: '12px 14px', fontSize: 16, letterSpacing: 0, textAlign: 'center',
@@ -119,14 +119,18 @@ const TwoFactorSection = () => {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-        {status.enabled ? (
+        {status.failed ? (
+          <span role="alert" style={{ fontSize: 14, color: 'var(--text2)' }}>{t('twofa.loadError')}</span>
+        ) : status.enabled ? (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'var(--success, #5AA06A)', fontWeight: 500 }}>
             <CheckCircle sx={{ fontSize: 18 }} /> {t('twofa.on')}
           </span>
         ) : (
           <span style={{ fontSize: 14, color: 'var(--text3)' }}>{t('twofa.off')}</span>
         )}
-        {status.enabled ? (
+        {status.failed ? (
+          <button style={outlineBtn} onClick={loadStatus}>{t('twofa.retry')}</button>
+        ) : status.enabled ? (
           <button style={outlineBtn} onClick={() => { setCode(''); setDialog('disable'); }}>{t('twofa.disable')}</button>
         ) : (
           <button style={goldBtn} onClick={startSetup} disabled={busy}>{t('twofa.enable')}</button>

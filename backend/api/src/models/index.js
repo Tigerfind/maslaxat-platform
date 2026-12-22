@@ -599,6 +599,12 @@ const Document = sequelize.define('Document', {
   archivedAt: { type: DataTypes.DATE },
 });
 
+// Путь на диске сервера наружу не отдаём
+Document.prototype.toJSON = function toJSON() {
+  const { path: _path, ...value } = this.get();
+  return value;
+};
+
 // ─── LAWYER VERIFICATION DOCUMENT ───────────────────────────
 // Верификационные документы юриста (диплом, лицензия/ордер, удостоверение).
 // Видны ТОЛЬКО самому юристу и админу (не публично, не клиентам).
@@ -1215,6 +1221,12 @@ const DesktopLink = sequelize.define('DesktopLink', {
   indexes: [{ name: 'desktop_links_poll_hash', unique: true, fields: ['poll_hash'] }, { name: 'desktop_links_user_code', unique: true, fields: ['user_code'] }],
 });
 
+// Завершённые входы: токен хранится отпечатком и только до конца своего срока
+const RevokedToken = sequelize.define('RevokedToken', {
+  tokenHash: { type: DataTypes.STRING(64), primaryKey: true },
+  expiresAt: { type: DataTypes.DATE, allowNull: false },
+}, { tableName: 'revoked_tokens', updatedAt: false, indexes: [{ name: 'revoked_tokens_expires_idx', fields: ['expires_at'] }] });
+
 // ─── SUPPORT TICKET MODEL ───────────────────────────────────
 const SupportTicket = sequelize.define('SupportTicket', {
   id: {
@@ -1633,6 +1645,7 @@ module.exports = {
   DeviceToken,
   PhoneOtp,
   DesktopLink,
+  RevokedToken,
   ClientCase,
   AiUsage,
   CaseDeadline,

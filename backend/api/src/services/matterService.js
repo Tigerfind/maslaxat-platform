@@ -239,7 +239,8 @@ const ownBoardPdf = async (user, id) => {
 /** «Взять из доски клиента»: разбор elex, участники и начерченное клиентом ложатся на доску юриста своими листами. Повтор не дублирует. */
 const importClientBoard = async (user, id) => {
   const m = await ownMatter(user, id);
-  if (!m.caseSharedAt || !m.clientCaseId) throw fail(409, 'Клиент не открыл материалы дела');
+  // после закрытия дела свежие материалы клиента юристу уже не принадлежат
+  if (m.status !== 'active' || !m.caseSharedAt || !m.clientCaseId) throw fail(409, 'Клиент не открыл материалы дела');
   const item = await ClientCase.findByPk(m.clientCaseId);
   const a = item?.analysis || {};
   const theirs = item?.board || {};

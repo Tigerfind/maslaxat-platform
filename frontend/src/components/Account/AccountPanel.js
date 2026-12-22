@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
-import { logout } from '../../store/slices/authSlice';
+import useSignOut from '../../hooks/useSignOut';
 import { useTranslation } from '../../i18n';
 import { toast } from 'react-toastify';
 import Icon from '../UI/Icon';
@@ -17,8 +16,8 @@ const Left = ({ n, of }) => of <= 8 && <span className="acc-left" aria-hidden="t
 export const LogoutRow = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const dispatch = useDispatch();
-  return <button type="button" className="acc-row out" onClick={() => { dispatch(logout()); navigate('/login'); }}><span>{t('account.out')}</span></button>;
+  const signOut = useSignOut();
+  return <button type="button" className="acc-row out" onClick={() => { signOut(); navigate('/login'); }}><span>{t('account.out')}</span></button>;
 };
 
 /** «Пригласить друга»: системное окно «Поделиться», где его нет — ссылка в буфер.

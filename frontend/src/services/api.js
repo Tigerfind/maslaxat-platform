@@ -34,7 +34,8 @@ const api = axios.create({
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
-    if (token) {
+    // свой заголовок у запроса — выход из прежнего входа: новый токен подставлять нельзя, закрыли бы новый вход
+    if (token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
@@ -43,7 +44,7 @@ api.interceptors.request.use(
 );
 
 // Response interceptor for error handling
-const AUTH_ENDPOINT = /\/auth\/(login|register|forgot-password|reset-password|verify-email|google$|apple$|telegram$)/;
+const AUTH_ENDPOINT = /\/auth\/(login|logout|register|forgot-password|reset-password|verify-email|google$|apple$|telegram$)/;
 const AUTH_PAGE = /\/(login|register|forgot-password|reset-password|verify-email)/;
 
 api.interceptors.response.use(
@@ -57,7 +58,11 @@ api.interceptors.response.use(
 
     // Истёкшая/битая сессия: чистим ВСЕ ключи авторизации и уводим на вход.
     // Но НЕ на самих auth-запросах (неверный пароль ≠ разлогин) и не зациклим редирект.
-    if (status === 401 && !AUTH_ENDPOINT.test(url)) {
+    // Опоздавший ответ на прежний токен (сменили пароль, включили двухэтапный вход) новый вход не трогает
+    const current = localStorage.getItem('token');
+    const sent = error.config?.headers?.Authorization;
+    const stale = current && sent && sent !== `Bearer ${current}`;
+    if (status === 401 && !stale && !AUTH_ENDPOINT.test(url)) {
       localStorage.removeItem('token');
       localStorage.removeItem('role');
       localStorage.removeItem('user');

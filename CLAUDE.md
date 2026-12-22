@@ -467,6 +467,12 @@ MuiIconButton: { styleOverrides: { root: { minWidth: 44, minHeight: 44 } } }
 - [ ] ОСТАЛОСЬ (требует ключей/сервисов от пользователя): реальные ANTHROPIC/PAYME/SMTP,
       свой TURN, сам деплой, переход sync→миграции. Всё описано в DEPLOY.md.
 
+### БЕЗОПАСНОСТЬ ВХОДА (22.12.2026):
+- [x] Двухэтапный вход для всех ролей (клиент тоже); отключение и ввод кода — 10 попыток за 15 минут на человека.
+- [x] «Выйти» закрывает вход на сервере: `POST /auth/logout`, таблица `revoked_tokens`, соединения этого входа рвутся.
+      Токены выдаёт только `services/accessToken.signAccessToken`. На сайте выход — только `hooks/useSignOut`.
+- [x] Чужие дела, документы и переписка: `tests/foreign-access.test.js`. Новый путь с `:id` добавлять туда.
+
 ### АВТОТЕСТЫ (jest + supertest, критичный флоу):
 - Настроены jest.config.js + tests/ (env.setup переключает на БД emaslaxat_test, maxWorkers:1).
 - `backend/api/tests/escrow.test.js` — идемпотентный эскроу: выплата ровно один раз,

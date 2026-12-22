@@ -1,10 +1,10 @@
 const router = require('express').Router();
-const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const path = require('path');
 const { Op, UniqueConstraintError } = require('sequelize');
 const { User } = require('../models');
 const { authenticate } = require('../middleware/auth');
+const { signAccessToken } = require('../services/accessToken');
 const { sendVerificationEmail } = require('../services/emailService');
 const logger = require('../config/logger');
 const { disconnectUserSockets } = require('../socket/io');
@@ -109,13 +109,9 @@ router.put('/password', authenticate, async (req, res, next) => {
     user.passwordChangedAt = new Date();
     await user.save();
 
-    // Свежий токен для текущей сессии (как signToken при логине). Клиент должен его
+    // Свежий токен для текущей сессии (как при логине). Клиент должен его
     // сохранить вместо старого — иначе следующий запрос со старым токеном получит 401.
-    const token = jwt.sign(
-      { id: user.id, role: user.role, sv: user.passwordChangedAt.getTime() },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
-    );
+    const token = signAccessToken(user);
     disconnectUserSockets(user.id);
 
     res.json({ success: true, message: 'Пароль успешно изменён', token });

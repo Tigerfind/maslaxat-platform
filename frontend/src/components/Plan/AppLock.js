@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useDispatch } from 'react-redux';
 import { useTranslation } from '../../i18n';
 import Logo from '../Brand/Logo';
-import { logout } from '../../store/slices/authSlice';
+import useSignOut from '../../hooks/useSignOut';
 import { isNative } from '../../utils/native';
 import { buzz } from '../../utils/haptics';
 import './applock.css';
@@ -20,7 +19,7 @@ export const unlockNow = async (reason) => Boolean((await look()?.unlock?.({ rea
 /** Приложение закрыто, пока телефон не узнал владельца: при запуске и после минуты в фоне. Включается в настройках. */
 export default function AppLock() {
   const { t } = useTranslation();
-  const dispatch = useDispatch();
+  const signOut = useSignOut();
   const [locked, setLocked] = useState(() => isNative() && lockOn());
   const open = useCallback(async () => {
     if (await unlockNow(t('lock.reason'))) { buzz('success'); setLocked(false); }
@@ -42,7 +41,7 @@ export default function AppLock() {
       <div className="app-lock-mark"><Logo markOnly height={96} /></div>
       <p>{t('lock.title')}</p>
       <button type="button" onClick={open}>{t('lock.open')}</button>
-      <button type="button" className="app-lock-out" onClick={() => { setLock(false); dispatch(logout()); setLocked(false); }}>{t('lock.out')}</button>
+      <button type="button" className="app-lock-out" onClick={() => { setLock(false); signOut(); setLocked(false); }}>{t('lock.out')}</button>
     </div>
   );
 }
