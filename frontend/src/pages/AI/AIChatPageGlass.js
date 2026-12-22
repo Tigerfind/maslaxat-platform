@@ -1110,7 +1110,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                   </div>
                 )}
                 {/* что обычно спрашивают следом: одно нажатие вместо набора на телефоне */}
-                {isPhone && !m.isError && !m.live && !isLoading && index === messages.length - 1 && !asks && !lastBlocks?.document && !lastBlocks?.next && !lastBlocks?.offer && (
+                {isPhone && !m.isError && !m.live && !isLoading && index === messages.length - 1 && !asks && !asking && !lastBlocks?.document && !lastBlocks?.next && !lastBlocks?.offer && (
                   <div className="aip-next">{tl('ai.followUps').filter((q) => !messages.some((x) => x.isUser && x.text === q)).map((q) => <button key={q} type="button" onClick={() => handleSendMessage(q, { picked: true })}>{q}<ArrowUpwardRounded sx={{ fontSize: 18 }} /></button>)}</div>
                 )}
                 {m.helpful === false && !lawyerMode && ( // кнопка записи по теме уже стоит выше, когда тема известна
