@@ -139,18 +139,20 @@ const studioArticle = (code, num) => cached(`a|${code}|${num}`, async () => {
   }
 });
 
-const getArticle = async ({ code, law, num }) => {
+// kind: 'point' — пункт правил или постановления, а не статья с тем же номером
+const getArticle = async ({ code, law, num, kind = 'article' }) => {
+  const point = kind === 'point';
   if (studio.lawsReady()) {
     if (code) return studioArticle(code, num);
     const name = (s) => String(s).toLowerCase().replace(/ё/g, 'е').replace(/[«»"]/g, '').trim();
-    return (await askStudio(`статья ${num} Закона «${law}»`, { limit: 20 })).find((n) => n.num === num && !n.code && name(n.law).includes(name(law))) || null;
+    return (await askStudio(point ? `пункт ${num} «${law}»` : `статья ${num} Закона «${law}»`, { limit: 20 })).find((n) => n.num === num && !n.code && /^п\./.test(n.ref) === point && name(n.law).includes(name(law))) || null;
   }
   const [r] = code
     ? await rows(`SELECT ${COLS} FROM law_articles WHERE code = :code AND num = :num AND kind = 'article' LIMIT 1`, { code, num })
     : await rows(`SELECT ${COLS} FROM law_articles
-        WHERE code = '' AND kind = 'article' AND num = :num AND lower(replace(law, 'ё', 'е')) LIKE :law
+        WHERE code = '' AND kind = :kind AND num = :num AND lower(replace(law, 'ё', 'е')) LIKE :law
         ORDER BY length(law) LIMIT 1`,
-    { num, law: `%${String(law).toLowerCase().replace(/ё/g, 'е').replace(/[%_\\]/g, '')}%` });
+    { num, kind, law: `%${String(law).toLowerCase().replace(/ё/g, 'е').replace(/[%_\\]/g, '')}%` });
   return r ? toNorm(r) : null;
 };
 

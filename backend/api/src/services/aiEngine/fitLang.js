@@ -25,44 +25,71 @@ const scriptLang = (text, lang) => {
   return null;
 };
 
+/** Чужой язык текста или null, если он на языке хода либо слов мало, чтобы судить. */
+const foreign = (text, lang) => {
+  const said = textLang(text) || scriptLang(text, lang);
+  return TO[lang] && said && said !== lang ? said : null;
+};
+
+// Пачка строк переводится разом; модель слила или потеряла строку — эта пачка по одной строке; не вышло и так — строка как была.
+// Карточку не выбрасываем: вопрос на чужом языке лучше, чем пропавший вопрос
+const packer = (lang, translate) => async (xs) => {
+  const one = (x) => translate(x, TO[lang]).then((t) => String(t).trim() || x, () => x);
+  const live = xs.filter(Boolean);
+  const done = live.length ? String(await translate(live.join('\n'), TO[lang]).catch(() => '')).split('\n').map((x) => x.trim()).filter(Boolean) : [];
+  const got = done.length === live.length ? done : await Promise.all(live.map(one));
+  let k = 0;
+  return xs.map((x) => (x ? got[k++] : x));
+};
+
+const fitClarify = async (clarify, pack) => {
+  const qs = clarify.questions || [];
+  const [head, ...rest] = await Promise.all([
+    pack([clarify.question, ...clarify.options, clarify.skip]),
+    ...qs.map((q) => pack([q.question, ...q.options, ...(q.hints || []), q.why])),
+  ]);
+  const asked = { ...clarify, question: head[0], options: head.slice(1, 1 + clarify.options.length) };
+  if (clarify.skip) asked.skip = head[1 + clarify.options.length];
+  if (qs.length) {
+    asked.questions = qs.map((q, n) => {
+      const t = rest[n];
+      const o = q.options.length;
+      const done = { ...q, question: t[0], options: t.slice(1, 1 + o) };
+      if (q.hints) done.hints = t.slice(1 + o, 1 + o + q.hints.length).map((h) => h || '');
+      if (q.why) done.why = t[t.length - 1]; else delete done.why;
+      if (q.recommended) done.recommended = done.options[q.options.indexOf(q.recommended)];
+      return done;
+    });
+  }
+  return asked;
+};
+
+// Ответ на языке хода, а кнопки и карточка вопросов под ним — нет: переводим только их
+const fitButtons = async (out, lang, translate) => {
+  const { clarify, offer, next, understood } = out.blocks || {};
+  const asked = clarify && [clarify.question, ...clarify.options, ...(clarify.questions || []).flatMap((q) => [q.question, ...q.options])].join('. ');
+  const pack = packer(lang, translate);
+  const blocks = { ...out.blocks };
+  const jobs = [];
+  if (asked && foreign(asked, lang)) jobs.push(fitClarify(clarify, pack).then((x) => { blocks.clarify = x; }));
+  if (offer && foreign([offer.label, offer.known, offer.decline].filter(Boolean).join('. '), lang)) {
+    jobs.push(pack([offer.label, offer.known, offer.decline]).then(([label, known, decline]) => { blocks.offer = { ...offer, label, ...(known && { known }), ...(decline && { decline }) }; }));
+  }
+  if (next && foreign(next, lang)) jobs.push(pack([next]).then(([x]) => { blocks.next = x; }));
+  if (understood && foreign(understood, lang)) { delete blocks.understood; jobs.push(null); }
+  if (!jobs.length) return out;
+  await Promise.all(jobs);
+  return { ...out, blocks: Object.keys(blocks).length ? blocks : null };
+};
+
 const fitLang = async (out, lang, translate = require('../legalAi').translate) => {
-  const said = textLang(out.reply) || scriptLang(out.reply, lang);
-  if (!TO[lang] || !said || said === lang) return out;
+  const said = foreign(out.reply, lang);
+  if (!said) return fitButtons(out, lang, translate);
   try {
     let reply = await translate(out.reply, TO[lang]);
     if (halfDone(reply, lang)) reply = await translate(reply, TO[lang]);
     const { clarify } = out.blocks || {};
-    let asked;
-    if (clarify) {
-      // Пачка строк переводится разом; модель слила или потеряла строку — эта пачка по одной строке; не вышло и так — строка как была.
-      // Карточку не выбрасываем: вопрос на чужом языке лучше, чем пропавший вопрос
-      const one = (x) => (x ? translate(x, TO[lang]).then((t) => String(t).trim() || x, () => x) : x);
-      const pack = async (xs) => {
-        const live = xs.filter(Boolean);
-        const done = live.length ? String(await translate(live.join('\n'), TO[lang]).catch(() => '')).split('\n').map((x) => x.trim()).filter(Boolean) : [];
-        const got = done.length === live.length ? done : await Promise.all(live.map(one));
-        let k = 0;
-        return xs.map((x) => (x ? got[k++] : x));
-      };
-      const qs = clarify.questions || [];
-      const [head, ...rest] = await Promise.all([
-        pack([clarify.question, ...clarify.options, clarify.skip]),
-        ...qs.map((q) => pack([q.question, ...q.options, ...(q.hints || []), q.why])),
-      ]);
-      asked = { ...clarify, question: head[0], options: head.slice(1, 1 + clarify.options.length) };
-      if (clarify.skip) asked.skip = head[1 + clarify.options.length];
-      if (qs.length) {
-        asked.questions = qs.map((q, n) => {
-          const t = rest[n];
-          const o = q.options.length;
-          const done = { ...q, question: t[0], options: t.slice(1, 1 + o) };
-          if (q.hints) done.hints = t.slice(1 + o, 1 + o + q.hints.length).map((h) => h || '');
-          if (q.why) done.why = t[t.length - 1]; else delete done.why;
-          if (q.recommended) done.recommended = done.options[q.options.indexOf(q.recommended)];
-          return done;
-        });
-      }
-    }
+    const asked = clarify && await fitClarify(clarify, packer(lang, translate));
     const keep = out.blocks ? { document: out.blocks.document, ...(asked && { clarify: asked }) } : null;
     Object.keys(keep || {}).forEach((k) => keep[k] === undefined && delete keep[k]);
     return { ...out, reply, blocks: keep && Object.keys(keep).length ? keep : null };
@@ -72,4 +99,4 @@ const fitLang = async (out, lang, translate = require('../legalAi').translate) =
   }
 };
 
-module.exports = { fitLang };
+module.exports = { fitLang, foreign };

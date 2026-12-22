@@ -2,6 +2,7 @@ const router = require('express').Router();
 const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
+const rateLimit = require('express-rate-limit');
 const { authenticate } = require('../middleware/auth');
 const { AIConversation, AIMessage, ClientCase } = require('../models');
 const crypto = require('crypto');
@@ -12,6 +13,8 @@ const aiEngine = require('../services/aiEngine');
 const logger = require('../config/logger');
 const { carrySources, withCarried } = require('../services/carrySources');
 const lawBase = require('../services/lawBase');
+const lawCards = require('../services/lawCards');
+const { dropService } = require('../services/aiEngine/liveLang');
 const { cleanTrace } = require('../services/innerWords');
 const chatLang = require('../services/chatLang');
 const chatMemory = require('../services/chatMemory');
@@ -112,7 +115,8 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     if (gone) return undefined;
     if (conversation && !aiResponse.sources?.length) {
       const past = await AIMessage.findAll({ where: { conversationId: conversation.id, isUser: false }, order: [['createdAt', 'DESC']], limit: 20 });
-      aiResponse.sources = carrySources(aiResponse.reply, [], past.flatMap((m) => m.sources || []));
+      // статьи из прошлых ответов: шапка — на языке этого хода
+      aiResponse.sources = await lawCards.dress(carrySources(aiResponse.reply, [], past.flatMap((m) => m.sources || [])), lang);
     }
     if (!conversation) {
       conversation = await AIConversation.create({
@@ -352,7 +356,7 @@ router.get('/chat/history/:conversationId', authenticate, async (req, res, next)
       order: [['createdAt', 'ASC']],
     });
     // старые ответы хранят подписи этапов elex с внутренними названиями — отдаём без них
-    res.json(withCarried(messages.map((m) => m.toJSON()).map((m) => (m.blocks?.trace ? { ...m, blocks: { ...m.blocks, trace: cleanTrace(m.blocks.trace) } } : m))));
+    res.json(withCarried(messages.map((m) => m.toJSON()).map((m) => (m.isUser ? m : { ...m, text: dropService(m.text), blocks: m.blocks && Object.fromEntries(Object.entries(m.blocks).map(([k, v]) => [k, typeof v === 'string' ? dropService(v) : v])) })).map((m) => (m.blocks?.trace ? { ...m, blocks: { ...m.blocks, trace: cleanTrace(m.blocks.trace) } } : m))));
   } catch (err) {
     next(err);
   }
@@ -379,6 +383,24 @@ router.post('/chat/conversations/:conversationId/compact', authenticate, async (
   }
 });
 
+// POST /api/ai/chat/law-explain { ref, lang } — пояснение нормы простыми словами на языке ответа, когда человек раскрыл карточку закона.
+// Вопрос из дневного лимита не тратит, поэтому свой потолок в час
+const explainLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, max: 60, keyGenerator: (req) => req.userId || req.ip, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Слишком много пояснений подряд. Попробуйте позже.' },
+});
+router.post('/chat/law-explain', authenticate, explainLimiter, async (req, res, next) => {
+  try {
+    const { ref, lang } = req.body || {};
+    if (typeof ref !== 'string' || !ref.trim() || ref.length > 500 || !['ru', 'uz', 'uzl', 'en'].includes(lang)) return res.status(400).json({ error: 'Нужны ref и lang' });
+    const text = await lawCards.explain({ userId: req.userId, ref, lang });
+    return text ? res.json({ text }) : res.status(404).json({ error: 'Такой нормы нет под вашими ответами' });
+  } catch (err) {
+    if (err instanceof legalAi.AiUnavailableError) return res.status(err.status).json({ error: err.message, code: err.code });
+    return next(err);
+  }
+});
+
 // POST /api/ai/chat/conversations/:conversationId/feedback — человек отмечает, помог ли ответ ИИ
 router.post('/chat/conversations/:conversationId/feedback', authenticate, async (req, res, next) => {
   try {
@@ -387,7 +409,8 @@ router.post('/chat/conversations/:conversationId/feedback', authenticate, async 
     const mark = typeof pinned === 'boolean' ? { pinned } : { helpful };
     if (typeof Object.values(mark)[0] !== 'boolean' || typeof text !== 'string' || !text) return res.status(400).json({ error: 'Укажите ответ и оценку' });
     const conversation = /^[0-9a-f-]{36}$/i.test(req.params.conversationId) && await AIConversation.findOne({ where: { id: req.params.conversationId, userId: req.userId } });
-    const answer = conversation && await AIMessage.findOne({ where: { conversationId: conversation.id, isUser: false, text }, order: [['createdAt', 'DESC']] });
+    // экран видит старый ответ без служебной строки (dropService), поэтому сверяем с тем же видом
+    const answer = conversation && (await AIMessage.findAll({ where: { conversationId: conversation.id, isUser: false }, order: [['createdAt', 'DESC']] })).find((m) => dropService(m.text) === text || m.text === text);
     if (!answer) return res.status(404).json({ error: 'Ответ не найден' });
     await answer.update(mark);
     if (mark.helpful === false) logger.warn('AI answer marked not helpful', { messageId: answer.id, category: answer.category });

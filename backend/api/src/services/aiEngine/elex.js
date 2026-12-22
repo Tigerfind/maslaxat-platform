@@ -76,7 +76,7 @@ const ask = async (input) => {
   return {
     reply: answer.message,
     category: null,
-    sources: (answer.sources || []).map((s) => ({ ref: s.ref, title: s.title, text: s.excerpt, url: s.url, active: s.status !== 'repealed' })),
+    sources: (answer.sources || []).map((s) => ({ ref: s.ref, title: s.title, text: s.excerpt, url: s.url, active: s.status !== 'repealed', translated: s.translated === true })),
     // ячейки ответа Elex отдаёт полями (blocks); уточнение и документ лежат рядом — проверяет всё cleanBlocks
     ...(answer.blocks || answer.clarify || answer.document || answer.next || answer.understood || answer.offer ? { blocks: { understood: answer.understood, ...(answer.blocks && typeof answer.blocks === 'object' ? answer.blocks : {}), clarify: answer.clarify, document: answer.document, next: answer.next, offer: answer.offer } } : {}),
   };

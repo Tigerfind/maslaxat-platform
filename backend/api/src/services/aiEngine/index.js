@@ -11,7 +11,10 @@ const engineName = () => {
   return name;
 };
 
-const str = (v, max = 2000) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+// в ячейках, как и в тексте ответа, нет служебных строк elex и слов о его устройстве
+const { dropService, liveLang } = require('./liveLang');
+const { hideInner, withoutInner } = require('../innerWords');
+const str = (v, max = 2000) => (typeof v === 'string' && withoutInner(dropService(v)).trim().slice(0, max)) || undefined;
 // объект только из известных строковых полей; пустой — выбрасываем
 const pick = (o, keys) => {
   if (!o || typeof o !== 'object') return undefined;
@@ -85,16 +88,32 @@ const clarifyFromText = (text) => {
   return { text: text.slice(0, m.index).trimEnd(), clarify: { question: cap(question), options: options.map(cap) } };
 };
 
+/** Вопрос с вариантами обычным списком в самом конце ответа («Какое основание? - Сокращение - …»): на экране это кнопки, как и от «Уточните: …». */
+const clarifyFromList = (text) => {
+  const m = String(text || '').match(/(?:^|\n)[ \t]*([^\n]{8,300}\?)\**[ \t]*\n\s*((?:(?:[-*•]|\d[.)])[ \t]+[^\n]{1,120}(?:\n\s*|$)){2,5})$/);
+  const options = m ? m[2].split('\n').map((x) => x.replace(/^\s*(?:[-*•]|\d[.)])\s+/, '').replace(/\*\*/g, '').trim()).filter(Boolean) : [];
+  if (options.length < 2 || options.some((o) => /[?:]$/.test(o))) return { text, clarify: null };
+  return { text: text.slice(0, m.index).trimEnd(), clarify: { question: m[1].replace(/\*\*/g, '').trim(), options } };
+};
+
 const ask = async (input) => {
   const engine = engineName();
   // ссылка в вопросе: читаем страницу и отдаём её текст движку; в беседе остаётся вопрос как написал человек
   const question = await require('../linkText').withLinks(input.question, { onNote: (note) => input.onStage?.('read', { note }) });
-  const answer = await ENGINES[engine]().ask(question === input.question ? input : { ...input, question });
-  const out = { engine, ...answer, blocks: cleanBlocks(answer.blocks) };
+  const onStage = input.onStage && input.lang ? liveLang(input.lang, input.onStage) : input.onStage;
+  const answer = await ENGINES[engine]().ask({ ...input, question, ...(onStage && { onStage }) });
+  const out = { engine, ...answer, reply: dropService(answer.reply), blocks: cleanBlocks(answer.blocks) };
   // lang — язык хода (chatLang.turnLang): ответ не на нём переводим, чтобы всё в ответе было на одном языке
   const fitted = input.lang ? await require('./fitLang').fitLang(out, input.lang) : out;
-  const { hideInner } = require('../innerWords');
-  return { ...fitted, reply: hideInner(fitted.reply, input.question, input.lang) };
+  const said = hideInner(dropService(fitted.reply), input.question, input.lang);
+  // вопрос с вариантами уходит из текста в кнопки; весь ответ из одного вопроса так и остаётся вопросом
+  const asked = fitted.blocks?.clarify || fitted.blocks?.document ? { text: said } : clarifyFromList(said);
+  const reply = asked.text || said;
+  const blocks = asked.clarify ? { ...fitted.blocks, clarify: asked.clarify } : fitted.blocks;
+  const cards = require('../lawCards');
+  // под ответом — только нормы, на которые он опирается; шапка на языке ответа, текст — русский оригинал
+  const sources = Array.isArray(fitted.sources) ? await cards.dress(await cards.named(reply, cards.cited(reply, fitted.sources)), input.lang || 'ru') : fitted.sources;
+  return { ...fitted, reply, blocks, sources };
 };
 
-module.exports = { ask, cleanBlocks, clarifyFromText, engineName };
+module.exports = { ask, cleanBlocks, clarifyFromText, clarifyFromList, engineName };
