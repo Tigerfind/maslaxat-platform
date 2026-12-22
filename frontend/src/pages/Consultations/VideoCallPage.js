@@ -79,6 +79,8 @@ const VideoCallPage = () => {
   const [devices, setDevices] = useState({ cameras: [], mics: [], speakers: [] });
   const [selectedCam, setSelectedCam] = useState('');
   const [selectedMic, setSelectedMic] = useState('');
+  // устройства, которые дал браузер «по умолчанию»: только показываем в списке — запись в selected* заново включала камеру, и «Войти в звонок» терялось
+  const [liveIds, setLiveIds] = useState({ cam: '', mic: '' });
   const [selectedSpeaker, setSelectedSpeaker] = useState(''); // устройство вывода звука (setSinkId)
   const [lobbyCamOn, setLobbyCamOn] = useState(true);
   const [lobbyMicOn, setLobbyMicOn] = useState(true);
@@ -578,8 +580,7 @@ const VideoCallPage = () => {
           if (selectedCam && !nextSelection.camera) setSelectedCam('');
           if (selectedMic && !nextSelection.microphone) setSelectedMic('');
           if (selectedSpeaker && !nextSelection.speaker) setSelectedSpeaker('');
-          if (!selectedCam) { const c = stream.getVideoTracks()[0]?.getSettings().deviceId; if (c) setSelectedCam(c); }
-          if (!selectedMic) { const m = stream.getAudioTracks()[0]?.getSettings().deviceId; if (m) setSelectedMic(m); }
+          setLiveIds({ cam: stream.getVideoTracks()[0]?.getSettings().deviceId || '', mic: stream.getAudioTracks()[0]?.getSettings().deviceId || '' });
         }
 
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -650,7 +651,7 @@ const VideoCallPage = () => {
   };
   const joinCall = () => {
     if (permError || !lobbyStreamRef.current?.getAudioTracks().length) return;
-    joinPrefsRef.current = { camId: selectedCam, micId: selectedMic, cam: !audioOnly && lobbyCamOn, mic: lobbyMicOn, audioOnly };
+    joinPrefsRef.current = { camId: selectedCam || liveIds.cam, micId: selectedMic || liveIds.mic, cam: !audioOnly && lobbyCamOn, mic: lobbyMicOn, audioOnly };
     setInLobby(false); // init-эффект поднимет звонок с выбранными устройствами
   };
 
@@ -1330,8 +1331,8 @@ const VideoCallPage = () => {
     const permissionKey = permError ? `videoCall.media_${permError.device}_${permError.reason}` : '';
     const startAt = consultation?.scheduledStartAt;
     const picks = [
-      !audioOnly && devices.cameras.length > 1 && ['videoCall.selectCamera', selectedCam, setSelectedCam, devices.cameras, 'videoCall.camera'],
-      devices.mics.length > 1 && ['videoCall.selectMic', selectedMic, setSelectedMic, devices.mics, 'videoCall.mic'],
+      !audioOnly && devices.cameras.length > 1 && ['videoCall.selectCamera', selectedCam || liveIds.cam, setSelectedCam, devices.cameras, 'videoCall.camera'],
+      devices.mics.length > 1 && ['videoCall.selectMic', selectedMic || liveIds.mic, setSelectedMic, devices.mics, 'videoCall.mic'],
       devices.speakers.length > 1 && typeof document.createElement('video').setSinkId === 'function' && ['videoCall.selectSpeaker', selectedSpeaker, setSelectedSpeaker, devices.speakers, 'videoCall.speaker'],
     ].filter(Boolean);
     return (
