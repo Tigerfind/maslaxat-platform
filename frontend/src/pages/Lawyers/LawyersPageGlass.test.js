@@ -78,10 +78,23 @@ test('показывает бесплатную консультацию тол�
   expect(screen.queryByText('Первая консультация бесплатно')).not.toBeInTheDocument();
 });
 
-test('различает пустой результат и ошибку с повтором', async () => {
+test('пустой каталог честно говорит, что юристы скоро появятся, и ведёт к elɘx', async () => {
   clientService.lawyers.searchLawyers.mockResolvedValueOnce(result([]));
+  renderPage();
+  expect(await screen.findByText('Юристы скоро появятся')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Спросить elɘx' })).toBeVisible();
+  // фильтровать нечего — ни поиска, ни кнопки «Сбросить фильтры»
+  expect(screen.queryByPlaceholderText('Имя, навык или отрасль')).not.toBeInTheDocument();
+  expect(screen.queryByText('Юристы не найдены')).not.toBeInTheDocument();
+});
+
+test('различает «поиск ничего не нашёл» и ошибку с повтором', async () => {
+  clientService.lawyers.searchLawyers.mockResolvedValueOnce(result([lawyer('1', 'Первый Юрист')])).mockResolvedValueOnce(result([]));
   const { unmount } = renderPage();
-  expect(await screen.findByText('Юристы не найдены')).toBeVisible();
+  await screen.findByText('Первый Юрист');
+  fireEvent.change(screen.getByPlaceholderText('Имя, навык или отрасль'), { target: { value: 'никто' } });
+  expect(await screen.findByText('Юристы не найдены', {}, { timeout: 2000 })).toBeVisible();
+  expect(screen.queryByText('Юристы скоро появятся')).not.toBeInTheDocument();
   unmount();
 
   clientService.lawyers.searchLawyers.mockRejectedValueOnce(new Error('network'));
