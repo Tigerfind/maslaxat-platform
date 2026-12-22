@@ -2,27 +2,27 @@ import React from 'react';
 import { iconOf } from './chainIcons';
 
 /**
- * Рисунки листов доски: человек, компания, холдинг, договор, накладная, платёж, претензия, ответ, иск, суд, «бумаги нет».
- * Тонкая линия цвета стороны (--c) и мягкая заливка (--l), 64×64 вокруг центра. Глаз узнаёт предмет раньше, чем читает подпись.
+ * Рисунки листов доски в манере своих значков (UI/Icon.js, «Срез с ромбом»): сетка 24, линия, углы под 45°, одна деталь — ромб.
+ * Линия графитовая, цвет стороны (--c) несёт только ромб. Имя: [контур, ромб [x, y, полуразмер]].
+ * Те же данные для PDF — backend/api/src/assets/chainArt.json; chainArt.test.js следит, чтобы они совпадали.
  */
-const PAGE = <><path d="M-18-26h24l12 12v40h-36z" fill="var(--paper)" /><path d="M6-26v12h12" fill="var(--l)" /></>;
 export const ART = {
-  person: <><circle cy="-14" r="11" fill="var(--l)" /><path d="M-22 24c0-14 9-21 22-21s22 7 22 21z" fill="var(--l)" /><path d="M-4 4l4 8 4-8" /></>,
-  company: <><path d="M-14-26h28v50h-28z" fill="var(--l)" /><path d="M14-6h14v30H14" /><path d="M-7-17h4M3-17h4M-7-8h4M3-8h4M-7 1h4M3 1h4M20 3h3M20 11h3M-4 24v-10h8v10M-30 24h62" /></>,
-  holding: <><path d="M-26-2h16v26h-16zM10-2h16v26H10z" fill="var(--paper)" /><path d="M-10-28h20v52h-20z" fill="var(--l)" /><path d="M-4-20h8M-4-12h8M-4-4h8M-4 4h8M-21 6h6M15 6h6M-21 14h6M15 14h6M-32 24h64" /></>,
-  contract: <>{PAGE}<path d="M-10-12h12M-10-4h20" opacity=".55" /><path d="M-11 13c3-7 5-6 4-2s3 4 5 0 2 2 4 1" /><circle cx="9" cy="11" r="6" fill="var(--l)" /></>,
-  waybill: <>{PAGE}<path d="M-10-10h18" opacity=".55" /><path d="M-11 0h13v11h-13zM2 4h5l3 3v4H2" fill="var(--l)" /><circle cx="-6" cy="13" r="2.2" fill="var(--paper)" /><circle cx="6" cy="13" r="2.2" fill="var(--paper)" /></>,
-  act: <>{PAGE}<path d="M-10-12h20M-10-4h20" opacity=".55" /><path d="M-8 8l6 6 11-12" /></>,
-  money: <><rect x="-22" y="-22" width="52" height="30" rx="4" opacity=".45" /><rect x="-26" y="-14" width="52" height="30" rx="4" fill="var(--l)" /><circle cy="1" r="7" fill="var(--paper)" /><path d="M-18 1h3M15 1h3" /></>,
-  claim: <><rect x="-24" y="-16" width="48" height="34" rx="3" fill="var(--paper)" /><path d="M-24-14l24 17 24-17" /><circle cx="18" cy="-18" r="9" fill="var(--l)" /><path d="M18-23v5M18-14v.5" /></>,
-  reply: <>{PAGE}<path d="M-4-4l-7 7 7 7M-11 3h12a7 7 0 0 1 7 7v4" /></>,
-  lawsuit: <>{PAGE}<path d="M0 14V-6M-7 1l7-7 7 7" /></>,
-  ruling: <>{PAGE}<path d="M-10-12h20M-10-4h14" opacity=".55" /><circle cx="2" cy="10" r="8" fill="var(--l)" /><path d="M-2 10l3 3 5-6" /></>,
-  court: <><path d="M0-28L30-12v4h-60v-4z" fill="var(--l)" /><path d="M-22-4v22M-8-4v22M8-4v22M22-4v22" strokeWidth="3.2" /><path d="M-30 22h60" /></>,
-  duty: <>{PAGE}<circle cy="4" r="10" fill="var(--l)" /><path d="M0-2v6l4 3" /></>,
-  doc: <>{PAGE}<path d="M-10-8h20M-10 0h20M-10 8h14" opacity=".55" /></>,
-  drawn: <>{PAGE}<path d="M-9 12l3-10 13-13 7 7-13 13zM-6 2l7 7" fill="var(--l)" /></>,
-  missing: <><path d="M-18-26h24l12 12v40h-36z" strokeDasharray="4 4" /><path d="M-5-4a5 5 0 1 1 7 4.5c-2 1-2 2-2 4M0 11v.5" /></>,
+  person: ['M10.34 4L13.66 4L16 6.34L16 9.66L13.66 12L10.34 12L8 9.66L8 6.34ZM4.5 20.5V17.5L7.5 14.5H16.5L19.5 17.5V20.5', [12, 18, 1.6]],
+  company: ['M5 20.5V6L7.5 3.5H14V20.5M14 9.5H17L19 11.5V20.5M3 20.5H21M8 7.5H11M8 11H11', [9.5, 15.8, 1.6]],
+  holding: ['M9 20.5V6L11.5 3.5H15V20.5M9 10.5H6L4 12.5V20.5M15 10.5H18L20 12.5V20.5M2.5 20.5H21.5M11 12.5H13M11 16H13', [12, 8, 1.5]],
+  contract: ['M6 3.5H14L18 7.5V20.5H6ZM9 8H12M9 11.5H15M8.5 17L10 15L11 17L12 16', [14.7, 16.4, 1.6]],
+  waybill: ['M3 6.5H14V16.5H3ZM14 10H18L21 13V16.5H14M6.8 16.5L8.2 16.5L9.2 17.5L9.2 18.9L8.2 19.9L6.8 19.9L5.8 18.9L5.8 17.5ZM16.5 16.5L17.9 16.5L18.9 17.5L18.9 18.9L17.9 19.9L16.5 19.9L15.5 18.9L15.5 17.5Z', [8.5, 11.5, 1.7]],
+  act: ['M6 3.5H14L18 7.5V20.5H6ZM12 8H12.8M9 14L11.5 16.5L15.5 11.5', [9.8, 8, 1.4]],
+  money: ['M3 7H21V17H3ZM6 12H7M17 12H18', [12, 12, 2.3]],
+  claim: ['M3.5 6H20.5V18H3.5ZM3.5 6.5L12 12.5L20.5 6.5', [12, 15.4, 1.5]],
+  reply: ['M4.5 5H19.5V16H11L7 19.5V16H4.5ZM10.5 8L8 10.5L10.5 13M8 10.5H12.5', [15.6, 10.5, 1.5]],
+  lawsuit: ['M6 3.5H14L18 7.5V20.5H6ZM12 17.5V11M9 13.5L12 10.5L15 13.5', [9.8, 7.4, 1.4]],
+  ruling: ['M12 3L15 6L9 12L6 9ZM12.5 8.5L20 16L18 18L10.5 10.5M4 20.5H14', [7.5, 16.5, 1.6]],
+  court: ['M12 3.5L20.5 8V10H3.5V8ZM6 10V17.5M9 10V17.5M15 10V17.5M18 10V17.5M3.5 20.5H20.5M5 17.5H19', [12, 13.8, 1.6]],
+  duty: ['M8.48 3.5L15.52 3.5L20.5 8.48L20.5 15.52L15.52 20.5L8.48 20.5L3.5 15.52L3.5 8.48ZM12 7V12', [14.6, 13.8, 1.6]],
+  doc: ['M6 3.5H14L18 7.5V20.5H6ZM12.5 12H15M9 16H13', [9.6, 12, 1.5]],
+  drawn: ['M5 19V15.5L15.5 5L19 8.5L8.5 19ZM13 7.5L16.5 11', [16.5, 18, 1.5]],
+  missing: ['M6 3.5H14L18 7.5V20.5H6Z', [12, 13, 1.8]],
 };
 
 const WORDS = [
@@ -80,10 +80,15 @@ export const layersOf = (chain) => {
   return out;
 };
 
-const ChainArt = ({ item }) => (
-  <svg className="chain-art" viewBox="-34 -34 68 68" width="64" height="64" aria-hidden="true" data-art={artOf(item)}>
-    {ART[artOf(item)]}
-  </svg>
-);
+const ChainArt = ({ item, size = 50 }) => {
+  const name = artOf(item);
+  const [d, [x, y, r]] = ART[name];
+  return (
+    <svg className="chain-art" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" data-art={name}>
+      <path d={d} />
+      <path className="chain-gem" d={`M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`} />
+    </svg>
+  );
+};
 
 export default ChainArt;

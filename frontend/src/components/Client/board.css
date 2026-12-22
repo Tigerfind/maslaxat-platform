@@ -137,3 +137,9 @@
 .chain-layers > button[aria-pressed="false"] { text-decoration: line-through; text-decoration-color: var(--text3); }
 /* нить, прошедшая под названием листа, его не перечёркивает */
 .chain-board-wrap .chain-spot .chain-sheet > :not(.chain-pic, .chain-fresh) { text-shadow: 0 0 2px var(--canvas), 0 0 3px var(--canvas), 0 0 4px var(--canvas), 0 0 5px var(--canvas), 0 0 6px var(--canvas); }
+/* рисунок листа — в манере своих значков: графитовая линия, цвет стороны только в ромбе */
+.chain-art { flex: none; fill: none; stroke: var(--text); stroke-width: .85; stroke-linecap: butt; stroke-linejoin: miter; }
+.chain-art[width="20"] { stroke-width: 1.5; vertical-align: -4px; margin-right: 8px; }
+.chain-art .chain-gem { fill: var(--c, var(--accent)); stroke: none; }
+.chain-art[data-art="missing"] > path:first-child { stroke-dasharray: 1.8 1.4; }
+.chain-board-wrap .chain-sheet > .chain-pic { display: grid; }

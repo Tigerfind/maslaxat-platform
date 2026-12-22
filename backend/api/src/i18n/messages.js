@@ -680,4 +680,9 @@ module.exports = [
   ["Слишком много пояснений подряд. Попробуйте позже.", "Кетма-кет изоҳлар жуда кўп. Кейинроқ уриниб кўринг.", "Too many explanations in a row. Please try again later."],
   ["Нужны ref и lang", "ref ва lang керак", "ref and lang are required"],
   ["Такой нормы нет под вашими ответами", "Жавобларингиз остида бундай норма йўқ", "There is no such provision under your answers"],
+  ["Начните вход в приложении заново", "Иловада киришни қайтадан бошланг", "Start signing in from the app again"],
+  ["Вход через Google устарел. Нажмите «Продолжить с Google» ещё раз", "Google орқали кириш муддати ўтди. «Google орқали давом этиш» тугмасини яна босинг", "Your Google sign-in has expired. Tap “Continue with Google” again"],
+  ["Запись к юристу пока закрыта", "Юристга ёзилиш ҳозирча ёпиқ", "Booking a lawyer is not open yet"],
+  ["Аккаунт не найден", "Аккаунт топилмади", "Account not found"],
+  ["Удалить аккаунт {1} и личные данные до {2} ({3} дней).{4}", "{1} аккаунти ва шахсий маълумотларни {2} гача ўчириш ({3} кун).{4}", "Delete the account {1} and its personal data by {2} ({3} days).{4}"],
 ];
