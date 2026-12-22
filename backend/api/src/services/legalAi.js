@@ -225,12 +225,36 @@ const langOf = (text) => {
  * Простой вызов модели без поиска и проверки (перевод, сжатие беседы). Узбекский у нашей модели слабый (выдуманные слова),
  * поэтому при ключе Claude пишет он; без ключа или при сбое — наша модель.
  */
+// Перевод и сжатие — через тот же шлюз AXELION, куда сервер уже ходит за elex (модель Azure, как в согласии и политике).
+// Шлюз не пустил ключ к модели (403) — 10 минут не стучимся и идём прежней дорогой, через Studio
+const GATE_MODEL = 'gpt-5.6-sol';
+let gateDenied = 0;
+const viaGate = async ({ system, messages, maxTokens }) => {
+  const url = process.env.ELEX_URL;
+  const key = process.env.GATE_CHAT_KEY || process.env.ELEX_KEY;
+  if (!url || !key || /CHANGE_ME/.test(key) || Date.now() - gateDenied < 10 * 60000) return '';
+  const response = await fetch(`${url.trim().replace(/\/+$/, '').replace(/\/v1$/, '')}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    // у этой модели нет temperature, а в лимит входят и её размышления — отсюда запас
+    body: JSON.stringify({ model: process.env.GATE_CHAT_MODEL || GATE_MODEL, max_completion_tokens: Math.max(maxTokens * 3, 4000), messages: [{ role: 'system', content: system }, ...messages] }),
+    signal: AbortSignal.timeout(90000),
+  });
+  if (response.status === 401 || response.status === 403) gateDenied = Date.now();
+  if (!response.ok) throw new Error(`Gate HTTP ${response.status}`);
+  const data = await response.json();
+  if (data.choices?.[0]?.finish_reason === 'length') throw new Error('Gate answer cut');
+  return String(data.choices?.[0]?.message?.content || '').trim();
+};
+
 const plainChat = async ({ system, messages, maxTokens = 2300 }) => {
   const key = process.env.ANTHROPIC_API_KEY;
   const viaClaude = key && !/CHANGE_ME/.test(key)
     ? await create({ system, messages, max_tokens: Math.max(maxTokens, 4000) }).then(textOf).catch((err) => { logger.warn('Claude call failed, using Studio', { message: err.message }); return ''; })
     : '';
-  return viaClaude || studio.chat({ system, messages, maxTokens });
+  if (viaClaude) return viaClaude;
+  const gated = await viaGate({ system, messages, maxTokens }).catch((err) => { logger.warn('Gate chat failed, using Studio', { message: err.message }); return ''; });
+  return gated || studio.chat({ system, messages, maxTokens });
 };
 
 /** Ответ думаем и сверяем по-русски (нормы русские), человеку переводим готовое. Ссылки на статьи не меняются. */
