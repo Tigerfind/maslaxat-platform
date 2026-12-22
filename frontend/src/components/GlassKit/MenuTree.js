@@ -18,7 +18,7 @@ import './menuTree.css';
  * Строки появляются, только когда за ними что-то есть: нет юриста — нет «Переписки».
  */
 
-const dayOf = (date, language) => new Date(date).toLocaleDateString(language === 'en' ? 'en' : 'ru', { day: 'numeric', month: 'short' });
+const dayOf = (date, language) => new Date(date).toLocaleDateString(language, { day: 'numeric', month: 'short' });
 const near = (date) => new Date(date) - Date.now() < 7 * 864e5;
 const hours = (minutes) => Math.round(minutes / 6) / 10;
 
