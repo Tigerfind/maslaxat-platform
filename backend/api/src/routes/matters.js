@@ -88,16 +88,20 @@ router.get('/:id/board', authorize('lawyer'), run((req) => matters.ownBoard(req.
 router.put('/:id/board', authorize('lawyer'), run((req) => matters.saveOwnBoard(req.user, req.params.id, req.body)));
 router.post('/:id/board/ask', authorize('lawyer'), checkAIRateLimit, run((req) => matters.askOwnBoard(req.user, req.params.id, req.body)));
 router.post('/:id/board/import', authorize('lawyer'), run((req) => matters.importClientBoard(req.user, req.params.id)));
-router.get('/:id/board.pdf', authorize('lawyer'), async (req, res, next) => {
-  try { return await sendChain(res, await matters.ownBoardPdf(req.user, req.params.id)); } catch (err) { return next(err); }
-});
-router.get('/:id/case/chain.pdf', authorize('lawyer'), async (req, res, next) => {
+const pdfFrom = (req) => ({ scene: req.body?.scene, lang: req.uiLang });
+router.route('/:id/board.pdf').all(authorize('lawyer')).get(ownPdf).post(ownPdf);
+async function ownPdf(req, res, next) {
+  try { return await sendChain(res, await matters.ownBoardPdf(req.user, req.params.id), pdfFrom(req)); } catch (err) { return next(err); }
+}
+router.post('/:id/case/words', authorize('lawyer'), run((req) => matters.caseWords(req.user, req.params.id, req.uiLang)));
+router.route('/:id/case/chain.pdf').all(authorize('lawyer')).get(casePdf).post(casePdf);
+async function casePdf(req, res, next) {
   try {
     const item = await matters.sharedCase(req.user, req.params.id);
     if (!item.analysis?.chain?.length) return res.status(404).json({ error: 'Цепочки дела ещё нет' });
-    return await sendChain(res, item);
+    return await sendChain(res, item, pdfFrom(req));
   } catch (err) { return next(err); }
-});
+}
 router.get('/:id/case/documents/:documentId', authorize('lawyer'), async (req, res, next) => {
   try {
     if (![req.params.id, req.params.documentId].every((v) => UUID.test(v))) throw missing();

@@ -9,7 +9,7 @@ const SCHEMA = { type: 'object', properties: { text: { type: 'string' }, refs: {
 
 const material = (analysis = {}, board = {}) => {
   const line = (e) => [
-    `[${e.id}]`, e.date, e.title, e.text && `— ${e.text}`,
+    `[${e.id}]`, e.date, e.title, e.text && `— ${e.text}`, e.amount && `сумма: ${e.amount}`,
     e.duty && `(обязанность: ${[e.duty.who, e.duty.to].filter(Boolean).join(' → ')}, срок ${e.duty.due || 'не назван'}, ${e.duty.state})`,
     e.proof === 'missing' ? '(документа нет)' : e.source?.name && `(источник: ${e.source.name}${e.source.page ? `, с. ${e.source.page}` : ''})`,
     e.quote && `«${e.quote}»`,
@@ -23,6 +23,7 @@ const material = (analysis = {}, board = {}) => {
     analysis.chain?.length && `ЦЕПОЧКА ДЕЛА:\n${analysis.chain.map(line).join('\n')}`,
     analysis.parties?.length && `УЧАСТНИКИ:\n${analysis.parties.map(party).join('\n')}`,
     own.length && `НАЧЕРЧЕНО НА ДОСКЕ:\n${[...own, ...links].join('\n')}`,
+    analysis.docs?.some((d) => d.facts?.length) && `В ДОКУМЕНТАХ:\n${analysis.docs.filter((d) => d.facts?.length).map((d) => `${d.name}: ${d.facts.join('; ')}`).join('\n')}`,
     analysis.risks?.length && `РИСКИ:\n${analysis.risks.map((r) => `- ${r.title}: ${r.why}`).join('\n')}`,
     analysis.missing?.length && `НЕ ХВАТАЕТ: ${analysis.missing.join('; ')}`,
   ].filter(Boolean).join('\n\n');

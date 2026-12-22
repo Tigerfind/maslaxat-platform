@@ -1,0 +1,18 @@
+{
+  "person": [{"t": "circle", "cy": -14.0, "r": 11.0, "fill": "l"}, {"t": "path", "d": "M-22 24c0-14 9-21 22-21s22 7 22 21z", "fill": "l"}, {"t": "path", "d": "M-4 4l4 8 4-8"}],
+  "company": [{"t": "path", "d": "M-14-26h28v50h-28z", "fill": "l"}, {"t": "path", "d": "M14-6h14v30H14"}, {"t": "path", "d": "M-7-17h4M3-17h4M-7-8h4M3-8h4M-7 1h4M3 1h4M20 3h3M20 11h3M-4 24v-10h8v10M-30 24h62"}],
+  "holding": [{"t": "path", "d": "M-26-2h16v26h-16zM10-2h16v26H10z", "fill": "paper"}, {"t": "path", "d": "M-10-28h20v52h-20z", "fill": "l"}, {"t": "path", "d": "M-4-20h8M-4-12h8M-4-4h8M-4 4h8M-21 6h6M15 6h6M-21 14h6M15 14h6M-32 24h64"}],
+  "contract": [{"t": "path", "d": "M-18-26h24l12 12v40h-36z", "fill": "paper"}, {"t": "path", "d": "M6-26v12h12", "fill": "l"}, {"t": "path", "d": "M-10-12h12M-10-4h20", "o": 0.55}, {"t": "path", "d": "M-11 13c3-7 5-6 4-2s3 4 5 0 2 2 4 1"}, {"t": "circle", "cx": 9.0, "cy": 11.0, "r": 6.0, "fill": "l"}],
+  "waybill": [{"t": "path", "d": "M-18-26h24l12 12v40h-36z", "fill": "paper"}, {"t": "path", "d": "M6-26v12h12", "fill": "l"}, {"t": "path", "d": "M-10-10h18", "o": 0.55}, {"t": "path", "d": "M-11 0h13v11h-13zM2 4h5l3 3v4H2", "fill": "l"}, {"t": "circle", "cx": -6.0, "cy": 13.0, "r": 2.2, "fill": "paper"}, {"t": "circle", "cx": 6.0, "cy": 13.0, "r": 2.2, "fill": "paper"}],
+  "act": [{"t": "path", "d": "M-18-26h24l12 12v40h-36z", "fill": "paper"}, {"t": "path", "d": "M6-26v12h12", "fill": "l"}, {"t": "path", "d": "M-10-12h20M-10-4h20", "o": 0.55}, {"t": "path", "d": "M-8 8l6 6 11-12"}],
+  "money": [{"t": "rect", "x": -22.0, "y": -22.0, "width": 52.0, "height": 30.0, "rx": 4.0, "o": 0.45}, {"t": "rect", "x": -26.0, "y": -14.0, "width": 52.0, "height": 30.0, "rx": 4.0, "fill": "l"}, {"t": "circle", "cy": 1.0, "r": 7.0, "fill": "paper"}, {"t": "path", "d": "M-18 1h3M15 1h3"}],
+  "claim": [{"t": "rect", "x": -24.0, "y": -16.0, "width": 48.0, "height": 34.0, "rx": 3.0, "fill": "paper"}, {"t": "path", "d": "M-24-14l24 17 24-17"}, {"t": "circle", "cx": 18.0, "cy": -18.0, "r": 9.0, "fill": "l"}, {"t": "path", "d": "M18-23v5M18-14v.5"}],
+  "reply": [{"t": "path", "d": "M-18-26h24l12 12v40h-36z", "fill": "paper"}, {"t": "path", "d": "M6-26v12h12", "fill": "l"}, {"t": "path", "d": "M-4-4l-7 7 7 7M-11 3h12a7 7 0 0 1 7 7v4"}],
+  "lawsuit": [{"t": "path", "d": "M-18-26h24l12 12v40h-36z", "fill": "paper"}, {"t": "path", "d": "M6-26v12h12", "fill": "l"}, {"t": "path", "d": "M0 14V-6M-7 1l7-7 7 7"}],
+  "ruling": [{"t": "path", "d": "M-18-26h24l12 12v40h-36z", "fill": "paper"}, {"t": "path", "d": "M6-26v12h12", "fill": "l"}, {"t": "path", "d": "M-10-12h20M-10-4h14", "o": 0.55}, {"t": "circle", "cx": 2.0, "cy": 10.0, "r": 8.0, "fill": "l"}, {"t": "path", "d": "M-2 10l3 3 5-6"}],
+  "court": [{"t": "path", "d": "M0-28L30-12v4h-60v-4z", "fill": "l"}, {"t": "path", "d": "M-22-4v22M-8-4v22M8-4v22M22-4v22", "w": 3.2}, {"t": "path", "d": "M-30 22h60"}],
+  "duty": [{"t": "path", "d": "M-18-26h24l12 12v40h-36z", "fill": "paper"}, {"t": "path", "d": "M6-26v12h12", "fill": "l"}, {"t": "circle", "cy": 4.0, "r": 10.0, "fill": "l"}, {"t": "path", "d": "M0-2v6l4 3"}],
+  "doc": [{"t": "path", "d": "M-18-26h24l12 12v40h-36z", "fill": "paper"}, {"t": "path", "d": "M6-26v12h12", "fill": "l"}, {"t": "path", "d": "M-10-8h20M-10 0h20M-10 8h14", "o": 0.55}],
+  "drawn": [{"t": "path", "d": "M-18-26h24l12 12v40h-36z", "fill": "paper"}, {"t": "path", "d": "M6-26v12h12", "fill": "l"}, {"t": "path", "d": "M-9 12l3-10 13-13 7 7-13 13zM-6 2l7 7", "fill": "l"}],
+  "missing": [{"t": "path", "d": "M-18-26h24l12 12v40h-36z", "dash": 4.0}, {"t": "path", "d": "M-5-4a5 5 0 1 1 7 4.5c-2 1-2 2-2 4M0 11v.5"}]
+}

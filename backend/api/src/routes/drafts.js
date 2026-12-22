@@ -6,7 +6,7 @@ const { CaseAuditEvent, ClientCase, Document } = require('../models');
 const { authenticate, authorize } = require('../middleware/auth');
 const { checkAIRateLimit } = require('../middleware/aiLimit');
 const legalAi = require('../services/legalAi');
-const { caseBlocks } = require('../services/caseAnalysisService');
+const { caseFull } = require('../services/caseAnalysisService');
 const { toDocx } = require('../services/docx');
 const { createWithinUploadQuota } = require('../services/uploadSecurity');
 
@@ -43,7 +43,7 @@ router.post('/', authenticate, authorize('client'), loadCase, checkAIRateLimit, 
     if (!kind) return res.status(400).json({ error: 'Выберите вид документа' });
     if (story.length < 20 && !req.clientCase) return res.status(400).json({ error: 'Расскажите в паре предложений, для чего документ' });
     const [name, hint] = kind;
-    const materials = req.clientCase ? await caseBlocks(req.clientCase) : [];
+    const materials = req.clientCase ? await caseFull(req.clientCase) : [];
     res.json(await legalAi.draftDocument({
       name, hint, content: [...materials, { type: 'text', text: `Составь документ: ${name}.\n${story || 'Всё нужное — в материалах дела.'}` }],
     }));
