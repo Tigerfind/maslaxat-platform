@@ -25,7 +25,7 @@ test('поток этапов: итог приходит последней ст
     expect(response.status).toBe(200);
     expect(response.headers['content-type']).toContain('application/x-ndjson');
     const lines = response.body.trim().split('\n').map((l) => JSON.parse(l));
-    expect(lines[0]).toEqual({ stage: 'read' });
+    expect(lines[0]).toEqual({ stage: 'read', lang: 'ru' }); // язык хода — первой строкой, чтобы ход работы шёл на языке человека
     last = lines[lines.length - 1];
   }
   expect(last).toMatchObject({ done: true, status: 503, body: { code: 'AI_UNAVAILABLE' } });
