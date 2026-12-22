@@ -74,6 +74,17 @@ const openLaw = (n, index) => {
   el.querySelector('summary')?.focus({ preventScroll: true });
 };
 
+/** Черта в ленте: выше — сжато в память ИИ; по нажатию видно, что именно он помнит. */
+function MemoryFold({ memory, lang }) {
+  const { t } = useTranslation();
+  return (
+    <details className="ai-memory">
+      <summary><span>{t('ai.memoryLine', {}, lang)}</span><span>{t('ai.memoryShow', {}, lang)}</span></summary>
+      <p>{memory.text}</p>
+    </details>
+  );
+}
+
 const AIChatPageGlass = ({ role = 'client' }) => {
   const lawyerMode = role === 'lawyer'; // у юриста тот же ИИ, без записи к юристу и без досье клиента
   const navigate = useNavigate();
@@ -142,6 +153,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const [docAt, setDocAt] = useState(null); // номер ответа, чей документ на листе
   const [, redraw] = useState(0); // лист изменился — строка документа в беседе пересчитывает пустые места
   const roomy = useMediaQuery('(min-width:1280px)'); // хватает места на меню, разговор и лист сразу
+  const [compacting, setCompacting] = useState(false);
   const [stage, setStage] = useState(null); // этап работы ИИ, если сервер его сообщает
   const inputRef = useRef(null);
   const [find, setFind] = useState(''); // поиск по тексту открытой беседы
@@ -271,6 +283,27 @@ const AIChatPageGlass = ({ role = 'client' }) => {
   const uiLang = language === 'uz' && latin ? 'uzl' : language;
   // язык хода: сервер решает его по сообщению человека и хранит с ответом (blocks.lang); у старых ответов — по их тексту.
   // Всё у ответа — ход работы, законы, вопросы, кнопки и подсказки — идёт на нём, а не на языке интерфейса
+  // Память беседы: сервер сжимает разговор по кнопке; ИИ дальше видит память и последние реплики, переписка остаётся целиком
+  const memory = conversations.find((c) => c.id === currentConversationId)?.memory || null;
+  const memoryAt = memory ? messages.findIndex((m) => new Date(m.createdAt || m.timestamp).getTime() > new Date(memory.upTo).getTime()) : -1;
+  const since = (memory ? (memoryAt < 0 ? [] : messages.slice(memoryAt)) : messages).filter((m) => !m.isError).length;
+  // столько реплик читает elex (chatMemory.WINDOW и KEEP на сервере): дальше начало разговора выпадает — предлагаем сжать
+  // вопросы elɘx перед документом: карточка в той же стеклянной форме, что и поле ввода, над ним
+  const asking = !isLoading && lastMessage && !lastMessage.isUser && lastMessage.blocks?.clarify?.questions?.length ? lastMessage.blocks.clarify : null;
+  const crowded = Boolean(currentConversationId) && !isLoading && since >= (memory ? 6 : 8);
+  const compactChat = async () => {
+    const id = currentConversationId;
+    setCompacting(true);
+    try {
+      const done = await clientService.aiChat.compact(id, uiLang);
+      setConversations((list) => list.map((c) => (c.id === id ? { ...c, memory: done.memory } : c)));
+      toast.success(t('ai.memoryDone', {}, langAt(messages.length - 1)));
+    } catch {
+      toast.error(t('ai.memoryFail', {}, langAt(messages.length - 1)));
+    } finally {
+      setCompacting(false);
+    }
+  };
   const langAt = (i) => {
     const m = messages[i];
     const answer = m && !m.isUser ? m : messages[i + 1];
@@ -866,7 +899,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             ))}
           </div>
         )}
-        {messages.map((m, index) => {
+        {messages.map((m, index) => <React.Fragment key={`m${index}`}>{memory && index === memoryAt && <MemoryFold memory={memory} lang={langAt(index - 1)} />}{((m, index) => {
           const tl = (key, params) => t(key, params, langAt(index)); // подписи у ответа — на языке хода
           const sources = Array.isArray(m.sources) ? m.sources : [];
           // вопросы перед документом: карточка живёт, пока на неё не ответили; ответ в ленте — одна свёрнутая строка
@@ -1114,7 +1147,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
             </div>
           )
           );
-        })}
+        })(m, index)}</React.Fragment>)}
+        {memory && memoryAt < 0 && <MemoryFold memory={memory} lang={langAt(messages.length - 1)} />}
 
         {/* индикатор один и тот же (счётчик времени не сбрасывается): до черновика — список этапов, с черновиком — строка над ним */}
         {isLoading && <Thinking lang={langAt(messages.length)} compact={isPhone || Boolean(stage?.draft) || Boolean(liveDoc)} writing={Boolean(stage?.draft)} stage={stage?.stage} found={stage?.found} sources={lawsLive ? undefined : stage?.sources} log={stage?.log} understood={stage?.understood} onWrong={() => stopRef.current?.abort()} files={messages[messages.length - 1]?.files?.length > 0} />}
@@ -1151,10 +1185,6 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {isPhone && <div ref={tailRef} aria-hidden="true" className="aip-tail" />}
       </div>
 
-      {(() => {
-        const clar = !isLoading && lastMessage && !lastMessage.isUser ? lastMessage.blocks?.clarify : null;
-        return clar?.questions?.length ? <AskDock key={messages.length} clarify={clar} lang={langAt(messages.length - 1)} onSend={(text) => handleSendMessage(text, { picked: true })} /> : null;
-      })()}
       {/* Composer */}
       <div
         className={dropping ? 'ai-composer dropping' : 'ai-composer'} style={{ borderTop: '1px solid var(--border)', padding: '10px 20px 8px', background: 'var(--surface)', zIndex: 2 }}
@@ -1176,7 +1206,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {isPhone && <>
           <input ref={cameraRef} type="file" accept="image/jpeg,image/png" capture="environment" style={{ display: 'none' }} onChange={handleFileSelect} />
           <input ref={photoRef} type="file" multiple accept="image/jpeg,image/png" style={{ display: 'none' }} onChange={handleFileSelect} />
-          {!atEnd && messages.length > 0 && <button type="button" className={unseen ? 'aip-end wide' : 'aip-end'} aria-label={unseen ? undefined : t('ai.toEnd')} onClick={() => { holdRef.current = false; scrollToBottom(); }}>
+          {!atEnd && !asking && messages.length > 0 && <button type="button" className={unseen ? 'aip-end wide' : 'aip-end'} aria-label={unseen ? undefined : t('ai.toEnd')} onClick={() => { holdRef.current = false; scrollToBottom(); }}>
             {unseen && <span role="status">{t(asks ? 'ai.hasQuestion' : 'ai.answerReady')}</span>}<ArrowDownwardRounded sx={{ fontSize: 20 }} />
           </button>}
         </>}
@@ -1221,7 +1251,15 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         )}
 
         {lawyerMode && <MatterPick matters={matters} pinned={pinned} onPin={pin} open={isEmpty} disabled={isLoading} />}
-        {/* Input row */}
+        {/* Input row: вопросы elɘx и предложение сжать — в одной форме с полем, сверху; поле не ложится на них */}
+        <div className={asking ? 'ai-joint asking' : crowded ? 'ai-joint crowded' : 'ai-joint'}>
+        {asking && <AskDock key={messages.length} clarify={asking} lang={langAt(messages.length - 1)} onSend={(text) => handleSendMessage(text, { picked: true })} />}
+        {!asking && crowded && (
+          <div className="ai-crowded" role="status">
+            <p>{t('ai.memoryOffer', {}, langAt(messages.length - 1))}</p>
+            <button type="button" className="console-btn" disabled={compacting} onClick={compactChat}>{t(compacting ? 'ai.memoryBusy' : 'ai.memoryButton', {}, langAt(messages.length - 1))}</button>
+          </div>
+        )}
         <div className={isPhone && !isEmpty && !armed && !voiceOn ? 'ai-field slim' : 'ai-field'} style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: 'var(--canvas)', border: '1px solid var(--border-strong)', borderRadius: 'var(--radius)', padding: '5px 6px 5px 8px' }}>
           <button
             onClick={() => (isPhone ? setSheet('add') : fileInputRef.current?.click())}
@@ -1270,6 +1308,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           >
             {isLoading ? <StopOutlined sx={{ fontSize: 20 }} /> : isPhone ? <ArrowUpwardRounded sx={{ fontSize: 22 }} /> : <SendOutlined sx={{ fontSize: 18 }} />}
           </button>
+        </div>
         </div>
         {/* Честно о хранении: что остаётся у нас и как это стереть */}
         {/* одна тихая строка; обещание о данных не убрано — раскрывается по нажатию */}

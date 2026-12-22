@@ -437,6 +437,8 @@ export const clientAIChatService = {
 
   // оценка ответа ИИ: сервер находит ответ беседы по его тексту
   rate: async (conversationId, text, mark) => (await api.post(`/client/ai-chat/conversations/${conversationId}/feedback`, { text, ...mark })).data, // mark: { helpful } или { pinned }
+  // сжать беседу: память для ИИ, переписка остаётся
+  compact: async (conversationId, ui) => (await api.post(`/client/ai-chat/conversations/${conversationId}/compact`, { ui }, { timeout: 120000 })).data,
   staleCount: async (days) => (await api.get('/client/ai-chat/stale', { params: { days } })).data.count,
   deleteAllConversations: async () => (await api.delete('/client/ai-chat/conversations')).data,
   deleteConversation: async (id) => (await api.delete(`/client/ai-chat/conversations/${id}`)).data,
