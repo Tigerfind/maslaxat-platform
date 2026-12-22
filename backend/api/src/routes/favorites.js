@@ -14,7 +14,7 @@ router.post('/:lawyerId', authenticate, authorize('client'), async (req, res, ne
     // Check if lawyer exists
     const lawyer = await User.findByPk(lawyerId);
     if (!lawyer || lawyer.role !== 'lawyer') {
-      return res.status(404).json({ message: 'Lawyer not found' });
+      return res.status(404).json({ message: 'Юрист не найден' });
     }
 
     // Check if already favorited
@@ -23,13 +23,13 @@ router.post('/:lawyerId', authenticate, authorize('client'), async (req, res, ne
     });
 
     if (existing) {
-      return res.status(400).json({ message: 'Already in favorites' });
+      return res.status(400).json({ message: 'Уже в избранном' });
     }
 
     // Add to favorites
     await FavoriteLawyer.create({ clientId, lawyerId });
 
-    res.status(201).json({ message: 'Added to favorites' });
+    res.status(201).json({ message: 'Добавлено в избранное' });
   } catch (error) {
     next(error);
   }
@@ -48,12 +48,12 @@ router.delete('/:lawyerId', authenticate, authorize('client'), async (req, res, 
     });
 
     if (!favorite) {
-      return res.status(404).json({ message: 'Not in favorites' });
+      return res.status(404).json({ message: 'Нет в избранном' });
     }
 
     await favorite.destroy();
 
-    res.json({ message: 'Removed from favorites' });
+    res.json({ message: 'Убрано из избранного' });
   } catch (error) {
     next(error);
   }

@@ -1,0 +1,78 @@
+{
+  "name": "emaslaxat-desktop",
+  "productName": "eMaslaXat",
+  "version": "0.1.1",
+  "private": true,
+  "description": "Время по делам юриста eMaslaXat: Dock, строка меню и маленькое окно",
+  "author": "AXELION",
+  "main": "main.js",
+  "server": "http://127.0.0.1:3210",
+  "scripts": {
+    "start": "env -u ELECTRON_RUN_AS_NODE electron .",
+    "test": "node --test",
+    "dist:mac": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac -c.extraMetadata.server=\"${EMASLAXAT_SERVER:?нужен адрес сервера}\" -c.extraMetadata.site=\"${EMASLAXAT_SITE:-$EMASLAXAT_SERVER}\"",
+    "dist:win": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win -c.extraMetadata.server=\"${EMASLAXAT_SERVER:?нужен адрес сервера}\" -c.extraMetadata.site=\"${EMASLAXAT_SITE:-$EMASLAXAT_SERVER}\""
+  },
+  "dependencies": {
+    "socket.io-client": "^4.8.3"
+  },
+  "devDependencies": {
+    "electron": "38.8.6",
+    "electron-builder": "^26.8.1"
+  },
+  "build": {
+    "appId": "uz.emaslaxat.desktop",
+    "npmRebuild": false,
+    "publish": null,
+    "electronLanguages": [
+      "en",
+      "ru"
+    ],
+    "files": [
+      "main.js",
+      "preload.js",
+      "logic.js",
+      "strings.js",
+      "renderer/**/*",
+      "assets/**/*"
+    ],
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    }
+  }
+}

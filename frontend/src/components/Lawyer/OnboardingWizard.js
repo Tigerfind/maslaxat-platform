@@ -170,7 +170,7 @@ const OnboardingWizard = ({ onComplete }) => {
     try {
       const form = new FormData();
       form.append('file', file);
-      const { data: found } = await api.post('/lawyer/profile/linkedin-pdf', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const { data: found } = await api.post('/lawyer/profile/linkedin-pdf', form, { timeout: 300000, headers: { 'Content-Type': 'multipart/form-data' } });
       const { next } = mergeLinkedin(data, found);
       setData(next);
       setFromLinkedin({ busy: false, result: { rows: takenRows(data, next, t), before: data } });

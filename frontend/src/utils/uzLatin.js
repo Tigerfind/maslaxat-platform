@@ -30,6 +30,9 @@ export const toLatin = (text) => {
   return out;
 };
 
+// Язык экрана кодами сервера (X-UI-Lang): по нему сервер переводит свои ответы
+export const uiLang = () => ({ 'uz-Latn': 'uzl', uz: 'uz', en: 'en' }[document.documentElement.lang] || 'ru');
+
 // Текст с сервера (ответ ИИ, уведомление) приходит кириллицей; переводим, только если выбрана латиница и текст узбекский
 export const serverText = (text) => (typeof text === 'string' && document.documentElement.lang === 'uz-Latn' && /[ўқғҳ]/i.test(text) ? toLatin(text) : text);
 
