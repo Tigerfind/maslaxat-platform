@@ -3,6 +3,7 @@ import { AttachFileOutlined, CloseOutlined } from '../UI/iconSet';
 import { toast } from 'react-toastify';
 import { useTranslation } from '../../i18n';
 import { ghostBtn, goldBtn } from './caseUi';
+import '../UI/glassIn.css';
 
 const ACCEPT = '.pdf,.docx,.txt,.jpg,.jpeg,.png';
 const MAX_FILES = 10;
@@ -47,7 +48,7 @@ const CaseInput = ({ text, onText, onSubmit, busy, label, placeholder, submitLab
       {files.length > 0 && (
         <ul style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {files.map((f, i) => (
-            <li key={`${f.name}${i}`} style={{ display: 'flex', alignItems: 'center', maxWidth: '100%', paddingLeft: 12, border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--surface)', fontSize: 13, color: 'var(--text)' }}>
+            <li key={`${f.name}${i}`} className="glass-in" style={{ display: 'flex', alignItems: 'center', maxWidth: '100%', paddingLeft: 12, border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--surface)', fontSize: 13, color: 'var(--text)' }}>
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
               <button type="button" aria-label={t('cases.removeFile', { name: f.name })} onClick={() => setFiles((prev) => prev.filter((_, n) => n !== i))}
                 style={{ width: 40, height: 40, flexShrink: 0, border: 'none', background: 'transparent', color: 'var(--text3)', cursor: 'pointer' }}>

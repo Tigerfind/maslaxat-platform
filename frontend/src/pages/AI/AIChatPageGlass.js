@@ -36,6 +36,7 @@ import ClarifyForm from './ClarifyForm';
 import LiveText from './LiveText';
 import { PhoneTop, PhoneMenu, PhoneSheet, PhoneActions, useVisibleArea } from '../../components/GlassKit/PhoneChrome';
 import './desk.css';
+import '../../components/UI/glassIn.css';
 import MatterPick from '../../components/AI/MatterPick';
 import MatterActions from '../../components/AI/MatterActions';
 import { useMenu } from '../../components/GlassKit/MenuTree';
@@ -554,6 +555,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
       isUser: true,
       timestamp: new Date().toISOString(),
       files: fileNames,
+      sent: true, // ушло сейчас, а не поднято из истории: только оно и движется
     };
 
     setMessages((prev) => [...prev, userMessage]);
@@ -636,6 +638,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           isError: true,
           sources: error?.response?.data?.sources, // ИИ недоступен — сервер отдаёт близкие статьи
         }]);
+        if (error?.response?.status === 400) draft(sentMessage); // файл не прочитан: вопрос заново не набирать, только приложить другой снимок
       }
     } finally {
       setIsLoading(false);
@@ -917,8 +920,8 @@ const AIChatPageGlass = ({ role = 'client' }) => {
           m.isUser ? (
             <div key={index} data-msg={index} style={{ alignSelf: 'flex-end', maxWidth: '70%', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 7, opacity: found(m) ? 1 : 0.3 }}>
               {m.files && m.files.length > 0 && m.files.map((fn, fi) => (
-                <div key={fi} style={{
-                  display: 'flex', alignItems: 'center', gap: 9,
+                <div key={fi} className={m.sent ? 'glass-in' : undefined} style={{
+                  '--i': fi, display: 'flex', alignItems: 'center', gap: 9,
                   background: 'color-mix(in srgb, var(--accent) 82%, #FFFFFF)', color: '#FFFFFF',
                   borderRadius: 12, padding: '9px 13px 9px 10px',
                 }}>
@@ -928,7 +931,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
                   <div style={{ fontSize: 12.5, fontWeight: 500 }}>{fn}</div>
                 </div>
               ))}
-              <div {...(isPhone && { role: 'button', tabIndex: 0, 'aria-haspopup': 'dialog', onClick: () => setSheet(index), onKeyDown: (e) => { if (e.key === 'Enter') setSheet(index); } })} style={{ background: 'var(--accent)', color: 'var(--on-accent)', padding: '13px 17px', borderRadius: '12px 12px 4px 12px', fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+              <div {...(isPhone && { role: 'button', tabIndex: 0, 'aria-haspopup': 'dialog', onClick: () => setSheet(index), onKeyDown: (e) => { if (e.key === 'Enter') setSheet(index); } })} className={m.sent ? 'glass-in' : undefined} style={{ '--i': m.files?.length || 0, background: 'var(--accent)', color: 'var(--on-accent)', padding: '13px 17px', borderRadius: '12px 12px 4px 12px', fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                 {m.files?.length ? m.text.split('\n\n📎 ')[0] : m.text.replace('\n\n📎 ', '\n\n')}
               </div>
             </div>
@@ -1216,7 +1219,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {attachedFiles.length > 0 && (
           <ul className="ai-files">
             {attachedFiles.map((file, i) => (
-              <li key={`${file.name}-${i}`}>
+              <li key={`${file.name}-${i}`} className="glass-in">
                 <b>{(file.name.split('.').pop() || '').toUpperCase().slice(0, 4)}</b>
                 <span title={file.name}>{file.name}</span>
                 <small>{formatSize(file.size)}</small>

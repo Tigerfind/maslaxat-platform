@@ -1,0 +1,10 @@
+/* Одно движение на всё, что человек отдаёт elex: файл лёг в поле, вопрос ушёл в беседу. Капля стекла всплывает, по ней проходит блик. */
+.glass-in { position: relative; overflow: hidden; animation: glassIn .46s cubic-bezier(.2, .9, .25, 1.08) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.glass-in::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; transform: translateX(-110%);
+  background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--accent) 16%, rgba(255, 255, 255, .6)) 50%, transparent 70%);
+  animation: glassGlint .62s ease-out both; animation-delay: calc(.14s + var(--i, 0) * 60ms);
+}
+@keyframes glassIn { from { opacity: 0; transform: translateY(16px) scale(.94); filter: blur(5px); } 60% { filter: blur(0); } }
+@keyframes glassGlint { to { transform: translateX(110%); } }
+@media (prefers-reduced-motion: reduce) { .glass-in { animation: none; } .glass-in::after { display: none; } }
