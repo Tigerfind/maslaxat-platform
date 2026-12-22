@@ -6,7 +6,7 @@ import { PROOF_COLOR } from './caseUi';
 import ChainIcon from './chainIcons';
 import ChainArt, { LAYERS, artOf, layersOf, partOf } from './chainArt';
 import CaseAsk from './CaseAsk';
-import BoardCanvas from './BoardCanvas';
+import BoardCanvas, { STEPS } from './BoardCanvas';
 import ThreadCard, { Facts } from './ChainCard';
 import { place, route } from './boardLayout';
 import Splitter from '../UI/Splitter';
@@ -36,13 +36,14 @@ const ESSENCE = 10; // больше листов — сначала только
 const SURE = { document: 'good', drawn: 'good', missing: 'bad' };
 const worst = (a, b) => (a === 'bad' || b === 'bad' ? 'bad' : a === 'warn' || b === 'warn' ? 'warn' : 'good');
 const CARD = 356; // ширина карточки поверх полотна
+const TOP = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype; // старый браузер разворачивает доску внутри страницы
 const seenKey = (at) => `chain-seen:${at}`;
 
 /**
  * words — слова дела на языке экрана, grown — что добавил последний документ ({ at, n, docs }),
- * aside — своя колонка справа вместо «Спросить по делу»: ({ go, nameOf, chain, who }) => узел, fill — доска занимает всю страницу.
+ * aside — своя колонка справа вместо «Спросить по делу»: ({ go, nameOf, chain, who }) => узел, fill — доска занимает всю страницу, tools — свои действия страницы в той же строке.
  */
-const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, loadPdf, defaultShape = 'thread', board: drawnIn, onBoardSave, onAsk, lead, words, grown, aside, fill }) => {
+const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, loadPdf, defaultShape = 'thread', board: drawnIn, onBoardSave, onAsk, lead, words, grown, aside, fill, tools }) => {
   const { t } = useTranslation();
   const { chain: base, parties: partiesIn } = useMemo(() => inWords(baseIn, partiesRaw, words), [baseIn, partiesRaw, words]);
   // Начерченное людьми: свои листы и нити поверх цепочки ИИ (сохраняет onBoardSave)
@@ -71,6 +72,9 @@ const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, l
   }, []);
   // На телефоне нить остаётся первым видом, полотно открывается на весь экран
   const [full, setFull] = useState(false);
+  const root = useRef(null);
+  // Верхний слой браузера: доска встаёт поверх меню и шапки, а беседа с elɘx справа не пересоздаётся
+  useLayoutEffect(() => { if (full && TOP) root.current.showPopover(); }, [full]);
   const shape = roomy ? picked : full ? 'board' : 'thread';
   const [line, setLine] = useState(null); // открытая нить: ключ «откуда>куда»
   const [pos, setPos] = useState(() => drawnIn?.pos || {});
@@ -280,7 +284,8 @@ const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, l
   const isParty = (x) => who.byId.has(x.id);
   // Мелкие строки под именем: число их задаёт высоту листа на полотне
   const subsOf = (x) => (isParty(x) ? [!x.seen && <span key="s" className="chain-sub chain-unsure">{t('cases.whoCheck')}</span>] : [
-    (x.duty || x.date) && <span key="d" className="chain-sub">{x.duty ? t('cases.dutyDue', { due: x.duty.due || '—' }) : x.date}{x.duty && <> · <b data-state={x.duty.state}>{t(`cases.duty_${x.duty.state}`)}</b></>}</span>,
+    (x.duty || x.date) && <span key="d" className="chain-sub">{x.duty ? t('cases.dutyDue', { due: x.duty.due || '—' }) : x.date}</span>,
+    x.duty && <span key="o" className="chain-sub"><b data-state={x.duty.state}>{t(`cases.duty_${x.duty.state}`)}</b></span>,
     !['document', 'missing'].includes(x.proof) && <span key="p" className="chain-sub chain-proof-word">{proofText(x)}</span>,
   ]).filter(Boolean);
   const node = (x) => {
@@ -289,7 +294,7 @@ const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, l
     return (
       <div className={`chain-node chain-tone-${toneOf(x)}`}>
         <button type="button" data-link={x.id} data-col={isParty(x) ? 'who' : steps.get(x.id) || 0} data-role={roleOf(x.id)} data-fall={fallRole(x.id)} data-fresh={isFresh(x) ? '' : undefined} className={`chain-sheet${x.by || x.proof === 'drawn' ? ' chain-drawn' : ''}`} aria-expanded={x.id === open} title={isParty(x) ? undefined : proofText(x)}
-          onClick={() => { setWhat(null); if (pick) tie(x.id); else if (x.id === open) setOpen(null); else show(x.id); }}>
+          onClick={() => { setWhat(null); if (pick) tie(x.id); else if (x.id === open) setOpen(null); else go(x.id); }}>
           <span className="chain-pic"><ChainArt item={x} />{isFresh(x) && <i className="chain-fresh">{t('cases.boardFresh')}</i>}</span>
           <span className="chain-tag">{tag}</span>
           <span className="chain-name">{nameOf2(x, tag)}</span>
@@ -376,9 +381,9 @@ const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, l
     setSaving(true);
     try {
       const { boxes, threads } = layOut(pos, true);
-      const nodes = [...boxes].map(([id, b]) => { const x = item(id); const tag = tagOf(x); return { id, x: b.x, y: b.y, art: artOf(x), tone: toneOf(x), tag, name: nameOf2(x, tag), sub: isParty(x) ? '' : x.duty ? t('cases.dutyDue', { due: x.duty.due || '—' }) : x.date || '' }; });
+      const nodes = [...boxes].map(([id, b]) => { const x = item(id); const tag = tagOf(x); return { id, x: b.x, y: b.y, art: artOf(x), tone: toneOf(x), tag, name: nameOf2(x, tag), sub: isParty(x) ? '' : x.duty ? `${t('cases.dutyDue', { due: x.duty.due || '—' })}\n${t(`cases.duty_${x.duty.state}`)}` : x.date || '' }; });
       const scene = {
-        nodes, links: threads.map((l) => ({ kind: l.kind, d: l.d, label: l.text, x: l.x, y: l.y })),
+        nodes, links: threads.map((l) => ({ kind: l.kind, d: l.d, label: l.text, x: l.x, y: l.y, tip: STEPS.includes(l.kind) ? l.tip : undefined })),
         legend: KINDS.filter((k) => threads.some((l) => l.kind === k)).map((key) => ({ key, text: t(`cases.thread_${key}`) })),
         sides: ['ours', 'theirs', 'neutral', 'money', 'object', 'miss'].filter((k) => nodes.some((n) => n.tone === k || (k === 'ours' && ['doc', 'drawn'].includes(n.tone)))).map((key) => ({ key, text: t(`cases.tone_${key}`) })),
       };
@@ -421,23 +426,25 @@ const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, l
   const closePanel = () => { if (draft) setDraft(null); else if (thread) setLine(null); else if (open) setOpen(null); else setCheck(false); setWhat(null); };
   const canvasOn = shape === 'board';
   return (
-    <div className={`chain-root${full ? ' chain-full' : ''}${fill || full ? ' chain-fill' : ''}`}>
+    <div ref={root} popover={full && TOP ? 'manual' : undefined} className={`chain-root${full ? ' chain-full' : ''}${fill || full ? ' chain-fill' : ''}`}>
       <div className="chain-bar">
-        <div role="group" aria-label={t('cases.chain')}>
-          {!canvasOn && VIEWS.filter((v) => v === 'all' || counts[v]).map((v) => (
-            <button key={v} type="button" className="chain-view" aria-pressed={view === v} onClick={() => { setView(v); setOpen(null); }}>{t(`cases.chain_${v}`)} <span>{counts[v]}</span></button>
-          ))}
-          {layerList.length > 1 && <span className="chain-layers" role="group" aria-label={t('cases.layers')}>
-            {layerList.map((k) => <button key={k} type="button" aria-pressed={!offLayers.has(k)} onClick={() => toggleLayer(k)}>{t(`cases.layer_${k}`)} <span>{layerCount(k)}</span></button>)}
-            {offLayers.size > 0 && <button type="button" className="chain-link" onClick={() => setOffLayers(new Set())}>{t('cases.layersAll')}</button>}
-          </span>}
-        </div>
         <div>
+          {!full && tools}
           {roomy && !full && <span className="chain-shapes" role="group">{SHAPES.map((v) => <button key={v} type="button" className="chain-view" aria-pressed={shape === v} onClick={() => { setView('all'); pickShape(v); }}>{t(`cases.chain_${v}`)}</button>)}</span>}
           {canDraw && canvasOn && <button type="button" className="chain-link" onClick={() => { setPick(null); setLine(null); setDraft({ from: null }); }}>{t('cases.boardAddSheet')}</button>}
           {loadPdf && <button type="button" className="chain-link" disabled={saving} onClick={save}>{t(saving ? 'cases.chainPdfWait' : 'cases.chainPdf')}</button>}
           {canvasOn && movedAny && <button type="button" className="chain-link" onClick={() => { setBack(pos); savePos({}); }}>{t('cases.boardReset')}</button>}
           {(chain.length > 0 || full) && <button type="button" className="chain-link" aria-pressed={full} onClick={() => setFull(!full)}>{t(full ? 'cases.boardFullOff' : roomy ? 'cases.boardFull' : 'cases.boardCanvas')}</button>}
+        </div>
+        <div role="group" aria-label={t('cases.chain')}>
+          {!canvasOn && VIEWS.filter((v) => v === 'all' || counts[v]).map((v) => (
+            <button key={v} type="button" className="chain-view" aria-pressed={view === v} onClick={() => { setView(v); setOpen(null); }}>{t(`cases.chain_${v}`)} <span>{counts[v]}</span></button>
+          ))}
+          {layerList.length > 1 && <span className="chain-layers" role="group" aria-label={t('cases.layers')}>
+            <span aria-hidden="true">{t('cases.layersShow')}</span>
+            {layerList.map((k) => <button key={k} type="button" aria-pressed={!offLayers.has(k)} onClick={() => toggleLayer(k)}>{t(`cases.layer_${k}`)} <span>{layerCount(k)}</span></button>)}
+            {offLayers.size > 0 && <button type="button" className="chain-link" onClick={() => setOffLayers(new Set())}>{t('cases.layersAll')}</button>}
+          </span>}
         </div>
       </div>
       <p className="chain-note" aria-live="polite">
@@ -459,7 +466,7 @@ const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, l
           {map && <BoardCanvas ref={canvas} {...map} fill={fill || full} inset={panel && roomy ? CARD : 0} node={(id) => node(item(id))}
             attrs={{ 'data-check': check ? '' : undefined, 'data-what': fall ? '' : undefined, 'data-open': (open || line) && !pick && !fall ? '' : undefined, 'data-pick': pick ? '' : undefined }}
             onMove={canDraw ? (id, to) => setDrag((d) => ({ ...(d || snap()), [id]: to })) : undefined} onDrop={drop}
-            onThread={(l) => { if (pick) return; setOpen(null); setWhat(null); setDraft(null); setLine(l.key === line ? null : l.key); }}
+            onThread={(l) => { if (pick) return; setOpen(null); setWhat(null); setDraft(null); setLine(l.key === line ? null : l.key); requestAnimationFrame(() => canvas.current?.show(l.from, l.to)); }}
             onEmpty={() => { setOpen(null); setLine(null); setWhat(null); }}>
             {!map.boxes.size && <p className="chain-none">{t('cases.layersNone')}</p>}
             {panel && <div className="chain-panel" data-still>

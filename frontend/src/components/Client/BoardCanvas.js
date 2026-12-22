@@ -3,8 +3,9 @@ import { useTranslation } from '../../i18n';
 import { boundsOf, W } from './boardLayout';
 
 const STEP = 6; // сдвиг меньше — это нажатие, а не перетаскивание
-const MIN = 0.3; const MAX = 1.6;
+const MIN = 0.15; const MAX = 1.6;
 const PAD = 28;
+export const STEPS = ['money', 'demand', 'object', 'base']; // нити «из одного — другое»: у них есть направление
 const clamp = (k) => Math.min(MAX, Math.max(MIN, k));
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -38,15 +39,17 @@ const BoardCanvas = React.forwardRef(({ boxes, heads = [], top, threads, node, f
   });
   const smooth = (run) => { setGlide(!calm()); run(); setTimeout(() => setGlide(false), 380); };
 
-  useImperativeHandle(ref, () => ({
-    // Показать лист, если он за краем или под карточкой
-    show: (id) => {
+  const showRef = useRef(null);
+  useImperativeHandle(ref, () => (showRef.current = {
+    // Показать листы, если они за краем или под карточкой; не помещаются вместе — отодвинуть доску
+    show: (...ids) => {
       const { boxes: all, cam: c, size: s, inset: side } = now.current;
-      const b = all.get(id);
+      const b = boundsOf(new Map(ids.filter((id) => all.has(id)).map((id) => [id, all.get(id)])), Infinity);
       if (!b || !s.w) return;
-      const l = b.x * c.k + c.x; const y = b.y * c.k + c.y; const w = s.w - side;
-      if (l >= 8 && l + W * c.k <= w - 8 && y >= 8 && y + b.h * c.k <= s.h - 8) return;
-      smooth(() => setCam({ ...c, x: w / 2 - (b.x + W / 2) * c.k, y: s.h / 2 - (b.y + b.h / 2) * c.k }));
+      const w = s.w - side; const k = Math.min(c.k, Math.max(0.45, (w - 32) / b.w));
+      const l = b.x * k + c.x; const y = b.y * k + c.y;
+      if (k === c.k && l >= 8 && l + b.w * k <= w - 8 && y >= 8 && y + b.h * k <= s.h - 8) return;
+      smooth(() => setCam({ k, x: w / 2 - (b.x + b.w / 2) * k, y: s.h / 2 - (b.y + b.h / 2) * k }));
     },
     fit: () => smooth(() => fit()),
   }));
@@ -137,6 +140,7 @@ const BoardCanvas = React.forwardRef(({ boxes, heads = [], top, threads, node, f
 
   return (
     <div className="chain-board-wrap" ref={wrap} data-grab={hold === 'pan' ? '' : undefined} data-fill={fill ? '' : undefined} onPointerDown={down} onKeyDown={keys}
+      onFocus={(e) => { const id = e.target.dataset.link; if (id && e.target.matches(':focus-visible')) showRef.current?.show(id); }}
       onClickCapture={(e) => { if (dragged.current) { e.preventDefault(); e.stopPropagation(); } }}
       onClick={(e) => { if (!e.target.closest('button, [role="button"], [data-still]')) onEmpty?.(); }}
       style={{ backgroundPosition: `${cam.x}px ${cam.y}px` }}>
@@ -144,6 +148,7 @@ const BoardCanvas = React.forwardRef(({ boxes, heads = [], top, threads, node, f
         {heads.map((h) => <div key={h.key} className="chain-col-h" style={{ left: h.x, top }}>{h.text}</div>)}
         <svg className="chain-threads" aria-hidden="true">
           {threads.map((l) => <path key={l.key} d={l.d} data-kind={l.kind} data-sure={l.shownSure} className={l.cls || undefined} />)}
+          {threads.filter((l) => STEPS.includes(l.kind)).map((l) => <path key={`${l.key}>`} d={l.tip} data-kind={l.kind} data-sure={l.shownSure} className={`${l.cls || ''} tip`} />)}
         </svg>
         <svg className="chain-hits">
           {threads.map((l) => (
@@ -153,7 +158,7 @@ const BoardCanvas = React.forwardRef(({ boxes, heads = [], top, threads, node, f
         </svg>
         {[...boxes].map(([id, b]) => <div key={id} className={`chain-spot${hold === id ? ' held' : ''}`} style={{ left: b.x, top: b.y, height: b.h }}>{node(id)}</div>)}
         <svg className="chain-threads chain-labels" aria-hidden="true">
-          {threads.filter((l) => l.text).map((l) => <text key={l.key} x={l.x} y={l.y} textAnchor="middle" dominantBaseline="central" className={l.cls || undefined}>{l.text}</text>)}
+          {threads.filter((l) => l.text).map((l) => <text key={l.key} x={l.x} y={l.y} textAnchor="middle" dominantBaseline="central" className={l.cls || undefined}>{l.text.split('\n').map((row, i, all) => <tspan key={i} x={l.x} y={l.y + (i - (all.length - 1) / 2) * 14}>{row}</tspan>)}</text>)}
         </svg>
       </div>
       {children}

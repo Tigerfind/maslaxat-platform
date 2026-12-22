@@ -1,6 +1,6 @@
 /* Доска дела — полотно: листы стоят по координатам, камера двигает и приближает всё сразу. Цвета и рисунки листов — в glass.css */
 .chain-root { min-width: 0; }
-.chain-board-wrap { height: clamp(420px, 66vh, 680px); padding: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.chain-board-wrap { height: clamp(420px, 66vh, 680px); padding: 0; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; }
 .chain-board-wrap .chain-board { position: absolute; left: 0; top: 0; display: block; width: 0; min-width: 0; height: 0; transform-origin: 0 0; }
 .chain-board-wrap .chain-board[data-glide] { transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
 .chain-board-wrap .chain-spot { position: absolute; width: 176px; }
@@ -67,7 +67,7 @@
 .chain-fill { display: flex; flex-direction: column; }
 .chain-fill .chain-note { margin-bottom: 10px; }
 @media (min-width: 1000px) {
-  .chain-fill { height: calc(100dvh - 150px); min-height: 540px; }
+  .chain-fill { height: calc(100dvh - 172px); min-height: 540px; }
   .chain-fill .chain-desk { flex: 1; min-height: 0; }
   .chain-fill .chain-desk-main { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
   .chain-fill .chain-board-wrap { flex: 1; height: auto; min-height: 320px; }
@@ -115,3 +115,22 @@
 .board-ai-files button { border: 0; background: none; color: inherit; font-size: 16px; cursor: pointer; }
 @media (max-width: 999px) { .board-ai { min-height: 420px; max-height: 80dvh; } .board-ai-btn { width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .chain-panel { animation: none; } .chain-board-wrap .chain-board[data-glide], .chain-layers > button::before { transition: none; } }
+/* строка действий: линия перед видами не нужна, если строка начинается с «К делу» */
+.chain-root > .chain-bar { gap: 0 24px; align-items: center; }
+.chain-root > .chain-bar > div { align-items: center; }
+.chain-root > .chain-bar .chain-link { min-height: 40px; }
+.board-ai-empty .camel-sit { margin: 0 auto -4px; }
+/* узкая колонка: верблюжонок под ходом работы, а не сбоку от него */
+.board-ai .ai-thinking:has(> .camel) { padding-right: 0; }
+.board-ai .ai-thinking > .camel { position: static; margin: 6px 0 0 32px; }
+.chain-root[popover] { width: auto; height: auto; max-width: none; max-height: none; margin: 0; border: 0; color: inherit; overflow: hidden; }
+@media (max-width: 599px) {
+  .chain-root > .chain-bar .chain-layers { flex-wrap: nowrap; overflow-x: auto; max-width: calc(100vw - 36px); white-space: nowrap; scrollbar-width: none; }
+  .chain-root:not(.chain-full) > .chain-bar .chain-link[aria-pressed] { order: -1; width: 100%; min-height: 46px; border-radius: 14px; background: var(--accent); color: var(--on-accent, #fff); text-align: center; text-decoration: none; }
+}
+@media (max-width: 999px) { .chain-layers > *, .chain-full .chain-legend > * { flex: none; } }
+.board-ai-form textarea { border: 0 !important; background: none !important; box-shadow: none !important; }
+.chain-board-wrap .chain-threads path.tip { stroke-dasharray: none !important; stroke-linejoin: round; }
+.chain-layers { align-items: center; }
+.chain-layers > span { font-size: 13px; color: var(--text3); }
+.chain-layers > button[aria-pressed="false"] { text-decoration: line-through; text-decoration-color: var(--text3); }

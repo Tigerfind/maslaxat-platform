@@ -343,7 +343,7 @@ const GlassShell = ({ active, title, subtitle, role: roleProp = 'client', focus 
       </div>
 
       {invite && <InviteClient invite={invite.id ? invite : null} onClose={() => setInvite(null)} />}
-      {(isDesktop || role === 'admin') && <SupportFAB />}
+      {(isDesktop || role === 'admin') && pageKey !== '/case-chain' && <SupportFAB />}
       {(role === 'client' || role === 'lawyer') && <PlanMoment />}
       {role === 'admin' && <MobileBottomNav />}
       <CommandBar role={role} navItems={plain ? commandsOf(role) : navItems} activeKey={pageKey} open={cmdOpen} onOpen={openCmd} onClose={() => setCmdOpen(false)} bar={role !== 'admin' && !/\/ai/.test(pageKey || '') && !(isPhone && dock !== undefined)} />

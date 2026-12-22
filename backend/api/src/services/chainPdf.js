@@ -37,21 +37,23 @@ const KIND = { corp: '#5F7088', party: '#8A623C', money: '#5E7D4F', demand: '#B5
 const TONE = { ours: '#8A623C', doc: '#8A623C', drawn: '#8A623C', theirs: '#B5553C', neutral: '#5F7088', money: '#5E7D4F', object: '#7A5C8E', miss: '#B23A2E' };
 const DASH = { object: [7, 6], miss: [2, 6] };
 const say = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+const rowsOf = (v, max) => String(v ?? '').split('\n', 2).map((r) => say(r, max)).join('\n');
+const PATH = /^M[-\d., CL]+$/;
 const num = (v) => (Number.isFinite(v) && Math.abs(v) <= 40000 ? v : null);
 
 /** Схема приходит с экрана: места листов и ход нитей. Лист берём, только если он есть в деле, путь нити — только из чисел и команд M, C, L. */
 const cleanScene = (scene, ids) => {
   const nodes = (Array.isArray(scene?.nodes) ? scene.nodes : []).slice(0, 200)
     .filter((n) => ids.has(n?.id) && num(n.x) !== null && num(n.y) !== null)
-    .map((n) => ({ x: n.x, y: n.y, art: Object.hasOwn(ART, n.art) ? n.art : 'doc', color: TONE[n.tone] || BRONZE, tag: say(n.tag, 60), name: say(n.name, 160), sub: say(n.sub, 80) }));
+    .map((n) => ({ x: n.x, y: n.y, art: Object.hasOwn(ART, n.art) ? n.art : 'doc', color: TONE[n.tone] || BRONZE, tag: say(n.tag, 60), name: say(n.name, 160), sub: rowsOf(n.sub, 80) }));
   const links = (Array.isArray(scene?.links) ? scene.links : []).slice(0, 400)
-    .filter((l) => KIND[l?.kind] && typeof l.d === 'string' && l.d.length < 400 && /^M[-\d., CL]+$/.test(l.d))
-    .map((l) => ({ kind: l.kind, d: l.d, label: num(l.x) !== null && num(l.y) !== null ? say(l.label, 60) : '', x: l.x, y: l.y }));
+    .filter((l) => KIND[l?.kind] && typeof l.d === 'string' && l.d.length < 400 && PATH.test(l.d))
+    .map((l) => ({ kind: l.kind, d: l.d, label: num(l.x) !== null && num(l.y) !== null ? rowsOf(l.label, 60) : '', x: l.x, y: l.y, tip: typeof l.tip === 'string' && l.tip.length < 100 && PATH.test(l.tip) ? l.tip : '' }));
   const pairs = (list, colors) => (Array.isArray(list) ? list : []).filter((x) => colors[x?.key]).slice(0, 10).map((x) => ({ key: x.key, text: say(x.text, 60) }));
   return { nodes, links, legend: pairs(scene?.legend, KIND), sides: pairs(scene?.sides, TONE) };
 };
 
-const NODE = { w: 176, pic: 80, h: 168 };
+const NODE = { w: 176, pic: 80, h: 190 };
 const fade = (hex) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.16 + 251 * 0.84).toString(16).padStart(2, '0')).join('')}`;
 
 const drawScheme = (doc, scene, { title, line, T }) => {
@@ -71,6 +73,7 @@ const drawScheme = (doc, scene, { title, line, T }) => {
     doc.path(l.d).lineWidth(2.2).strokeColor(KIND[l.kind], 0.8);
     if (DASH[l.kind]) doc.dash(DASH[l.kind][0], { space: DASH[l.kind][1] });
     doc.stroke().undash();
+    if (l.tip) doc.path(l.tip).lineWidth(2.2).strokeColor(KIND[l.kind], 0.8).stroke();
   });
   nodes.forEach((n) => {
     const cx = n.x + NODE.w / 2, cy = n.y + NODE.pic / 2;
@@ -92,13 +95,16 @@ const drawScheme = (doc, scene, { title, line, T }) => {
       doc.text(text, n.x + 4, y, { width: NODE.w - 8, align: 'center', height: height + 1, ellipsis: true });
       y += height + 2;
     };
-    put(n.tag, 'bold', 9.5, n.color, 1); put(n.name, 'regular', 13, INK, 3); put(n.sub, 'regular', 10, MUTED, 1);
+    put(n.tag, 'bold', 9.5, n.color, 1); put(n.name, 'regular', 13, INK, 3); put(n.sub, 'regular', 10, MUTED, 2);
   });
   links.filter((l) => l.label).forEach((l) => {
     doc.font('regular').fontSize(11);
-    const tw = doc.widthOfString(l.label);
-    doc.rect(l.x - tw / 2 - 4, l.y - 8, tw + 8, 16).fillColor(PAPER, 0.92).fill();
-    doc.fillColor(INK, 1).text(l.label, l.x - tw / 2, l.y - 6, { lineBreak: false });
+    const rows = l.label.split('\n');
+    rows.forEach((row, i) => {
+      const tw = doc.widthOfString(row); const y = l.y + (i - (rows.length - 1) / 2) * 14;
+      doc.rect(l.x - tw / 2 - 4, y - 8, tw + 8, 16).fillColor(PAPER, 0.92).fill();
+      doc.fillColor(INK, 1).text(row, l.x - tw / 2, y - 6, { lineBreak: false });
+    });
   });
   doc.restore();
   // Легенда: нити чертой своего цвета, листы — кружком

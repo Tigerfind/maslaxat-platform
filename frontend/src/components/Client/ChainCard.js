@@ -32,7 +32,7 @@ const ThreadCard = ({ link, item, go, proofOf, whoOf, next, actions }) => {
       <p className="chain-verdict" data-sure={link.sure}><i aria-hidden="true" />{t(`cases.tx_${link.sure}`)}</p>
       <Facts rows={[
         ['who', t('cases.txWho'), who],
-        ['did', t('cases.txDid'), did],
+        ['did', t(!party(a) && b.duty ? 'cases.txDuty' : 'cases.txDid'), did],
         ['why', t('cases.txWhy'), !party(a) && link.why],
         ['when', t('cases.txWhen'), [!party(b) && b.date, b.duty?.due && t('cases.dutyDue', { due: b.duty.due })].filter(Boolean).join(' · ')],
         ['amount', t('cases.factAmount'), b.amount],

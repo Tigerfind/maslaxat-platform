@@ -104,8 +104,20 @@ const pathOf = (a, b, all, from, to) => {
 const LETTER = 7; // ширина буквы подписи 12px с запасом
 const LINE = 15;
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+/** Длинную подпись делим пополам по словам: две короткие строки помещаются между листами, где одна не влезает. */
+const halves = (s) => {
+  const words = s.split(' '); let best = null;
+  for (let i = 1; i < words.length; i += 1) { const two = [words.slice(0, i).join(' '), words.slice(i).join(' ')]; const wide = Math.max(two[0].length, two[1].length); if (!best || wide < best.wide) best = { wide, text: two.join('\n') }; }
+  return best && best.wide <= 24 ? best.text : null;
+};
+/** Остриё у конца нити: видно, что из чего вытекает. */
+const tipOf = (xs, ys) => {
+  const [x, y] = [xs[3], ys[3]]; const a = Math.atan2(y - bez(ys, 0.93), x - bez(xs, 0.93));
+  const wing = (turn) => `${r1(x - 10 * Math.cos(a + turn))} ${r1(y - 10 * Math.sin(a + turn))}`;
+  return `M${wing(0.5)} L${r1(x)} ${r1(y)} L${wing(-0.5)}`;
+};
 const SPOTS = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
-const LIFT = [-11, 12, 0, -24, 25];
+const LIFT = [-11, 12, 0, -24, 25]; const LIFT2 = [-19, 20, 0, -32, 33];
 
 /**
  * links: [{ from, to, label, ...что угодно }] в порядке важности подписи. Нить обходит чужие листы,
@@ -118,19 +130,19 @@ export const route = (links, boxes, { labels = true } = {}) => {
     const a = boxes.get(l.from); const b = boxes.get(l.to);
     if (!a || !b || l.from === l.to) return null;
     const { xs, ys } = pathOf(a, b, all, l.from, l.to);
-    const out = { ...l, d: `M${r1(xs[0])} ${r1(ys[0])} C${r1(xs[1])} ${r1(ys[1])}, ${r1(xs[2])} ${r1(ys[2])}, ${r1(xs[3])} ${r1(ys[3])}`, x: r1(bez(xs, 0.5)), y: r1(bez(ys, 0.5)), text: '' };
+    const out = { ...l, d: `M${r1(xs[0])} ${r1(ys[0])} C${r1(xs[1])} ${r1(ys[1])}, ${r1(xs[2])} ${r1(ys[2])}, ${r1(xs[3])} ${r1(ys[3])}`, x: r1(bez(xs, 0.5)), y: r1(bez(ys, 0.5)), text: '', tip: tipOf(xs, ys) };
     if (!labels || !l.label || l.mute) return out;
-    for (const n of [26, 16]) {
-      const text = cut(l.label, n);
-      const half = (text.length * LETTER) / 2 + 3;
-      for (const t of SPOTS) for (const up of LIFT) {
+    const two = l.label.length > 16 && halves(l.label);
+    for (const text of new Set([l.label.length <= 26 && l.label, two, cut(l.label, 26), cut(l.label, 16)].filter(Boolean))) {
+      const rows = text.split('\n');
+      const half = (Math.max(...rows.map((r) => r.length)) * LETTER) / 2 + 3;
+      for (const t of SPOTS) for (const up of rows.length > 1 ? LIFT2 : LIFT) {
         const x = bez(xs, t); const y = bez(ys, t) + up;
-        const spot = { l: x - half, r: x + half, t: y - LINE / 2, b: y + LINE / 2 };
+        const spot = { l: x - half, r: x + half, t: y - (LINE * rows.length) / 2, b: y + (LINE * rows.length) / 2 };
         if (busy.some((r) => hit(spot, r, 1))) continue;
         busy.push(spot);
         return { ...out, x: r1(x), y: r1(y), text, spot };
       }
-      if (l.label.length <= 16) break;
     }
     return out;
   }).filter(Boolean);

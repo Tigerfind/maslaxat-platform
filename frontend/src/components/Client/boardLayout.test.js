@@ -36,3 +36,11 @@ test('края схемы охватывают все листы', () => {
   expect(b.y).toBe(top);
   boxes.forEach((x) => expect(x.x + W).toBeLessThanOrEqual(b.x + b.w));
 });
+
+test('длинная подпись ложится целиком в две строки, у нити есть остриё', () => {
+  const at = new Map([['a', { x: 0, y: 0, h: 140 }], ['b', { x: 244, y: 0, h: 140 }]]);
+  const [l] = route([{ from: 'a', to: 'b', label: 'срок пошёл со дня поставки' }], at);
+  expect(l.text.replace('\n', ' ')).toBe('срок пошёл со дня поставки');
+  expect(l.text).toContain('\n');
+  expect(l.tip).toMatch(/^M[-\d. ]+ L[-\d. ]+ L[-\d. ]+$/);
+});

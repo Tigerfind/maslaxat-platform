@@ -138,16 +138,16 @@ const CaseBoard = ({ caseId }) => {
   return (
     <GlassShell focus={narrow} active="/case-chain" title={item?.title || t('menu.board')} subtitle={t('menu.board')}>
       <div className="board-page">
-        <div className="board-top">
-          <button type="button" className="chain-link" onClick={() => navigate(`/cases/${caseId}`)}>{t('cases.boardToCase')}</button>
-          {chain.length > 0 && !analyzing && <button type="button" className="chain-link" aria-expanded={adding} onClick={() => setAdding(!adding)}>{t('cases.boardAddDoc')}</button>}
-        </div>
         {item && (analyzing || !chain.length) && <Steps at={analyzing ? 2 : chain.length ? 3 : 1} />}
         {!item && (isError
           ? <div role="alert"><p style={note}>{t('cases.loadError')}</p><button type="button" className="chain-link" onClick={() => refetch()}>{t('cases.retry')}</button></div>
           : <SkeletonLine height={220} />)}
         {item && (
           <CaseChain chain={chain} parties={a.parties} title={item.title} defaultShape="board" board={item.board}
+            tools={<>
+              <button type="button" className="chain-link" onClick={() => navigate(`/cases/${caseId}`)}>{t('cases.boardToCase')}</button>
+              {chain.length > 0 && !analyzing && <button type="button" className="chain-link" aria-expanded={adding} onClick={() => setAdding(!adding)}>{t('cases.boardAddDoc')}</button>}
+            </>}
             fill words={words} grown={a.grown}
             aside={(desk) => <BoardElex caseId={caseId} conversationId={item.conversationId} {...desk} onFiles={() => cache.invalidateQueries(key)} onLimit={() => setLimit(true)} />}
             onBoardSave={async (b) => { const board = await clientService.cabinet.saveCaseBoard(caseId, b); cache.setQueryData(key, (old) => ({ ...old, board })); return board; }}
