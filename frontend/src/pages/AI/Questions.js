@@ -113,6 +113,14 @@ export function AskDock({ clarify, lang, onSend }) {
           <form onSubmit={(e) => { e.preventDefault(); next(typed ? { [at]: typed } : {}); }}>
             <i aria-hidden="true">{q.options.length + 1}</i>
             <input ref={own} value={typed} onChange={(e) => setAnswers((was) => ({ ...was, [at]: e.target.value }))}
+              // длинный вопрос + клавиатура: карточка прокручивается сама, своё поле — последняя строка: пока оно в фокусе, держим карточку прокрученной до низа: она сжимается под клавиатуру не сразу
+              onFocus={(e) => {
+                const dock = e.currentTarget.closest('.ask-dock');
+                if (!dock || !window.ResizeObserver) return;
+                const follow = new ResizeObserver(() => { dock.scrollTop = dock.scrollHeight; });
+                follow.observe(dock);
+                e.currentTarget.addEventListener('blur', () => follow.disconnect(), { once: true });
+              }}
               placeholder={t(q.options.length ? 'ai.clarifyOwnField' : 'ai.clarifyAnswerField')} aria-label={`${q.question}: ${t('ai.clarifyOwnField')}`} enterKeyHint={last ? 'send' : 'next'} />
             {typed && <button type="submit" className="console-btn primary">{t(last ? 'ai.clarifySend' : 'ai.askNext')}</button>}
           </form>

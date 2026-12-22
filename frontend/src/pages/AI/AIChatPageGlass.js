@@ -1257,7 +1257,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {lawyerMode && <MatterPick matters={matters} pinned={pinned} onPin={pin} open={isEmpty} disabled={isLoading} />}
         {/* Input row: вопросы elɘx и предложение сжать — в одной форме с полем, сверху; поле не ложится на них */}
         <div className={asking ? 'ai-joint asking' : crowded ? 'ai-joint crowded' : 'ai-joint'}>
-        {asking && <AskDock key={messages.length} clarify={asking} lang={langAt(messages.length - 1)} onSend={(text) => handleSendMessage(text, { picked: true })} />}
+        {asking && <AskDock key={`${currentConversationId}-${messages.length}`} clarify={asking} lang={langAt(messages.length - 1)} onSend={(text) => handleSendMessage(text, { picked: true })} />}
         {!asking && crowded && (
           <div className="ai-crowded" role="status">
             <p>{t('ai.memoryOffer', {}, langAt(messages.length - 1))}</p>
