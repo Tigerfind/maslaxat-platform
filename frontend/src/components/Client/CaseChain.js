@@ -74,8 +74,8 @@ const CaseChain = ({ chain: baseIn, parties: partiesRaw, title = '', onAttach, l
   const root = useRef(null);
   // Верхний слой браузера: доска встаёт поверх меню и шапки, а беседа с elɘx справа не пересоздаётся
   useLayoutEffect(() => { if (full && TOP) root.current.showPopover(); }, [full]); // role=dialog ниже: «Назад» на Android (utils/native closeTop) сворачивает доску, а не уходит со страницы
-  // Согласие на ИИ спрашивает окно приложения — оно ниже верхнего слоя, поэтому доску сворачиваем
-  useEffect(() => { const out = () => setFull(false); window.addEventListener('ai-consent:ask', out); return () => window.removeEventListener('ai-consent:ask', out); }, []);
+  // Отказ от ИИ показывает тост приложения — он ниже верхнего слоя, поэтому доску сворачиваем (вопрос о согласии теперь при входе)
+  useEffect(() => { const out = () => setFull(false); window.addEventListener('ai-consent:off', out); return () => window.removeEventListener('ai-consent:off', out); }, []);
   const shape = roomy ? picked : full ? 'board' : 'thread';
   const [line, setLine] = useState(null); // открытая нить: ключ «откуда>куда»
   const [pos, setPos] = useState(() => drawnIn?.pos || {});
