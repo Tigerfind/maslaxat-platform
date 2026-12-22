@@ -42,6 +42,7 @@ const LoginPage = page(() => import('./pages/Auth/LoginPage'));
 const RegisterPage = page(() => import('./pages/Auth/RegisterPage'));
 const WelcomePage = page(() => import('./pages/Auth/WelcomePage'));
 const LinkedInCallbackPage = page(() => import('./pages/Auth/LinkedInCallbackPage'));
+const GoogleAppPage = page(() => import('./pages/Auth/GoogleAppPage'));
 const StartPage = page(() => import('./pages/Client/StartPage'));
 const DashboardPageGlass = page(() => import('./pages/Dashboard/DashboardPageGlass'));
 const LawyerDashboard = page(() => import('./pages/Lawyer/LawyerDashboardGlass'));
@@ -188,6 +189,7 @@ const AppContent = () => {
         <Route path="/welcome" element={isAuthenticated ? <Navigate to="/start" /> : <WelcomePage />} />
         <Route path="/tg" element={<TelegramPage />} />
         <Route path="/oauth/linkedin" element={<LinkedInCallbackPage />} />
+        <Route path="/oauth/google-app" element={<GoogleAppPage />} />
         <Route path="/forgot-password" element={!isAuthenticated ? <ForgotPasswordPage /> : <Navigate to="/start" />} />
         <Route path="/reset-password" element={!isAuthenticated ? <ResetPasswordPage /> : <Navigate to="/start" />} />
         <Route path="/promo/:code" element={<PromoLinkPage />} />

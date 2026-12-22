@@ -13,7 +13,7 @@ import { LEGAL_VERSION } from '../../constants/legal';
 */
 
 const scripts = {};
-const loadScript = (src) => {
+export const loadScript = (src) => {
   scripts[src] ||= new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = src;
@@ -63,22 +63,51 @@ export const takeTelegramReturn = () => {
 const CANCELLED = null; // человек сам закрыл окно: это не ошибка
 
 // ready — скрипт уже на месте; open — открыть окно и вернуть [адрес, тело] для нашего сервера
+/** Окно Google на сайте: accessToken; null — человек закрыл окно */
+export const googleToken = (clientId) => new Promise((resolve, reject) => {
+  window.google.accounts.oauth2.initTokenClient({
+    client_id: clientId,
+    scope: 'openid email profile',
+    callback: (r) => {
+      if (r.access_token) resolve(r.access_token);
+      else if (r.error === 'access_denied') resolve(CANCELLED);
+      else reject(new Error(r.error));
+    },
+    error_callback: (e) => (e.type === 'popup_closed' ? resolve(CANCELLED) : reject(new Error(e.type))),
+  }).requestAccessToken();
+});
+export const GOOGLE_SRC = 'https://accounts.google.com/gsi/client';
+
+// Приложение: Google не пускает вход во встроенном окне. Открываем страницу сайта /oauth/google-app в системном браузере,
+// verifier остаётся здесь, туда уходит только его sha256; назад придёт одноразовый код ссылкой emaslaxat://login#gAppCode=…
+const GOOGLE_VERIFIER = 'google-app-verifier';
+const openGoogleApp = async () => {
+  const verifier = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const sum = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const challenge = [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  localStorage.setItem(GOOGLE_VERIFIER, verifier);
+  return new Promise((resolve, reject) => { openBrowser(`${publicOrigin()}/oauth/google-app#c=${challenge}`, () => resolve(CANCELLED)).catch(reject); });
+};
+
+/** Код Google из адреса после возврата в приложение → тело для /auth/google; null — кода нет. Адрес и verifier очищает. */
+export const takeGoogleReturn = () => {
+  const match = window.location.hash.match(/gAppCode=([\w-]+)/);
+  if (!match) return null;
+  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  const verifier = localStorage.getItem(GOOGLE_VERIFIER);
+  localStorage.removeItem(GOOGLE_VERIFIER);
+  return verifier ? { appCode: match[1], verifier } : null;
+};
+
 const PROVIDERS = {
   google: {
-    src: 'https://accounts.google.com/gsi/client',
-    ready: () => Boolean(window.google?.accounts?.oauth2),
-    open: ({ clientId }) => new Promise((resolve, reject) => {
-      window.google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: 'openid email profile',
-        callback: (r) => {
-          if (r.access_token) resolve(['/auth/google', { accessToken: r.access_token }]);
-          else if (r.error === 'access_denied') resolve(CANCELLED);
-          else reject(new Error(r.error));
-        },
-        error_callback: (e) => (e.type === 'popup_closed' ? resolve(CANCELLED) : reject(new Error(e.type))),
-      }).requestAccessToken();
-    }),
+    src: GOOGLE_SRC,
+    ready: () => isNative() || Boolean(window.google?.accounts?.oauth2),
+    open: async ({ clientId }) => {
+      if (isNative()) return openGoogleApp();
+      const accessToken = await googleToken(clientId);
+      return accessToken && ['/auth/google', { accessToken }];
+    },
   },
   telegram: {
     src: 'https://telegram.org/js/telegram-widget.js?22',
@@ -145,7 +174,8 @@ export const useSocialConfig = () => {
 };
 
 /** Кнопки для роли. Внутри Telegram окна Google и Apple не открываются. В приложении Google нет, Apple — только на iPhone, своим окном (App Store 4.8); Telegram идёт через браузер телефона. */
-export const socialButtons = (config, role) => (isTelegram() ? ['telegram'] : [...(isNative() ? ['telegram', ...(nativeApple() ? ['apple'] : [])] : ['google', 'telegram', 'apple']), 'linkedin'])
+// В приложении LinkedIn пока скрыт: на бою он отвечает invalid_client (22.12.2026), проверяющий магазина не должен попасть на ошибку. На сайте он есть.
+export const socialButtons = (config, role) => (isTelegram() ? ['telegram'] : isNative() ? [...(nativeApple() ? ['apple'] : []), 'google', 'telegram'] : ['google', 'telegram', 'apple', 'linkedin'])
   .filter((name) => config?.[name]?.enabled && (name !== 'telegram' || config.telegram.botId));
 
 /** onError получает готовый текст, '' — убрать прошлую ошибку. bare: без строки о согласии, её показывает сама страница. */
@@ -156,14 +186,15 @@ const SocialLogin = ({ config, onSuccess, onError, role = 'client', bare = false
   const names = socialButtons(config, role);
   const list = names.join();
 
-  // Вернулись из окна Telegram (приложение открылось ссылкой emaslaxat://login#tgAuthResult=…): закрываем браузер и входим
+  // Вернулись из окна Telegram или Google (приложение открылось ссылкой emaslaxat://login#…): закрываем браузер и входим
   useEffect(() => {
-    const user = takeTelegramReturn();
-    if (!user) return;
+    const tg = takeTelegramReturn();
+    const google = !tg && takeGoogleReturn();
+    if (!tg && !google) return;
     closeBrowser();
     sending.current = true;
-    setBusy('telegram');
-    api.post('/auth/telegram', { ...user, ...LEGAL, role })
+    setBusy(tg ? 'telegram' : 'google');
+    api.post(tg ? '/auth/telegram' : '/auth/google', { ...(tg || google), ...LEGAL, role })
       .then(({ data }) => onSuccess(data))
       .catch((e) => onError(e.response?.data?.error || t('login.loginError')))
       .finally(() => { sending.current = false; setBusy(''); });
