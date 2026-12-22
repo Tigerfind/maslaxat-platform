@@ -187,17 +187,23 @@ const SocialLogin = ({ config, onSuccess, onError, role = 'client', bare = false
   const list = names.join();
 
   // Вернулись из окна Telegram или Google (приложение открылось ссылкой emaslaxat://login#…): закрываем браузер и входим
+  // Приложение уже на /login: ссылка меняет только #… без перезагрузки, поэтому слушаем и hashchange
   useEffect(() => {
-    const tg = takeTelegramReturn();
-    const google = !tg && takeGoogleReturn();
-    if (!tg && !google) return;
-    closeBrowser();
-    sending.current = true;
-    setBusy(tg ? 'telegram' : 'google');
-    api.post(tg ? '/auth/telegram' : '/auth/google', { ...(tg || google), ...LEGAL, role })
-      .then(({ data }) => onSuccess(data))
-      .catch((e) => onError(e.response?.data?.error || t('login.loginError')))
-      .finally(() => { sending.current = false; setBusy(''); });
+    const finish = () => {
+      const tg = takeTelegramReturn();
+      const google = !tg && takeGoogleReturn();
+      if (!tg && !google) return;
+      closeBrowser();
+      sending.current = true;
+      setBusy(tg ? 'telegram' : 'google');
+      api.post(tg ? '/auth/telegram' : '/auth/google', { ...(tg || google), ...LEGAL, role })
+        .then(({ data }) => onSuccess(data))
+        .catch((e) => onError(e.response?.data?.error || t('login.loginError')))
+        .finally(() => { sending.current = false; setBusy(''); });
+    };
+    finish();
+    window.addEventListener('hashchange', finish);
+    return () => window.removeEventListener('hashchange', finish);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- один раз при открытии страницы
 
   useEffect(() => {

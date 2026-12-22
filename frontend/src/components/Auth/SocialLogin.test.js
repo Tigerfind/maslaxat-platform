@@ -41,6 +41,11 @@ test('Google в приложении: системный браузер полу
   expect(window.location.hash).toBe('');
   expect(takeGoogleReturn()).toBeNull();
   expect(localStorage.getItem('google-app-verifier')).toBeNull();
+  // приложение уже стоит на /login: ссылка меняет только #…
+  localStorage.setItem('google-app-verifier', 'v2');
+  window.history.replaceState(null, '', '/login#gAppCode=second');
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/auth/google', expect.objectContaining({ appCode: 'second', verifier: 'v2' })));
 });
 
 test('на iPhone в приложении есть Apple: системное окно, sha256 nonce в окне, сам nonce — серверу', async () => {
