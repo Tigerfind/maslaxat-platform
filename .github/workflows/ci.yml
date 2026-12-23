@@ -34,6 +34,8 @@ jobs:
       DB_USER: postgres
       DB_PASSWORD: postgres
       JWT_SECRET: ci-test-secret
+      # все наборы идут в одном процессе (--runInBand), память копится: при пределе Node по умолчанию (2 ГБ) прогон иногда падает
+      NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
