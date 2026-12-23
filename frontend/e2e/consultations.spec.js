@@ -50,7 +50,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     const actions = card.locator('.consultation-action');
     for (let index = 0; index < await actions.count(); index += 1) {
       const box = await actions.nth(index).boundingBox();
-      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(Math.round(box.height * 100) / 100).toBeGreaterThanOrEqual(44); // кнопка 44px на дробной высоте страницы меряется как 43.99994
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 

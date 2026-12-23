@@ -6,7 +6,7 @@ const rateLimit = require('express-rate-limit');
 const { authenticate } = require('../middleware/auth');
 const { AIConversation, AIFact, AIMessage, ClientCase, User } = require('../models');
 const crypto = require('crypto');
-const { checkAIRateLimit, aiDay, pgCounter } = require('../middleware/aiLimit');
+const { checkChatLimit, aiDay, pgCounter } = require('../middleware/aiLimit');
 const { getRedis } = require('../config/redis');
 const legalAi = require('../services/legalAi');
 const aiEngine = require('../services/aiEngine');
@@ -53,7 +53,7 @@ const heldFor = (id) => { const x = held.get(id); return x && Date.now() - x.at 
 const ABOUT_FILE = { ru: 'Что это за документ и что в нём для меня важно?', uz: 'Бу қандай ҳужжат ва унда мен учун нима муҳим?', uzl: 'Bu qanday hujjat va unda men uchun nima muhim?', en: 'What is this document and what in it matters to me?' };
 
 // ─── POST /api/ai/chat/message — send message (with optional files) ───
-router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files', 5), validateUploadSignatures(AI_ATTACHMENT_EXTENSIONS), async (req, res, next) => {
+router.post('/chat/message', authenticate, checkChatLimit, upload.array('files', 5), validateUploadSignatures(AI_ATTACHMENT_EXTENSIONS), async (req, res, next) => {
   const uploaded = req.files || [];
   const cleanupFiles = () => {
     for (const att of uploaded) {
@@ -84,6 +84,9 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       return send(400, { error: 'Сообщение не может быть пустым' });
     }
 
+    // Лимит кончился: дальше идёт только короткое сообщение без файлов, и elex ответит на него лишь без модели (quickOnly ниже)
+    if (req.aiOver && (uploaded.length || message.length > 200 || !require('../services/aiEngine/elex').quickReady())) return send(429, req.aiOver);
+
     // Find or create conversation
     let conversation;
     if (conversationId) {
@@ -111,7 +114,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     const lang = chatLang.turnLang({ text: message, prev, ui: req.body.ui, picked: String(req.body.picked) === 'true' });
     const about = userMemory.asTurns(facts, lang);
     // запоминаем параллельно с ответом: человек лишнего не ждёт
-    const noticed = knows && said.trim() ? userMemory.extract(said, facts, lang) : null;
+    const noticed = knows && said.trim() && !req.aiOver ? userMemory.extract(said, facts, lang) : null;
     const legalCase = conversation && await ClientCase.findOne({ where: { conversationId: conversation.id, clientId: req.userId } });
     const before = conversation ? heldFor(conversation.id) : [];
     // Ход работы хранится вместе с ответом: когда начался каждый этап (мс от начала) и сколько статей найдено
@@ -129,6 +132,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
         if (live) line({ stage, ...data });
       },
       question: message,
+      quickOnly: Boolean(req.aiOver),
       lang,
       // Юрист выбрал дело: сводка дела первой парой беседы; в базу идёт только сам вопрос
       history: [...(brief ? [{ role: 'user', content: brief.text }, { role: 'assistant', content: 'Понял, отвечаю по этому делу.' }] : []), ...(conversation ? await historyOf(conversation, about) : about)],
@@ -199,6 +203,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
       remembered = await userMemory.remember(req.userId, conversation.id, found).catch((e) => { logger.warn('User memory not saved', { message: e.message }); return []; });
     }
 
+    if (aiResponse.quick && req.refundAI) req.refundAI(); // ответ без модели и без закона: вопрос из лимита не берём
     // Free-лимит уже захвачен в checkAIRateLimit (reserve). Успешный ответ (2xx)
     // слот потрачивает; возврат на неуспехе делает res.on('finish') в гейте.
     send(200, {
@@ -215,6 +220,7 @@ router.post('/chat/message', authenticate, checkAIRateLimit, upload.array('files
     });
   } catch (err) {
     if (gone) return undefined;
+    if (err.code === 'NOT_QUICK') return send(429, req.aiOver);
     if (!(err instanceof legalAi.AiUnavailableError)) {
       if (!live) return next(err);
       if (err.status >= 400 && err.status < 500) return send(err.status, { error: err.message }); // «Не удалось прочитать «скан.jpg»…» — говорим как есть
@@ -278,6 +284,7 @@ router.post('/guest', async (req, res, next) => {
       return send(503, { error: 'ИИ сейчас недоступен. Запишитесь к юристу.', code: 'AI_UNAVAILABLE', sources: await lawBase.searchStory(message).catch(() => []) });
     }
     if (gone) return undefined;
+    if (aiResponse.quick) await refund(); // «привет, как ты» не съедает единственный разбор дня
     // Обмен лежит у нас сутки: при получении беседы текст с сайта не принимаем, его можно подделать. Без Redis ключа нет — ответ всё равно отдаём.
     const redis = getRedis();
     let claim = redis ? crypto.randomBytes(24).toString('hex') : null;

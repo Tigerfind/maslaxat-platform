@@ -49,3 +49,13 @@ test('промахи живого прогона 22.12', () => {
   expect(turnLang({ text: 'ўзбекча, лотинда ёзинг', prev: 'ru' })).toBe('uzl');
   expect(turnLang({ text: '5 000 000', prev: speechLang('Қарзни қайтармаяпти, тилхат бор. Нима қилиш керак?'), ui: 'ru' })).toBe('uz');
 });
+
+test('приветствие и «кто ты» по-узбекски — уже речь; одно «салом» или «rahmat» язык беседы не меняет', () => {
+  expect(speechLang('Salom, qalaysan')).toBe('uzl');
+  expect(speechLang('sen kimsan')).toBe('uzl');
+  expect(speechLang('Сен кимсан?')).toBe('uz');
+  expect(speechLang('калайсиз')).toBe('uz');
+  expect(speechLang('как ты')).toBe('ru');
+  expect(turnLang({ text: 'rahmat', prev: 'ru', ui: 'ru' })).toBe('ru');
+  expect(turnLang({ text: 'салом', prev: 'ru', ui: 'ru' })).toBe('ru');
+});
