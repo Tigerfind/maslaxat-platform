@@ -27,7 +27,7 @@ for (const role of ['admin']) {
     for (const [label] of roleNav[role]) {
       const target = nav.getByRole('button', { name: label, exact: true });
       await expect(target).toBeVisible();
-      expect((await target.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      expect(Math.round((await target.boundingBox()).height * 100) / 100).toBeGreaterThanOrEqual(44); // доли пикселя от дробной позиции
     }
 
     const active = roleNav[role][0];
