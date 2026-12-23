@@ -32,6 +32,12 @@ const ASKED = [
   ['uzl', /(?:\b(?:in|into)\s+uzbek\b|(?:на|по)[\s-]*узбек|o['ʻ‘’`]?zbekcha|o['ʻ‘’`]?zbek tilida)/i],
 ];
 
+// «Salom, qalaysan», «Сен кимсан» — речь, хотя слов мало; одно «салом» или «раҳмат» говорят на любом языке, оно язык не меняет
+const TALK = [
+  ['uzl', /(?<![\p{L}'])(?:(?:qale|qalay|qaley|qanday)(?:san|siz)|kim(?:san|siz)|yaxshimi(?:san|siz)|zo['ʻ‘’`]?rmi(?:san|siz)|(?:odam|robot|bot|advokat|yurist)mi(?:san|siz))(?!\p{L})/iu],
+  ['uz', /(?<!\p{L})(?:[қк](?:але|алай|алей|андай)(?:сан|сиз)|ким(?:сан|сиз)|яхшими(?:сан|сиз)|зўрми(?:сан|сиз)|(?:одам|робот|бот|адвокат|юрист)ми(?:сан|сиз))(?!\p{L})/iu],
+];
+
 const wordsOf = (text) => String(text || '').toLowerCase().replace(/[ʻ‘’`]/g, "'").replace(/«[^»]*»|"[^"]*"/g, ' ') // цитаты закона и названия в кавычках — не язык человека
   .match(/[a-z']+|[а-яёўқғҳ]+/g) || [];
 
@@ -39,6 +45,8 @@ const wordsOf = (text) => String(text || '').toLowerCase().replace(/[ʻ‘’`]/
 const speechLang = (text) => {
   const asked = ASKED.find(([, re]) => re.test(text || ''));
   if (asked) return asked[0];
+  const talk = String(text || '').length <= 60 && TALK.find(([, re]) => re.test(text));
+  if (talk) return talk[0];
   const words = wordsOf(text);
   const score = { en: 0, uzl: 0, ru: 0, uz: 0 };
   let strong = { en: 0, uzl: 0, ru: 0, uz: 0 };

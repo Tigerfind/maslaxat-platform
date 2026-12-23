@@ -90,6 +90,11 @@ describe('elex', () => {
     expect(docs).toEqual([{ kind: 'claim', label: 'Претензия' }]);
     expect(seen).toEqual({ url: '/v1/chat/completions', auth: 'Bearer test-key', body: { model: 'elex', stream: true, messages: [...history, { role: 'user', content: 'Вопрос' }] } });
     expect(stages).toEqual([['search', undefined], ['write', 'Черно'], ['write', 'вик']]);
+    // правка готового документа: экран пишет «Исправляю», а не «Готовлю»
+    reply = frames({ elex: { document_start: { kind: 'claim', label: 'Претензия', edit: true } } }, { elex: { message: 'Готово.' } });
+    docs.length = 0;
+    await elex.ask({ question: 'Что в нём не так? — Длинно', onStage: (s, d) => d?.doc && docs.push(d.doc) });
+    expect(docs).toEqual([{ kind: 'claim', label: 'Претензия', edit: true }]);
     // читатель по роли: юрист → lawyer, клиент и гость → citizen, админ — без поля
     for (const [role, reader] of [['lawyer', 'lawyer'], ['client', 'citizen'], ['guest', 'citizen'], ['admin', undefined]]) {
       await elex.ask({ question: 'Вопрос', role });

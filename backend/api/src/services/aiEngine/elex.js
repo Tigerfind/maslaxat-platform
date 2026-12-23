@@ -40,7 +40,7 @@ const read = async (response, onStage) => {
         // экран подписывает его сам на языке хода
         if (frame.elex?.phase) onStage(stage = stageOf(frame.elex.phase), {});
         // «пишу документ»: после этого кадра черновик — только текст документа, экран открывает лист сразу
-        if (frame.elex?.document_start) onStage('search', { doc: { kind: String(frame.elex.document_start.kind || '').slice(0, 40), label: String(frame.elex.document_start.label || '').slice(0, 80) } });
+        if (frame.elex?.document_start) onStage('search', { doc: { kind: String(frame.elex.document_start.kind || '').slice(0, 40), label: String(frame.elex.document_start.label || '').slice(0, 80), ...(frame.elex.document_start.edit === true && { edit: true }) } });
         // как Elex понял вопрос: этап работы при этом прежний; строка нужна и в готовом ответе, чтобы не пропала из-под глаз
         if (typeof frame.elex?.understood === 'string' && frame.elex.understood.trim()) { understood = frame.elex.understood.trim().slice(0, 400); onStage(stage, { understood }); }
         if (frame.elex?.draft) onStage('write', { delta: frame.elex.draft });

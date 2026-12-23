@@ -1190,7 +1190,7 @@ const AIChatPageGlass = ({ role = 'client' }) => {
         {/* короткий режим: черновик растёт тем же листом — вывод первым, риски и шаги следом; до сверки он помечен */}
         {liveDoc && (
           <div className="ai-msg" style={{ alignSelf: 'flex-start', width: '100%', maxWidth: 'var(--ai-col)', paddingLeft: 32 }}>
-            <p className="ai-doc-say">{t('ai.docSay', { name: liveDoc.label.toLowerCase() }, langAt(messages.length))}</p>
+            <p className="ai-doc-say">{t(liveDoc.edit ? 'ai.docFix' : 'ai.docSay', { name: liveDoc.label.toLowerCase() }, langAt(messages.length))}</p>
             <DocRow doc={{ filename: liveDoc.label, live: true }} body={sheetBody(stage.draft || '')} open={tab === 'doc'} onOpen={() => setPanel('doc')} />
           </div>
         )}
