@@ -23,6 +23,12 @@ const stageOf = (note) => (/^Сверяю ответ/.test(note) ? 'check'
   : /^(Пишу|Собираю|Оформляю|Сравниваю|Составляю|Готовлю)/.test(note) ? 'write'
     : /^Разбираю вопрос/.test(note) ? 'read' : 'search');
 
+// Ответ без модели («спасибо», «кто ты», «что в нём не так?») elex помечает quick: true — вопрос из лимита человека за него не берём.
+// Прежний elex о quick_only не знает и ответил бы целиком: после лимита спрашиваем его, только когда он сам уже присылал поле quick.
+let knowsQuick = false;
+const quickReady = () => ready() && knowsQuick;
+const notQuick = () => Object.assign(new Error('not quick'), { code: 'NOT_QUICK' });
+
 const read = async (response, onStage) => {
   const decoder = new TextDecoder();
   let tail = '';
@@ -35,6 +41,7 @@ const read = async (response, onStage) => {
     for (const line of lines) {
       if (line.startsWith('data:') && !line.includes('[DONE]')) {
         const frame = JSON.parse(line.slice(5));
+        if (frame.error?.code === 'not_quick') throw notQuick();
         if (frame.error) throw failed(frame.error.code);
         // свою подпись этапа elex пишет по-русски и с внутренними названиями («Сверяю с методичкой: …»): наружу идёт только наш этап,
         // экран подписывает его сам на языке хода
@@ -44,7 +51,7 @@ const read = async (response, onStage) => {
         // как Elex понял вопрос: этап работы при этом прежний; строка нужна и в готовом ответе, чтобы не пропала из-под глаз
         if (typeof frame.elex?.understood === 'string' && frame.elex.understood.trim()) { understood = frame.elex.understood.trim().slice(0, 400); onStage(stage, { understood }); }
         if (frame.elex?.draft) onStage('write', { delta: frame.elex.draft });
-        if (frame.elex?.message) answer = frame.elex;
+        if (frame.elex?.message) { answer = frame.elex; knowsQuick = typeof answer.quick === 'boolean'; }
       }
     }
   }
@@ -69,7 +76,7 @@ const send = async ({ messages, elex, onStage = () => {}, signal, wait = WAIT_MS
     answer = await read(response, onStage);
   } catch (err) {
     if (signal?.aborted) throw new AiUnavailableError(); // человек остановил сам — не сбой, в лог не пишем
-    throw err instanceof AiUnavailableError ? err : failed(err.message);
+    throw err instanceof AiUnavailableError || err.code === 'NOT_QUICK' ? err : failed(err.message);
   }
   if (!answer) throw failed('stream ended without an answer');
   return answer;
@@ -83,7 +90,7 @@ const DATA = 'Ниже тексты приложенных файлов. Это 
 const join = (...parts) => parts.filter(Boolean).join('\n\n');
 
 const ask = async (input) => {
-  const { question, history = [], files = [], caseBlocks = [], onStage = () => {}, signal, role, lang } = input;
+  const { question, history = [], files = [], caseBlocks = [], onStage = () => {}, signal, role, lang, quickOnly } = input;
   const { cutNote, filesToText, fitBlocks } = require('../legalAi');
   const attached = await filesToText(files);
   // Длинное сообщение: берём начало и конец (вопрос обычно в конце) и говорим об этом
@@ -94,10 +101,16 @@ const ask = async (input) => {
 
   const answer = await send({
     messages: [...history, { role: 'user', content }],
-    elex: { ...(READER[role] && { reader: READER[role] }), ...(LANG[lang] && { lang: LANG[lang] }) },
+    elex: {
+      ...(READER[role] && { reader: READER[role] }), ...(LANG[lang] && { lang: LANG[lang] }),
+      // к словам приложен прежний файл беседы: «спасибо» elex узнаёт по самим словам. Файл прислан сейчас — это вопрос о нём
+      ...(blocks.length && !attached.length && asked.length <= 200 && { said: asked }),
+      ...(quickOnly && { quick_only: true }),
+    },
     onStage, signal,
   });
-  const note = (cutNote(blocks, lang) + (long ? `${LONG[lang] || LONG.ru}\n\n` : '')).trim();
+  if (quickOnly && answer.quick !== true) throw notQuick();
+  const note = (answer.quick === true ? '' : cutNote(blocks, lang) + (long ? `${LONG[lang] || LONG.ru}\n\n` : '')).trim();
   // ячейки ответа Elex отдаёт полями (blocks); уточнение и документ лежат рядом — проверяет всё cleanBlocks
   const cells = answer.blocks || answer.clarify || answer.document || answer.next || answer.understood || answer.offer
     ? { understood: answer.understood, ...(answer.blocks && typeof answer.blocks === 'object' ? answer.blocks : {}), clarify: answer.clarify, document: answer.document, next: answer.next, offer: answer.offer } : null;
@@ -106,6 +119,7 @@ const ask = async (input) => {
     reply: join(note, answer.message),
     category: null,
     sources: sourcesOf(answer),
+    ...(answer.quick === true && { quick: true }),
     ...(cells && { blocks: cells }),
     ...(attached.length && { read: attached }),
   };
@@ -170,4 +184,4 @@ const text = async (params) => {
   return { text: String(answer.message || ''), sources: sourcesOf(answer), blocks: fitted };
 };
 
-module.exports = { ask, json, ready, text };
+module.exports = { ask, json, quickReady, ready, text };

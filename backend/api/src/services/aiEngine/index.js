@@ -104,7 +104,8 @@ const ask = async (input) => {
   const answer = await ENGINES[engine]().ask({ ...input, question, ...(onStage && { onStage }) });
   const out = { engine, ...answer, reply: dropService(answer.reply), blocks: cleanBlocks(answer.blocks) };
   // lang — язык хода (chatLang.turnLang): ответ не на нём переводим, чтобы всё в ответе было на одном языке
-  const fitted = input.lang ? await require('./fitLang').fitLang(out, input.lang) : out;
+  // quick — готовая фраза elex на языке самих слов («qalaysan»): переводить нечего, модель не зовём
+  const fitted = input.lang && !answer.quick ? await require('./fitLang').fitLang(out, input.lang) : out;
   const said = hideInner(dropService(fitted.reply), input.question, input.lang);
   // вопрос с вариантами уходит из текста в кнопки; весь ответ из одного вопроса так и остаётся вопросом
   const asked = fitted.blocks?.clarify || fitted.blocks?.document ? { text: said } : clarifyFromList(said);

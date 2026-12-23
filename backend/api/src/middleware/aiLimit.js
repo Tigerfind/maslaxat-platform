@@ -82,13 +82,15 @@ const checkAIRateLimit = async (req, res, next) => {
         req.subscriptionPlan = 'free';
         return next();
       }
-      return res.status(429).json({
+      const over = {
         error: 'Достигнут дневной лимит AI запросов (3/день для бесплатного плана)',
         limit,
         used: limit,
         resetAt: `${today}T23:59:59+05:00`,
         upgradeTo: 'basic',
-      });
+      };
+      if (req.letQuick) { req.aiOver = over; return next(); } // решает обработчик: «спасибо» ответит, на вопрос отдаст этот же 429
+      return res.status(429).json(over);
     }
 
     // Слот захвачен. ВОЗВРАТ на неуспехе (сохраняет UX «неуспех не сжигает лимит»):
@@ -116,6 +118,9 @@ const checkAIRateLimit = async (req, res, next) => {
   }
 };
 
+/** То же для чата: лимит кончился — запрос проходит с пометкой req.aiOver, и elex вправе ответить только без модели («спасибо», «кто ты»). */
+const checkChatLimit = (req, res, next) => { req.letQuick = true; return checkAIRateLimit(req, res, next); };
+
 /** Занять один вопрос ИИ вне запроса (кнопка в боте). { ok, refund }; ok: false — сегодня бесплатные кончились. */
 const reserveAi = async (userId) => {
   const subscription = await Subscription.findOne({ where: { userId } });
@@ -141,4 +146,4 @@ const aiUsedToday = async (userId) => {
   return rows[0]?.count || 0;
 };
 
-module.exports = { checkAIRateLimit, reserveAi, aiDay, aiUsedToday, pgCounter, FREE_LIMIT: PLAN_LIMITS.free };
+module.exports = { checkAIRateLimit, checkChatLimit, reserveAi, aiDay, aiUsedToday, pgCounter, FREE_LIMIT: PLAN_LIMITS.free };
